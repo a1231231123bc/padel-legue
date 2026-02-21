@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --tg-bg: #1c1c2e;
+  --tg-secondary: #252540;
+  --tg-card: #2a2a4a;
+  --tg-accent: #4de8b0;
+  --tg-accent2: #7b61ff;
+  --tg-text: #f0f0ff;
+  --tg-muted: #8888aa;
+  --tg-border: rgba(255, 255, 255, 0.08);
+  --tg-btn: #4de8b0;
+  --tg-btn-text: #0d1a14;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: 'Manrope', sans-serif;
+  background: var(--tg-bg);
+  color: var(--tg-text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Hide scrollbar but keep scroll */
+::-webkit-scrollbar {
+  display: none;
+}
+* {
+  scrollbar-width: none;
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 bg-tg-accent text-tg-btn-text font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer border-none;
+  }
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-1.5 bg-transparent border border-tg-accent text-tg-accent font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 bg-white/5 text-tg-text font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer border-none;
+  }
+  .card {
+    @apply bg-tg-card border border-tg-border rounded-tg;
+  }
+}

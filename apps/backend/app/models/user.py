@@ -1,0 +1,45 @@
+from datetime import datetime
+
+from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    telegram_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False, index=True)
+    username: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    first_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    last_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    games_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    wins_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    rating: Mapped[float] = mapped_column(default=5.0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    # Bookings created by this user
+    bookings: Mapped[list["Booking"]] = relationship(  # noqa: F821
+        "Booking", back_populates="organizer", foreign_keys="Booking.organizer_id"
+    )
+    # Bookings this user participates in
+    participations: Mapped[list["BookingPlayer"]] = relationship(  # noqa: F821
+        "BookingPlayer", back_populates="user"
+    )
+
+    @property
+    def full_name(self) -> str:
+        if self.last_name:
+            return f"{self.first_name} {self.last_name}"
+        return self.first_name
+
+    def __repr__(self) -> str:
+        return f"<User id={self.id} tg={self.telegram_id} name={self.full_name!r}>"

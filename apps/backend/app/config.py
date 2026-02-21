@@ -1,0 +1,34 @@
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+
+    database_url: str
+    redis_url: str = "redis://localhost:6379/0"
+    bot_token: str
+    secret_key: str
+    environment: str = "development"
+    log_level: str = "info"
+    cors_origins: str = "http://localhost:5173"
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors(cls, v: object) -> object:
+        # Accept both JSON array and comma-separated string
+        if isinstance(v, str):
+            v = v.strip()
+            if v.startswith("["):
+                import json
+                return json.loads(v)
+        return v
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        if isinstance(self.cors_origins, list):
+            return self.cors_origins  # type: ignore[return-value]
+        return [s.strip() for s in self.cors_origins.split(",")]
+
+
+settings = Settings()  # type: ignore[call-arg]

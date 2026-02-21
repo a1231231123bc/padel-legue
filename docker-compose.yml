@@ -1,0 +1,126 @@
+services:
+
+  # ─── Infrastructure ───────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: padelbook
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d padelbook"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ─── Backend (FastAPI) ────────────────────────────────────────
+  backend:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./apps/backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/padelbook
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./apps/backend:/app   # hot-reload
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ─── Migrations (run once, then exit) ─────────────────────────
+  migrate:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    command: alembic upgrade head
+    env_file:
+      - ./apps/backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/padelbook
+    volumes:
+      - ./apps/backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: no
+
+  # ─── Celery Worker (включить после Этапа 9) ──────────────────
+  # celery:
+  #   build:
+  #     context: ./apps/backend
+  #     dockerfile: Dockerfile
+  #   command: celery -A app.tasks.celery_app worker --loglevel=info
+  #   env_file:
+  #     - ./apps/backend/.env
+  #   environment:
+  #     DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/padelbook
+  #     REDIS_URL: redis://redis:6379/0
+  #   volumes:
+  #     - ./apps/backend:/app
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #   restart: unless-stopped
+
+  # ─── Telegram Bot (aiogram) ──────────────────────────────────
+  bot:
+    build:
+      context: ./apps/bot
+      dockerfile: Dockerfile
+    env_file:
+      - ./apps/bot/.env
+    environment:
+      BACKEND_URL: http://backend:8000
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./apps/bot:/app   # hot-reload via watchfiles
+    depends_on:
+      - backend
+      - redis
+    restart: unless-stopped
+
+  # ─── Frontend (Vite dev) ─────────────────────────────────────
+  frontend:
+    build:
+      context: ./apps/frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./apps/frontend/src:/app/src           # hot-reload
+      - ./apps/frontend/index.html:/app/index.html
+      - /app/node_modules                      # не перезаписывать node_modules с хоста
+    environment:
+      VITE_API_URL: http://localhost:8000
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:

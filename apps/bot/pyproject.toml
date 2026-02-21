@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "padelbook-bot"
+version = "1.0.0"
+description = "PadelBook Telegram Bot"
+requires-python = ">=3.11"
+dependencies = [
+    "aiogram>=3.13.0",
+    "redis>=5.1.0",
+    "httpx>=0.27.2",
+    "pydantic-settings>=2.5.2",
+    "python-dotenv>=1.0.1",
+]

@@ -1,0 +1,98 @@
+import { useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { usersApi } from '@/lib/api'
+import { Avatar } from '@/components/ui/Avatar'
+import { PageSpinner } from '@/components/ui/Spinner'
+
+const MENU_ITEMS = [
+  { icon: '📋', label: 'Мои бронирования', to: '/bookings' },
+  { icon: '🔔', label: 'Уведомления', href: 'https://t.me/PadelBooking66_bot' },
+  { icon: '❓', label: 'Помощь', href: 'https://t.me/PadelBooking66_bot' },
+]
+
+export function ProfilePage() {
+  const navigate = useNavigate()
+
+  const { data: user, isLoading } = useQuery({
+    queryKey: ['me'],
+    queryFn: usersApi.me,
+    staleTime: 5 * 60_000,
+  })
+
+  if (isLoading) return <PageSpinner />
+
+  const winRate = user && user.games_count > 0
+    ? Math.round((user.wins_count / user.games_count) * 100)
+    : 0
+
+  return (
+    <div className="flex flex-col pb-6">
+      {/* Profile header */}
+      <div className="px-4 pt-6 pb-5 flex flex-col items-center">
+        <Avatar
+          firstName={user?.first_name ?? '?'}
+          lastName={user?.last_name}
+          photoUrl={user?.photo_url}
+          size="lg"
+          className="mb-3"
+        />
+        <p className="text-tg-text font-extrabold text-xl">
+          {user ? `${user.first_name}${user.last_name ? ' ' + user.last_name : ''}` : '—'}
+        </p>
+        {user?.username && (
+          <p className="text-tg-muted text-sm mt-0.5">@{user.username}</p>
+        )}
+      </div>
+
+      {/* Stats */}
+      <div className="mx-4 bg-tg-card rounded-tg p-4 flex items-center justify-around mb-6">
+        <StatItem value={user?.games_count ?? 0} label="Игр" />
+        <div className="w-px h-10 bg-tg-border" />
+        <StatItem value={user?.wins_count ?? 0} label="Побед" />
+        <div className="w-px h-10 bg-tg-border" />
+        <StatItem value={`${winRate}%`} label="Винрейт" />
+        <div className="w-px h-10 bg-tg-border" />
+        <StatItem value={user?.rating.toFixed(1) ?? '—'} label="Рейтинг" />
+      </div>
+
+      {/* Menu */}
+      <div className="mx-4 bg-tg-card rounded-tg overflow-hidden mb-4">
+        {MENU_ITEMS.map((item, i) => {
+          const isLast = i === MENU_ITEMS.length - 1
+          const inner = (
+            <div className={`flex items-center gap-3 px-4 py-3.5 ${!isLast ? 'border-b border-tg-border' : ''}`}>
+              <span className="text-xl w-6 text-center">{item.icon}</span>
+              <span className="flex-1 text-tg-text text-sm font-semibold">{item.label}</span>
+              <span className="text-tg-muted text-xs">→</span>
+            </div>
+          )
+
+          if (item.to) {
+            return (
+              <button key={item.label} onClick={() => navigate(item.to!)} className="w-full text-left active:opacity-70">
+                {inner}
+              </button>
+            )
+          }
+          return (
+            <a key={item.label} href={item.href} target="_blank" rel="noreferrer" className="block active:opacity-70">
+              {inner}
+            </a>
+          )
+        })}
+      </div>
+
+      {/* Version */}
+      <p className="text-center text-tg-muted text-xs opacity-50">PadelBook v1.0</p>
+    </div>
+  )
+}
+
+function StatItem({ value, label }: { value: string | number; label: string }) {
+  return (
+    <div className="flex flex-col items-center gap-0.5">
+      <span className="text-tg-accent font-extrabold text-xl">{value}</span>
+      <span className="text-tg-muted text-xs">{label}</span>
+    </div>
+  )
+}
