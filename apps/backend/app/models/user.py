@@ -34,6 +34,14 @@ class User(Base):
     participations: Mapped[list["BookingPlayer"]] = relationship(  # noqa: F821
         "BookingPlayer", back_populates="user"
     )
+    # Tournaments organised by this user
+    organized_tournaments: Mapped[list["Tournament"]] = relationship(  # noqa: F821
+        "Tournament", back_populates="organizer"
+    )
+    # Tournaments this user participates in
+    tournament_participations: Mapped[list["TournamentParticipant"]] = relationship(  # noqa: F821
+        "TournamentParticipant", back_populates="user", foreign_keys="TournamentParticipant.user_id"
+    )
 
     @property
     def full_name(self) -> str:

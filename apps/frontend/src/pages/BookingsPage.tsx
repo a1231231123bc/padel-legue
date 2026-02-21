@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { bookingsApi, type Booking } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'

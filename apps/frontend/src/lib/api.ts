@@ -116,3 +116,99 @@ export const bookingsApi = {
   cancel: (id: number) =>
     api.post<Booking>(`/bookings/${id}/cancel`).then(r => r.data),
 }
+
+// Tournament types
+export type TournamentFormat = 'round_robin' | 'single_elimination'
+export type TournamentStatus = 'draft' | 'registration' | 'active' | 'completed'
+export type MatchStatus = 'scheduled' | 'pending_confirmation' | 'completed'
+
+export interface UserSnippet {
+  id: number
+  first_name: string
+  last_name: string | null
+  username: string | null
+  rating: number
+}
+
+export interface TournamentParticipant {
+  id: number
+  user: UserSnippet
+  partner: UserSnippet | null
+  seed: number | null
+}
+
+export interface TournamentMatch {
+  id: number
+  round: number
+  match_number: number
+  scheduled_time: string | null
+  court_id: number | null
+  team1_player1: UserSnippet | null
+  team1_player2: UserSnippet | null
+  team2_player1: UserSnippet | null
+  team2_player2: UserSnippet | null
+  status: MatchStatus
+  score_team1: string | null
+  score_team2: string | null
+  winner_team: number | null
+}
+
+export interface LeaderboardEntry {
+  rank: number
+  user: UserSnippet
+  partner: UserSnippet | null
+  wins: number
+  losses: number
+  points: number
+  sets_won: number
+  sets_lost: number
+  set_diff: number
+}
+
+export interface Tournament {
+  id: number
+  title: string
+  description: string | null
+  format: TournamentFormat
+  status: TournamentStatus
+  date: string
+  start_time: string
+  max_participants: number
+  entry_code: string
+  organizer: UserSnippet
+  participant_count: number
+  courts_count: number
+  created_at: string
+  participants?: TournamentParticipant[]
+  matches?: TournamentMatch[]
+  leaderboard?: LeaderboardEntry[]
+}
+
+export interface TournamentCreate {
+  title: string
+  description?: string
+  format: TournamentFormat
+  date: string
+  start_time: string
+  court_ids: number[]
+  duration_hours?: number
+}
+
+export const tournamentsApi = {
+  list: (all = false) =>
+    api.get<Tournament[]>('/tournaments/', { params: all ? { all: true } : {} }).then(r => r.data),
+  get: (id: number) =>
+    api.get<Tournament>(`/tournaments/${id}`).then(r => r.data),
+  create: (data: TournamentCreate) =>
+    api.post<Tournament>('/tournaments/', data).then(r => r.data),
+  availableCourts: (date: string, start_time: string, duration_hours = 1.5) =>
+    api.get<Court[]>('/courts/available', { params: { date, start_time, duration_hours } }).then(r => r.data),
+  open: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/open`).then(r => r.data),
+  join: (entryCode: string) =>
+    api.post<Tournament>(`/tournaments/join/${entryCode}`).then(r => r.data),
+  start: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/start`).then(r => r.data),
+  submitScore: (tournamentId: number, matchId: number, data: { score_team1: string; score_team2: string; winner_team: number }) =>
+    api.post<TournamentMatch>(`/tournaments/${tournamentId}/matches/${matchId}/score`, data).then(r => r.data),
+}

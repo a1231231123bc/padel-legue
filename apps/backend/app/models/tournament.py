@@ -1,0 +1,150 @@
+import enum
+import random
+import string
+from datetime import datetime
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import (
+    DateTime,
+    Enum,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+
+if TYPE_CHECKING:
+    from app.models.user import User
+    from app.models.court import Court
+    from app.models.booking import Booking
+
+
+def _gen_entry_code() -> str:
+    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=8))
+
+
+class TournamentFormat(str, enum.Enum):
+    round_robin = 'round_robin'
+    single_elimination = 'single_elimination'
+
+
+class TournamentStatus(str, enum.Enum):
+    draft = 'draft'
+    registration = 'registration'
+    active = 'active'
+    completed = 'completed'
+
+
+class MatchStatus(str, enum.Enum):
+    scheduled = 'scheduled'
+    pending_confirmation = 'pending_confirmation'
+    completed = 'completed'
+
+
+class Tournament(Base):
+    __tablename__ = 'tournaments'
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    organizer_id: Mapped[int] = mapped_column(Integer, ForeignKey('users.id'), nullable=False)
+    format: Mapped[TournamentFormat] = mapped_column(
+        Enum(TournamentFormat, name='tournamentformat', create_type=False), nullable=False
+    )
+    status: Mapped[TournamentStatus] = mapped_column(
+        Enum(TournamentStatus, name='tournamentstatus', create_type=False),
+        nullable=False,
+        default=TournamentStatus.draft,
+    )
+    date: Mapped[str] = mapped_column(String(10), nullable=False)
+    start_time: Mapped[str] = mapped_column(String(8), nullable=False)
+    max_participants: Mapped[int] = mapped_column(Integer, nullable=False)
+    entry_code: Mapped[str] = mapped_column(String(8), unique=True, nullable=False, default=_gen_entry_code)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    organizer: Mapped['User'] = relationship('User', back_populates='organized_tournaments')
+    courts: Mapped[list['TournamentCourt']] = relationship(
+        'TournamentCourt', back_populates='tournament', cascade='all, delete-orphan'
+    )
+    participants: Mapped[list['TournamentParticipant']] = relationship(
+        'TournamentParticipant', back_populates='tournament', cascade='all, delete-orphan'
+    )
+    matches: Mapped[list['TournamentMatch']] = relationship(
+        'TournamentMatch', back_populates='tournament', cascade='all, delete-orphan'
+    )
+
+
+class TournamentCourt(Base):
+    __tablename__ = 'tournament_courts'
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(Integer, ForeignKey('tournaments.id'), nullable=False)
+    booking_id: Mapped[int] = mapped_column(Integer, ForeignKey('bookings.id'), nullable=False)
+
+    tournament: Mapped['Tournament'] = relationship('Tournament', back_populates='courts')
+    booking: Mapped['Booking'] = relationship('Booking')
+
+    __table_args__ = (
+        UniqueConstraint('tournament_id', 'booking_id', name='uq_tournament_court'),
+    )
+
+
+class TournamentParticipant(Base):
+    __tablename__ = 'tournament_participants'
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(Integer, ForeignKey('tournaments.id'), nullable=False)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey('users.id'), nullable=False)
+    partner_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+    seed: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
+    tournament: Mapped['Tournament'] = relationship('Tournament', back_populates='participants')
+    user: Mapped['User'] = relationship(
+        'User', foreign_keys=[user_id], back_populates='tournament_participations'
+    )
+    partner: Mapped[Optional['User']] = relationship('User', foreign_keys=[partner_id])
+
+    __table_args__ = (
+        UniqueConstraint('tournament_id', 'user_id', name='uq_tournament_participant'),
+    )
+
+
+class TournamentMatch(Base):
+    __tablename__ = 'tournament_matches'
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(Integer, ForeignKey('tournaments.id'), nullable=False)
+    court_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('courts.id'), nullable=True)
+    round: Mapped[int] = mapped_column(Integer, nullable=False)
+    match_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    scheduled_time: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+
+    team1_player1_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+    team1_player2_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+    team2_player1_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+    team2_player2_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+
+    status: Mapped[MatchStatus] = mapped_column(
+        Enum(MatchStatus, name='matchstatus', create_type=False),
+        nullable=False,
+        default=MatchStatus.scheduled,
+    )
+    score_team1: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    score_team2: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    winner_team: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    submitted_by_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+
+    tournament: Mapped['Tournament'] = relationship('Tournament', back_populates='matches')
+    court: Mapped[Optional['Court']] = relationship('Court')
+    team1_player1: Mapped[Optional['User']] = relationship('User', foreign_keys=[team1_player1_id])
+    team1_player2: Mapped[Optional['User']] = relationship('User', foreign_keys=[team1_player2_id])
+    team2_player1: Mapped[Optional['User']] = relationship('User', foreign_keys=[team2_player1_id])
+    team2_player2: Mapped[Optional['User']] = relationship('User', foreign_keys=[team2_player2_id])
+    submitted_by: Mapped[Optional['User']] = relationship('User', foreign_keys=[submitted_by_id])

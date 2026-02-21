@@ -1,0 +1,170 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { tournamentsApi, type Tournament } from '@/lib/api'
+import { PageSpinner } from '@/components/ui/Spinner'
+import { Badge } from '@/components/ui/Badge'
+import { cn, formatDate } from '@/lib/utils'
+
+const FORMAT_LABELS: Record<string, string> = {
+  round_robin: 'Круговой',
+  single_elimination: 'Олимпийка',
+}
+
+const STATUS_BADGE: Record<string, { label: string; variant: 'accent' | 'purple' | 'muted' }> = {
+  draft: { label: 'Черновик', variant: 'muted' },
+  registration: { label: '🟢 Регистрация', variant: 'accent' },
+  active: { label: '🔥 Идёт', variant: 'purple' },
+  completed: { label: 'Завершён', variant: 'muted' },
+}
+
+function TournamentCard({ t }: { t: Tournament }) {
+  const navigate = useNavigate()
+  const sb = STATUS_BADGE[t.status] ?? STATUS_BADGE.draft
+  const spotsLeft = t.max_participants - t.participant_count
+  const isFull = spotsLeft <= 0
+
+  return (
+    <div
+      className="bg-tg-card rounded-tg p-4 cursor-pointer active:opacity-80 transition-opacity"
+      onClick={() => navigate(`/tournaments/${t.id}`)}
+    >
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <p className="text-tg-text font-extrabold text-base leading-tight flex-1">{t.title}</p>
+        <Badge variant={sb.variant}>{sb.label}</Badge>
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-3">
+        <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
+          {FORMAT_LABELS[t.format] ?? t.format}
+        </span>
+        <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
+          📅 {formatDate(t.date)}
+        </span>
+        <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
+          🎾 {t.courts_count} {t.courts_count === 1 ? 'корт' : 'корта'}
+        </span>
+      </div>
+
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5">
+          <div className="flex -space-x-1">
+            {Array.from({ length: Math.min(t.participant_count, 5) }).map((_, i) => (
+              <div key={i} className="w-5 h-5 rounded-full bg-tg-accent2/60 border border-tg-secondary" />
+            ))}
+          </div>
+          <span className="text-tg-muted text-xs">
+            {t.participant_count}/{t.max_participants} игроков
+          </span>
+        </div>
+        {t.status === 'registration' && (
+          <span className={cn('text-xs font-bold', isFull ? 'text-red-400' : 'text-tg-accent')}>
+            {isFull ? 'Мест нет' : `${spotsLeft} мест`}
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function TournamentsPage() {
+  const navigate = useNavigate()
+  const [showAll, setShowAll] = useState(false)
+  const [joinCode, setJoinCode] = useState('')
+  const [showJoin, setShowJoin] = useState(false)
+  const queryClient = useQueryClient()
+
+  const { data: tournaments, isLoading } = useQuery({
+    queryKey: ['tournaments', showAll],
+    queryFn: () => tournamentsApi.list(showAll),
+    staleTime: 30_000,
+  })
+
+  const { mutate: join, isPending: isJoining } = useMutation({
+    mutationFn: () => tournamentsApi.join(joinCode.trim().toUpperCase()),
+    onSuccess: (t) => {
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+      setShowJoin(false)
+      setJoinCode('')
+      navigate(`/tournaments/${t.id}`)
+    },
+  })
+
+  return (
+    <div>
+      <div className="px-4 pt-4 pb-2">
+        <div className="flex items-center justify-between mb-4">
+          <p className="text-tg-text font-extrabold text-lg">Турниры 🏆</p>
+          <button
+            onClick={() => navigate('/tournaments/create')}
+            className="bg-tg-accent text-tg-btn-text text-xs font-bold px-3 py-1.5 rounded-full active:opacity-70"
+          >
+            + Создать
+          </button>
+        </div>
+
+        {/* Join by code */}
+        {showJoin ? (
+          <div className="flex gap-2 mb-4">
+            <input
+              autoFocus
+              type="text"
+              value={joinCode}
+              onChange={e => setJoinCode(e.target.value.toUpperCase())}
+              placeholder="Код турнира (8 символов)"
+              maxLength={8}
+              className="flex-1 bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 tracking-widest font-bold"
+            />
+            <button
+              onClick={() => join()}
+              disabled={joinCode.length !== 8 || isJoining}
+              className="bg-tg-accent text-tg-btn-text text-sm font-bold px-4 py-2 rounded-tg-sm active:opacity-70 disabled:opacity-50"
+            >
+              {isJoining ? '...' : 'Войти'}
+            </button>
+            <button onClick={() => setShowJoin(false)} className="text-tg-muted text-sm px-2">✕</button>
+          </div>
+        ) : (
+          <button
+            onClick={() => setShowJoin(true)}
+            className="w-full border border-tg-border text-tg-muted text-sm py-2 rounded-tg-sm mb-4 active:opacity-70"
+          >
+            🔑 Войти по коду турнира
+          </button>
+        )}
+
+        {/* Filter */}
+        <div className="flex gap-2 mb-3">
+          {[false, true].map(all => (
+            <button
+              key={String(all)}
+              onClick={() => setShowAll(all)}
+              className={cn(
+                'text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors',
+                showAll === all ? 'bg-tg-accent text-tg-btn-text' : 'bg-tg-card text-tg-muted',
+              )}
+            >
+              {all ? 'Все' : 'Открытые'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <PageSpinner />
+      ) : tournaments && tournaments.length > 0 ? (
+        <div className="px-4 pb-4 flex flex-col gap-3">
+          {tournaments.map(t => (
+            <TournamentCard key={t.id} t={t} />
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center py-16 text-center px-4">
+          <span className="text-5xl mb-4 opacity-40">🏆</span>
+          <p className="text-tg-text font-bold mb-1">Нет турниров</p>
+          <p className="text-tg-muted text-sm">Создай первый или войди по коду</p>
+        </div>
+      )}
+    </div>
+  )
+}

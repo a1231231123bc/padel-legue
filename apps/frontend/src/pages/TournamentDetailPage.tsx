@@ -1,0 +1,303 @@
+import { useState } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Badge } from '@/components/ui/Badge'
+import { PageSpinner } from '@/components/ui/Spinner'
+import { cn, formatDate } from '@/lib/utils'
+
+const FORMAT_LABELS: Record<string, string> = {
+  round_robin: 'Круговой',
+  single_elimination: 'Олимпийка',
+}
+const STATUS_BADGE: Record<string, { label: string; variant: 'accent' | 'purple' | 'muted' }> = {
+  draft: { label: 'Черновик', variant: 'muted' },
+  registration: { label: '🟢 Регистрация', variant: 'accent' },
+  active: { label: '🔥 Идёт', variant: 'purple' },
+  completed: { label: '✓ Завершён', variant: 'muted' },
+}
+const MATCH_STATUS: Record<string, string> = {
+  scheduled: '⏳ Запланирован',
+  pending_confirmation: '🕐 Ожидает подтверждения',
+  completed: '✓ Завершён',
+}
+
+type Tab = 'info' | 'matches' | 'leaderboard'
+
+function MatchCard({ match, tournamentId, myId }: { match: TournamentMatch; tournamentId: number; myId: number }) {
+  const navigate = useNavigate()
+  const isParticipant = [
+    match.team1_player1?.id, match.team1_player2?.id,
+    match.team2_player1?.id, match.team2_player2?.id,
+  ].includes(myId)
+
+  const canSubmit = isParticipant && match.status !== 'completed'
+
+  function teamName(p1: typeof match.team1_player1, p2: typeof match.team1_player2) {
+    const n1 = p1 ? p1.first_name : '?'
+    const n2 = p2 ? p2.first_name : '?'
+    return `${n1} / ${n2}`
+  }
+
+  return (
+    <div className="bg-tg-card rounded-tg-sm p-3">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-tg-muted text-xs">Матч #{match.match_number} · Раунд {match.round}</span>
+        <span className={cn('text-xs font-semibold',
+          match.status === 'completed' ? 'text-tg-accent' :
+          match.status === 'pending_confirmation' ? 'text-yellow-400' : 'text-tg-muted'
+        )}>
+          {MATCH_STATUS[match.status]}
+        </span>
+      </div>
+
+      {match.scheduled_time && (
+        <p className="text-tg-muted text-xs mb-2">🕐 {match.scheduled_time.slice(0, 5)}</p>
+      )}
+
+      <div className="flex items-center gap-2">
+        <div className={cn('flex-1 text-center py-2 px-1 rounded-tg-sm text-sm font-bold',
+          match.winner_team === 1 ? 'bg-tg-accent/20 text-tg-accent' : 'bg-white/5 text-tg-text'
+        )}>
+          {teamName(match.team1_player1, match.team1_player2)}
+          {match.score_team1 && (
+            <p className="text-xs font-normal mt-0.5 text-tg-muted">{match.score_team1}</p>
+          )}
+        </div>
+        <span className="text-tg-muted text-sm font-bold">vs</span>
+        <div className={cn('flex-1 text-center py-2 px-1 rounded-tg-sm text-sm font-bold',
+          match.winner_team === 2 ? 'bg-tg-accent/20 text-tg-accent' : 'bg-white/5 text-tg-text'
+        )}>
+          {teamName(match.team2_player1, match.team2_player2)}
+          {match.score_team2 && (
+            <p className="text-xs font-normal mt-0.5 text-tg-muted">{match.score_team2}</p>
+          )}
+        </div>
+      </div>
+
+      {canSubmit && (
+        <button
+          onClick={() => navigate(`/tournaments/${tournamentId}/matches/${match.id}/score`)}
+          className="w-full mt-2 text-xs font-bold text-tg-accent border border-tg-accent/30 py-1.5 rounded-full active:opacity-70"
+        >
+          Внести результат
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function TournamentDetailPage() {
+  const { id } = useParams<{ id: string }>()
+  const queryClient = useQueryClient()
+  const [tab, setTab] = useState<Tab>('info')
+
+  const { data: tournament, isLoading } = useQuery({
+    queryKey: ['tournament', id],
+    queryFn: () => tournamentsApi.get(Number(id)),
+    enabled: !!id,
+    staleTime: 15_000,
+    refetchInterval: 15_000,
+  })
+
+  const { data: me } = useQuery({
+    queryKey: ['me'],
+    queryFn: usersApi.me,
+    staleTime: 5 * 60_000,
+  })
+
+  const { mutate: openReg, isPending: isOpening } = useMutation({
+    mutationFn: () => tournamentsApi.open(Number(id)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
+
+  const { mutate: start, isPending: isStarting } = useMutation({
+    mutationFn: () => tournamentsApi.start(Number(id)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
+
+  const { mutate: join, isPending: isJoining } = useMutation({
+    mutationFn: () => tournamentsApi.join(tournament!.entry_code),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
+
+  if (isLoading) return <PageSpinner />
+  if (!tournament) return <div className="p-4 text-tg-muted text-sm">Турнир не найден</div>
+
+  const isOrganizer = me?.id === tournament.organizer.id
+  const isParticipant = tournament.participants?.some(p => p.user.id === me?.id)
+  const isFull = tournament.participant_count >= tournament.max_participants
+  const sb = STATUS_BADGE[tournament.status]
+
+  return (
+    <div className="flex flex-col">
+      <PageHeader title="" backTo="/tournaments" />
+
+      {/* Hero */}
+      <div className="px-4 pb-4">
+        <div className="flex items-start justify-between gap-2 mb-1">
+          <h1 className="text-tg-text font-extrabold text-xl flex-1">{tournament.title}</h1>
+          <Badge variant={sb.variant}>{sb.label}</Badge>
+        </div>
+        <p className="text-tg-muted text-sm mb-3">
+          {FORMAT_LABELS[tournament.format]} · {formatDate(tournament.date)} · {tournament.start_time.slice(0, 5)}
+        </p>
+        {tournament.description && (
+          <p className="text-tg-text text-sm leading-relaxed mb-3">{tournament.description}</p>
+        )}
+
+        {/* Stats row */}
+        <div className="grid grid-cols-3 gap-2 mb-4">
+          {[
+            { label: 'Участников', value: `${tournament.participant_count}/${tournament.max_participants}` },
+            { label: 'Кортов', value: tournament.courts_count },
+            { label: 'Код', value: tournament.entry_code },
+          ].map(s => (
+            <div key={s.label} className="bg-tg-card rounded-tg-sm p-2.5 text-center">
+              <p className="text-tg-accent font-extrabold text-base">{s.value}</p>
+              <p className="text-tg-muted text-[10px]">{s.label}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Action buttons */}
+        <div className="flex flex-col gap-2">
+          {isOrganizer && tournament.status === 'draft' && (
+            <button
+              onClick={() => openReg()}
+              disabled={isOpening}
+              className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
+            >
+              {isOpening ? '...' : '🟢 Открыть регистрацию'}
+            </button>
+          )}
+          {isOrganizer && tournament.status === 'registration' && (
+            <button
+              onClick={() => start()}
+              disabled={isStarting || tournament.participant_count < 4}
+              className="w-full bg-tg-accent2 text-white font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
+            >
+              {isStarting ? '...' : `🚀 Запустить турнир (${tournament.participant_count} уч.)`}
+            </button>
+          )}
+          {!isOrganizer && tournament.status === 'registration' && !isParticipant && !isFull && (
+            <button
+              onClick={() => join()}
+              disabled={isJoining}
+              className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
+            >
+              {isJoining ? '...' : '✅ Присоединиться'}
+            </button>
+          )}
+          {isParticipant && tournament.status === 'registration' && (
+            <div className="text-center text-tg-accent text-sm font-bold py-2">
+              ✓ Вы зарегистрированы
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex border-b border-tg-border px-4 mb-4">
+        {(['info', 'matches', 'leaderboard'] as Tab[]).map(t => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={cn(
+              'flex-1 py-2.5 text-xs font-bold transition-colors',
+              tab === t ? 'text-tg-accent border-b-2 border-tg-accent' : 'text-tg-muted',
+            )}
+          >
+            {t === 'info' ? '👥 Участники' : t === 'matches' ? '🎾 Матчи' : '🏆 Таблица'}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      <div className="px-4 pb-6">
+        {tab === 'info' && (
+          <div className="flex flex-col gap-2">
+            {tournament.participants && tournament.participants.length > 0 ? (
+              tournament.participants.map(p => (
+                <div key={p.id} className="flex items-center gap-3 bg-tg-card rounded-tg-sm px-3 py-2.5">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-tg-accent2/60 to-tg-accent/40 flex items-center justify-center text-xs font-extrabold text-white">
+                    {p.user.first_name[0]}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-tg-text text-sm font-bold">
+                      {p.user.first_name} {p.user.last_name ?? ''}
+                      {p.partner && <span className="text-tg-muted font-normal"> / {p.partner.first_name}</span>}
+                    </p>
+                    {p.user.username && <p className="text-tg-muted text-xs">@{p.user.username}</p>}
+                  </div>
+                  <span className="text-tg-muted text-xs">★ {p.user.rating.toFixed(1)}</span>
+                </div>
+              ))
+            ) : (
+              <p className="text-tg-muted text-sm text-center py-4">Нет участников</p>
+            )}
+          </div>
+        )}
+
+        {tab === 'matches' && (
+          <div className="flex flex-col gap-2">
+            {tournament.matches && tournament.matches.length > 0 ? (
+              tournament.matches.map(m => (
+                <MatchCard key={m.id} match={m} tournamentId={tournament.id} myId={me?.id ?? 0} />
+              ))
+            ) : (
+              <p className="text-tg-muted text-sm text-center py-4">
+                {tournament.status === 'active' ? 'Загрузка матчей...' : 'Матчи появятся после старта'}
+              </p>
+            )}
+          </div>
+        )}
+
+        {tab === 'leaderboard' && (
+          <div>
+            {tournament.leaderboard && tournament.leaderboard.length > 0 ? (
+              <div className="flex flex-col gap-0 rounded-tg overflow-hidden">
+                {/* Header */}
+                <div className="bg-tg-card/50 flex px-3 py-2 text-tg-muted text-[10px] font-semibold uppercase tracking-wide">
+                  <span className="w-6">#</span>
+                  <span className="flex-1">Пара</span>
+                  <span className="w-8 text-center">В</span>
+                  <span className="w-8 text-center">П</span>
+                  <span className="w-10 text-center">Очки</span>
+                </div>
+                {tournament.leaderboard.map(entry => (
+                  <div
+                    key={entry.user.id}
+                    className={cn(
+                      'flex items-center px-3 py-3 border-b border-tg-border last:border-0',
+                      entry.rank === 1 ? 'bg-tg-accent/10' : 'bg-tg-card',
+                    )}
+                  >
+                    <span className={cn('w-6 font-extrabold text-sm', entry.rank === 1 ? 'text-tg-accent' : 'text-tg-muted')}>
+                      {entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : entry.rank}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-tg-text text-sm font-bold truncate">
+                        {entry.user.first_name}
+                        {entry.partner && ` / ${entry.partner.first_name}`}
+                      </p>
+                      <p className="text-tg-muted text-[10px]">Сеты: +{entry.sets_won}/-{entry.sets_lost}</p>
+                    </div>
+                    <span className="w-8 text-center text-tg-accent text-sm font-bold">{entry.wins}</span>
+                    <span className="w-8 text-center text-red-400 text-sm">{entry.losses}</span>
+                    <span className="w-10 text-center text-tg-text font-extrabold text-sm">{entry.points}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-tg-muted text-sm text-center py-4">
+                Таблица обновится после первых результатов
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

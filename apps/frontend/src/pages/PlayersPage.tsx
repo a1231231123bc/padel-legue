@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useBookingStore } from '@/stores/bookingStore'
-import { usersApi, type User } from '@/lib/api'
+import { type User } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/utils'

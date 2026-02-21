@@ -9,6 +9,10 @@ import { ConfirmPage } from '@/pages/ConfirmPage'
 import { SuccessPage } from '@/pages/SuccessPage'
 import { BookingsPage } from '@/pages/BookingsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
+import { TournamentsPage } from '@/pages/TournamentsPage'
+import { CreateTournamentPage } from '@/pages/CreateTournamentPage'
+import { TournamentDetailPage } from '@/pages/TournamentDetailPage'
+import { SubmitScorePage } from '@/pages/SubmitScorePage'
 
 export default function App() {
   return (
@@ -24,6 +28,11 @@ export default function App() {
         <Route path="/booking/success" element={<SuccessPage />} />
         <Route path="/bookings" element={<BookingsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        {/* Tournaments */}
+        <Route path="/tournaments" element={<TournamentsPage />} />
+        <Route path="/tournaments/create" element={<CreateTournamentPage />} />
+        <Route path="/tournaments/:id" element={<TournamentDetailPage />} />
+        <Route path="/tournaments/:tournamentId/matches/:matchId/score" element={<SubmitScorePage />} />
       </Route>
     </Routes>
   )
