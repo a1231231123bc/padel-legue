@@ -1,7 +1,7 @@
 import itertools
 import math
 import random
-from datetime import date as DateType, time as TimeType, timedelta
+from datetime import timedelta
 from typing import Optional
 
 from sqlalchemy import select
@@ -10,14 +10,11 @@ from sqlalchemy.orm import selectinload
 
 from app.models.tournament import (
     Tournament,
-    TournamentCourt,
     TournamentParticipant,
     TournamentMatch,
     TournamentStatus,
     MatchStatus,
 )
-from app.models.booking import Booking, BookingStatus
-from app.models.court import Court
 from app.schemas.tournament import LeaderboardEntry, UserSnippet
 
 
@@ -30,7 +27,6 @@ class TournamentRepository:
     def _load_opts(self):
         return [
             selectinload(Tournament.organizer),
-            selectinload(Tournament.courts).selectinload(TournamentCourt.booking),
             selectinload(Tournament.participants).selectinload(TournamentParticipant.user),
             selectinload(Tournament.participants).selectinload(TournamentParticipant.partner),
             selectinload(Tournament.matches).selectinload(TournamentMatch.team1_player1),
@@ -38,46 +34,6 @@ class TournamentRepository:
             selectinload(Tournament.matches).selectinload(TournamentMatch.team2_player1),
             selectinload(Tournament.matches).selectinload(TournamentMatch.team2_player2),
         ]
-
-    # ── Available courts ──────────────────────────────────────────────────────
-
-    async def get_available_courts(
-        self, booking_date: DateType, start_time: str, duration_hours: float
-    ) -> list[Court]:
-        """Return all active courts that are free at the given date + time slot."""
-        h, m, *_ = [int(x) for x in start_time.split(':')]
-        slot_start = TimeType(h, m)
-        total_min = h * 60 + m + int(duration_hours * 60)
-        slot_end = TimeType(total_min // 60 % 24, total_min % 60)
-
-        # Fetch all courts
-        result = await self._db.execute(
-            select(Court).where(Court.is_active == True)  # noqa: E712
-        )
-        courts = list(result.scalars().all())
-
-        # Fetch court_ids that are booked at this slot
-        booked_result = await self._db.execute(
-            select(Booking.court_id).where(
-                Booking.date == booking_date,
-                Booking.status.in_([BookingStatus.confirmed, BookingStatus.pending]),
-                Booking.start_time <= slot_start,
-                Booking.end_time > slot_start,
-            )
-        )
-        booked_ids = {row[0] for row in booked_result.all()}
-
-        # Filter: court open during the slot AND not booked
-        available = []
-        for court in courts:
-            oh, om = map(int, court.open_time.split(':'))
-            ch, cm = map(int, court.close_time.split(':'))
-            open_t = TimeType(oh, om)
-            close_t = TimeType(ch, cm)
-            if open_t <= slot_start and slot_end <= close_t and court.id not in booked_ids:
-                available.append(court)
-
-        return available
 
     # ── CRUD ─────────────────────────────────────────────────────────────────
 
@@ -90,60 +46,12 @@ class TournamentRepository:
         booking_date: str,
         start_time: str,
         organizer_id: int,
-        court_ids: list[int],
-        duration_hours: float,
+        venue_name: str,
+        courts_count: int,
     ) -> Tournament:
-        """
-        Auto-create bookings for each requested court, then create the tournament
-        and link all bookings. Everything in one transaction.
-        """
-        if not court_ids:
-            raise ValueError('Select at least one court')
-
-        # Verify courts exist and are active
-        result = await self._db.execute(
-            select(Court).where(Court.id.in_(court_ids), Court.is_active == True)  # noqa: E712
-        )
-        courts = list(result.scalars().all())
-        if len(courts) != len(court_ids):
-            raise ValueError('Some courts not found or inactive')
-
-        # Parse start/end time
-        h, m, *_ = [int(x) for x in start_time.split(':')]
-        total_min = h * 60 + m + int(duration_hours * 60)
-        end_h, end_m = total_min // 60 % 24, total_min % 60
-        end_time_str = f"{end_h:02d}:{end_m:02d}:00"
-
-        # Check availability for each court
-        from app.repositories.booking import BookingRepository
-        booking_repo = BookingRepository(self._db)
-
-        bookings: list[Booking] = []
-        for court in courts:
-            # Check no overlap
-            overlap = await self._db.execute(
-                select(Booking).where(
-                    Booking.court_id == court.id,
-                    Booking.date == booking_date,
-                    Booking.status.in_([BookingStatus.confirmed, BookingStatus.pending]),
-                    Booking.start_time == start_time,
-                )
-            )
-            if overlap.scalar_one_or_none():
-                raise ValueError(f'Court "{court.name}" is already booked at this time')
-
-            booking = await booking_repo.create(
-                court_id=court.id,
-                organizer_id=organizer_id,
-                date=booking_date,
-                start_time=start_time,
-                duration_hours=duration_hours,
-                player_ids=[],
-                payment_method='tournament',
-            )
-            bookings.append(booking)
-
-        max_participants = len(bookings) * 4
+        """Create a tournament. Organizer books courts offline; we just store venue + count."""
+        if courts_count < 1:
+            raise ValueError('courts_count must be at least 1')
 
         tournament = Tournament(
             title=title,
@@ -153,14 +61,11 @@ class TournamentRepository:
             date=booking_date,
             start_time=start_time,
             organizer_id=organizer_id,
-            max_participants=max_participants,
+            venue_name=venue_name,
+            courts_count=courts_count,
+            max_participants=courts_count * 4,
         )
         self._db.add(tournament)
-        await self._db.flush()
-
-        for booking in bookings:
-            self._db.add(TournamentCourt(tournament_id=tournament.id, booking_id=booking.id))
-
         await self._db.commit()
         return await self.get(tournament.id)  # type: ignore[return-value]
 

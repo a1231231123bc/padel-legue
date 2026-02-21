@@ -173,11 +173,12 @@ export interface Tournament {
   status: TournamentStatus
   date: string
   start_time: string
+  venue_name: string
+  courts_count: number
   max_participants: number
   entry_code: string
   organizer: UserSnippet
   participant_count: number
-  courts_count: number
   created_at: string
   participants?: TournamentParticipant[]
   matches?: TournamentMatch[]
@@ -190,8 +191,8 @@ export interface TournamentCreate {
   format: TournamentFormat
   date: string
   start_time: string
-  court_ids: number[]
-  duration_hours?: number
+  venue_name: string
+  courts_count: number
 }
 
 export const tournamentsApi = {
@@ -201,8 +202,6 @@ export const tournamentsApi = {
     api.get<Tournament>(`/tournaments/${id}`).then(r => r.data),
   create: (data: TournamentCreate) =>
     api.post<Tournament>('/tournaments/', data).then(r => r.data),
-  availableCourts: (date: string, start_time: string, duration_hours = 1.5) =>
-    api.get<Court[]>('/courts/available', { params: { date, start_time, duration_hours } }).then(r => r.data),
   open: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/open`).then(r => r.data),
   join: (entryCode: string) =>

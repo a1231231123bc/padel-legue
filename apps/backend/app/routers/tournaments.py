@@ -10,10 +10,8 @@ from app.schemas.tournament import (
     TournamentCreate,
     TournamentResponse,
     TournamentDetailResponse,
-    ParticipantResponse,
     MatchResponse,
     SubmitScoreRequest,
-    UserSnippet,
 )
 
 router = APIRouter()
@@ -29,12 +27,13 @@ def _to_response(t, leaderboard=None) -> dict:
         'status': t.status,
         'date': t.date,
         'start_time': t.start_time,
+        'venue_name': t.venue_name,
+        'courts_count': t.courts_count,
         'max_participants': t.max_participants,
         'entry_code': t.entry_code,
         'created_at': t.created_at,
         'organizer': t.organizer,
         'participant_count': len(t.participants),
-        'courts_count': len(t.courts),
     }
     if leaderboard is not None:
         base['participants'] = t.participants
@@ -73,8 +72,8 @@ async def create_tournament(
             booking_date=body.date,
             start_time=body.start_time,
             organizer_id=current_user.id,
-            court_ids=body.court_ids,
-            duration_hours=body.duration_hours,
+            venue_name=body.venue_name,
+            courts_count=body.courts_count,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

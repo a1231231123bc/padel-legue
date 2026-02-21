@@ -21,7 +21,6 @@ from app.database import Base
 if TYPE_CHECKING:
     from app.models.user import User
     from app.models.court import Court
-    from app.models.booking import Booking
 
 
 def _gen_entry_code() -> str:
@@ -63,6 +62,8 @@ class Tournament(Base):
     )
     date: Mapped[str] = mapped_column(String(10), nullable=False)
     start_time: Mapped[str] = mapped_column(String(8), nullable=False)
+    venue_name: Mapped[str] = mapped_column(String(200), nullable=False, default='')
+    courts_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     max_participants: Mapped[int] = mapped_column(Integer, nullable=False)
     entry_code: Mapped[str] = mapped_column(String(8), unique=True, nullable=False, default=_gen_entry_code)
     created_at: Mapped[datetime] = mapped_column(
@@ -70,9 +71,6 @@ class Tournament(Base):
     )
 
     organizer: Mapped['User'] = relationship('User', back_populates='organized_tournaments')
-    courts: Mapped[list['TournamentCourt']] = relationship(
-        'TournamentCourt', back_populates='tournament', cascade='all, delete-orphan'
-    )
     participants: Mapped[list['TournamentParticipant']] = relationship(
         'TournamentParticipant', back_populates='tournament', cascade='all, delete-orphan'
     )
@@ -80,20 +78,6 @@ class Tournament(Base):
         'TournamentMatch', back_populates='tournament', cascade='all, delete-orphan'
     )
 
-
-class TournamentCourt(Base):
-    __tablename__ = 'tournament_courts'
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    tournament_id: Mapped[int] = mapped_column(Integer, ForeignKey('tournaments.id'), nullable=False)
-    booking_id: Mapped[int] = mapped_column(Integer, ForeignKey('bookings.id'), nullable=False)
-
-    tournament: Mapped['Tournament'] = relationship('Tournament', back_populates='courts')
-    booking: Mapped['Booking'] = relationship('Booking')
-
-    __table_args__ = (
-        UniqueConstraint('tournament_id', 'booking_id', name='uq_tournament_court'),
-    )
 
 
 class TournamentParticipant(Base):

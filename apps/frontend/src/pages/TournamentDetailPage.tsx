@@ -140,9 +140,12 @@ export function TournamentDetailPage() {
           <h1 className="text-tg-text font-extrabold text-xl flex-1">{tournament.title}</h1>
           <Badge variant={sb.variant}>{sb.label}</Badge>
         </div>
-        <p className="text-tg-muted text-sm mb-3">
+        <p className="text-tg-muted text-sm mb-1">
           {FORMAT_LABELS[tournament.format]} · {formatDate(tournament.date)} · {tournament.start_time.slice(0, 5)}
         </p>
+        {tournament.venue_name && (
+          <p className="text-tg-muted text-xs mb-3">📍 {tournament.venue_name}</p>
+        )}
         {tournament.description && (
           <p className="text-tg-text text-sm leading-relaxed mb-3">{tournament.description}</p>
         )}

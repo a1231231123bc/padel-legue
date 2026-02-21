@@ -23,10 +23,10 @@ class TournamentCreate(BaseModel):
     title: str
     description: Optional[str] = None
     format: TournamentFormat
-    date: str                   # YYYY-MM-DD
-    start_time: str             # HH:MM
-    court_ids: list[int]        # courts to book automatically
-    duration_hours: float = 1.5 # booking duration per court slot
+    date: str           # YYYY-MM-DD
+    start_time: str     # HH:MM
+    venue_name: str
+    courts_count: int = 1
 
     @field_validator('start_time')
     @classmethod
@@ -44,11 +44,12 @@ class TournamentResponse(BaseModel):
     status: TournamentStatus
     date: str
     start_time: str
+    venue_name: str = ''
+    courts_count: int = 0
     max_participants: int
     entry_code: str
     organizer: UserSnippet
     participant_count: int = 0
-    courts_count: int = 0
     created_at: datetime
 
     model_config = {'from_attributes': True}

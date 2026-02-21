@@ -44,6 +44,11 @@ function TournamentCard({ t }: { t: Tournament }) {
         <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
           🎾 {t.courts_count} {t.courts_count === 1 ? 'корт' : 'корта'}
         </span>
+        {t.venue_name && (
+          <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
+            📍 {t.venue_name}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center justify-between">

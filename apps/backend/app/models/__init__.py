@@ -3,7 +3,6 @@ from app.models.court import Court
 from app.models.booking import Booking, BookingPlayer, BookingStatus
 from app.models.tournament import (
     Tournament,
-    TournamentCourt,
     TournamentParticipant,
     TournamentMatch,
     TournamentFormat,
@@ -13,6 +12,6 @@ from app.models.tournament import (
 
 __all__ = [
     "User", "Court", "Booking", "BookingPlayer", "BookingStatus",
-    "Tournament", "TournamentCourt", "TournamentParticipant",
+    "Tournament", "TournamentParticipant",
     "TournamentMatch", "TournamentFormat", "TournamentStatus", "MatchStatus",
 ]
