@@ -61,4 +61,7 @@ jobs:
           python-version: '3.11'
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: pytest tests/ -v
+      - run: pytest tests/ -v --tb=short 2>&1 | tee /tmp/pytest.log; exit ${PIPESTATUS[0]}
+      - name: Show pytest output on failure
+        if: failure()
+        run: cat /tmp/pytest.log
