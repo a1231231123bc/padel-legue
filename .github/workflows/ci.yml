@@ -50,6 +50,9 @@ jobs:
 
     env:
       TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/padelbook_test
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/padelbook_test
+      BOT_TOKEN: test_token
+      SECRET_KEY: test_secret_key_for_ci
 
     steps:
       - uses: actions/checkout@v4
