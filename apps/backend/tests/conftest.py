@@ -1,16 +1,16 @@
 """
 Shared pytest fixtures for integration tests.
 
-Uses a real PostgreSQL database (test schema) so that all PG-specific types
+Uses a real PostgreSQL database so that all PG-specific types
 (ARRAY, custom ENUMs) work correctly.  The test DB URL comes from the
 TEST_DATABASE_URL environment variable (or falls back to DATABASE_URL with
 the database replaced by "padelbook_test").
 
 Fixtures:
-  engine       — async engine pointing at test DB (session-scoped)
-  db           — clean AsyncSession per test function (rolls back after each)
-  client       — httpx.AsyncClient wired to the FastAPI app with DB override
-  auth_headers — helper that returns {"X-Init-Data": "dev:<tg_id>"}
+  engine   — async engine pointing at test DB (session-scoped)
+  db       — clean AsyncSession per test (tables truncated after each test)
+  client   — httpx.AsyncClient wired to the FastAPI app with DB override
+  auth()   — helper that returns {"X-Init-Data": "dev:<tg_id>"}
 """
 
 import os
@@ -18,6 +18,7 @@ from collections.abc import AsyncGenerator
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -34,15 +35,13 @@ def _test_db_url() -> str:
     url = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL", "")
     if not url:
         raise RuntimeError("Set TEST_DATABASE_URL or DATABASE_URL env var for tests")
-    # Replace database name with padelbook_test when using the main URL
     if "TEST_DATABASE_URL" not in os.environ:
-        # swap last path segment
         parts = url.rsplit("/", 1)
         url = parts[0] + "/padelbook_test"
     return url
 
 
-# ── Engine (session-scoped — created once per test session) ───────────────────
+# ── Engine (session-scoped — created once per test session) ──────────────────
 
 @pytest_asyncio.fixture(scope="session")
 async def engine() -> AsyncGenerator[AsyncEngine, None]:
@@ -64,23 +63,33 @@ def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
-# ── Per-test DB session (rolls back after each test) ─────────────────────────
+# ── Per-test DB session (truncates all tables after each test) ────────────────
+
+_TRUNCATE_TABLES = [
+    "tournament_matches",
+    "tournament_participants",
+    "tournaments",
+    "booking_players",
+    "bookings",
+    "courts",
+    "users",
+]
+
 
 @pytest_asyncio.fixture
 async def db(engine: AsyncEngine) -> AsyncGenerator[AsyncSession, None]:
-    """
-    Each test gets its own connection with a savepoint so we can roll back
-    at the end — keeping the schema intact between tests.
-    """
-    async with engine.connect() as conn:
-        await conn.begin()
-        await conn.begin_nested()   # SAVEPOINT
-        session = AsyncSession(bind=conn, expire_on_commit=False)
+    """Each test gets a fresh AsyncSession; all data is wiped after the test."""
+    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async with factory() as session:
         try:
             yield session
         finally:
             await session.close()
-            await conn.rollback()
+
+    # Truncate all tables in reverse dependency order
+    async with engine.begin() as conn:
+        tables = ", ".join(_TRUNCATE_TABLES)
+        await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
 
 # ── httpx client wired to FastAPI with DB override ───────────────────────────
@@ -99,7 +108,7 @@ async def client(db: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     app.dependency_overrides.pop(get_db, None)
 
 
-# ── Auth header helpers ───────────────────────────────────────────────────────
+# ── Auth header helper ────────────────────────────────────────────────────────
 
 def auth(tg_id: int = 12345) -> dict[str, str]:
     """Return X-Init-Data header for dev auth bypass."""
