@@ -153,12 +153,10 @@ class TournamentRepository:
                 seen.add(p.user_id)
                 seen.add(p.partner_id)
 
-        courts = [tc.booking.court_id for tc in tournament.courts]
-
         if tournament.format.value == 'round_robin':
-            await self._generate_round_robin(tournament.id, teams, courts, tournament.start_time)
+            await self._generate_round_robin(tournament.id, teams, [], tournament.start_time)
         else:
-            await self._generate_single_elimination(tournament.id, teams, courts, tournament.start_time)
+            await self._generate_single_elimination(tournament.id, teams, [], tournament.start_time)
 
         tournament.status = TournamentStatus.active
         await self._db.commit()
