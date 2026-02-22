@@ -3,15 +3,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models.user import User
 from app.models.tournament import TournamentStatus
+from app.models.user import User
 from app.repositories.tournament import TournamentRepository
 from app.schemas.tournament import (
-    TournamentCreate,
-    TournamentResponse,
-    TournamentDetailResponse,
     MatchResponse,
     SubmitScoreRequest,
+    TournamentCreate,
+    TournamentDetailResponse,
+    TournamentResponse,
 )
 
 router = APIRouter()

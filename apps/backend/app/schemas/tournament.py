@@ -1,17 +1,16 @@
 from datetime import datetime
-from typing import Optional
+
 from pydantic import BaseModel, field_validator
 
-from app.models.tournament import TournamentFormat, TournamentStatus, MatchStatus
-
+from app.models.tournament import MatchStatus, TournamentFormat, TournamentStatus
 
 # ── Shared user snippet ──────────────────────────────────────────────────────
 
 class UserSnippet(BaseModel):
     id: int
     first_name: str
-    last_name: Optional[str] = None
-    username: Optional[str] = None
+    last_name: str | None = None
+    username: str | None = None
     rating: float
 
     model_config = {'from_attributes': True}
@@ -21,7 +20,7 @@ class UserSnippet(BaseModel):
 
 class TournamentCreate(BaseModel):
     title: str
-    description: Optional[str] = None
+    description: str | None = None
     format: TournamentFormat
     date: str           # YYYY-MM-DD
     start_time: str     # HH:MM
@@ -39,7 +38,7 @@ class TournamentCreate(BaseModel):
 class TournamentResponse(BaseModel):
     id: int
     title: str
-    description: Optional[str] = None
+    description: str | None = None
     format: TournamentFormat
     status: TournamentStatus
     date: str
@@ -60,8 +59,8 @@ class TournamentResponse(BaseModel):
 class ParticipantResponse(BaseModel):
     id: int
     user: UserSnippet
-    partner: Optional[UserSnippet] = None
-    seed: Optional[int] = None
+    partner: UserSnippet | None = None
+    seed: int | None = None
 
     model_config = {'from_attributes': True}
 
@@ -72,16 +71,16 @@ class MatchResponse(BaseModel):
     id: int
     round: int
     match_number: int
-    scheduled_time: Optional[str] = None
-    court_id: Optional[int] = None
-    team1_player1: Optional[UserSnippet] = None
-    team1_player2: Optional[UserSnippet] = None
-    team2_player1: Optional[UserSnippet] = None
-    team2_player2: Optional[UserSnippet] = None
+    scheduled_time: str | None = None
+    court_id: int | None = None
+    team1_player1: UserSnippet | None = None
+    team1_player2: UserSnippet | None = None
+    team2_player1: UserSnippet | None = None
+    team2_player2: UserSnippet | None = None
     status: MatchStatus
-    score_team1: Optional[str] = None
-    score_team2: Optional[str] = None
-    winner_team: Optional[int] = None
+    score_team1: str | None = None
+    score_team2: str | None = None
+    winner_team: int | None = None
 
     model_config = {'from_attributes': True}
 
@@ -104,7 +103,7 @@ class SubmitScoreRequest(BaseModel):
 class LeaderboardEntry(BaseModel):
     rank: int
     user: UserSnippet
-    partner: Optional[UserSnippet] = None
+    partner: UserSnippet | None = None
     wins: int
     losses: int
     points: int         # win=3, draw=1, loss=0

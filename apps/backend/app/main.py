@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import courts, bookings, users, tournaments
+from app.routers import bookings, courts, tournaments, users
 
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger(__name__)

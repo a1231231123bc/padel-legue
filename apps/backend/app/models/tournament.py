@@ -19,8 +19,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 if TYPE_CHECKING:
-    from app.models.user import User
     from app.models.court import Court
+    from app.models.user import User
 
 
 def _gen_entry_code() -> str:
@@ -50,7 +50,7 @@ class Tournament(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     organizer_id: Mapped[int] = mapped_column(Integer, ForeignKey('users.id'), nullable=False)
     format: Mapped[TournamentFormat] = mapped_column(
         Enum(TournamentFormat, name='tournamentformat', create_type=False), nullable=False
@@ -86,8 +86,8 @@ class TournamentParticipant(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     tournament_id: Mapped[int] = mapped_column(Integer, ForeignKey('tournaments.id'), nullable=False)
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey('users.id'), nullable=False)
-    partner_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
-    seed: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    partner_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+    seed: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     tournament: Mapped['Tournament'] = relationship('Tournament', back_populates='participants')
     user: Mapped['User'] = relationship(
@@ -105,25 +105,25 @@ class TournamentMatch(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     tournament_id: Mapped[int] = mapped_column(Integer, ForeignKey('tournaments.id'), nullable=False)
-    court_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('courts.id'), nullable=True)
+    court_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('courts.id'), nullable=True)
     round: Mapped[int] = mapped_column(Integer, nullable=False)
     match_number: Mapped[int] = mapped_column(Integer, nullable=False)
-    scheduled_time: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    scheduled_time: Mapped[str | None] = mapped_column(String(8), nullable=True)
 
-    team1_player1_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
-    team1_player2_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
-    team2_player1_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
-    team2_player2_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+    team1_player1_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+    team1_player2_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+    team2_player1_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+    team2_player2_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
 
     status: Mapped[MatchStatus] = mapped_column(
         Enum(MatchStatus, name='matchstatus', create_type=False),
         nullable=False,
         default=MatchStatus.scheduled,
     )
-    score_team1: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
-    score_team2: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
-    winner_team: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    submitted_by_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+    score_team1: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    score_team2: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    winner_team: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    submitted_by_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
 
     tournament: Mapped['Tournament'] = relationship('Tournament', back_populates='matches')
     court: Mapped[Optional['Court']] = relationship('Court')

@@ -16,7 +16,6 @@ Fixtures:
 import os
 from collections.abc import AsyncGenerator
 
-import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import (
@@ -26,11 +25,8 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.database import Base
+from app.database import Base, get_db
 from app.main import app
-from app.dependencies import get_current_user
-from app.database import get_db
-
 
 # ── Test DB URL ───────────────────────────────────────────────────────────────
 

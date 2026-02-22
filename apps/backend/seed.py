@@ -5,12 +5,12 @@ Seed script — мок данные для разработки.
 import asyncio
 from datetime import date, time, timedelta
 
-from sqlalchemy import text, select
-from app.database import AsyncSessionFactory, engine
-from app.models import Court, User, Booking, BookingPlayer
-from app.models.booking import BookingStatus
-from app.models.tournament import Tournament, TournamentStatus, TournamentFormat
+from sqlalchemy import select, text
 
+from app.database import AsyncSessionFactory
+from app.models import Booking, BookingPlayer, Court, User
+from app.models.booking import BookingStatus
+from app.models.tournament import Tournament, TournamentFormat, TournamentStatus
 
 COURTS = [
     {
@@ -294,7 +294,7 @@ async def seed() -> None:
         print("✅ Seed complete!")
         print(f"   Courts: {len(courts)}")
         print(f"   Users:  {len(users)}")
-        print(f"   Bookings: 3 (2 upcoming, 1 completed)")
+        print("   Bookings: 3 (2 upcoming, 1 completed)")
         print(f"   Tournaments: {len(mock_tournaments)}")
 
 
