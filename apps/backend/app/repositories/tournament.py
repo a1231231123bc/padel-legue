@@ -1,19 +1,17 @@
 import itertools
 import math
 import random
-from datetime import timedelta
-from typing import Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.tournament import (
-    Tournament,
-    TournamentParticipant,
-    TournamentMatch,
-    TournamentStatus,
     MatchStatus,
+    Tournament,
+    TournamentMatch,
+    TournamentParticipant,
+    TournamentStatus,
 )
 from app.schemas.tournament import LeaderboardEntry, UserSnippet
 
@@ -41,7 +39,7 @@ class TournamentRepository:
         self,
         *,
         title: str,
-        description: Optional[str],
+        description: str | None,
         format: str,
         booking_date: str,
         start_time: str,
@@ -69,7 +67,7 @@ class TournamentRepository:
         await self._db.commit()
         return await self.get(tournament.id)  # type: ignore[return-value]
 
-    async def get(self, tournament_id: int) -> Optional[Tournament]:
+    async def get(self, tournament_id: int) -> Tournament | None:
         result = await self._db.execute(
             select(Tournament)
             .options(*self._load_opts())
@@ -77,7 +75,7 @@ class TournamentRepository:
         )
         return result.scalar_one_or_none()
 
-    async def get_by_code(self, code: str) -> Optional[Tournament]:
+    async def get_by_code(self, code: str) -> Tournament | None:
         result = await self._db.execute(
             select(Tournament)
             .options(*self._load_opts())
@@ -205,7 +203,6 @@ class TournamentRepository:
         start_time: str,
     ) -> None:
         """Generate first-round bracket (bye slots left as None teams)."""
-        import math
         n_teams = len(teams)
         bracket_size = 2 ** math.ceil(math.log2(max(n_teams, 2)))
         # pad with None for byes
@@ -308,7 +305,7 @@ class TournamentRepository:
 
     # ── Leaderboard ───────────────────────────────────────────────────────────
 
-    async def get_match(self, match_id: int) -> Optional[TournamentMatch]:
+    async def get_match(self, match_id: int) -> TournamentMatch | None:
         result = await self._db.execute(
             select(TournamentMatch)
             .options(
@@ -349,7 +346,7 @@ class TournamentRepository:
                     ensure(p.id, p)
 
             # Parse sets from score strings like "6-4, 7-5"
-            def parse_sets(s1: Optional[str], s2: Optional[str]) -> tuple[int, int]:
+            def parse_sets(s1: str | None, s2: str | None) -> tuple[int, int]:
                 if not s1 or not s2:
                     return 0, 0
                 sw, sl = 0, 0
