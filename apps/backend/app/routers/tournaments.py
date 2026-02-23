@@ -82,6 +82,20 @@ async def create_tournament(
 
 # ── Get detail ────────────────────────────────────────────────────────────────
 
+@router.get('/by-code/{entry_code}', response_model=TournamentDetailResponse)
+async def get_tournament_by_code(
+    entry_code: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    repo = TournamentRepository(db)
+    tournament = await repo.get_by_code(entry_code.upper())
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    leaderboard = repo.compute_leaderboard(tournament)
+    return _to_response(tournament, leaderboard=leaderboard)
+
+
 @router.get('/{tournament_id}', response_model=TournamentDetailResponse)
 async def get_tournament(
     tournament_id: int,

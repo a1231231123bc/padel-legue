@@ -1,5 +1,5 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
-import { useEffect } from 'react'
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
 import { Layout } from '@/components/layout/Layout'
 import { HomePage } from '@/pages/HomePage'
 import { CourtsPage } from '@/pages/CourtsPage'
@@ -14,12 +14,45 @@ import { TournamentsPage } from '@/pages/TournamentsPage'
 import { CreateTournamentPage } from '@/pages/CreateTournamentPage'
 import { TournamentDetailPage } from '@/pages/TournamentDetailPage'
 import { SubmitScorePage } from '@/pages/SubmitScorePage'
-import { initTelegram } from '@/lib/telegram'
+import { getTgStartParam, initTelegram } from '@/lib/telegram'
+import { tournamentsApi } from '@/lib/api'
 
 export default function App() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const deepLinkHandledRef = useRef(false)
+
   useEffect(() => {
     initTelegram()
   }, [])
+
+  useEffect(() => {
+    if (deepLinkHandledRef.current) return
+
+    const startParam = getTgStartParam()
+    if (!startParam?.startsWith('tournament_')) {
+      deepLinkHandledRef.current = true
+      return
+    }
+
+    const entryCode = startParam.replace('tournament_', '').trim().toUpperCase()
+    if (!entryCode) {
+      deepLinkHandledRef.current = true
+      return
+    }
+
+    deepLinkHandledRef.current = true
+    void tournamentsApi.byCode(entryCode)
+      .then((tournament) => {
+        const targetPath = `/tournaments/${tournament.id}`
+        if (location.pathname !== targetPath) {
+          navigate(targetPath, { replace: true })
+        }
+      })
+      .catch(() => {
+        // keep current route if code is invalid or tournament is missing
+      })
+  }, [location.pathname, navigate])
 
   return (
     <Routes>

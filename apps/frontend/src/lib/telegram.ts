@@ -70,6 +70,10 @@ export function getTgUser() {
   return tg()?.initDataUnsafe?.user ?? null
 }
 
+export function getTgStartParam() {
+  return tg()?.initDataUnsafe?.start_param ?? null
+}
+
 export function haptic(type: 'light' | 'medium' | 'success' | 'error' = 'light') {
   const webapp = tg()
   if (!webapp) return
