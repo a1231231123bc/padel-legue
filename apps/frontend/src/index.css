@@ -13,6 +13,14 @@
   --tg-border: rgba(255, 255, 255, 0.08);
   --tg-btn: #4de8b0;
   --tg-btn-text: #0d1a14;
+  --tg-safe-top: env(safe-area-inset-top, 0px);
+  --tg-top-overlay: 0px;
+  --tg-content-top-padding: calc(var(--tg-safe-top) + var(--tg-top-overlay));
+}
+
+.tg-webapp {
+  /* Telegram iOS/Android top controls (close/menu) */
+  --tg-top-overlay: 48px;
 }
 
 * {

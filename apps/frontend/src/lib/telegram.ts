@@ -61,6 +61,7 @@ export const tg = () => window.Telegram?.WebApp
 export function initTelegram() {
   const webapp = tg()
   if (webapp) {
+    document.documentElement.classList.add('tg-webapp')
     webapp.ready()
     webapp.expand()
   }
