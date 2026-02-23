@@ -1,7 +1,7 @@
 import hashlib
 import hmac
 import json
-from urllib.parse import parse_qsl, unquote
+from urllib.parse import parse_qsl
 
 from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,7 +18,8 @@ def _verify_telegram_init_data(init_data: str) -> dict:
     Verify Telegram WebApp initData hash.
     Returns parsed user dict if valid.
     """
-    params = dict(parse_qsl(unquote(init_data), keep_blank_values=True))
+    # parse_qsl already performs URL-decoding; double decoding breaks Telegram hash validation
+    params = dict(parse_qsl(init_data, keep_blank_values=True))
     received_hash = params.pop("hash", None)
     if not received_hash:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing hash")
@@ -37,13 +38,19 @@ def _verify_telegram_init_data(init_data: str) -> dict:
 
 
 async def get_current_user(
-    x_init_data: str = Header(..., alias="X-Init-Data"),
+    x_init_data: str | None = Header(None, alias="X-Init-Data"),
     session: AsyncSession = Depends(get_db),
 ) -> User:
     """
     Extract and verify Telegram user from X-Init-Data header.
     Auto-creates user on first visit.
     """
+    if not x_init_data:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing Telegram initData. Open app from Telegram bot.",
+        )
+
     # In development mode, allow bypass with a test header
     if settings.environment == "development" and x_init_data.startswith("dev:"):
         tg_id = int(x_init_data.split(":")[1])

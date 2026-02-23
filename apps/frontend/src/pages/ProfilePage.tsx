@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { usersApi } from '@/lib/api'
+import { getTgUser } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 
@@ -12,6 +13,7 @@ const MENU_ITEMS = [
 
 export function ProfilePage() {
   const navigate = useNavigate()
+  const tgUser = getTgUser()
 
   const { data: user, isLoading } = useQuery({
     queryKey: ['me'],
@@ -25,22 +27,28 @@ export function ProfilePage() {
     ? Math.round((user.wins_count / user.games_count) * 100)
     : 0
 
+  const firstName = user?.first_name || tgUser?.first_name || '?'
+  const lastName = user?.last_name || tgUser?.last_name
+  const photoUrl = user?.photo_url || tgUser?.photo_url
+  const username = user?.username || tgUser?.username
+  const displayName = [firstName, lastName].filter(Boolean).join(' ').trim() || '—'
+
   return (
     <div className="flex flex-col pb-6">
       {/* Profile header */}
       <div className="px-4 pt-6 pb-5 flex flex-col items-center">
         <Avatar
-          firstName={user?.first_name ?? '?'}
-          lastName={user?.last_name}
-          photoUrl={user?.photo_url}
+          firstName={firstName}
+          lastName={lastName}
+          photoUrl={photoUrl}
           size="lg"
           className="mb-3"
         />
         <p className="text-tg-text font-extrabold text-xl">
-          {user ? `${user.first_name}${user.last_name ? ' ' + user.last_name : ''}` : '—'}
+          {displayName}
         </p>
-        {user?.username && (
-          <p className="text-tg-muted text-sm mt-0.5">@{user.username}</p>
+        {username && (
+          <p className="text-tg-muted text-sm mt-0.5">@{username}</p>
         )}
       </div>
 

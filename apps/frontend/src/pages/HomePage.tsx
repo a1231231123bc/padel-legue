@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { courtsApi, usersApi, type Court } from '@/lib/api'
+import { getTgUser } from '@/lib/telegram'
 import { useBookingStore } from '@/stores/bookingStore'
 import { Badge } from '@/components/ui/Badge'
 import { Avatar } from '@/components/ui/Avatar'
@@ -83,6 +84,7 @@ function CourtCard({ court }: { court: Court }) {
 export function HomePage() {
   const [filter, setFilter] = useState('')
   const navigate = useNavigate()
+  const tgUser = getTgUser()
 
   const { data: user } = useQuery({
     queryKey: ['me'],
@@ -96,6 +98,10 @@ export function HomePage() {
     staleTime: 60_000,
   })
 
+  const firstName = user?.first_name || tgUser?.first_name || 'Игрок'
+  const lastName = user?.last_name || tgUser?.last_name
+  const photoUrl = user?.photo_url || tgUser?.photo_url
+
   return (
     <div className="flex flex-col min-h-full">
       {/* Top bar */}
@@ -103,14 +109,14 @@ export function HomePage() {
         <div>
           <p className="text-tg-muted text-xs">Добро пожаловать 👋</p>
           <p className="text-tg-text font-extrabold text-base leading-tight">
-            {user ? user.first_name : 'Игрок'}
+            {firstName}
           </p>
         </div>
         <button onClick={() => navigate('/profile')} className="active:opacity-70">
           <Avatar
-            firstName={user?.first_name ?? '?'}
-            lastName={user?.last_name}
-            photoUrl={user?.photo_url}
+            firstName={firstName}
+            lastName={lastName}
+            photoUrl={photoUrl}
             size="md"
           />
         </button>

@@ -2,14 +2,18 @@ import axios from 'axios'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
-// Dev mode: use telegram_id from URL param or fallback to 12345
 function getInitData(): string {
-  const params = new URLSearchParams(window.location.search)
-  const devId = params.get('dev_id') ?? '12345'
-  // In real TMA: window.Telegram?.WebApp?.initData
   const tgInitData = window.Telegram?.WebApp?.initData
   if (tgInitData) return tgInitData
-  return `dev:${devId}`
+
+  // Local development fallback only
+  if (import.meta.env.DEV) {
+    const params = new URLSearchParams(window.location.search)
+    const devId = params.get('dev_id') ?? '12345'
+    return `dev:${devId}`
+  }
+
+  return ''
 }
 
 export const api = axios.create({
@@ -17,7 +21,10 @@ export const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-  config.headers['X-Init-Data'] = getInitData()
+  const initData = getInitData()
+  if (initData) {
+    config.headers['X-Init-Data'] = initData
+  }
   return config
 })
 

@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
+import { useEffect } from 'react'
 import { Layout } from '@/components/layout/Layout'
 import { HomePage } from '@/pages/HomePage'
 import { CourtsPage } from '@/pages/CourtsPage'
@@ -13,8 +14,13 @@ import { TournamentsPage } from '@/pages/TournamentsPage'
 import { CreateTournamentPage } from '@/pages/CreateTournamentPage'
 import { TournamentDetailPage } from '@/pages/TournamentDetailPage'
 import { SubmitScorePage } from '@/pages/SubmitScorePage'
+import { initTelegram } from '@/lib/telegram'
 
 export default function App() {
+  useEffect(() => {
+    initTelegram()
+  }, [])
+
   return (
     <Routes>
       <Route element={<Layout />}>
