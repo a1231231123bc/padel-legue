@@ -29,7 +29,8 @@ export default function App() {
   useEffect(() => {
     if (deepLinkHandledRef.current) return
 
-    const startParam = getTgStartParam()
+    const queryStartParam = new URLSearchParams(window.location.search).get('startapp')
+    const startParam = getTgStartParam() ?? queryStartParam
     if (!startParam?.startsWith('tournament_')) {
       deepLinkHandledRef.current = true
       return
