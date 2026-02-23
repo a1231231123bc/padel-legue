@@ -11,9 +11,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install Python deps first (layer cache)
 COPY pyproject.toml ./
 RUN pip install --upgrade pip setuptools wheel && \
-    pip install -e ".[dev]"
+    pip install -e "."
 
 # Copy source
 COPY . .
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

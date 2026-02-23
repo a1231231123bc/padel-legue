@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY pyproject.toml ./
 RUN pip install --upgrade pip setuptools wheel && \
-    pip install aiogram redis httpx pydantic-settings python-dotenv
+    pip install -e "."
 
 COPY . .
 
