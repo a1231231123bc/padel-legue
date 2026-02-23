@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 OVERPASS_DEFAULT = "https://overpass-api.de/api/interpreter"
+NOMINATIM_DEFAULT = "https://nominatim.openstreetmap.org/search"
 
 
 @dataclass
@@ -92,6 +93,29 @@ def _fetch_overpass(query: str, overpass_url: str, retries: int = 3) -> dict[str
     raise RuntimeError(f"Overpass request failed after {retries} attempts: {last_error}")
 
 
+def _fetch_nominatim(nominatim_url: str, retries: int = 3) -> list[dict[str, Any]]:
+    params = {
+        "q": "padel dubai",
+        "format": "jsonv2",
+        "addressdetails": 1,
+        "limit": 200,
+    }
+    url = f"{nominatim_url}?{urlencode(params)}"
+    req = Request(url, method="GET")
+    req.add_header("User-Agent", "padel-collector/1.0")
+
+    last_error: Exception | None = None
+    for attempt in range(1, retries + 1):
+        try:
+            with urlopen(req, timeout=60) as resp:  # nosec B310 - expected external API call
+                return json.loads(resp.read().decode("utf-8"))
+        except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as err:
+            last_error = err
+            if attempt < retries:
+                time.sleep(attempt * 2)
+    raise RuntimeError(f"Nominatim request failed after {retries} attempts: {last_error}")
+
+
 def _parse_items(payload: dict[str, Any]) -> list[RawCourt]:
     items: list[RawCourt] = []
     for el in payload.get("elements", []):
@@ -121,6 +145,41 @@ def _parse_items(payload: dict[str, Any]) -> list[RawCourt]:
                 phone=tags.get("phone") or tags.get("contact:phone"),
                 opening_hours=tags.get("opening_hours"),
                 raw_tags=tags,
+            )
+        )
+    return items
+
+
+def _parse_nominatim_items(payload: list[dict[str, Any]]) -> list[RawCourt]:
+    items: list[RawCourt] = []
+    for el in payload:
+        name = (el.get("name") or "").strip()
+        display_name = (el.get("display_name") or "").strip()
+        if not name:
+            if display_name:
+                name = display_name.split(",")[0].strip()
+        if not name:
+            continue
+
+        try:
+            lat = float(el["lat"])
+            lon = float(el["lon"])
+        except (KeyError, TypeError, ValueError):
+            continue
+
+        address = display_name if display_name else None
+        source_id = f"nominatim:{el.get('osm_type', 'obj')}:{el.get('osm_id', 'unknown')}"
+        items.append(
+            RawCourt(
+                source_id=source_id,
+                name=name,
+                address=address,
+                latitude=lat,
+                longitude=lon,
+                website=None,
+                phone=None,
+                opening_hours=None,
+                raw_tags={},
             )
         )
     return items
@@ -223,14 +282,29 @@ def parse_args() -> argparse.Namespace:
         default=OVERPASS_DEFAULT,
         help="Overpass interpreter endpoint",
     )
+    parser.add_argument(
+        "--nominatim-url",
+        default=NOMINATIM_DEFAULT,
+        help="Nominatim search endpoint",
+    )
+    parser.add_argument(
+        "--provider",
+        choices=("overpass", "nominatim"),
+        default="overpass",
+        help="Data provider",
+    )
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
-    query = _build_query()
-    payload = _fetch_overpass(query=query, overpass_url=args.overpass_url)
-    raw_items = _parse_items(payload)
+    if args.provider == "overpass":
+        query = _build_query()
+        payload = _fetch_overpass(query=query, overpass_url=args.overpass_url)
+        raw_items = _parse_items(payload)
+    else:
+        payload = _fetch_nominatim(nominatim_url=args.nominatim_url)
+        raw_items = _parse_nominatim_items(payload)
     uniq_items = _dedupe(raw_items)
     rows = _to_import_rows(uniq_items, default_price=args.default_price)
 

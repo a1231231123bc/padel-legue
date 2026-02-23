@@ -48,6 +48,17 @@ async def cleanup(db_url: str) -> None:
     engine = create_async_engine(_normalize_db_url(db_url), pool_pre_ping=True)
 
     async with engine.begin() as conn:
+        existing_tables_result = await conn.execute(
+            text(
+                """
+                SELECT table_name
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                """
+            )
+        )
+        existing_tables = {row[0] for row in existing_tables_result.fetchall()}
+
         user_ids_result = await conn.execute(
             text("SELECT id FROM users WHERE telegram_id = ANY(:tg_ids)"),
             {"tg_ids": MOCK_TELEGRAM_IDS},
@@ -83,21 +94,23 @@ async def cleanup(db_url: str) -> None:
         )
         mock_booking_ids = [row[0] for row in booking_ids_result.fetchall()]
 
-        tournament_ids_result = await conn.execute(
-            text(
-                """
-                SELECT id
-                FROM tournaments
-                WHERE title = ANY(:titles)
-                   OR organizer_id = ANY(:user_ids)
-                """
-            ),
-            {
-                "titles": MOCK_TOURNAMENT_TITLES,
-                "user_ids": mock_user_ids or [-1],
-            },
-        )
-        mock_tournament_ids = [row[0] for row in tournament_ids_result.fetchall()]
+        mock_tournament_ids: list[int] = []
+        if "tournaments" in existing_tables:
+            tournament_ids_result = await conn.execute(
+                text(
+                    """
+                    SELECT id
+                    FROM tournaments
+                    WHERE title = ANY(:titles)
+                       OR organizer_id = ANY(:user_ids)
+                    """
+                ),
+                {
+                    "titles": MOCK_TOURNAMENT_TITLES,
+                    "user_ids": mock_user_ids or [-1],
+                },
+            )
+            mock_tournament_ids = [row[0] for row in tournament_ids_result.fetchall()]
 
         counters: dict[str, int] = {}
 
@@ -110,57 +123,61 @@ async def cleanup(db_url: str) -> None:
         )
         counters["booking_players"] = result.rowcount or 0
 
-        result = await conn.execute(
-            text("DELETE FROM tournament_courts WHERE tournament_id = ANY(:ids) OR booking_id = ANY(:booking_ids)"),
-            {
-                "ids": ids_or_dummy(mock_tournament_ids),
-                "booking_ids": ids_or_dummy(mock_booking_ids),
-            },
-        )
-        counters["tournament_courts"] = result.rowcount or 0
+        if "tournament_courts" in existing_tables:
+            result = await conn.execute(
+                text("DELETE FROM tournament_courts WHERE tournament_id = ANY(:ids) OR booking_id = ANY(:booking_ids)"),
+                {
+                    "ids": ids_or_dummy(mock_tournament_ids),
+                    "booking_ids": ids_or_dummy(mock_booking_ids),
+                },
+            )
+            counters["tournament_courts"] = result.rowcount or 0
 
-        result = await conn.execute(
-            text(
-                """
-                DELETE FROM tournament_participants
-                WHERE tournament_id = ANY(:tournament_ids)
-                   OR user_id = ANY(:user_ids)
-                   OR partner_id = ANY(:user_ids)
-                """
-            ),
-            {
-                "tournament_ids": ids_or_dummy(mock_tournament_ids),
-                "user_ids": ids_or_dummy(mock_user_ids),
-            },
-        )
-        counters["tournament_participants"] = result.rowcount or 0
+        if "tournament_participants" in existing_tables:
+            result = await conn.execute(
+                text(
+                    """
+                    DELETE FROM tournament_participants
+                    WHERE tournament_id = ANY(:tournament_ids)
+                       OR user_id = ANY(:user_ids)
+                       OR partner_id = ANY(:user_ids)
+                    """
+                ),
+                {
+                    "tournament_ids": ids_or_dummy(mock_tournament_ids),
+                    "user_ids": ids_or_dummy(mock_user_ids),
+                },
+            )
+            counters["tournament_participants"] = result.rowcount or 0
 
-        result = await conn.execute(
-            text(
-                """
-                DELETE FROM tournament_matches
-                WHERE tournament_id = ANY(:tournament_ids)
-                   OR court_id = ANY(:court_ids)
-                   OR team1_player1_id = ANY(:user_ids)
-                   OR team1_player2_id = ANY(:user_ids)
-                   OR team2_player1_id = ANY(:user_ids)
-                   OR team2_player2_id = ANY(:user_ids)
-                   OR submitted_by_id = ANY(:user_ids)
-                """
-            ),
-            {
-                "tournament_ids": ids_or_dummy(mock_tournament_ids),
-                "court_ids": ids_or_dummy(mock_court_ids),
-                "user_ids": ids_or_dummy(mock_user_ids),
-            },
-        )
-        counters["tournament_matches"] = result.rowcount or 0
+        if "tournament_matches" in existing_tables:
+            result = await conn.execute(
+                text(
+                    """
+                    DELETE FROM tournament_matches
+                    WHERE tournament_id = ANY(:tournament_ids)
+                       OR court_id = ANY(:court_ids)
+                       OR team1_player1_id = ANY(:user_ids)
+                       OR team1_player2_id = ANY(:user_ids)
+                       OR team2_player1_id = ANY(:user_ids)
+                       OR team2_player2_id = ANY(:user_ids)
+                       OR submitted_by_id = ANY(:user_ids)
+                    """
+                ),
+                {
+                    "tournament_ids": ids_or_dummy(mock_tournament_ids),
+                    "court_ids": ids_or_dummy(mock_court_ids),
+                    "user_ids": ids_or_dummy(mock_user_ids),
+                },
+            )
+            counters["tournament_matches"] = result.rowcount or 0
 
-        result = await conn.execute(
-            text("DELETE FROM tournaments WHERE id = ANY(:ids)"),
-            {"ids": ids_or_dummy(mock_tournament_ids)},
-        )
-        counters["tournaments"] = result.rowcount or 0
+        if "tournaments" in existing_tables:
+            result = await conn.execute(
+                text("DELETE FROM tournaments WHERE id = ANY(:ids)"),
+                {"ids": ids_or_dummy(mock_tournament_ids)},
+            )
+            counters["tournaments"] = result.rowcount or 0
 
         result = await conn.execute(
             text("DELETE FROM bookings WHERE id = ANY(:ids)"),
