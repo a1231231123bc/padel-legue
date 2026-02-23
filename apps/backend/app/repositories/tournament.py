@@ -35,6 +35,21 @@ class TournamentRepository:
 
     # ── CRUD ─────────────────────────────────────────────────────────────────
 
+    async def ensure_participant(self, tournament_id: int, user_id: int) -> None:
+        """Idempotently ensure user is registered in tournament participants."""
+        result = await self._db.execute(
+            select(TournamentParticipant).where(
+                TournamentParticipant.tournament_id == tournament_id,
+                TournamentParticipant.user_id == user_id,
+            )
+        )
+        participant = result.scalar_one_or_none()
+        if participant is not None:
+            return
+
+        self._db.add(TournamentParticipant(tournament_id=tournament_id, user_id=user_id))
+        await self._db.flush()
+
     async def create(
         self,
         *,
@@ -64,6 +79,8 @@ class TournamentRepository:
             max_participants=courts_count * 4,
         )
         self._db.add(tournament)
+        await self._db.flush()
+        await self.ensure_participant(tournament.id, organizer_id)
         await self._db.commit()
         return await self.get(tournament.id)  # type: ignore[return-value]
 

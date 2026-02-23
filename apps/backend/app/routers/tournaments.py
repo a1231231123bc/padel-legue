@@ -112,6 +112,8 @@ async def open_registration(
         raise HTTPException(status_code=403, detail='Not the organizer')
     if tournament.status != TournamentStatus.draft:
         raise HTTPException(status_code=400, detail='Tournament is not in draft status')
+    # Backward compatibility: old drafts may have organizer missing in participants.
+    await repo.ensure_participant(tournament.id, current_user.id)
     tournament = await repo.set_status(tournament, TournamentStatus.registration)
     return _to_response(tournament)
 
