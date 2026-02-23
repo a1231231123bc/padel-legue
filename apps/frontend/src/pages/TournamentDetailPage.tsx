@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
+import { haptic, shareTournamentInvite } from '@/lib/telegram'
 
 const FORMAT_LABELS: Record<string, string> = {
   round_robin: 'Круговой',
@@ -124,11 +125,25 @@ export function TournamentDetailPage() {
 
   if (isLoading) return <PageSpinner />
   if (!tournament) return <div className="p-4 text-tg-muted text-sm">Турнир не найден</div>
+  const currentTournament = tournament
 
-  const isOrganizer = me?.id === tournament.organizer.id
-  const isParticipant = tournament.participants?.some(p => p.user.id === me?.id)
-  const isFull = tournament.participant_count >= tournament.max_participants
-  const sb = STATUS_BADGE[tournament.status]
+  const isOrganizer = me?.id === currentTournament.organizer.id
+  const isParticipant = currentTournament.participants?.some(p => p.user.id === me?.id)
+  const isFull = currentTournament.participant_count >= currentTournament.max_participants
+  const sb = STATUS_BADGE[currentTournament.status]
+
+  async function handleShareTournament() {
+    const ok = await shareTournamentInvite({
+      title: currentTournament.title,
+      entryCode: currentTournament.entry_code,
+      date: formatDate(currentTournament.date),
+      startTime: currentTournament.start_time,
+    })
+    haptic(ok ? 'success' : 'error')
+    if (!ok) {
+      alert('Не удалось открыть шаринг. Скопируйте код турнира: ' + currentTournament.entry_code)
+    }
+  }
 
   return (
     <div className="flex flex-col">
@@ -137,25 +152,25 @@ export function TournamentDetailPage() {
       {/* Hero */}
       <div className="px-4 pb-4">
         <div className="flex items-start justify-between gap-2 mb-1">
-          <h1 className="text-tg-text font-extrabold text-xl flex-1">{tournament.title}</h1>
+          <h1 className="text-tg-text font-extrabold text-xl flex-1">{currentTournament.title}</h1>
           <Badge variant={sb.variant}>{sb.label}</Badge>
         </div>
         <p className="text-tg-muted text-sm mb-1">
-          {FORMAT_LABELS[tournament.format]} · {formatDate(tournament.date)} · {tournament.start_time.slice(0, 5)}
+          {FORMAT_LABELS[currentTournament.format]} · {formatDate(currentTournament.date)} · {currentTournament.start_time.slice(0, 5)}
         </p>
-        {tournament.venue_name && (
-          <p className="text-tg-muted text-xs mb-3">📍 {tournament.venue_name}</p>
+        {currentTournament.venue_name && (
+          <p className="text-tg-muted text-xs mb-3">📍 {currentTournament.venue_name}</p>
         )}
-        {tournament.description && (
-          <p className="text-tg-text text-sm leading-relaxed mb-3">{tournament.description}</p>
+        {currentTournament.description && (
+          <p className="text-tg-text text-sm leading-relaxed mb-3">{currentTournament.description}</p>
         )}
 
         {/* Stats row */}
         <div className="grid grid-cols-3 gap-2 mb-4">
-          {[
-            { label: 'Участников', value: `${tournament.participant_count}/${tournament.max_participants}` },
-            { label: 'Кортов', value: tournament.courts_count },
-            { label: 'Код', value: tournament.entry_code },
+            {[
+            { label: 'Участников', value: `${currentTournament.participant_count}/${currentTournament.max_participants}` },
+            { label: 'Кортов', value: currentTournament.courts_count },
+            { label: 'Код', value: currentTournament.entry_code },
           ].map(s => (
             <div key={s.label} className="bg-tg-card rounded-tg-sm p-2.5 text-center">
               <p className="text-tg-accent font-extrabold text-base">{s.value}</p>
@@ -166,7 +181,13 @@ export function TournamentDetailPage() {
 
         {/* Action buttons */}
         <div className="flex flex-col gap-2">
-          {isOrganizer && tournament.status === 'draft' && (
+          <button
+            onClick={handleShareTournament}
+            className="w-full bg-white/10 text-tg-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70"
+          >
+            🔗 Поделиться турниром
+          </button>
+          {isOrganizer && currentTournament.status === 'draft' && (
             <button
               onClick={() => openReg()}
               disabled={isOpening}
@@ -175,16 +196,16 @@ export function TournamentDetailPage() {
               {isOpening ? '...' : '🟢 Открыть регистрацию'}
             </button>
           )}
-          {isOrganizer && tournament.status === 'registration' && (
+          {isOrganizer && currentTournament.status === 'registration' && (
             <button
               onClick={() => start()}
-              disabled={isStarting || tournament.participant_count < 4}
+              disabled={isStarting || currentTournament.participant_count < 4}
               className="w-full bg-tg-accent2 text-white font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
             >
-              {isStarting ? '...' : `🚀 Запустить турнир (${tournament.participant_count} уч.)`}
+              {isStarting ? '...' : `🚀 Запустить турнир (${currentTournament.participant_count} уч.)`}
             </button>
           )}
-          {!isOrganizer && tournament.status === 'registration' && !isParticipant && !isFull && (
+          {!isOrganizer && currentTournament.status === 'registration' && !isParticipant && !isFull && (
             <button
               onClick={() => join()}
               disabled={isJoining}
@@ -193,7 +214,7 @@ export function TournamentDetailPage() {
               {isJoining ? '...' : '✅ Присоединиться'}
             </button>
           )}
-          {isParticipant && tournament.status === 'registration' && (
+          {isParticipant && currentTournament.status === 'registration' && (
             <div className="text-center text-tg-accent text-sm font-bold py-2">
               ✓ Вы зарегистрированы
             </div>
@@ -221,8 +242,8 @@ export function TournamentDetailPage() {
       <div className="px-4 pb-6">
         {tab === 'info' && (
           <div className="flex flex-col gap-2">
-            {tournament.participants && tournament.participants.length > 0 ? (
-              tournament.participants.map(p => (
+            {currentTournament.participants && currentTournament.participants.length > 0 ? (
+              currentTournament.participants.map(p => (
                 <div key={p.id} className="flex items-center gap-3 bg-tg-card rounded-tg-sm px-3 py-2.5">
                   <div className="w-8 h-8 rounded-full bg-gradient-to-br from-tg-accent2/60 to-tg-accent/40 flex items-center justify-center text-xs font-extrabold text-white">
                     {p.user.first_name[0]}
@@ -245,13 +266,13 @@ export function TournamentDetailPage() {
 
         {tab === 'matches' && (
           <div className="flex flex-col gap-2">
-            {tournament.matches && tournament.matches.length > 0 ? (
-              tournament.matches.map(m => (
-                <MatchCard key={m.id} match={m} tournamentId={tournament.id} myId={me?.id ?? 0} />
+            {currentTournament.matches && currentTournament.matches.length > 0 ? (
+              currentTournament.matches.map(m => (
+                <MatchCard key={m.id} match={m} tournamentId={currentTournament.id} myId={me?.id ?? 0} />
               ))
             ) : (
               <p className="text-tg-muted text-sm text-center py-4">
-                {tournament.status === 'active' ? 'Загрузка матчей...' : 'Матчи появятся после старта'}
+                {currentTournament.status === 'active' ? 'Загрузка матчей...' : 'Матчи появятся после старта'}
               </p>
             )}
           </div>
@@ -259,7 +280,7 @@ export function TournamentDetailPage() {
 
         {tab === 'leaderboard' && (
           <div>
-            {tournament.leaderboard && tournament.leaderboard.length > 0 ? (
+            {currentTournament.leaderboard && currentTournament.leaderboard.length > 0 ? (
               <div className="flex flex-col gap-0 rounded-tg overflow-hidden">
                 {/* Header */}
                 <div className="bg-tg-card/50 flex px-3 py-2 text-tg-muted text-[10px] font-semibold uppercase tracking-wide">
@@ -269,7 +290,7 @@ export function TournamentDetailPage() {
                   <span className="w-8 text-center">П</span>
                   <span className="w-10 text-center">Очки</span>
                 </div>
-                {tournament.leaderboard.map(entry => (
+                {currentTournament.leaderboard.map(entry => (
                   <div
                     key={entry.user.id}
                     className={cn(

@@ -18,6 +18,7 @@ declare global {
         ready: () => void
         close: () => void
         expand: () => void
+        openTelegramLink?: (url: string) => void
         MainButton: {
           text: string
           show: () => void
@@ -75,4 +76,32 @@ export function haptic(type: 'light' | 'medium' | 'success' | 'error' = 'light')
   if (type === 'success') webapp.HapticFeedback.notificationOccurred('success')
   else if (type === 'error') webapp.HapticFeedback.notificationOccurred('error')
   else webapp.HapticFeedback.impactOccurred(type)
+}
+
+export async function shareTournamentInvite(
+  params: { title: string; entryCode: string; date: string; startTime: string }
+): Promise<boolean> {
+  const botUrl = 'https://t.me/PadelBooking66_bot'
+  const startAppUrl = `${botUrl}?startapp=tournament_${params.entryCode}`
+  const text = `🎾 ${params.title}\n📅 ${params.date} ${params.startTime.slice(0, 5)}\n🔑 Код: ${params.entryCode}\nПрисоединяйся к турниру в PadelBook`
+
+  const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(startAppUrl)}&text=${encodeURIComponent(text)}`
+  const webapp = tg()
+
+  try {
+    if (webapp?.openTelegramLink) {
+      webapp.openTelegramLink(shareUrl)
+      return true
+    }
+
+    if (navigator.share) {
+      await navigator.share({ title: 'Турнир PadelBook', text, url: startAppUrl })
+      return true
+    }
+
+    await navigator.clipboard.writeText(`${text}\n${startAppUrl}`)
+    return true
+  } catch {
+    return false
+  }
 }
