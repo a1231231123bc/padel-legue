@@ -37,6 +37,7 @@ Thumbs.db
 build/
 coverage/
 htmlcov/
+*.tsbuildinfo
 
 # Logs
 *.log
