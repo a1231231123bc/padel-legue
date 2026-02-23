@@ -51,6 +51,7 @@ jobs:
             python3 -m venv .venv
             .venv/bin/pip install --upgrade pip setuptools wheel
             .venv/bin/pip install -e .
+            unset drone_ssh_prev_command_exit_code DRONE_SSH_PREV_COMMAND_EXIT_CODE || true
             .venv/bin/alembic upgrade head
 
             cat > /etc/systemd/system/padel-backend.service <<'EOF'
