@@ -86,8 +86,10 @@ export async function shareTournamentInvite(
   params: { title: string; entryCode: string; date: string; startTime: string }
 ): Promise<boolean> {
   const botUsername = import.meta.env.VITE_TG_BOT_USERNAME ?? 'PadelBooking66_bot'
-  const appName = import.meta.env.VITE_TG_APP_NAME ?? 'app'
-  const startAppUrl = `https://t.me/${botUsername}/${appName}?startapp=tournament_${params.entryCode}`
+  const appName = (import.meta.env.VITE_TG_APP_NAME ?? '').trim()
+  const startAppUrl = appName
+    ? `https://t.me/${botUsername}/${appName}?startapp=tournament_${params.entryCode}`
+    : `https://t.me/${botUsername}?startapp=tournament_${params.entryCode}`
   const text = `🎾 ${params.title}\n📅 ${params.date} ${params.startTime.slice(0, 5)}\n🔑 Код: ${params.entryCode}\nПрисоединяйся к турниру в PadelBook`
 
   const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(startAppUrl)}&text=${encodeURIComponent(text)}`
