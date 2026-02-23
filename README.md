@@ -58,3 +58,30 @@ npm run dev
 | `BOT_TOKEN` | Telegram Bot API token |
 | `SECRET_KEY` | JWT secret key |
 | `WEBAPP_URL` | Frontend URL (для бота) |
+
+## CI/CD (GitHub Actions)
+
+В репозитории настроены workflow:
+- `CI` — проверки frontend/backend/bot на `push` и `pull_request`
+- `Deploy Frontend (Vercel)` — автодеплой `apps/frontend` в Vercel при `push` в `main`
+- `Deploy Backend & Bot (VPS)` — автодеплой `apps/backend` и `apps/bot` на VPS при `push` в `main`
+
+### Обязательные GitHub Secrets
+
+Для Vercel:
+- `VERCEL_TOKEN`
+- `VERCEL_ORG_ID`
+- `VERCEL_PROJECT_ID`
+
+Для VPS деплоя:
+- `VPS_HOST`
+- `VPS_USER`
+- `VPS_SSH_KEY`
+- `BACKEND_DATABASE_URL`
+- `BACKEND_REDIS_URL`
+- `BACKEND_SECRET_KEY`
+- `BACKEND_CORS_ORIGINS`
+- `BOT_TOKEN`
+- `BOT_BACKEND_URL`
+- `BOT_REDIS_URL`
+- `BOT_WEBAPP_URL`

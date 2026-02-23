@@ -1,0 +1,114 @@
+name: Deploy Backend & Bot (VPS)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/backend/**'
+      - 'apps/bot/**'
+      - '.github/workflows/deploy-vps-services.yml'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Upload backend + bot sources
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "apps/backend,apps/bot"
+          target: "/opt/padel"
+          strip_components: 0
+
+      - name: Deploy services on VPS
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script_stop: true
+          script: |
+            set -euo pipefail
+
+            mkdir -p /opt/padel/apps/backend /opt/padel/apps/bot
+
+            cat > /opt/padel/apps/backend/.env <<EOF
+            DATABASE_URL='${{ secrets.BACKEND_DATABASE_URL }}'
+            REDIS_URL='${{ secrets.BACKEND_REDIS_URL }}'
+            BOT_TOKEN='${{ secrets.BOT_TOKEN }}'
+            SECRET_KEY='${{ secrets.BACKEND_SECRET_KEY }}'
+            ENVIRONMENT='production'
+            LOG_LEVEL='info'
+            CORS_ORIGINS='${{ secrets.BACKEND_CORS_ORIGINS }}'
+            EOF
+
+            cd /opt/padel/apps/backend
+            python3 -m venv .venv
+            .venv/bin/pip install --upgrade pip setuptools wheel
+            .venv/bin/pip install -e .
+            .venv/bin/alembic upgrade head
+
+            cat > /etc/systemd/system/padel-backend.service <<'EOF'
+            [Unit]
+            Description=PadelBook FastAPI Backend
+            After=network.target postgresql.service redis-server.service
+            Wants=postgresql.service redis-server.service
+
+            [Service]
+            Type=simple
+            WorkingDirectory=/opt/padel/apps/backend
+            Environment=PYTHONUNBUFFERED=1
+            ExecStart=/opt/padel/apps/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+            Restart=always
+            RestartSec=3
+
+            [Install]
+            WantedBy=multi-user.target
+            EOF
+
+            cat > /opt/padel/apps/bot/.env <<EOF
+            BOT_TOKEN='${{ secrets.BOT_TOKEN }}'
+            BACKEND_URL='${{ secrets.BOT_BACKEND_URL }}'
+            REDIS_URL='${{ secrets.BOT_REDIS_URL }}'
+            WEBAPP_URL='${{ secrets.BOT_WEBAPP_URL }}'
+            EOF
+
+            cd /opt/padel/apps/bot
+            python3 -m venv .venv
+            .venv/bin/pip install --upgrade pip setuptools wheel
+            .venv/bin/pip install -e .
+
+            cat > /etc/systemd/system/padel-bot.service <<'EOF'
+            [Unit]
+            Description=PadelBook Telegram Bot
+            After=network.target redis-server.service
+            Wants=redis-server.service
+
+            [Service]
+            Type=simple
+            WorkingDirectory=/opt/padel/apps/bot
+            Environment=PYTHONUNBUFFERED=1
+            ExecStart=/opt/padel/apps/bot/.venv/bin/python /opt/padel/apps/bot/main.py
+            Restart=always
+            RestartSec=3
+
+            [Install]
+            WantedBy=multi-user.target
+            EOF
+
+            systemctl daemon-reload
+            systemctl enable --now padel-backend padel-bot
+            systemctl restart padel-backend padel-bot
+
+            systemctl is-active padel-backend
+            systemctl is-active padel-bot
+
+            # Keep Telegram menu button URL synced with deployment config
+            curl -sS -X POST "https://api.telegram.org/bot${{ secrets.BOT_TOKEN }}/setChatMenuButton" \
+              -H 'Content-Type: application/json' \
+              -d '{"menu_button":{"type":"web_app","text":"Play Padel","web_app":{"url":"${{ secrets.BOT_WEBAPP_URL }}"}}}' >/dev/null

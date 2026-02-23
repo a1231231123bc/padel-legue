@@ -6,13 +6,9 @@ on:
   pull_request:
     branches: [main]
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_PREFIX: ghcr.io/a1231231123bc/padelbooking
-
 jobs:
   frontend:
-    name: Frontend lint & build
+    name: Frontend type-check & build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,12 +27,11 @@ jobs:
       - run: pnpm run build
 
   backend:
-    name: Backend lint & test
+    name: Backend lint & tests
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/backend
-
     services:
       postgres:
         image: postgres:15
@@ -51,13 +46,12 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-
     env:
       TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/padelbook_test
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/padelbook_test
       BOT_TOKEN: test_token
       SECRET_KEY: test_secret_key_for_ci
-
+      CORS_ORIGINS: http://localhost:5173
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -65,83 +59,18 @@ jobs:
           python-version: '3.11'
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: pytest tests/ -v --tb=short 2>&1 | tee /tmp/pytest.log; exit ${PIPESTATUS[0]}
-      - name: Show pytest output on failure
-        if: failure()
-        run: cat /tmp/pytest.log
+      - run: pytest tests/ -v --tb=short
 
-  # ─── Build & push Docker images to GHCR ──────────────────────────
-  # Runs only on push to main (not PRs, not develop)
-  build-and-push:
-    name: Build & Push Docker images
+  bot:
+    name: Bot import check
     runs-on: ubuntu-latest
-    needs: [frontend, backend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
-    permissions:
-      contents: read
-      packages: write
-
+    defaults:
+      run:
+        working-directory: apps/bot
     steps:
       - uses: actions/checkout@v4
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
+      - uses: actions/setup-python@v5
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build & push backend
-        uses: docker/build-push-action@v6
-        with:
-          context: apps/backend
-          push: true
-          tags: ${{ env.IMAGE_PREFIX }}/backend:latest
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
-
-      - name: Build & push bot
-        uses: docker/build-push-action@v6
-        with:
-          context: apps/bot
-          push: true
-          tags: ${{ env.IMAGE_PREFIX }}/bot:latest
-          cache-from: type=gha,scope=bot
-          cache-to: type=gha,mode=max,scope=bot
-
-  # ─── Deploy to VPS ────────────────────────────────────────────────
-  deploy:
-    name: Deploy to VPS
-    runs-on: ubuntu-latest
-    needs: build-and-push
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Copy compose & nginx config to VPS
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          source: "docker-compose.prod.yml,nginx/nginx.conf"
-          target: "/opt/padelbook"
-          strip_components: 0
-
-      - name: Pull images & restart services
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          script: |
-            cd /opt/padelbook
-            echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            docker compose -f docker-compose.prod.yml pull
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans
-            docker image prune -f
+          python-version: '3.11'
+      - run: pip install -e .
+      - run: python -m py_compile main.py config.py

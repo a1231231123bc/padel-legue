@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/api/(.*)", "destination": "http://195.133.81.14:8000/api/$1" },
+    { "source": "/health", "destination": "http://195.133.81.14:8000/health" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
@@ -7,8 +9,7 @@
       "source": "/(.*)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "X-XSS-Protection", "value": "1; mode=block" }
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
       ]
     }
   ]
