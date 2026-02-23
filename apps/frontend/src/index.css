@@ -20,7 +20,7 @@
 
 .tg-webapp {
   /* Telegram iOS/Android top controls (close/menu) */
-  --tg-top-overlay: 48px;
+  --tg-top-overlay: 8px;
 }
 
 * {
