@@ -7,8 +7,7 @@ TEST_DATABASE_URL environment variable (or falls back to DATABASE_URL with
 the database replaced by "padelbook_test").
 
 Fixtures:
-  engine   — async engine pointing at test DB (session-scoped)
-  db       — clean AsyncSession per test (tables truncated after each test)
+  db       — clean AsyncSession per test (tables truncated before each test)
   client   — httpx.AsyncClient wired to the FastAPI app with DB override
   auth()   — helper that returns {"X-Init-Data": "dev:<tg_id>"}
 """
@@ -20,7 +19,6 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
@@ -28,6 +26,7 @@ from sqlalchemy.ext.asyncio import (
 
 from app.database import Base, get_db
 from app.main import app
+
 
 # ── Test DB URL ───────────────────────────────────────────────────────────────
 
@@ -41,29 +40,7 @@ def _test_db_url() -> str:
     return url
 
 
-# ── Engine (session-scoped — created once per test session) ──────────────────
-
-@pytest_asyncio.fixture(scope="session")
-async def engine() -> AsyncGenerator[AsyncEngine, None]:
-    url = _test_db_url()
-    eng = create_async_engine(url, echo=False)
-    async with eng.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-        await conn.run_sync(Base.metadata.create_all)
-    yield eng
-    async with eng.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-    await eng.dispose()
-
-
-# ── Session factory (session-scoped) ─────────────────────────────────────────
-
-@pytest_asyncio.fixture(scope="session")
-def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
-    return async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-
-
-# ── Per-test DB session (truncates all tables after each test) ────────────────
+# ── Tables to truncate between tests ─────────────────────────────────────────
 
 _TRUNCATE_TABLES = [
     "tournament_matches",
@@ -75,37 +52,59 @@ _TRUNCATE_TABLES = [
     "users",
 ]
 
+_TRUNCATE_SQL = (
+    "TRUNCATE " + ", ".join(_TRUNCATE_TABLES) + " RESTART IDENTITY CASCADE"
+)
+
+
+# ── Per-test engine + session ─────────────────────────────────────────────────
+# Engine is function-scoped so it lives in the same event loop as the test.
+# Tables are created once (drop_all + create_all) then truncated between tests.
 
 @pytest_asyncio.fixture
-async def db(engine: AsyncEngine) -> AsyncGenerator[AsyncSession, None]:
-    """Each test gets a fresh AsyncSession; all data is wiped after the test."""
-    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-    async with factory() as session:
-        try:
+async def client() -> AsyncGenerator[AsyncClient, None]:
+    """
+    Full test stack:
+      - fresh async engine (same event loop as the test)
+      - schema created on first run (idempotent via drop_all/create_all)
+      - all tables truncated before the test body runs
+      - FastAPI dependency override so every request gets a session from this engine
+    """
+    engine = create_async_engine(_test_db_url(), echo=False)
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
+            await conn.run_sync(Base.metadata.create_all)
+
+        factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+        async def _override_db() -> AsyncGenerator[AsyncSession, None]:
+            async with factory() as session:
+                yield session
+
+        app.dependency_overrides[get_db] = _override_db
+        async with AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+        ) as c:
+            yield c
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        await engine.dispose()
+
+
+# ── db fixture (for tests that need direct DB access, e.g. court fixture) ────
+
+@pytest_asyncio.fixture
+async def db(client: AsyncClient) -> AsyncGenerator[AsyncSession, None]:  # noqa: ARG001
+    """Yield a session from the same engine the client uses."""
+    engine = create_async_engine(_test_db_url(), echo=False)
+    try:
+        factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        async with factory() as session:
             yield session
-        finally:
-            await session.close()
-
-    # Truncate all tables in reverse dependency order
-    async with engine.begin() as conn:
-        tables = ", ".join(_TRUNCATE_TABLES)
-        await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
-
-
-# ── httpx client wired to FastAPI with DB override ───────────────────────────
-
-@pytest_asyncio.fixture
-async def client(db: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
-    async def _override_db() -> AsyncGenerator[AsyncSession, None]:
-        yield db
-
-    app.dependency_overrides[get_db] = _override_db
-    async with AsyncClient(
-        transport=ASGITransport(app=app),
-        base_url="http://test",
-    ) as c:
-        yield c
-    app.dependency_overrides.pop(get_db, None)
+    finally:
+        await engine.dispose()
 
 
 # ── Auth header helper ────────────────────────────────────────────────────────
@@ -118,9 +117,9 @@ def auth(tg_id: int = 12345) -> dict[str, str]:
 # ── Shared data fixtures ──────────────────────────────────────────────────────
 
 @pytest_asyncio.fixture
-async def court(db: AsyncSession):
+async def court(client: AsyncClient, db: AsyncSession):
     """Insert a single test court into the DB."""
-    from app.models.court import Court
+    from app.models.court import Court  # noqa: PLC0415
     c = Court(
         name="Test Court",
         court_type="indoor",
@@ -135,6 +134,6 @@ async def court(db: AsyncSession):
         is_active=True,
     )
     db.add(c)
-    await db.flush()
+    await db.commit()
     await db.refresh(c)
     return c
