@@ -29,8 +29,6 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3.3",
-    "pytest-asyncio>=0.24.0",
     "httpx>=0.27.2",
     "ruff>=0.6.9",
     "mypy>=1.11.2",
@@ -55,8 +53,3 @@ ignore = [
 python_version = "3.11"
 strict = true
 ignore_missing_imports = true
-
-[tool.pytest.ini_options]
-asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "session"
-testpaths = ["tests"]
