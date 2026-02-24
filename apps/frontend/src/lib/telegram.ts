@@ -86,8 +86,12 @@ export function haptic(type: 'light' | 'medium' | 'success' | 'error' = 'light')
 export async function shareTournamentInvite(
   params: { title: string; entryCode: string; date: string; startTime: string }
 ): Promise<boolean> {
-  const webAppBaseUrl = (import.meta.env.VITE_WEBAPP_URL ?? 'https://frontend-weld-phi-25.vercel.app').replace(/\/+$/, '')
-  const startAppUrl = `${webAppBaseUrl}/?startapp=tournament_${params.entryCode}`
+  const botUsername = (import.meta.env.VITE_TELEGRAM_BOT_USERNAME ?? 'PadelBooking66_bot').replace('@', '')
+  const appShortName = (import.meta.env.VITE_TELEGRAM_APP_SHORT_NAME ?? '').trim()
+  const startParam = encodeURIComponent(`tournament_${params.entryCode}`)
+  const startAppUrl = appShortName
+    ? `https://t.me/${botUsername}/${appShortName}?startapp=${startParam}`
+    : `https://t.me/${botUsername}?startapp=${startParam}`
   const text = `🎾 ${params.title}\n📅 ${params.date} ${params.startTime.slice(0, 5)}\n🔑 Код: ${params.entryCode}\nПрисоединяйся к турниру в PadelBook`
 
   const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(startAppUrl)}&text=${encodeURIComponent(text)}`
