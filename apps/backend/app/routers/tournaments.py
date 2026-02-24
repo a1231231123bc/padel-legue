@@ -7,8 +7,10 @@ from app.models.tournament import MatchStatus, TournamentStatus
 from app.models.user import User, UserRole
 from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
+from app.repositories.user import UserRepository
 from app.schemas.tournament import (
     MatchResponse,
+    ReplaceParticipantRequest,
     SubmitScoreRequest,
     TournamentCreate,
     TournamentDetailResponse,
@@ -65,6 +67,12 @@ def _participant_user_ids(tournament) -> list[int]:
         if participant.user and participant.user.id:
             ids.add(participant.user.id)
     return list(ids)
+
+
+def _can_moderate_tournament(current_user: User, tournament) -> bool:
+    if tournament.organizer_id == current_user.id:
+        return True
+    return current_user.role in {UserRole.admin.value, UserRole.superadmin.value}
 
 
 async def _notify(
@@ -191,10 +199,7 @@ async def open_registration(
     tournament = await repo.get(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    if (
-        tournament.organizer_id != current_user.id
-        and current_user.role not in {UserRole.admin.value, UserRole.superadmin.value}
-    ):
+    if not _can_moderate_tournament(current_user, tournament):
         raise HTTPException(status_code=403, detail='Not the organizer')
     if tournament.status != TournamentStatus.draft:
         raise HTTPException(status_code=400, detail='Tournament is not in draft status')
@@ -277,10 +282,7 @@ async def start_tournament(
     tournament = await repo.get(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    if (
-        tournament.organizer_id != current_user.id
-        and current_user.role not in {UserRole.admin.value, UserRole.superadmin.value}
-    ):
+    if not _can_moderate_tournament(current_user, tournament):
         raise HTTPException(status_code=403, detail='Not the organizer')
     try:
         tournament = await repo.start(tournament)
@@ -315,10 +317,7 @@ async def cancel_tournament(
     tournament = await repo.get(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    if (
-        tournament.organizer_id != current_user.id
-        and current_user.role not in {UserRole.admin.value, UserRole.superadmin.value}
-    ):
+    if not _can_moderate_tournament(current_user, tournament):
         raise HTTPException(status_code=403, detail='Not the organizer')
     if tournament.status in (TournamentStatus.completed, TournamentStatus.cancelled):
         raise HTTPException(status_code=400, detail='Tournament cannot be cancelled')
@@ -352,10 +351,7 @@ async def complete_tournament(
     tournament = await repo.get(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    if (
-        tournament.organizer_id != current_user.id
-        and current_user.role not in {UserRole.admin.value, UserRole.superadmin.value}
-    ):
+    if not _can_moderate_tournament(current_user, tournament):
         raise HTTPException(status_code=403, detail='Not the organizer')
     if tournament.status != TournamentStatus.active:
         raise HTTPException(status_code=400, detail='Only active tournament can be completed')
@@ -383,6 +379,151 @@ async def complete_tournament(
         type="tournament_completed",
         title=f"🏁 Турнир завершен: {tournament.title}",
         body="Проверьте итоговую таблицу",
+        link_url=deep_link,
+        button_text="Открыть турнир",
+    )
+    return _to_response(tournament)
+
+
+@router.post('/{tournament_id}/participants/{user_id}/kick', response_model=TournamentResponse)
+async def kick_participant(
+    tournament_id: int,
+    user_id: int,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
+        raise HTTPException(status_code=400, detail='Kick is allowed only before tournament start')
+    if user_id == tournament.organizer_id:
+        raise HTTPException(status_code=400, detail='Organizer cannot be removed')
+
+    participant = next((p for p in tournament.participants if p.user_id == user_id), None)
+    if not participant:
+        raise HTTPException(status_code=404, detail='Participant not found')
+    removed_user = participant.user
+
+    try:
+        await repo.kick_participant(tournament, user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+
+    deep_link = tournament_deep_link(tournament.entry_code)
+    if removed_user:
+        await _notify(
+            db=db,
+            background_tasks=background_tasks,
+            user_ids=[removed_user.id],
+            chat_ids=[removed_user.telegram_id],
+            type="tournament_participant_kicked",
+            title=f"⛔ Вы исключены из турнира: {tournament.title}",
+            body=None,
+            link_url=deep_link,
+            button_text="Открыть турнир",
+        )
+
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=_participant_user_ids(tournament),
+        chat_ids=_participant_telegram_ids(tournament),
+        type="tournament_participant_kicked",
+        title="🛡️ Состав турнира изменен",
+        body=f"Участник удален: {removed_user.first_name if removed_user else user_id}",
+        link_url=deep_link,
+        button_text="Открыть турнир",
+    )
+    return _to_response(tournament)
+
+
+@router.post('/{tournament_id}/participants/{user_id}/replace', response_model=TournamentResponse)
+async def replace_participant(
+    tournament_id: int,
+    user_id: int,
+    payload: ReplaceParticipantRequest,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    repo = TournamentRepository(db)
+    user_repo = UserRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
+        raise HTTPException(status_code=400, detail='Replace is allowed only before tournament start')
+    if user_id == tournament.organizer_id:
+        raise HTTPException(status_code=400, detail='Organizer cannot be replaced')
+
+    if payload.new_user_id is None and not payload.new_username:
+        raise HTTPException(status_code=400, detail='Provide new_user_id or new_username')
+
+    participant = next((p for p in tournament.participants if p.user_id == user_id), None)
+    if not participant:
+        raise HTTPException(status_code=404, detail='Participant not found')
+    old_user = participant.user
+
+    replacement_user = None
+    if payload.new_user_id is not None:
+        replacement_user = await user_repo.get_by_id(payload.new_user_id)
+    elif payload.new_username:
+        replacement_user = await user_repo.get_by_username(payload.new_username)
+    if not replacement_user:
+        raise HTTPException(status_code=404, detail='Replacement user not found')
+    if not replacement_user.is_active:
+        raise HTTPException(status_code=400, detail='Replacement user is disabled')
+
+    try:
+        await repo.replace_participant(tournament, user_id, replacement_user)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+
+    deep_link = tournament_deep_link(tournament.entry_code)
+    if old_user:
+        await _notify(
+            db=db,
+            background_tasks=background_tasks,
+            user_ids=[old_user.id],
+            chat_ids=[old_user.telegram_id],
+            type="tournament_participant_replaced",
+            title=f"♻️ Вас заменили в турнире: {tournament.title}",
+            body=f"Новый участник: {replacement_user.first_name}",
+            link_url=deep_link,
+            button_text="Открыть турнир",
+        )
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=[replacement_user.id],
+        chat_ids=[replacement_user.telegram_id],
+        type="tournament_participant_replaced",
+        title=f"✅ Вы добавлены в турнир: {tournament.title}",
+        body=f"Код: {tournament.entry_code}",
+        link_url=deep_link,
+        button_text="Открыть турнир",
+    )
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=_participant_user_ids(tournament),
+        chat_ids=_participant_telegram_ids(tournament),
+        type="tournament_participant_replaced",
+        title="🛡️ Состав турнира изменен",
+        body=f"{old_user.first_name if old_user else user_id} → {replacement_user.first_name}",
         link_url=deep_link,
         button_text="Открыть турнир",
     )

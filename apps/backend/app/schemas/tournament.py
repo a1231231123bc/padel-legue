@@ -100,6 +100,19 @@ class SubmitScoreRequest(BaseModel):
         return v
 
 
+class ReplaceParticipantRequest(BaseModel):
+    new_user_id: int | None = None
+    new_username: str | None = None
+
+    @field_validator('new_username')
+    @classmethod
+    def normalize_username(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip().lstrip('@')
+        return v or None
+
+
 # ── Leaderboard ──────────────────────────────────────────────────────────────
 
 class LeaderboardEntry(BaseModel):

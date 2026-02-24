@@ -214,6 +214,11 @@ export interface TournamentCreate {
   courts_count: number
 }
 
+export interface ReplaceParticipantPayload {
+  new_user_id?: number
+  new_username?: string
+}
+
 export const tournamentsApi = {
   list: (all = false) =>
     api.get<Tournament[]>('/tournaments/', { params: all ? { all: true } : {} }).then(r => r.data),
@@ -231,6 +236,10 @@ export const tournamentsApi = {
     api.post<Tournament>(`/tournaments/${id}/start`).then(r => r.data),
   cancel: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/cancel`).then(r => r.data),
+  kickParticipant: (tournamentId: number, userId: number) =>
+    api.post<Tournament>(`/tournaments/${tournamentId}/participants/${userId}/kick`).then(r => r.data),
+  replaceParticipant: (tournamentId: number, userId: number, payload: ReplaceParticipantPayload) =>
+    api.post<Tournament>(`/tournaments/${tournamentId}/participants/${userId}/replace`, payload).then(r => r.data),
   complete: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/complete`).then(r => r.data),
   submitScore: (tournamentId: number, matchId: number, data: { score_team1: string; score_team2: string; winner_team: number }) =>

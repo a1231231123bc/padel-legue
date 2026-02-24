@@ -13,6 +13,7 @@ from app.models.tournament import (
     TournamentParticipant,
     TournamentStatus,
 )
+from app.models.user import User
 from app.schemas.tournament import LeaderboardEntry, UserSnippet
 
 
@@ -160,6 +161,30 @@ class TournamentRepository:
         self._db.add(participant)
         await self._db.commit()
         return participant
+
+    async def kick_participant(self, tournament: Tournament, user_id: int) -> None:
+        participant = next((p for p in tournament.participants if p.user_id == user_id), None)
+        if not participant:
+            raise ValueError('Participant not found')
+        await self._db.delete(participant)
+        await self._db.commit()
+
+    async def replace_participant(
+        self,
+        tournament: Tournament,
+        old_user_id: int,
+        new_user: User,
+    ) -> None:
+        participant = next((p for p in tournament.participants if p.user_id == old_user_id), None)
+        if not participant:
+            raise ValueError('Participant not found')
+        if any(p.user_id == new_user.id for p in tournament.participants):
+            raise ValueError('Replacement user is already in tournament')
+
+        participant.user_id = new_user.id
+        participant.partner_id = None
+        participant.seed = None
+        await self._db.commit()
 
     # ── Start tournament ─────────────────────────────────────────────────────
 

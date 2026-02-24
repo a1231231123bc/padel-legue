@@ -133,12 +133,24 @@ export function TournamentDetailPage() {
     mutationFn: () => tournamentsApi.complete(Number(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
+  const { mutateAsync: kickParticipant, isPending: isKickingParticipant } = useMutation({
+    mutationFn: (userId: number) => tournamentsApi.kickParticipant(Number(id), userId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
+  const { mutateAsync: replaceParticipant, isPending: isReplacingParticipant } = useMutation({
+    mutationFn: ({ userId, payload }: { userId: number; payload: { new_user_id?: number; new_username?: string } }) =>
+      tournamentsApi.replaceParticipant(Number(id), userId, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
 
   if (isLoading) return <PageSpinner />
   if (!tournament) return <div className="p-4 text-tg-muted text-sm">Турнир не найден</div>
   const currentTournament = tournament
 
   const isOrganizer = me?.id === currentTournament.organizer.id
+  const isAdmin = me?.role === 'admin' || me?.role === 'superadmin'
+  const canModerateParticipants = (isOrganizer || isAdmin)
+    && (currentTournament.status === 'draft' || currentTournament.status === 'registration')
   const isParticipant = currentTournament.participants?.some(p => p.user.id === me?.id)
   const isFull = currentTournament.participant_count >= currentTournament.max_participants
   const allMatchesCompleted = (currentTournament.matches?.length ?? 0) > 0
@@ -156,6 +168,24 @@ export function TournamentDetailPage() {
     if (!ok) {
       alert('Не удалось открыть шаринг. Скопируйте код турнира: ' + currentTournament.entry_code)
     }
+  }
+
+  async function handleKickParticipant(userId: number, firstName: string) {
+    if (!window.confirm(`Удалить ${firstName} из турнира?`)) return
+    await kickParticipant(userId)
+  }
+
+  async function handleReplaceParticipant(userId: number, firstName: string) {
+    const raw = window.prompt(`Кем заменить ${firstName}? Введи @username или user id`)
+    if (!raw) return
+    const value = raw.trim()
+    if (!value) return
+
+    const payload = /^\d+$/.test(value)
+      ? { new_user_id: Number(value) }
+      : { new_username: value.replace(/^@/, '') }
+
+    await replaceParticipant({ userId, payload })
   }
 
   return (
@@ -290,6 +320,24 @@ export function TournamentDetailPage() {
                     {p.user.username && <p className="text-tg-muted text-xs">@{p.user.username}</p>}
                   </div>
                   <span className="text-tg-muted text-xs">★ {p.user.rating.toFixed(1)}</span>
+                  {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => void handleReplaceParticipant(p.user.id, p.user.first_name)}
+                        disabled={isReplacingParticipant || isKickingParticipant}
+                        className="text-[10px] font-bold px-2 py-1 rounded-full bg-white/10 text-tg-text disabled:opacity-50"
+                      >
+                        Заменить
+                      </button>
+                      <button
+                        onClick={() => void handleKickParticipant(p.user.id, p.user.first_name)}
+                        disabled={isReplacingParticipant || isKickingParticipant}
+                        className="text-[10px] font-bold px-2 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 disabled:opacity-50"
+                      >
+                        Удалить
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))
             ) : (
