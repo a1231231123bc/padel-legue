@@ -442,6 +442,7 @@ class TournamentRepository:
                     first_name=user.first_name,
                     last_name=user.last_name,
                     username=user.username,
+                    photo_url=user.photo_url,
                     rating=user.rating,
                 ),
                 partner=UserSnippet(
@@ -449,6 +450,7 @@ class TournamentRepository:
                     first_name=partner.first_name,
                     last_name=partner.last_name,
                     username=partner.username,
+                    photo_url=partner.photo_url,
                     rating=partner.rating,
                 ) if partner else None,
                 wins=entry['wins'],

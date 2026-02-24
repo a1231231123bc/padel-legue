@@ -11,6 +11,7 @@ class UserSnippet(BaseModel):
     first_name: str
     last_name: str | None = None
     username: str | None = None
+    photo_url: str | None = None
     rating: float
 
     model_config = {'from_attributes': True}

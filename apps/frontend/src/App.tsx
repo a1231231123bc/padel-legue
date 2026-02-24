@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Layout } from '@/components/layout/Layout'
 import { HomePage } from '@/pages/HomePage'
 import { CourtsPage } from '@/pages/CourtsPage'
@@ -22,6 +22,7 @@ export default function App() {
   const navigate = useNavigate()
   const location = useLocation()
   const deepLinkHandledRef = useRef(false)
+  const [isBootstrapping, setIsBootstrapping] = useState(true)
 
   useEffect(() => {
     initTelegram()
@@ -30,16 +31,25 @@ export default function App() {
   useEffect(() => {
     if (deepLinkHandledRef.current) return
 
+    const startedAt = Date.now()
+    const finishBoot = () => {
+      const elapsed = Date.now() - startedAt
+      const remaining = Math.max(0, 450 - elapsed)
+      window.setTimeout(() => setIsBootstrapping(false), remaining)
+    }
+
     const queryStartParam = new URLSearchParams(window.location.search).get('startapp')
     const startParam = getTgStartParam() ?? queryStartParam
     if (!startParam?.startsWith('tournament_')) {
       deepLinkHandledRef.current = true
+      finishBoot()
       return
     }
 
     const entryCode = startParam.replace('tournament_', '').trim().toUpperCase()
     if (!entryCode) {
       deepLinkHandledRef.current = true
+      finishBoot()
       return
     }
 
@@ -54,7 +64,24 @@ export default function App() {
       .catch(() => {
         // keep current route if code is invalid or tournament is missing
       })
+      .finally(() => {
+        finishBoot()
+      })
   }, [location.pathname, navigate])
+
+  if (isBootstrapping) {
+    return (
+      <div className="min-h-screen bg-tg-bg max-w-md mx-auto flex items-center justify-center px-6">
+        <div className="flex flex-col items-center gap-4">
+          <div className="relative w-14 h-14">
+            <div className="absolute inset-0 rounded-full border-4 border-tg-accent/20 border-t-tg-accent animate-spin" />
+            <div className="absolute inset-2 rounded-full bg-gradient-to-br from-tg-accent2 to-tg-accent" />
+          </div>
+          <p className="text-tg-muted text-sm font-semibold">Загружаем PadelBook...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <Routes>

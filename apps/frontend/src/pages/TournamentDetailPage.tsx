@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Badge } from '@/components/ui/Badge'
+import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
 import { haptic, shareTournamentInvite } from '@/lib/telegram'
@@ -275,9 +276,12 @@ export function TournamentDetailPage() {
             {currentTournament.participants && currentTournament.participants.length > 0 ? (
               currentTournament.participants.map(p => (
                 <div key={p.id} className="flex items-center gap-3 bg-tg-card rounded-tg-sm px-3 py-2.5">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-tg-accent2/60 to-tg-accent/40 flex items-center justify-center text-xs font-extrabold text-white">
-                    {p.user.first_name[0]}
-                  </div>
+                  <Avatar
+                    firstName={p.user.first_name}
+                    lastName={p.user.last_name}
+                    photoUrl={p.user.photo_url}
+                    size="md"
+                  />
                   <div className="flex-1 min-w-0">
                     <p className="text-tg-text text-sm font-bold">
                       {p.user.first_name} {p.user.last_name ?? ''}
