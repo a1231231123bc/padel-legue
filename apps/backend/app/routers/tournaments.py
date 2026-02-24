@@ -4,8 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.dependencies import get_current_user, require_organizer_or_admin
 from app.models.tournament import MatchStatus, TournamentStatus
-from app.models.user import UserRole
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.schemas.tournament import (
