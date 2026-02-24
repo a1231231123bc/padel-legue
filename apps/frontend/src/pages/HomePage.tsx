@@ -1,88 +1,26 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { courtsApi, usersApi, type Court } from '@/lib/api'
+import { tournamentsApi, usersApi } from '@/lib/api'
 import { getTgUser } from '@/lib/telegram'
-import { useBookingStore } from '@/stores/bookingStore'
-import { Badge } from '@/components/ui/Badge'
 import { Avatar } from '@/components/ui/Avatar'
+import { Badge } from '@/components/ui/Badge'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { cn, COURT_TYPE_LABELS, AMENITY_LABELS } from '@/lib/utils'
+import { formatDate } from '@/lib/utils'
 
-const FILTERS = [
-  { value: '', label: 'Все' },
-  { value: 'indoor', label: 'Крытые' },
-  { value: 'outdoor', label: 'Открытые' },
-]
+const FORMAT_LABELS: Record<string, string> = {
+  round_robin: 'Круговой',
+  single_elimination: 'Олимпийка',
+}
 
-function CourtCard({ court }: { court: Court }) {
-  const navigate = useNavigate()
-  const setCourt = useBookingStore((s) => s.setCourt)
-
-  function handleBook() {
-    setCourt(court)
-    navigate(`/courts/${court.id}`)
-  }
-
-  const typeLabel = COURT_TYPE_LABELS[court.court_type] ?? court.court_type
-  const amenityChips = court.amenities.slice(0, 3).map((a) => AMENITY_LABELS[a] ?? a)
-
-  return (
-    <div
-      className="flex-shrink-0 w-64 bg-tg-card rounded-tg overflow-hidden cursor-pointer active:opacity-80 transition-opacity"
-      onClick={handleBook}
-    >
-      {/* Image placeholder */}
-      <div className="h-36 bg-gradient-to-br from-tg-accent2/30 to-tg-accent/20 relative flex items-center justify-center">
-        {court.image_url ? (
-          <img src={court.image_url} alt={court.name} className="w-full h-full object-cover" />
-        ) : (
-          <span className="text-4xl opacity-40">🎾</span>
-        )}
-        <div className="absolute top-2.5 left-2.5">
-          <Badge variant={court.court_type === 'indoor' ? 'purple' : 'accent'}>
-            {typeLabel}
-          </Badge>
-        </div>
-        <div className="absolute top-2.5 right-2.5 flex items-center gap-1 bg-black/40 rounded-full px-2 py-0.5">
-          <span className="text-yellow-400 text-xs">★</span>
-          <span className="text-tg-text text-xs font-semibold">{court.rating.toFixed(1)}</span>
-        </div>
-      </div>
-
-      <div className="p-3">
-        <p className="text-tg-text font-extrabold text-sm leading-tight mb-1">{court.name}</p>
-        <p className="text-tg-muted text-xs mb-2">{court.surface} · до {court.capacity} чел.</p>
-
-        {amenityChips.length > 0 && (
-          <div className="flex flex-wrap gap-1 mb-3">
-            {amenityChips.map((chip) => (
-              <span key={chip} className="text-[10px] bg-white/5 text-tg-muted rounded-full px-2 py-0.5">
-                {chip}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <div className="flex items-center justify-between">
-          <div>
-            <span className="text-tg-accent font-extrabold text-base">{court.price_per_hour}</span>
-            <span className="text-tg-muted text-xs"> {court.currency}/час</span>
-          </div>
-          <button
-            onClick={(e) => { e.stopPropagation(); handleBook() }}
-            className="text-xs font-bold bg-tg-accent text-tg-btn-text px-3 py-1.5 rounded-full active:opacity-70"
-          >
-            Забронировать
-          </button>
-        </div>
-      </div>
-    </div>
-  )
+const STATUS_BADGE: Record<string, { label: string; variant: 'accent' | 'purple' | 'muted' }> = {
+  draft: { label: 'Черновик', variant: 'muted' },
+  registration: { label: '🟢 Регистрация', variant: 'accent' },
+  active: { label: '🔥 Идёт', variant: 'purple' },
+  completed: { label: 'Завершён', variant: 'muted' },
+  cancelled: { label: '⛔ Отменён', variant: 'muted' },
 }
 
 export function HomePage() {
-  const [filter, setFilter] = useState('')
   const navigate = useNavigate()
   const tgUser = getTgUser()
 
@@ -92,10 +30,10 @@ export function HomePage() {
     staleTime: 5 * 60_000,
   })
 
-  const { data: courts, isLoading } = useQuery({
-    queryKey: ['courts', filter],
-    queryFn: () => courtsApi.list(filter || undefined),
-    staleTime: 60_000,
+  const { data: tournaments, isLoading } = useQuery({
+    queryKey: ['tournaments', 'home-open'],
+    queryFn: () => tournamentsApi.list(false),
+    staleTime: 30_000,
   })
 
   const firstName = user?.first_name || tgUser?.first_name || 'Игрок'
@@ -104,88 +42,78 @@ export function HomePage() {
 
   return (
     <div className="flex flex-col min-h-full">
-      {/* Top bar */}
       <div className="flex items-center justify-between px-4 pt-4 pb-2">
         <div>
           <p className="text-tg-muted text-xs">Добро пожаловать 👋</p>
-          <p className="text-tg-text font-extrabold text-base leading-tight">
-            {firstName}
-          </p>
+          <p className="text-tg-text font-extrabold text-base leading-tight">{firstName}</p>
         </div>
         <button onClick={() => navigate('/profile')} className="active:opacity-70">
-          <Avatar
-            firstName={firstName}
-            lastName={lastName}
-            photoUrl={photoUrl}
-            size="md"
-          />
+          <Avatar firstName={firstName} lastName={lastName} photoUrl={photoUrl} size="md" />
         </button>
       </div>
 
-      {/* Hero banner */}
       <div className="mx-4 mb-4 rounded-tg bg-gradient-to-br from-tg-accent2/80 to-tg-accent/60 p-4 relative overflow-hidden">
-        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-5xl opacity-20">🎾</div>
-        <p className="text-tg-text text-xs font-semibold opacity-80 mb-1">Лучшие корты города</p>
+        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-5xl opacity-20">🏆</div>
+        <p className="text-tg-text text-xs font-semibold opacity-80 mb-1">Турнирная платформа</p>
         <p className="text-tg-text font-extrabold text-lg leading-tight mb-3">
-          Играй сегодня —<br />бронируй прямо сейчас
+          Играй турниры —<br />создавай и присоединяйся
         </p>
-        <button
-          onClick={() => navigate('/courts')}
-          className="bg-white/15 text-tg-text text-sm font-bold px-4 py-1.5 rounded-full active:opacity-70"
-        >
-          Смотреть все →
-        </button>
-      </div>
-
-      {/* Filter tabs */}
-      <div className="flex gap-2 px-4 mb-3">
-        {FILTERS.map((f) => (
+        <div className="flex items-center gap-2">
           <button
-            key={f.value}
-            onClick={() => setFilter(f.value)}
-            className={cn(
-              'text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors',
-              filter === f.value
-                ? 'bg-tg-accent text-tg-btn-text'
-                : 'bg-tg-card text-tg-muted',
-            )}
+            onClick={() => navigate('/tournaments/create')}
+            className="bg-white/15 text-tg-text text-sm font-bold px-4 py-1.5 rounded-full active:opacity-70"
           >
-            {f.label}
+            + Создать
           </button>
-        ))}
+          <button
+            onClick={() => navigate('/tournaments')}
+            className="bg-black/15 text-tg-text text-sm font-bold px-4 py-1.5 rounded-full active:opacity-70"
+          >
+            Все турниры
+          </button>
+        </div>
       </div>
 
-      {/* Courts horizontal scroll */}
-      <div className="px-4 mb-2">
-        <p className="text-tg-text font-extrabold text-sm mb-3">Доступные корты</p>
+      <div className="px-4 pb-4">
+        <p className="text-tg-text font-extrabold text-sm mb-3">Ближайшие турниры</p>
         {isLoading ? (
           <PageSpinner />
+        ) : tournaments && tournaments.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            {tournaments.slice(0, 5).map((tournament) => {
+              const statusBadge = STATUS_BADGE[tournament.status] ?? STATUS_BADGE.draft
+              return (
+                <button
+                  key={tournament.id}
+                  onClick={() => navigate(`/tournaments/${tournament.id}`)}
+                  className="w-full text-left bg-tg-card rounded-tg-sm p-3 active:opacity-80"
+                >
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <p className="text-tg-text font-extrabold text-sm leading-tight">{tournament.title}</p>
+                    <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                  </div>
+                  <p className="text-tg-muted text-xs mb-1">
+                    {FORMAT_LABELS[tournament.format] ?? tournament.format} · {formatDate(tournament.date)} · {tournament.start_time.slice(0, 5)}
+                  </p>
+                  {tournament.venue_name && (
+                    <p className="text-tg-muted text-xs">📍 {tournament.venue_name}</p>
+                  )}
+                </button>
+              )
+            })}
+          </div>
         ) : (
-          <div className="flex gap-3 overflow-x-auto pb-2 -mx-0 scrollbar-none">
-            {courts?.map((court) => (
-              <CourtCard key={court.id} court={court} />
-            ))}
+          <div className="bg-tg-card rounded-tg-sm p-4 text-center">
+            <p className="text-tg-text font-bold text-sm mb-1">Пока нет открытых турниров</p>
+            <p className="text-tg-muted text-xs mb-3">Создай первый турнир или зайди в раздел турниров</p>
+            <button
+              onClick={() => navigate('/tournaments/create')}
+              className="bg-tg-accent text-tg-btn-text text-xs font-bold px-3 py-1.5 rounded-full active:opacity-70"
+            >
+              + Создать турнир
+            </button>
           </div>
         )}
-      </div>
-
-      {/* Bot banner */}
-      <div className="mx-4 mt-2 mb-4 rounded-tg-sm bg-tg-card border border-tg-border p-3.5 flex items-center gap-3">
-        <span className="text-3xl flex-shrink-0">🤖</span>
-        <div className="flex-1 min-w-0">
-          <p className="text-tg-text text-xs font-bold mb-0.5">Получи напоминание</p>
-          <p className="text-tg-muted text-[11px] leading-tight">
-            Бот пришлёт уведомление за 1 час до игры
-          </p>
-        </div>
-        <a
-          href="https://t.me/PadelBooking66_bot"
-          target="_blank"
-          rel="noreferrer"
-          className="text-[11px] font-bold text-tg-accent whitespace-nowrap active:opacity-70"
-        >
-          Открыть
-        </a>
       </div>
     </div>
   )
