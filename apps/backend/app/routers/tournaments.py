@@ -233,6 +233,7 @@ async def join_tournament(
     tournament = await repo.get(tournament.id)  # type: ignore[arg-type]
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
+    participants_count = await repo.count_participants(tournament.id)
 
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
@@ -242,7 +243,7 @@ async def join_tournament(
         chat_ids=[tournament.organizer.telegram_id],
         type="tournament_participant_joined",
         title=f"✅ Новый участник: {current_user.first_name}",
-        body=f"Турнир: {tournament.title}\n👥 {len(tournament.participants)}/{tournament.max_participants}",
+        body=f"Турнир: {tournament.title}\n👥 {participants_count}/{tournament.max_participants}",
         link_url=deep_link,
         button_text="Открыть турнир",
     )

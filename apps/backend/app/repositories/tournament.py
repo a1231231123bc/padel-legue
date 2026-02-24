@@ -100,6 +100,13 @@ class TournamentRepository:
         )
         return result.scalar_one_or_none()
 
+    async def count_participants(self, tournament_id: int) -> int:
+        result = await self._db.execute(
+            select(func.count(TournamentParticipant.id))
+            .where(TournamentParticipant.tournament_id == tournament_id)
+        )
+        return int(result.scalar_one())
+
     async def list_open(self) -> list[Tournament]:
         result = await self._db.execute(
             select(Tournament)
