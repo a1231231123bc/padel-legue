@@ -115,7 +115,13 @@ class TournamentRepository:
                 selectinload(Tournament.participants).selectinload(TournamentParticipant.user),
                 selectinload(Tournament.participants).selectinload(TournamentParticipant.partner),
             )
-            .where(Tournament.status.in_([TournamentStatus.draft, TournamentStatus.registration]))
+            .where(
+                Tournament.status.in_([
+                    TournamentStatus.draft,
+                    TournamentStatus.registration,
+                    TournamentStatus.active,
+                ])
+            )
             .order_by(Tournament.date.asc())
         )
         return list(result.scalars().all())
