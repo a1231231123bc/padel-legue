@@ -1,5 +1,3 @@
-export const APP_VERSION = import.meta.env.VITE_APP_VERSION ?? '1.0.0'
-
 export interface ChangelogItem {
   version: string
   date: string
@@ -49,3 +47,5 @@ export const CHANGELOG: ChangelogItem[] = [
     ],
   },
 ]
+
+export const APP_VERSION = import.meta.env.VITE_APP_VERSION ?? CHANGELOG[0]?.version ?? '1.0.0'
