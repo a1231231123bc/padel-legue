@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.7.0 - 2026-02-24
+
+### Added
+- New "About app" screen with version and user-facing changelog.
+- Product backlog file (`BACKLOG.md`) for roadmap tracking.
+
+### Changed
+- Home screen refocused on tournaments (quick actions + upcoming tournaments list).
+- Hidden "Courts" section from bottom navigation.
+- Hidden "Bookings" section from bottom navigation and profile menu.
+- Version label now stays in sync with latest changelog entry.
+
 ## 1.6.0 - 2026-02-24
 
 ### Added
