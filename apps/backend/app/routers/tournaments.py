@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models.tournament import TournamentStatus
+from app.models.tournament import MatchStatus, TournamentStatus
 from app.models.user import User
 from app.repositories.tournament import TournamentRepository
 from app.schemas.tournament import (
@@ -192,6 +192,31 @@ async def cancel_tournament(
         raise HTTPException(status_code=400, detail='Tournament cannot be cancelled')
 
     tournament = await repo.set_status(tournament, TournamentStatus.cancelled)
+    return _to_response(tournament)
+
+
+# ── Complete tournament ──────────────────────────────────────────────────────
+
+@router.post('/{tournament_id}/complete', response_model=TournamentResponse)
+async def complete_tournament(
+    tournament_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if tournament.organizer_id != current_user.id:
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    if tournament.status != TournamentStatus.active:
+        raise HTTPException(status_code=400, detail='Only active tournament can be completed')
+    if not tournament.matches:
+        raise HTTPException(status_code=400, detail='Tournament has no matches')
+    if any(match.status != MatchStatus.completed for match in tournament.matches):
+        raise HTTPException(status_code=400, detail='Not all matches are completed yet')
+
+    tournament = await repo.set_status(tournament, TournamentStatus.completed)
     return _to_response(tournament)
 
 

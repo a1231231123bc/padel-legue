@@ -2,7 +2,7 @@ import itertools
 import math
 import random
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -285,6 +285,7 @@ class TournamentRepository:
             if match.winner_team == winner_team:
                 match.status = MatchStatus.completed
                 await self._update_leaderboard_stats(match)
+                await self._maybe_complete_tournament(match.tournament_id)
             else:
                 # disagreement — reset
                 match.status = MatchStatus.scheduled
@@ -296,6 +297,25 @@ class TournamentRepository:
         await self._db.commit()
         await self._db.refresh(match)
         return match
+
+    async def _maybe_complete_tournament(self, tournament_id: int) -> None:
+        """Mark tournament as completed when all its matches are completed."""
+        remaining_result = await self._db.execute(
+            select(func.count(TournamentMatch.id)).where(
+                TournamentMatch.tournament_id == tournament_id,
+                TournamentMatch.status != MatchStatus.completed,
+            )
+        )
+        remaining = remaining_result.scalar_one()
+        if remaining != 0:
+            return
+
+        tournament_result = await self._db.execute(
+            select(Tournament).where(Tournament.id == tournament_id)
+        )
+        tournament = tournament_result.scalar_one_or_none()
+        if tournament and tournament.status == TournamentStatus.active:
+            tournament.status = TournamentStatus.completed
 
     async def _update_leaderboard_stats(self, match: TournamentMatch) -> None:
         """Update games_count and wins_count on User after match completes."""

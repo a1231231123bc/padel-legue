@@ -128,6 +128,10 @@ export function TournamentDetailPage() {
     mutationFn: () => tournamentsApi.cancel(Number(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
+  const { mutate: completeTournament, isPending: isCompleting } = useMutation({
+    mutationFn: () => tournamentsApi.complete(Number(id)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
 
   if (isLoading) return <PageSpinner />
   if (!tournament) return <div className="p-4 text-tg-muted text-sm">Турнир не найден</div>
@@ -136,6 +140,8 @@ export function TournamentDetailPage() {
   const isOrganizer = me?.id === currentTournament.organizer.id
   const isParticipant = currentTournament.participants?.some(p => p.user.id === me?.id)
   const isFull = currentTournament.participant_count >= currentTournament.max_participants
+  const allMatchesCompleted = (currentTournament.matches?.length ?? 0) > 0
+    && currentTournament.matches!.every((m) => m.status === 'completed')
   const sb = STATUS_BADGE[currentTournament.status]
 
   async function handleShareTournament() {
@@ -218,6 +224,15 @@ export function TournamentDetailPage() {
               className="w-full bg-red-500/20 text-red-300 font-bold text-sm py-2.5 rounded-3xl border border-red-500/30 active:opacity-70 disabled:opacity-60"
             >
               {isCancelling ? '...' : '⛔ Отменить турнир'}
+            </button>
+          )}
+          {isOrganizer && currentTournament.status === 'active' && allMatchesCompleted && (
+            <button
+              onClick={() => completeTournament()}
+              disabled={isCompleting}
+              className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
+            >
+              {isCompleting ? '...' : '🏁 Завершить турнир'}
             </button>
           )}
           {!isOrganizer && currentTournament.status === 'registration' && !isParticipant && !isFull && (
