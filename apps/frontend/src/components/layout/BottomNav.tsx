@@ -4,7 +4,6 @@ import { clsx } from 'clsx'
 const navItems = [
   { to: '/home', icon: '🏠', label: 'Главная' },
   { to: '/tournaments', icon: '🏆', label: 'Турниры' },
-  { to: '/bookings', icon: '📋', label: 'Брони' },
   { to: '/profile', icon: '👤', label: 'Профиль' },
 ]
 

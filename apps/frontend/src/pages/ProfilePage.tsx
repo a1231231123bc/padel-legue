@@ -7,7 +7,6 @@ import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 
 const MENU_ITEMS = [
-  { icon: '📋', label: 'Мои бронирования', to: '/bookings' },
   { icon: '🔔', label: 'Уведомления', to: '/notifications' },
   { icon: '🧾', label: 'О приложении', to: '/about' },
   { icon: '❓', label: 'Помощь', href: 'https://t.me/PadelBooking66_bot' },
