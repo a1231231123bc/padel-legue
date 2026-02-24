@@ -1,13 +1,13 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { usersApi } from '@/lib/api'
+import { notificationsApi, usersApi } from '@/lib/api'
 import { getTgUser } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 
 const MENU_ITEMS = [
   { icon: '📋', label: 'Мои бронирования', to: '/bookings' },
-  { icon: '🔔', label: 'Уведомления', href: 'https://t.me/PadelBooking66_bot' },
+  { icon: '🔔', label: 'Уведомления', to: '/notifications' },
   { icon: '❓', label: 'Помощь', href: 'https://t.me/PadelBooking66_bot' },
 ]
 
@@ -19,6 +19,11 @@ export function ProfilePage() {
     queryKey: ['me'],
     queryFn: usersApi.me,
     staleTime: 5 * 60_000,
+  })
+  const { data: unread } = useQuery({
+    queryKey: ['notifications', 'unread-count'],
+    queryFn: notificationsApi.unreadCount,
+    staleTime: 15_000,
   })
 
   if (isLoading) return <PageSpinner />
@@ -71,6 +76,11 @@ export function ProfilePage() {
             <div className={`flex items-center gap-3 px-4 py-3.5 ${!isLast ? 'border-b border-tg-border' : ''}`}>
               <span className="text-xl w-6 text-center">{item.icon}</span>
               <span className="flex-1 text-tg-text text-sm font-semibold">{item.label}</span>
+              {item.to === '/notifications' && (unread?.count ?? 0) > 0 && (
+                <span className="bg-tg-accent text-tg-btn-text text-[10px] leading-none px-1.5 py-1 rounded-full font-bold">
+                  {unread?.count}
+                </span>
+              )}
               <span className="text-tg-muted text-xs">→</span>
             </div>
           )

@@ -5,6 +5,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.tournament import MatchStatus, TournamentStatus
 from app.models.user import User
+from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.schemas.tournament import (
     MatchResponse,
@@ -56,6 +57,46 @@ def _participant_telegram_ids(tournament) -> list[int]:
     return list(ids)
 
 
+def _participant_user_ids(tournament) -> list[int]:
+    ids: set[int] = set()
+    if tournament.organizer and tournament.organizer.id:
+        ids.add(tournament.organizer.id)
+    for participant in tournament.participants:
+        if participant.user and participant.user.id:
+            ids.add(participant.user.id)
+    return list(ids)
+
+
+async def _notify(
+    *,
+    db: AsyncSession,
+    background_tasks: BackgroundTasks,
+    user_ids: list[int],
+    chat_ids: list[int],
+    type: str,
+    title: str,
+    body: str | None,
+    link_url: str | None,
+    button_text: str = "Открыть",
+) -> None:
+    notifications = NotificationRepository(db)
+    await notifications.create_many(
+        user_ids=user_ids,
+        type=type,
+        title=title,
+        body=body,
+        link_url=link_url,
+    )
+    text = title if not body else f"{title}\n{body}"
+    background_tasks.add_task(
+        broadcast_telegram_message,
+        chat_ids=chat_ids,
+        text=text,
+        button_text=button_text,
+        button_url=link_url,
+    )
+
+
 # ── List ──────────────────────────────────────────────────────────────────────
 
 @router.get('/', response_model=list[TournamentResponse])
@@ -93,16 +134,16 @@ async def create_tournament(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     deep_link = tournament_deep_link(tournament.entry_code)
-    background_tasks.add_task(
-        broadcast_telegram_message,
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=[current_user.id],
         chat_ids=[current_user.telegram_id],
-        text=(
-            f"🏆 Турнир создан: {tournament.title}\n"
-            f"📅 {tournament.date} {tournament.start_time[:5]}\n"
-            f"🔑 Код: {tournament.entry_code}"
-        ),
+        type="tournament_created",
+        title=f"🏆 Турнир создан: {tournament.title}",
+        body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+        link_url=deep_link,
         button_text="Открыть турнир",
-        button_url=deep_link,
     )
     return _to_response(tournament)
 
@@ -158,16 +199,16 @@ async def open_registration(
     await repo.ensure_participant(tournament.id, current_user.id)
     tournament = await repo.set_status(tournament, TournamentStatus.registration)
     deep_link = tournament_deep_link(tournament.entry_code)
-    background_tasks.add_task(
-        broadcast_telegram_message,
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
-        text=(
-            f"🟢 Открыта регистрация на турнир {tournament.title}\n"
-            f"📅 {tournament.date} {tournament.start_time[:5]}\n"
-            f"🔑 Код: {tournament.entry_code}"
-        ),
+        type="tournament_registration_open",
+        title=f"🟢 Открыта регистрация: {tournament.title}",
+        body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+        link_url=deep_link,
         button_text="Открыть турнир",
-        button_url=deep_link,
     )
     return _to_response(tournament)
 
@@ -194,27 +235,27 @@ async def join_tournament(
         raise HTTPException(status_code=404, detail='Tournament not found')
 
     deep_link = tournament_deep_link(tournament.entry_code)
-    background_tasks.add_task(
-        broadcast_telegram_message,
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=[tournament.organizer.id],
         chat_ids=[tournament.organizer.telegram_id],
-        text=(
-            f"✅ Новый участник: {current_user.first_name}\n"
-            f"Турнир: {tournament.title}\n"
-            f"👥 {len(tournament.participants)}/{tournament.max_participants}"
-        ),
+        type="tournament_participant_joined",
+        title=f"✅ Новый участник: {current_user.first_name}",
+        body=f"Турнир: {tournament.title}\n👥 {len(tournament.participants)}/{tournament.max_participants}",
+        link_url=deep_link,
         button_text="Открыть турнир",
-        button_url=deep_link,
     )
-    background_tasks.add_task(
-        broadcast_telegram_message,
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=[current_user.id],
         chat_ids=[current_user.telegram_id],
-        text=(
-            f"✅ Вы зарегистрированы в турнире {tournament.title}\n"
-            f"📅 {tournament.date} {tournament.start_time[:5]}\n"
-            f"🔑 Код: {tournament.entry_code}"
-        ),
+        type="tournament_joined",
+        title=f"✅ Вы зарегистрированы: {tournament.title}",
+        body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+        link_url=deep_link,
         button_text="Открыть турнир",
-        button_url=deep_link,
     )
     return _to_response(tournament)
 
@@ -239,15 +280,16 @@ async def start_tournament(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     deep_link = tournament_deep_link(tournament.entry_code)
-    background_tasks.add_task(
-        broadcast_telegram_message,
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
-        text=(
-            f"🚀 Турнир начался: {tournament.title}\n"
-            f"🎾 Проверьте матчи и вносите результаты"
-        ),
+        type="tournament_started",
+        title=f"🚀 Турнир начался: {tournament.title}",
+        body="🎾 Проверьте матчи и вносите результаты",
+        link_url=deep_link,
         button_text="Открыть турнир",
-        button_url=deep_link,
     )
     leaderboard = repo.compute_leaderboard(tournament)
     return _to_response(tournament, leaderboard=leaderboard)
@@ -273,12 +315,16 @@ async def cancel_tournament(
 
     tournament = await repo.set_status(tournament, TournamentStatus.cancelled)
     deep_link = tournament_deep_link(tournament.entry_code)
-    background_tasks.add_task(
-        broadcast_telegram_message,
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
-        text=f"⛔ Турнир отменен: {tournament.title}",
+        type="tournament_cancelled",
+        title=f"⛔ Турнир отменен: {tournament.title}",
+        body=None,
+        link_url=deep_link,
         button_text="Открыть турнир",
-        button_url=deep_link,
     )
     return _to_response(tournament)
 
@@ -307,12 +353,16 @@ async def complete_tournament(
 
     tournament = await repo.set_status(tournament, TournamentStatus.completed)
     deep_link = tournament_deep_link(tournament.entry_code)
-    background_tasks.add_task(
-        broadcast_telegram_message,
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
-        text=f"🏁 Турнир завершен: {tournament.title}\nПроверьте итоговую таблицу",
+        type="tournament_completed",
+        title=f"🏁 Турнир завершен: {tournament.title}",
+        body="Проверьте итоговую таблицу",
+        link_url=deep_link,
         button_text="Открыть турнир",
-        button_url=deep_link,
     )
     return _to_response(tournament)
 
@@ -351,25 +401,33 @@ async def submit_score(
     deep_link = tournament_deep_link(tournament.entry_code)
     if match.status == MatchStatus.pending_confirmation:
         confirm_ids: set[int] = set()
+        confirm_user_ids: set[int] = set()
         for player in (match.team1_player1, match.team1_player2, match.team2_player1, match.team2_player2):
             if player and player.telegram_id != current_user.telegram_id:
                 confirm_ids.add(player.telegram_id)
-        background_tasks.add_task(
-            broadcast_telegram_message,
+            if player and player.id != current_user.id:
+                confirm_user_ids.add(player.id)
+        await _notify(
+            db=db,
+            background_tasks=background_tasks,
+            user_ids=list(confirm_user_ids),
             chat_ids=list(confirm_ids),
-            text=(
-                f"📝 Внесен результат матча в турнире {tournament.title}\n"
-                "Подтвердите результат в приложении"
-            ),
+            type="match_pending_confirmation",
+            title=f"📝 Новый результат в турнире {tournament.title}",
+            body="Подтвердите результат в приложении",
+            link_url=deep_link,
             button_text="Открыть матч",
-            button_url=deep_link,
         )
     elif match.status == MatchStatus.completed:
-        background_tasks.add_task(
-            broadcast_telegram_message,
+        await _notify(
+            db=db,
+            background_tasks=background_tasks,
+            user_ids=_participant_user_ids(tournament),
             chat_ids=_participant_telegram_ids(tournament),
-            text=f"✅ Подтвержден результат матча в турнире {tournament.title}",
+            type="match_completed",
+            title=f"✅ Подтвержден результат матча в турнире {tournament.title}",
+            body=None,
+            link_url=deep_link,
             button_text="Открыть турнир",
-            button_url=deep_link,
         )
     return match
