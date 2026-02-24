@@ -7,9 +7,47 @@ import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
 
 const FORMAT_OPTIONS: { value: TournamentFormat; label: string; desc: string }[] = [
-  { value: 'round_robin', label: '🔄 Круговой', desc: 'Все против всех — побеждает набравший больше очков' },
-  { value: 'single_elimination', label: '⚡ Олимпийка', desc: 'Проигравший выбывает — победитель финала чемпион' },
+  {
+    value: 'americano',
+    label: '🇺🇸 Американо',
+    desc: 'Индивидуальный зачёт, постоянная ротация партнёров и соперников',
+  },
+  {
+    value: 'mexicano',
+    label: '🇲🇽 Мексикано',
+    desc: 'После каждого раунда пары перестраиваются по текущему рейтингу',
+  },
+  {
+    value: 'king_of_court',
+    label: '👑 Король корта',
+    desc: 'Победители остаются на центральном корте, остальные ротируются',
+  },
+  {
+    value: 'doubles_matches',
+    label: '🎾 Парные матчи',
+    desc: 'Классические пары и турнирная сетка матчей между командами',
+  },
 ]
+
+const FORMAT_LABELS: Record<TournamentFormat, string> = {
+  round_robin: '🔄 Круговой',
+  single_elimination: '⚡ Олимпийка',
+  americano: '🇺🇸 Американо',
+  mexicano: '🇲🇽 Мексикано',
+  king_of_court: '👑 Король корта',
+  doubles_matches: '🎾 Парные матчи',
+}
+
+type NumericSettings = Record<string, number>
+
+const DEFAULT_FORMAT_SETTINGS: Record<TournamentFormat, NumericSettings> = {
+  round_robin: { match_duration_minutes: 90, sets_to_win: 2 },
+  single_elimination: { match_duration_minutes: 90 },
+  americano: { points_per_match: 24, rounds: 6, match_duration_minutes: 20 },
+  mexicano: { rounds: 6, round_duration_minutes: 15, rest_between_rounds_minutes: 3 },
+  king_of_court: { rounds: 8, round_duration_minutes: 10, points_to_win_round: 11 },
+  doubles_matches: { match_duration_minutes: 90, sets_to_win: 2 },
+}
 
 // Steps: info → venue → confirm
 type Step = 'info' | 'venue' | 'confirm'
@@ -21,7 +59,10 @@ export function CreateTournamentPage() {
   // Step 1 — info
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [format, setFormat] = useState<TournamentFormat>('round_robin')
+  const [format, setFormat] = useState<TournamentFormat>('americano')
+  const [formatSettings, setFormatSettings] = useState<Record<TournamentFormat, NumericSettings>>(
+    DEFAULT_FORMAT_SETTINGS,
+  )
 
   // Step 2 — venue & courts
   const [date, setDate] = useState('')
@@ -44,12 +85,15 @@ export function CreateTournamentPage() {
     ? (selectedCourt?.name ?? '')
     : customVenueName.trim()
 
+  const currentSettings = formatSettings[format]
+
   const { mutate: create, isPending, isError, error } = useMutation({
     mutationFn: () =>
       tournamentsApi.create({
         title,
         description: description || undefined,
         format,
+        format_settings: currentSettings,
         date,
         start_time: startTime,
         venue_name: finalVenueName,
@@ -63,6 +107,16 @@ export function CreateTournamentPage() {
 
   const maxParticipants = courtsCount * 4
   const errorMsg = isError ? (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? 'Ошибка создания' : null
+
+  function updateSetting(key: string, value: number) {
+    setFormatSettings((prev) => ({
+      ...prev,
+      [format]: {
+        ...prev[format],
+        [key]: value,
+      },
+    }))
+  }
 
   // ── Step indicators ─────────────────────────────────────────────────────
   const steps: { key: Step; label: string }[] = [
@@ -153,6 +207,41 @@ export function CreateTournamentPage() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="bg-tg-card rounded-tg-sm p-3">
+              <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">Настройки формата</p>
+
+              {format === 'americano' && (
+                <div className="grid grid-cols-1 gap-2">
+                  <SettingField label="Очков за матч" value={currentSettings.points_per_match} min={8} max={40} onChange={(v) => updateSetting('points_per_match', v)} />
+                  <SettingField label="Раундов" value={currentSettings.rounds} min={1} max={20} onChange={(v) => updateSetting('rounds', v)} />
+                  <SettingField label="Длительность матча (мин)" value={currentSettings.match_duration_minutes} min={10} max={60} onChange={(v) => updateSetting('match_duration_minutes', v)} />
+                </div>
+              )}
+
+              {format === 'mexicano' && (
+                <div className="grid grid-cols-1 gap-2">
+                  <SettingField label="Раундов" value={currentSettings.rounds} min={2} max={30} onChange={(v) => updateSetting('rounds', v)} />
+                  <SettingField label="Длительность раунда (мин)" value={currentSettings.round_duration_minutes} min={5} max={45} onChange={(v) => updateSetting('round_duration_minutes', v)} />
+                  <SettingField label="Пауза между раундами (мин)" value={currentSettings.rest_between_rounds_minutes} min={0} max={20} onChange={(v) => updateSetting('rest_between_rounds_minutes', v)} />
+                </div>
+              )}
+
+              {format === 'king_of_court' && (
+                <div className="grid grid-cols-1 gap-2">
+                  <SettingField label="Раундов" value={currentSettings.rounds} min={3} max={40} onChange={(v) => updateSetting('rounds', v)} />
+                  <SettingField label="Длительность раунда (мин)" value={currentSettings.round_duration_minutes} min={5} max={30} onChange={(v) => updateSetting('round_duration_minutes', v)} />
+                  <SettingField label="Очки до победы в раунде" value={currentSettings.points_to_win_round} min={1} max={21} onChange={(v) => updateSetting('points_to_win_round', v)} />
+                </div>
+              )}
+
+              {format === 'doubles_matches' && (
+                <div className="grid grid-cols-1 gap-2">
+                  <SettingField label="Длительность матча (мин)" value={currentSettings.match_duration_minutes} min={20} max={180} onChange={(v) => updateSetting('match_duration_minutes', v)} />
+                  <SettingField label="Сетов до победы" value={currentSettings.sets_to_win} min={1} max={3} onChange={(v) => updateSetting('sets_to_win', v)} />
+                </div>
+              )}
             </div>
 
             <button
@@ -304,7 +393,7 @@ export function CreateTournamentPage() {
             <div className="bg-tg-card rounded-tg p-4 flex flex-col gap-3">
               <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide">Сводка турнира</p>
               <Row label="Название" value={title} />
-              <Row label="Формат" value={format === 'round_robin' ? '🔄 Круговой' : '⚡ Олимпийка'} />
+              <Row label="Формат" value={FORMAT_LABELS[format]} />
               <Row label="Дата" value={`${date} · ${startTime}`} />
               <Row label="Место" value={finalVenueName} />
               <Row label="Кортов" value={`${courtsCount} шт.`} />
@@ -352,5 +441,33 @@ function Row({ label, value }: { label: string; value: string }) {
       <span className="text-tg-muted text-sm">{label}</span>
       <span className="text-tg-text text-sm font-semibold">{value}</span>
     </div>
+  )
+}
+
+function SettingField({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3 text-sm">
+      <span className="text-tg-muted">{label}</span>
+      <input
+        type="number"
+        value={value}
+        min={min}
+        max={max}
+        onChange={(e) => onChange(Number(e.target.value || min))}
+        className="w-24 bg-tg-secondary border border-tg-border rounded-tg-sm px-2 py-1 text-right text-tg-text outline-none focus:border-tg-accent/50 transition-colors"
+      />
+    </label>
   )
 }

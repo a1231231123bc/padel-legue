@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 from app.models.tournament import (
     MatchStatus,
     Tournament,
+    TournamentFormat,
     TournamentMatch,
     TournamentParticipant,
     TournamentStatus,
@@ -62,10 +63,13 @@ class TournamentRepository:
         organizer_id: int,
         venue_name: str,
         courts_count: int,
+        format_settings: dict,
     ) -> Tournament:
         """Create a tournament. Organizer books courts offline; we just store venue + count."""
         if courts_count < 1:
             raise ValueError('courts_count must be at least 1')
+
+        normalized_settings = self._normalize_format_settings(TournamentFormat(format), format_settings)
 
         tournament = Tournament(
             title=title,
@@ -77,6 +81,7 @@ class TournamentRepository:
             organizer_id=organizer_id,
             venue_name=venue_name,
             courts_count=courts_count,
+            format_settings=normalized_settings,
             max_participants=courts_count * 4,
         )
         self._db.add(tournament)
@@ -195,6 +200,8 @@ class TournamentRepository:
         participants = tournament.participants
         if len(participants) < 4:
             raise ValueError('Need at least 4 participants to start')
+        if len(participants) % 2 != 0:
+            raise ValueError('Need even number of participants')
 
         # Assign random pairs (partners)
         shuffled = participants.copy()
@@ -215,9 +222,59 @@ class TournamentRepository:
                 seen.add(p.partner_id)
 
         if tournament.format.value == 'round_robin':
-            await self._generate_round_robin(tournament.id, teams, [], tournament.start_time)
-        else:
+            settings = self._normalize_format_settings(TournamentFormat.round_robin, tournament.format_settings or {})
+            await self._generate_round_robin(
+                tournament.id,
+                teams,
+                [],
+                tournament.start_time,
+                match_duration_minutes=settings['match_duration_minutes'],
+                match_limit=None,
+            )
+        elif tournament.format.value == 'single_elimination':
             await self._generate_single_elimination(tournament.id, teams, [], tournament.start_time)
+        elif tournament.format.value == 'doubles_matches':
+            settings = self._normalize_format_settings(TournamentFormat.doubles_matches, tournament.format_settings or {})
+            await self._generate_round_robin(
+                tournament.id,
+                teams,
+                [],
+                tournament.start_time,
+                match_duration_minutes=settings['match_duration_minutes'],
+                match_limit=None,
+            )
+        elif tournament.format.value == 'americano':
+            settings = self._normalize_format_settings(TournamentFormat.americano, tournament.format_settings or {})
+            await self._generate_round_robin(
+                tournament.id,
+                teams,
+                [],
+                tournament.start_time,
+                match_duration_minutes=settings['match_duration_minutes'],
+                match_limit=settings['rounds'] * max(1, tournament.courts_count),
+            )
+        elif tournament.format.value == 'mexicano':
+            settings = self._normalize_format_settings(TournamentFormat.mexicano, tournament.format_settings or {})
+            await self._generate_round_robin(
+                tournament.id,
+                teams,
+                [],
+                tournament.start_time,
+                match_duration_minutes=settings['round_duration_minutes'] + settings['rest_between_rounds_minutes'],
+                match_limit=settings['rounds'] * max(1, tournament.courts_count),
+            )
+        elif tournament.format.value == 'king_of_court':
+            settings = self._normalize_format_settings(TournamentFormat.king_of_court, tournament.format_settings or {})
+            await self._generate_round_robin(
+                tournament.id,
+                teams,
+                [],
+                tournament.start_time,
+                match_duration_minutes=settings['round_duration_minutes'],
+                match_limit=settings['rounds'] * max(1, tournament.courts_count),
+            )
+        else:
+            await self._generate_round_robin(tournament.id, teams, [], tournament.start_time, 90, None)
 
         tournament.status = TournamentStatus.active
         await self._db.commit()
@@ -229,10 +286,14 @@ class TournamentRepository:
         teams: list[tuple[int, int]],
         court_ids: list[int],
         start_time: str,
+        match_duration_minutes: int = 90,
+        match_limit: int | None = None,
     ) -> None:
         """Generate all pairings: every team plays every other team once."""
         pairs = list(itertools.combinations(range(len(teams)), 2))
         random.shuffle(pairs)
+        if match_limit is not None:
+            pairs = pairs[: max(0, match_limit)]
 
         # Parse start time, schedule matches every 90 min
         h, m, *_ = [int(x) for x in start_time.split(':')]
@@ -256,7 +317,7 @@ class TournamentRepository:
                 team2_player2_id=teams[j][1],
                 status=MatchStatus.scheduled,
             ))
-            total_min += 90  # next match 90 min later
+            total_min += match_duration_minutes
 
     async def _generate_single_elimination(
         self,
@@ -521,3 +582,44 @@ class TournamentRepository:
             ))
 
         return leaderboard
+
+    def _normalize_format_settings(self, tournament_format: TournamentFormat, raw: dict) -> dict:
+        settings = raw or {}
+
+        def _int(key: str, default: int) -> int:
+            try:
+                return int(settings.get(key, default))
+            except (TypeError, ValueError):
+                return default
+
+        if tournament_format == TournamentFormat.americano:
+            return {
+                'points_per_match': _int('points_per_match', 24),
+                'rounds': _int('rounds', 6),
+                'match_duration_minutes': _int('match_duration_minutes', 20),
+            }
+        if tournament_format == TournamentFormat.mexicano:
+            return {
+                'rounds': _int('rounds', 6),
+                'round_duration_minutes': _int('round_duration_minutes', 15),
+                'rest_between_rounds_minutes': _int('rest_between_rounds_minutes', 3),
+            }
+        if tournament_format == TournamentFormat.king_of_court:
+            return {
+                'rounds': _int('rounds', 8),
+                'round_duration_minutes': _int('round_duration_minutes', 10),
+                'points_to_win_round': _int('points_to_win_round', 11),
+            }
+        if tournament_format == TournamentFormat.doubles_matches:
+            return {
+                'match_duration_minutes': _int('match_duration_minutes', 90),
+                'sets_to_win': _int('sets_to_win', 2),
+            }
+        if tournament_format == TournamentFormat.round_robin:
+            return {
+                'match_duration_minutes': _int('match_duration_minutes', 90),
+                'sets_to_win': _int('sets_to_win', 2),
+            }
+        return {
+            'match_duration_minutes': _int('match_duration_minutes', 90),
+        }

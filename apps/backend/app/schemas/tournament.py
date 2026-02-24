@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.tournament import MatchStatus, TournamentFormat, TournamentStatus
 
@@ -27,6 +27,7 @@ class TournamentCreate(BaseModel):
     start_time: str     # HH:MM
     venue_name: str
     courts_count: int = 1
+    format_settings: dict | None = None
 
     @field_validator('start_time')
     @classmethod
@@ -34,6 +35,46 @@ class TournamentCreate(BaseModel):
         if len(v) == 5:
             return v + ':00'
         return v
+
+    @model_validator(mode='after')
+    def validate_format_settings(self):
+        settings = self.format_settings or {}
+
+        def _require_int(key: str, minimum: int, maximum: int, default: int) -> int:
+            raw = settings.get(key)
+            if raw is None:
+                value = default
+                settings[key] = value
+                return value
+            try:
+                value = int(raw)
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f'{key} must be a number') from exc
+            if value < minimum or value > maximum:
+                raise ValueError(f'{key} must be between {minimum} and {maximum}')
+            return value
+
+        if self.format == TournamentFormat.americano:
+            _require_int('points_per_match', 8, 40, 24)
+            _require_int('rounds', 1, 20, 6)
+            _require_int('match_duration_minutes', 10, 60, 20)
+        elif self.format == TournamentFormat.mexicano:
+            _require_int('rounds', 2, 30, 6)
+            _require_int('round_duration_minutes', 5, 45, 15)
+            _require_int('rest_between_rounds_minutes', 0, 20, 3)
+        elif self.format == TournamentFormat.king_of_court:
+            _require_int('rounds', 3, 40, 8)
+            _require_int('round_duration_minutes', 5, 30, 10)
+            _require_int('points_to_win_round', 1, 21, 11)
+        elif self.format in (TournamentFormat.doubles_matches, TournamentFormat.round_robin):
+            _require_int('match_duration_minutes', 20, 180, 90)
+            _require_int('sets_to_win', 1, 3, 2)
+        elif self.format == TournamentFormat.single_elimination:
+            _require_int('match_duration_minutes', 20, 180, 90)
+
+        self.format_settings = settings
+
+        return self
 
 
 class TournamentResponse(BaseModel):
@@ -46,6 +87,7 @@ class TournamentResponse(BaseModel):
     start_time: str
     venue_name: str = ''
     courts_count: int = 0
+    format_settings: dict = Field(default_factory=dict)
     max_participants: int
     entry_code: str
     organizer: UserSnippet

@@ -127,7 +127,13 @@ export const bookingsApi = {
 }
 
 // Tournament types
-export type TournamentFormat = 'round_robin' | 'single_elimination'
+export type TournamentFormat =
+  | 'round_robin'
+  | 'single_elimination'
+  | 'americano'
+  | 'mexicano'
+  | 'king_of_court'
+  | 'doubles_matches'
 export type TournamentStatus = 'draft' | 'registration' | 'active' | 'completed' | 'cancelled'
 export type MatchStatus = 'scheduled' | 'pending_confirmation' | 'completed'
 
@@ -185,6 +191,7 @@ export interface Tournament {
   start_time: string
   venue_name: string
   courts_count: number
+  format_settings: Record<string, number | string | boolean>
   max_participants: number
   entry_code: string
   organizer: UserSnippet
@@ -213,6 +220,7 @@ export interface TournamentCreate {
   start_time: string
   venue_name: string
   courts_count: number
+  format_settings?: Record<string, number | string | boolean>
 }
 
 export interface ReplaceParticipantPayload {

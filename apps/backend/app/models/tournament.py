@@ -9,6 +9,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Integer,
+    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -30,6 +31,10 @@ def _gen_entry_code() -> str:
 class TournamentFormat(str, enum.Enum):
     round_robin = 'round_robin'
     single_elimination = 'single_elimination'
+    americano = 'americano'
+    mexicano = 'mexicano'
+    king_of_court = 'king_of_court'
+    doubles_matches = 'doubles_matches'
 
 
 class TournamentStatus(str, enum.Enum):
@@ -65,6 +70,7 @@ class Tournament(Base):
     start_time: Mapped[str] = mapped_column(String(8), nullable=False)
     venue_name: Mapped[str] = mapped_column(String(200), nullable=False, default='')
     courts_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    format_settings: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     max_participants: Mapped[int] = mapped_column(Integer, nullable=False)
     entry_code: Mapped[str] = mapped_column(String(8), unique=True, nullable=False, default=_gen_entry_code)
     created_at: Mapped[datetime] = mapped_column(

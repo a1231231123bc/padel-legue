@@ -10,6 +10,10 @@ import { cn, formatDate } from '@/lib/utils'
 const FORMAT_LABELS: Record<string, string> = {
   round_robin: 'Круговой',
   single_elimination: 'Олимпийка',
+  americano: 'Американо',
+  mexicano: 'Мексикано',
+  king_of_court: 'Король корта',
+  doubles_matches: 'Парные матчи',
 }
 
 const STATUS_BADGE: Record<string, { label: string; variant: 'accent' | 'purple' | 'muted' }> = {

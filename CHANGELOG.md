@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.11.0 - 2026-02-24
+
+### Added
+- New tournament formats: `americano`, `mexicano`, `king_of_court`, `doubles_matches`.
+- Format-specific settings model (`format_settings`) in tournament API and DB.
+- Per-format settings UI on tournament creation screen.
+
+### Changed
+- Tournament cards/detail now show human-readable labels for all new formats.
+- Match generation now uses format settings (round count and timing) for non-bracket formats.
+
 ## 1.10.0 - 2026-02-24
 
 ### Changed
