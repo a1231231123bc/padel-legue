@@ -39,9 +39,9 @@ def _to_response(t, leaderboard=None) -> dict:
         'created_at': t.created_at,
         'organizer': t.organizer,
         'participant_count': len(t.participants),
+        'participants': t.participants,
     }
     if leaderboard is not None:
-        base['participants'] = t.participants
         base['matches'] = t.matches
         base['leaderboard'] = leaderboard
     return base

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tournamentsApi, type Tournament } from '@/lib/api'
+import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { Badge } from '@/components/ui/Badge'
 import { cn, formatDate } from '@/lib/utils'
@@ -55,9 +56,22 @@ function TournamentCard({ t }: { t: Tournament }) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <div className="flex -space-x-1">
-            {Array.from({ length: Math.min(t.participant_count, 5) }).map((_, i) => (
-              <div key={i} className="w-5 h-5 rounded-full bg-tg-accent2/60 border border-tg-secondary" />
-            ))}
+            {t.participants && t.participants.length > 0 ? (
+              t.participants.slice(0, 5).map((participant) => (
+                <Avatar
+                  key={participant.id}
+                  firstName={participant.user.first_name}
+                  lastName={participant.user.last_name}
+                  photoUrl={participant.user.photo_url}
+                  size="sm"
+                  className="border border-tg-secondary"
+                />
+              ))
+            ) : (
+              Array.from({ length: Math.min(t.participant_count, 5) }).map((_, i) => (
+                <div key={i} className="w-5 h-5 rounded-full bg-tg-accent2/60 border border-tg-secondary" />
+              ))
+            )}
           </div>
           <span className="text-tg-muted text-xs">
             {t.participant_count}/{t.max_participants} игроков

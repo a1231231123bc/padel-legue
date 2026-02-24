@@ -103,7 +103,11 @@ class TournamentRepository:
     async def list_open(self) -> list[Tournament]:
         result = await self._db.execute(
             select(Tournament)
-            .options(selectinload(Tournament.organizer), selectinload(Tournament.participants))
+            .options(
+                selectinload(Tournament.organizer),
+                selectinload(Tournament.participants).selectinload(TournamentParticipant.user),
+                selectinload(Tournament.participants).selectinload(TournamentParticipant.partner),
+            )
             .where(Tournament.status.in_([TournamentStatus.draft, TournamentStatus.registration]))
             .order_by(Tournament.date.asc())
         )
@@ -112,7 +116,11 @@ class TournamentRepository:
     async def list_all(self) -> list[Tournament]:
         result = await self._db.execute(
             select(Tournament)
-            .options(selectinload(Tournament.organizer), selectinload(Tournament.participants))
+            .options(
+                selectinload(Tournament.organizer),
+                selectinload(Tournament.participants).selectinload(TournamentParticipant.user),
+                selectinload(Tournament.participants).selectinload(TournamentParticipant.partner),
+            )
             .order_by(Tournament.date.desc())
         )
         return list(result.scalars().all())
