@@ -53,19 +53,6 @@ export function SubmitScorePage() {
       <PageHeader title="Результат матча" backTo={`/tournaments/${tournamentId}`} />
 
       <div className="px-4 flex flex-col gap-5 pb-8">
-        {match?.status === 'pending_confirmation' && (
-          <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-tg-sm p-3">
-            <p className="text-yellow-400 text-sm font-semibold text-center">
-              🕐 Результат уже внесён — ждём подтверждения второй команды
-            </p>
-            {match.score_team1 && (
-              <p className="text-tg-muted text-xs text-center mt-1">
-                {team1Label}: {match.score_team1} vs {team2Label}: {match.score_team2}
-              </p>
-            )}
-          </div>
-        )}
-
         {/* Winner selection */}
         <div>
           <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">Победитель *</p>
@@ -119,12 +106,12 @@ export function SubmitScorePage() {
 
         <div className="bg-tg-card rounded-tg-sm p-3">
           <p className="text-tg-muted text-xs text-center">
-            Результат должны подтвердить оба участника матча. При несогласии — счёт сбросится.
+            Результат фиксируется организатором турнира сразу после отправки.
           </p>
         </div>
 
         {isError && (
-          <p className="text-red-400 text-sm text-center">Ошибка. Убедись, что ты участник этого матча.</p>
+          <p className="text-red-400 text-sm text-center">Ошибка. Вносить результат может только организатор или админ.</p>
         )}
 
         <button

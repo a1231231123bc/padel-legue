@@ -307,6 +307,7 @@ class TournamentRepository:
         score_team1: str,
         score_team2: str,
         winner_team: int,
+        force_complete: bool = False,
     ) -> TournamentMatch:
         player_ids = {
             match.team1_player1_id,
@@ -314,12 +315,20 @@ class TournamentRepository:
             match.team2_player1_id,
             match.team2_player2_id,
         }
-        if submitter_id not in player_ids:
+        if not force_complete and submitter_id not in player_ids:
             raise ValueError('You are not a participant of this match')
         if match.status == MatchStatus.completed:
             raise ValueError('Match already completed')
 
-        if match.status == MatchStatus.scheduled:
+        if force_complete:
+            match.score_team1 = score_team1
+            match.score_team2 = score_team2
+            match.winner_team = winner_team
+            match.submitted_by_id = submitter_id
+            match.status = MatchStatus.completed
+            await self._update_leaderboard_stats(match)
+            await self._maybe_complete_tournament(match.tournament_id)
+        elif match.status == MatchStatus.scheduled:
             # first submission — wait for confirmation
             match.score_team1 = score_team1
             match.score_team2 = score_team2

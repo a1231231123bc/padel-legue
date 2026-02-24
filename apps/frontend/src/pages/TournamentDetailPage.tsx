@@ -28,14 +28,12 @@ const MATCH_STATUS: Record<string, string> = {
 
 type Tab = 'info' | 'matches' | 'leaderboard'
 
-function MatchCard({ match, tournamentId, myId }: { match: TournamentMatch; tournamentId: number; myId: number }) {
+function MatchCard(
+  { match, tournamentId, canManageResults }:
+  { match: TournamentMatch; tournamentId: number; canManageResults: boolean }
+) {
   const navigate = useNavigate()
-  const isParticipant = [
-    match.team1_player1?.id, match.team1_player2?.id,
-    match.team2_player1?.id, match.team2_player2?.id,
-  ].includes(myId)
-
-  const canSubmit = isParticipant && match.status !== 'completed'
+  const canSubmit = canManageResults && match.status !== 'completed'
 
   function teamName(p1: typeof match.team1_player1, p2: typeof match.team1_player2) {
     const n1 = p1 ? p1.first_name : '?'
@@ -350,7 +348,12 @@ export function TournamentDetailPage() {
           <div className="flex flex-col gap-2">
             {currentTournament.matches && currentTournament.matches.length > 0 ? (
               currentTournament.matches.map(m => (
-                <MatchCard key={m.id} match={m} tournamentId={currentTournament.id} myId={me?.id ?? 0} />
+                <MatchCard
+                  key={m.id}
+                  match={m}
+                  tournamentId={currentTournament.id}
+                  canManageResults={isOrganizer || isAdmin}
+                />
               ))
             ) : (
               <p className="text-tg-muted text-sm text-center py-4">

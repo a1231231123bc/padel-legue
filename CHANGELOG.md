@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.9.0 - 2026-02-24
+
+### Changed
+- Match score submission is now organizer/admin-only.
+- Match result is applied immediately as `completed` (no participant confirmation step).
+- Tournament notifications updated for organizer-submitted results.
+
 ## 1.8.0 - 2026-02-24
 
 ### Added
