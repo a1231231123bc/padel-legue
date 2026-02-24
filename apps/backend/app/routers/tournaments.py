@@ -347,9 +347,18 @@ async def complete_tournament(
         raise HTTPException(status_code=403, detail='Not the organizer')
     if tournament.status != TournamentStatus.active:
         raise HTTPException(status_code=400, detail='Only active tournament can be completed')
-    if not tournament.matches:
+    playable_matches = [
+        match for match in tournament.matches
+        if (
+            match.team1_player1_id is not None
+            and match.team1_player2_id is not None
+            and match.team2_player1_id is not None
+            and match.team2_player2_id is not None
+        )
+    ]
+    if not playable_matches:
         raise HTTPException(status_code=400, detail='Tournament has no matches')
-    if any(match.status != MatchStatus.completed for match in tournament.matches):
+    if any(match.status != MatchStatus.completed for match in playable_matches):
         raise HTTPException(status_code=400, detail='Not all matches are completed yet')
 
     tournament = await repo.set_status(tournament, TournamentStatus.completed)
@@ -400,6 +409,7 @@ async def submit_score(
         raise HTTPException(status_code=400, detail=str(exc))
 
     deep_link = tournament_deep_link(tournament.entry_code)
+    initial_status = tournament.status
     if match.status == MatchStatus.pending_confirmation:
         confirm_ids: set[int] = set()
         confirm_user_ids: set[int] = set()
@@ -431,4 +441,21 @@ async def submit_score(
             link_url=deep_link,
             button_text="Открыть турнир",
         )
+        refreshed_tournament = await repo.get(tournament_id)
+        if (
+            refreshed_tournament
+            and initial_status == TournamentStatus.active
+            and refreshed_tournament.status == TournamentStatus.completed
+        ):
+            await _notify(
+                db=db,
+                background_tasks=background_tasks,
+                user_ids=_participant_user_ids(refreshed_tournament),
+                chat_ids=_participant_telegram_ids(refreshed_tournament),
+                type="tournament_completed",
+                title=f"🏁 Турнир завершен: {refreshed_tournament.title}",
+                body="Проверьте итоговую таблицу",
+                link_url=tournament_deep_link(refreshed_tournament.entry_code),
+                button_text="Открыть турнир",
+            )
     return match

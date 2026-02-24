@@ -314,10 +314,14 @@ class TournamentRepository:
         return match
 
     async def _maybe_complete_tournament(self, tournament_id: int) -> None:
-        """Mark tournament as completed when all its matches are completed."""
+        """Mark tournament as completed when all playable matches are completed."""
         remaining_result = await self._db.execute(
             select(func.count(TournamentMatch.id)).where(
                 TournamentMatch.tournament_id == tournament_id,
+                TournamentMatch.team1_player1_id.is_not(None),
+                TournamentMatch.team1_player2_id.is_not(None),
+                TournamentMatch.team2_player1_id.is_not(None),
+                TournamentMatch.team2_player2_id.is_not(None),
                 TournamentMatch.status != MatchStatus.completed,
             )
         )
