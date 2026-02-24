@@ -24,11 +24,18 @@ class UserUpdate(BaseModel):
     photo_url: str | None = None
 
 
+class AdminUserGrantRequest(BaseModel):
+    telegram_id: int
+    role: UserRole
+    organizer_approved: bool = False
+
+
 class UserOut(UserBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     role: UserRole
+    organizer_approved: bool
     is_active: bool
     games_count: int
     wins_count: int

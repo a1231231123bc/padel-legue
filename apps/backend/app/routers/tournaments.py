@@ -2,7 +2,11 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.dependencies import get_current_user, require_organizer_or_admin
+from app.dependencies import (
+    get_current_user,
+    require_organizer_or_admin,
+    require_tournament_creator,
+)
 from app.models.tournament import MatchStatus, TournamentStatus
 from app.models.user import User, UserRole
 from app.repositories.notification import NotificationRepository
@@ -125,7 +129,7 @@ async def create_tournament(
     body: TournamentCreate,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_organizer_or_admin),
+    current_user: User = Depends(require_tournament_creator),
 ):
     repo = TournamentRepository(db)
     try:

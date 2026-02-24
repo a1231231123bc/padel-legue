@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.8.0 - 2026-02-24
+
+### Added
+- Organizer approval model: users now have `organizer_approved`.
+- Admin API to grant access by Telegram ID (`organizer` / `admin` role).
+- New in-app admin screen to grant organizer/admin rights by Telegram ID.
+
+### Changed
+- Tournament creation is now restricted to approved organizers (or admins).
+- User role default changed to `user` for new accounts.
+- Profile now displays organizer status (`approved`, `pending`, or non-organizer).
+
 ## 1.7.0 - 2026-02-24
 
 ### Added

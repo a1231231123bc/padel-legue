@@ -110,3 +110,14 @@ async def require_organizer_or_admin(current_user: User = Depends(get_current_us
     }:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organizer access required")
     return current_user
+
+
+async def require_tournament_creator(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role in {UserRole.admin.value, UserRole.superadmin.value}:
+        return current_user
+    if current_user.role == UserRole.organizer.value and current_user.organizer_approved:
+        return current_user
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Only approved organizers can create tournaments",
+    )

@@ -61,6 +61,7 @@ export interface User {
   last_name: string | null
   photo_url: string | null
   role: 'user' | 'organizer' | 'admin' | 'superadmin'
+  organizer_approved: boolean
   is_active: boolean
   games_count: number
   wins_count: number
@@ -219,6 +220,12 @@ export interface ReplaceParticipantPayload {
   new_username?: string
 }
 
+export interface AdminGrantAccessPayload {
+  telegram_id: number
+  role: 'user' | 'organizer' | 'admin' | 'superadmin'
+  organizer_approved?: boolean
+}
+
 export const tournamentsApi = {
   list: (all = false) =>
     api.get<Tournament[]>('/tournaments/', { params: all ? { all: true } : {} }).then(r => r.data),
@@ -255,4 +262,9 @@ export const notificationsApi = {
     api.post<AppNotification>(`/notifications/${id}/read`).then(r => r.data),
   markAllRead: () =>
     api.post<{ updated: number }>('/notifications/read-all').then(r => r.data),
+}
+
+export const adminApi = {
+  grantAccess: (payload: AdminGrantAccessPayload) =>
+    api.post<User>('/admin/users/grant', payload).then(r => r.data),
 }

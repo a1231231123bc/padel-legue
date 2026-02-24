@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import bookings, courts, notifications, tournaments, users
+from app.routers import admin, bookings, courts, notifications, tournaments, users
 
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger(__name__)
@@ -29,6 +29,7 @@ app.include_router(courts.router, prefix="/api/v1/courts", tags=["courts"])
 app.include_router(bookings.router, prefix="/api/v1/bookings", tags=["bookings"])
 app.include_router(tournaments.router, prefix="/api/v1/tournaments", tags=["tournaments"])
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["notifications"])
+app.include_router(admin.router, prefix="/api/v1/admin", tags=["admin"])
 
 
 @app.get("/health")

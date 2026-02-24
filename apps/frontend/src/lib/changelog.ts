@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.8.0',
+    date: '2026-02-24',
+    title: 'Аппрув организаторов',
+    changes: [
+      'Создавать турниры теперь могут только аппрувнутые организаторы и админы.',
+      'В профиле отображается статус организатора (approved/pending).',
+      'Добавлен админ-экран для выдачи прав по Telegram ID.',
+    ],
+  },
+  {
     version: '1.7.0',
     date: '2026-02-24',
     title: 'Турнирный фокус приложения',

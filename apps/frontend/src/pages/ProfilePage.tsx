@@ -6,7 +6,7 @@ import { getTgUser } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 
-const MENU_ITEMS = [
+const BASE_MENU_ITEMS = [
   { icon: '🔔', label: 'Уведомления', to: '/notifications' },
   { icon: '🧾', label: 'О приложении', to: '/about' },
   { icon: '❓', label: 'Помощь', href: 'https://t.me/PadelBooking66_bot' },
@@ -38,6 +38,10 @@ export function ProfilePage() {
   const photoUrl = user?.photo_url || tgUser?.photo_url
   const username = user?.username || tgUser?.username
   const displayName = [firstName, lastName].filter(Boolean).join(' ').trim() || '—'
+  const isAdmin = user?.role === 'admin' || user?.role === 'superadmin'
+  const menuItems = isAdmin
+    ? [{ icon: '🛡️', label: 'Админка', to: '/admin/access' }, ...BASE_MENU_ITEMS]
+    : BASE_MENU_ITEMS
 
   return (
     <div className="flex flex-col pb-6">
@@ -69,10 +73,23 @@ export function ProfilePage() {
         <StatItem value={user?.rating.toFixed(1) ?? '—'} label="Рейтинг" />
       </div>
 
+      <div className="mx-4 bg-tg-card rounded-tg-sm px-4 py-3 mb-4">
+        <p className="text-tg-muted text-xs uppercase tracking-wide mb-1">Статус организатора</p>
+        {user?.role === 'organizer' ? (
+          <p className={`text-sm font-bold ${user.organizer_approved ? 'text-tg-accent' : 'text-yellow-400'}`}>
+            {user.organizer_approved ? '✅ Аппрувнут' : '🕐 На модерации'}
+          </p>
+        ) : user?.role === 'admin' || user?.role === 'superadmin' ? (
+          <p className="text-sm font-bold text-tg-accent">🛡️ Админ-доступ</p>
+        ) : (
+          <p className="text-sm font-bold text-tg-muted">— Не организатор</p>
+        )}
+      </div>
+
       {/* Menu */}
       <div className="mx-4 bg-tg-card rounded-tg overflow-hidden mb-4">
-        {MENU_ITEMS.map((item, i) => {
-          const isLast = i === MENU_ITEMS.length - 1
+        {menuItems.map((item, i) => {
+          const isLast = i === menuItems.length - 1
           const inner = (
             <div className={`flex items-center gap-3 px-4 py-3.5 ${!isLast ? 'border-b border-tg-border' : ''}`}>
               <span className="text-xl w-6 text-center">{item.icon}</span>
