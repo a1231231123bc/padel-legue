@@ -29,12 +29,22 @@ class UserRepository:
         """Get or create user by telegram_id. Returns (user, created)."""
         user = await self.get_by_telegram_id(data.telegram_id)
         if user:
-            # Update mutable fields
-            user.first_name = data.first_name
-            user.last_name = data.last_name
-            user.username = data.username
-            user.photo_url = data.photo_url
-            await self._session.flush()
+            # Update mutable fields only when values actually changed.
+            changed = False
+            if user.first_name != data.first_name:
+                user.first_name = data.first_name
+                changed = True
+            if user.last_name != data.last_name:
+                user.last_name = data.last_name
+                changed = True
+            if user.username != data.username:
+                user.username = data.username
+                changed = True
+            if user.photo_url != data.photo_url:
+                user.photo_url = data.photo_url
+                changed = True
+            if changed:
+                await self._session.flush()
             return user, False
         user = await self.create(data)
         return user, True
