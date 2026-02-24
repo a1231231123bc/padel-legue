@@ -174,6 +174,27 @@ async def start_tournament(
     return _to_response(tournament, leaderboard=leaderboard)
 
 
+# ── Cancel tournament ────────────────────────────────────────────────────────
+
+@router.post('/{tournament_id}/cancel', response_model=TournamentResponse)
+async def cancel_tournament(
+    tournament_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if tournament.organizer_id != current_user.id:
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    if tournament.status in (TournamentStatus.completed, TournamentStatus.cancelled):
+        raise HTTPException(status_code=400, detail='Tournament cannot be cancelled')
+
+    tournament = await repo.set_status(tournament, TournamentStatus.cancelled)
+    return _to_response(tournament)
+
+
 # ── Submit match score ────────────────────────────────────────────────────────
 
 @router.post('/{tournament_id}/matches/{match_id}/score', response_model=MatchResponse)

@@ -17,6 +17,7 @@ const STATUS_BADGE: Record<string, { label: string; variant: 'accent' | 'purple'
   registration: { label: '🟢 Регистрация', variant: 'accent' },
   active: { label: '🔥 Идёт', variant: 'purple' },
   completed: { label: '✓ Завершён', variant: 'muted' },
+  cancelled: { label: '⛔ Отменён', variant: 'muted' },
 }
 const MATCH_STATUS: Record<string, string> = {
   scheduled: '⏳ Запланирован',
@@ -123,6 +124,11 @@ export function TournamentDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
 
+  const { mutate: cancelTournament, isPending: isCancelling } = useMutation({
+    mutationFn: () => tournamentsApi.cancel(Number(id)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
+
   if (isLoading) return <PageSpinner />
   if (!tournament) return <div className="p-4 text-tg-muted text-sm">Турнир не найден</div>
   const currentTournament = tournament
@@ -203,6 +209,15 @@ export function TournamentDetailPage() {
               className="w-full bg-tg-accent2 text-white font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
             >
               {isStarting ? '...' : `🚀 Запустить турнир (${currentTournament.participant_count} уч.)`}
+            </button>
+          )}
+          {isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status) && (
+            <button
+              onClick={() => cancelTournament()}
+              disabled={isCancelling}
+              className="w-full bg-red-500/20 text-red-300 font-bold text-sm py-2.5 rounded-3xl border border-red-500/30 active:opacity-70 disabled:opacity-60"
+            >
+              {isCancelling ? '...' : '⛔ Отменить турнир'}
             </button>
           )}
           {!isOrganizer && currentTournament.status === 'registration' && !isParticipant && !isFull && (

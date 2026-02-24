@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { tournamentsApi, type TournamentFormat } from '@/lib/api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { courtsApi, tournamentsApi, type TournamentFormat } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
@@ -26,10 +26,23 @@ export function CreateTournamentPage() {
   // Step 2 — venue & courts
   const [date, setDate] = useState('')
   const [startTime, setStartTime] = useState('10:00')
-  const [venueName, setVenueName] = useState('')
+  const [venueSource, setVenueSource] = useState<'court' | 'custom'>('court')
+  const [selectedCourtId, setSelectedCourtId] = useState<string>('')
+  const [customVenueName, setCustomVenueName] = useState('')
   const [courtsCount, setCourtsCount] = useState(2)
 
   const [step, setStep] = useState<Step>('info')
+
+  const { data: availableCourts, isLoading: isCourtsLoading } = useQuery({
+    queryKey: ['courts', 'all-for-tournament'],
+    queryFn: () => courtsApi.list(),
+    staleTime: 60_000,
+  })
+
+  const selectedCourt = availableCourts?.find((c) => String(c.id) === selectedCourtId)
+  const finalVenueName = venueSource === 'court'
+    ? (selectedCourt?.name ?? '')
+    : customVenueName.trim()
 
   const { mutate: create, isPending, isError, error } = useMutation({
     mutationFn: () =>
@@ -39,7 +52,7 @@ export function CreateTournamentPage() {
         format,
         date,
         start_time: startTime,
-        venue_name: venueName,
+        venue_name: finalVenueName,
         courts_count: courtsCount,
       }),
     onSuccess: (t) => {
@@ -188,13 +201,52 @@ export function CreateTournamentPage() {
               <label className="text-tg-muted text-xs font-semibold uppercase tracking-wide block mb-1.5">
                 Место проведения *
               </label>
-              <input
-                type="text"
-                value={venueName}
-                onChange={e => setVenueName(e.target.value)}
-                placeholder="Padel Club JBR, Marina Padel..."
-                className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
-              />
+              <div className="flex gap-2 mb-2">
+                <button
+                  type="button"
+                  onClick={() => setVenueSource('court')}
+                  className={cn(
+                    'flex-1 rounded-full py-1.5 text-xs font-bold',
+                    venueSource === 'court' ? 'bg-tg-accent text-tg-btn-text' : 'bg-tg-card text-tg-muted'
+                  )}
+                >
+                  Из наших кортов
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVenueSource('custom')}
+                  className={cn(
+                    'flex-1 rounded-full py-1.5 text-xs font-bold',
+                    venueSource === 'custom' ? 'bg-tg-accent text-tg-btn-text' : 'bg-tg-card text-tg-muted'
+                  )}
+                >
+                  Свой вариант
+                </button>
+              </div>
+
+              {venueSource === 'court' ? (
+                <select
+                  value={selectedCourtId}
+                  onChange={(e) => setSelectedCourtId(e.target.value)}
+                  disabled={isCourtsLoading}
+                  className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                >
+                  <option value="">{isCourtsLoading ? 'Загрузка кортов...' : 'Выбери корт'}</option>
+                  {availableCourts?.map((court) => (
+                    <option key={court.id} value={court.id}>
+                      {court.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={customVenueName}
+                  onChange={e => setCustomVenueName(e.target.value)}
+                  placeholder="Например: Padel Club JBR"
+                  className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
+                />
+              )}
             </div>
 
             <div>
@@ -234,10 +286,10 @@ export function CreateTournamentPage() {
               </button>
               <button
                 onClick={() => setStep('confirm')}
-                disabled={!date || !venueName.trim()}
+                disabled={!date || !finalVenueName}
                 className={cn(
                   'flex-1 font-extrabold text-sm py-3 rounded-3xl',
-                  date && venueName.trim() ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
+                  date && finalVenueName ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
                 )}
               >
                 Проверить →
@@ -254,7 +306,7 @@ export function CreateTournamentPage() {
               <Row label="Название" value={title} />
               <Row label="Формат" value={format === 'round_robin' ? '🔄 Круговой' : '⚡ Олимпийка'} />
               <Row label="Дата" value={`${date} · ${startTime}`} />
-              <Row label="Место" value={venueName} />
+              <Row label="Место" value={finalVenueName} />
               <Row label="Кортов" value={`${courtsCount} шт.`} />
               <div className="border-t border-tg-border pt-3 flex justify-between">
                 <span className="text-tg-muted text-sm">Участников макс.</span>

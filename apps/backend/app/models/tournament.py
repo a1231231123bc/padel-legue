@@ -37,6 +37,7 @@ class TournamentStatus(str, enum.Enum):
     registration = 'registration'
     active = 'active'
     completed = 'completed'
+    cancelled = 'cancelled'
 
 
 class MatchStatus(str, enum.Enum):

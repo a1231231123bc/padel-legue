@@ -16,6 +16,7 @@ const STATUS_BADGE: Record<string, { label: string; variant: 'accent' | 'purple'
   registration: { label: '🟢 Регистрация', variant: 'accent' },
   active: { label: '🔥 Идёт', variant: 'purple' },
   completed: { label: 'Завершён', variant: 'muted' },
+  cancelled: { label: '⛔ Отменён', variant: 'muted' },
 }
 
 function TournamentCard({ t }: { t: Tournament }) {

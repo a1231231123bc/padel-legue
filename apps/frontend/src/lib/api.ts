@@ -126,7 +126,7 @@ export const bookingsApi = {
 
 // Tournament types
 export type TournamentFormat = 'round_robin' | 'single_elimination'
-export type TournamentStatus = 'draft' | 'registration' | 'active' | 'completed'
+export type TournamentStatus = 'draft' | 'registration' | 'active' | 'completed' | 'cancelled'
 export type MatchStatus = 'scheduled' | 'pending_confirmation' | 'completed'
 
 export interface UserSnippet {
@@ -217,6 +217,8 @@ export const tournamentsApi = {
     api.post<Tournament>(`/tournaments/join/${entryCode}`).then(r => r.data),
   start: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/start`).then(r => r.data),
+  cancel: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/cancel`).then(r => r.data),
   submitScore: (tournamentId: number, matchId: number, data: { score_team1: string; score_team2: string; winner_team: number }) =>
     api.post<TournamentMatch>(`/tournaments/${tournamentId}/matches/${matchId}/score`, data).then(r => r.data),
 }
