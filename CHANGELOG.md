@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.12.0 - 2026-02-24
+
+### Changed
+- Tournament format selector on create screen is now a compact dropdown instead of a card list.
+- Selected format description is shown below the dropdown.
+
 ## 1.11.0 - 2026-02-24
 
 ### Added

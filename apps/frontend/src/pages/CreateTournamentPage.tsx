@@ -184,29 +184,20 @@ export function CreateTournamentPage() {
               <label className="text-tg-muted text-xs font-semibold uppercase tracking-wide block mb-2">
                 Формат *
               </label>
-              <div className="flex flex-col gap-2">
-                {FORMAT_OPTIONS.map(opt => (
-                  <button
-                    key={opt.value}
-                    onClick={() => setFormat(opt.value)}
-                    className={cn(
-                      'flex items-start gap-3 p-3 rounded-tg-sm border text-left transition-colors',
-                      format === opt.value ? 'border-tg-accent bg-tg-accent/10' : 'border-tg-border bg-tg-card',
-                    )}
-                  >
-                    <div className={cn(
-                      'w-4 h-4 rounded-full border-2 flex-shrink-0 mt-0.5 flex items-center justify-center',
-                      format === opt.value ? 'border-tg-accent' : 'border-tg-muted',
-                    )}>
-                      {format === opt.value && <div className="w-2 h-2 rounded-full bg-tg-accent" />}
-                    </div>
-                    <div>
-                      <p className="text-tg-text text-sm font-bold">{opt.label}</p>
-                      <p className="text-tg-muted text-xs mt-0.5">{opt.desc}</p>
-                    </div>
-                  </button>
+              <select
+                value={format}
+                onChange={(e) => setFormat(e.target.value as TournamentFormat)}
+                className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+              >
+                {FORMAT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
                 ))}
-              </div>
+              </select>
+              <p className="text-tg-muted text-xs mt-2">
+                {FORMAT_OPTIONS.find((opt) => opt.value === format)?.desc}
+              </p>
             </div>
 
             <div className="bg-tg-card rounded-tg-sm p-3">
