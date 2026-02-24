@@ -6,16 +6,16 @@ from app.dependencies import get_current_user
 from app.models.tournament import MatchStatus, TournamentStatus
 from app.models.user import User
 from app.repositories.tournament import TournamentRepository
-from app.services.telegram_notifications import (
-    broadcast_telegram_message,
-    tournament_deep_link,
-)
 from app.schemas.tournament import (
     MatchResponse,
     SubmitScoreRequest,
     TournamentCreate,
     TournamentDetailResponse,
     TournamentResponse,
+)
+from app.services.telegram_notifications import (
+    broadcast_telegram_message,
+    tournament_deep_link,
 )
 
 router = APIRouter()
