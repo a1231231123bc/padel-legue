@@ -39,6 +39,9 @@ export function HomePage() {
   const firstName = user?.first_name || tgUser?.first_name || 'Игрок'
   const lastName = user?.last_name || tgUser?.last_name
   const photoUrl = user?.photo_url || tgUser?.photo_url
+  const canCreateTournament = user
+    ? (user.role === 'admin' || user.role === 'superadmin' || (user.role === 'organizer' && user.organizer_approved))
+    : false
 
   return (
     <div className="flex flex-col min-h-full">
@@ -59,12 +62,14 @@ export function HomePage() {
           Играй турниры —<br />создавай и присоединяйся
         </p>
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => navigate('/tournaments/create')}
-            className="bg-white/15 text-tg-text text-sm font-bold px-4 py-1.5 rounded-full active:opacity-70"
-          >
-            + Создать
-          </button>
+          {canCreateTournament && (
+            <button
+              onClick={() => navigate('/tournaments/create')}
+              className="bg-white/15 text-tg-text text-sm font-bold px-4 py-1.5 rounded-full active:opacity-70"
+            >
+              + Создать
+            </button>
+          )}
           <button
             onClick={() => navigate('/tournaments')}
             className="bg-black/15 text-tg-text text-sm font-bold px-4 py-1.5 rounded-full active:opacity-70"
@@ -105,13 +110,17 @@ export function HomePage() {
         ) : (
           <div className="bg-tg-card rounded-tg-sm p-4 text-center">
             <p className="text-tg-text font-bold text-sm mb-1">Пока нет открытых турниров</p>
-            <p className="text-tg-muted text-xs mb-3">Создай первый турнир или зайди в раздел турниров</p>
-            <button
-              onClick={() => navigate('/tournaments/create')}
-              className="bg-tg-accent text-tg-btn-text text-xs font-bold px-3 py-1.5 rounded-full active:opacity-70"
-            >
-              + Создать турнир
-            </button>
+            <p className="text-tg-muted text-xs mb-3">
+              {canCreateTournament ? 'Создай первый турнир или зайди в раздел турниров' : 'Следи за новыми турнирами в разделе турниров'}
+            </p>
+            {canCreateTournament && (
+              <button
+                onClick={() => navigate('/tournaments/create')}
+                className="bg-tg-accent text-tg-btn-text text-xs font-bold px-3 py-1.5 rounded-full active:opacity-70"
+              >
+                + Создать турнир
+              </button>
+            )}
           </div>
         )}
       </div>

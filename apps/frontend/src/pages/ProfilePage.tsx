@@ -82,7 +82,7 @@ export function ProfilePage() {
         ) : user?.role === 'admin' || user?.role === 'superadmin' ? (
           <p className="text-sm font-bold text-tg-accent">🛡️ Админ-доступ</p>
         ) : (
-          <p className="text-sm font-bold text-tg-muted">— Не организатор</p>
+          <p className="text-sm font-bold text-tg-muted">👤 Игрок</p>
         )}
       </div>
 

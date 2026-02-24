@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { tournamentsApi, type Tournament } from '@/lib/api'
+import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { Badge } from '@/components/ui/Badge'
@@ -93,6 +93,11 @@ export function TournamentsPage() {
   const [joinCode, setJoinCode] = useState('')
   const [showJoin, setShowJoin] = useState(false)
   const queryClient = useQueryClient()
+  const { data: me } = useQuery({
+    queryKey: ['me'],
+    queryFn: usersApi.me,
+    staleTime: 60_000,
+  })
 
   const { data: tournaments, isLoading } = useQuery({
     queryKey: ['tournaments', showAll],
@@ -110,17 +115,23 @@ export function TournamentsPage() {
     },
   })
 
+  const canCreateTournament = me
+    ? (me.role === 'admin' || me.role === 'superadmin' || (me.role === 'organizer' && me.organizer_approved))
+    : false
+
   return (
     <div>
       <div className="px-4 pt-4 pb-2">
         <div className="flex items-center justify-between mb-4">
           <p className="text-tg-text font-extrabold text-lg">Турниры 🏆</p>
-          <button
-            onClick={() => navigate('/tournaments/create')}
-            className="bg-tg-accent text-tg-btn-text text-xs font-bold px-3 py-1.5 rounded-full active:opacity-70"
-          >
-            + Создать
-          </button>
+          {canCreateTournament && (
+            <button
+              onClick={() => navigate('/tournaments/create')}
+              className="bg-tg-accent text-tg-btn-text text-xs font-bold px-3 py-1.5 rounded-full active:opacity-70"
+            >
+              + Создать
+            </button>
+          )}
         </div>
 
         {/* Join by code */}
@@ -182,7 +193,9 @@ export function TournamentsPage() {
         <div className="flex flex-col items-center justify-center py-16 text-center px-4">
           <span className="text-5xl mb-4 opacity-40">🏆</span>
           <p className="text-tg-text font-bold mb-1">Нет турниров</p>
-          <p className="text-tg-muted text-sm">Создай первый или войди по коду</p>
+          <p className="text-tg-muted text-sm">
+            {canCreateTournament ? 'Создай первый или войди по коду' : 'Войди по коду турнира'}
+          </p>
         </div>
       )}
     </div>

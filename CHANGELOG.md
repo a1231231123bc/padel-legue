@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.10.0 - 2026-02-24
+
+### Changed
+- Hidden tournament creation buttons for users without organizer/admin permissions.
+- Updated profile organizer status label for regular users to "Игрок".
+
 ## 1.9.0 - 2026-02-24
 
 ### Changed
