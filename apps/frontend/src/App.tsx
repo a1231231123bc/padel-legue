@@ -15,6 +15,7 @@ import { CreateTournamentPage } from '@/pages/CreateTournamentPage'
 import { TournamentDetailPage } from '@/pages/TournamentDetailPage'
 import { SubmitScorePage } from '@/pages/SubmitScorePage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
+import { AppInfoPage } from '@/pages/AppInfoPage'
 import { getTgStartParam, initTelegram } from '@/lib/telegram'
 import { tournamentsApi } from '@/lib/api'
 
@@ -96,6 +97,7 @@ export default function App() {
         <Route path="/booking/success" element={<SuccessPage />} />
         <Route path="/bookings" element={<BookingsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/about" element={<AppInfoPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         {/* Tournaments */}
         <Route path="/tournaments" element={<TournamentsPage />} />

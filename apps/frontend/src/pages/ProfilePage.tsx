@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { notificationsApi, usersApi } from '@/lib/api'
+import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -8,6 +9,7 @@ import { PageSpinner } from '@/components/ui/Spinner'
 const MENU_ITEMS = [
   { icon: '📋', label: 'Мои бронирования', to: '/bookings' },
   { icon: '🔔', label: 'Уведомления', to: '/notifications' },
+  { icon: '🧾', label: 'О приложении', to: '/about' },
   { icon: '❓', label: 'Помощь', href: 'https://t.me/PadelBooking66_bot' },
 ]
 
@@ -101,7 +103,7 @@ export function ProfilePage() {
       </div>
 
       {/* Version */}
-      <p className="text-center text-tg-muted text-xs opacity-50">PadelBook v1.0</p>
+      <p className="text-center text-tg-muted text-xs opacity-50">PadelBook v{APP_VERSION}</p>
     </div>
   )
 }
