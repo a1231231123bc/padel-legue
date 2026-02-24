@@ -2,8 +2,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, require_organizer_or_admin
 from app.models.tournament import MatchStatus, TournamentStatus
+from app.models.user import UserRole
 from app.models.user import User
 from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
@@ -117,7 +118,7 @@ async def create_tournament(
     body: TournamentCreate,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_organizer_or_admin),
 ):
     repo = TournamentRepository(db)
     try:
@@ -185,13 +186,16 @@ async def open_registration(
     tournament_id: int,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_organizer_or_admin),
 ):
     repo = TournamentRepository(db)
     tournament = await repo.get(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    if tournament.organizer_id != current_user.id:
+    if (
+        tournament.organizer_id != current_user.id
+        and current_user.role not in {UserRole.admin.value, UserRole.superadmin.value}
+    ):
         raise HTTPException(status_code=403, detail='Not the organizer')
     if tournament.status != TournamentStatus.draft:
         raise HTTPException(status_code=400, detail='Tournament is not in draft status')
@@ -268,13 +272,16 @@ async def start_tournament(
     tournament_id: int,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_organizer_or_admin),
 ):
     repo = TournamentRepository(db)
     tournament = await repo.get(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    if tournament.organizer_id != current_user.id:
+    if (
+        tournament.organizer_id != current_user.id
+        and current_user.role not in {UserRole.admin.value, UserRole.superadmin.value}
+    ):
         raise HTTPException(status_code=403, detail='Not the organizer')
     try:
         tournament = await repo.start(tournament)
@@ -303,13 +310,16 @@ async def cancel_tournament(
     tournament_id: int,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_organizer_or_admin),
 ):
     repo = TournamentRepository(db)
     tournament = await repo.get(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    if tournament.organizer_id != current_user.id:
+    if (
+        tournament.organizer_id != current_user.id
+        and current_user.role not in {UserRole.admin.value, UserRole.superadmin.value}
+    ):
         raise HTTPException(status_code=403, detail='Not the organizer')
     if tournament.status in (TournamentStatus.completed, TournamentStatus.cancelled):
         raise HTTPException(status_code=400, detail='Tournament cannot be cancelled')
@@ -337,13 +347,16 @@ async def complete_tournament(
     tournament_id: int,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_organizer_or_admin),
 ):
     repo = TournamentRepository(db)
     tournament = await repo.get(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    if tournament.organizer_id != current_user.id:
+    if (
+        tournament.organizer_id != current_user.id
+        and current_user.role not in {UserRole.admin.value, UserRole.superadmin.value}
+    ):
         raise HTTPException(status_code=403, detail='Not the organizer')
     if tournament.status != TournamentStatus.active:
         raise HTTPException(status_code=400, detail='Only active tournament can be completed')

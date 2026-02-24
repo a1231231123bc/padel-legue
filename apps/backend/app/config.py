@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "info"
     cors_origins: str = "http://localhost:5173"
+    admin_telegram_ids: str = ""
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -31,6 +32,17 @@ class Settings(BaseSettings):
         if isinstance(self.cors_origins, list):
             return self.cors_origins  # type: ignore[return-value]
         return [s.strip() for s in self.cors_origins.split(",")]
+
+    @property
+    def admin_telegram_ids_set(self) -> set[int]:
+        raw = self.admin_telegram_ids.strip()
+        if not raw:
+            return set()
+        return {
+            int(item.strip())
+            for item in raw.split(",")
+            if item.strip()
+        }
 
 
 settings = Settings()  # type: ignore[call-arg]

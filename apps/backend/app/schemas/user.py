@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from app.models.user import UserRole
+
 
 class UserBase(BaseModel):
     telegram_id: int
@@ -26,6 +28,7 @@ class UserOut(UserBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    role: UserRole
     is_active: bool
     games_count: int
     wins_count: int

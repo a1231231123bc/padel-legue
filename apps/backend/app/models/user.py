@@ -1,9 +1,17 @@
 from datetime import datetime
+from enum import Enum
 
 from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+
+
+class UserRole(str, Enum):
+    user = "user"
+    organizer = "organizer"
+    admin = "admin"
+    superadmin = "superadmin"
 
 
 class User(Base):
@@ -15,6 +23,7 @@ class User(Base):
     first_name: Mapped[str] = mapped_column(String(128), nullable=False)
     last_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    role: Mapped[str] = mapped_column(String(20), nullable=False, default=UserRole.organizer.value)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     games_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     wins_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

@@ -60,6 +60,7 @@ export interface User {
   first_name: string
   last_name: string | null
   photo_url: string | null
+  role: 'user' | 'organizer' | 'admin' | 'superadmin'
   is_active: boolean
   games_count: number
   wins_count: number

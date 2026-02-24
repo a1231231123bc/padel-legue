@@ -9,10 +9,10 @@ from app.models.tournament import (
     TournamentParticipant,
     TournamentStatus,
 )
-from app.models.user import User
+from app.models.user import User, UserRole
 
 __all__ = [
-    "User", "Court", "Booking", "BookingPlayer", "BookingStatus",
+    "User", "UserRole", "Court", "Booking", "BookingPlayer", "BookingStatus",
     "Notification",
     "Tournament", "TournamentParticipant",
     "TournamentMatch", "TournamentFormat", "TournamentStatus", "MatchStatus",

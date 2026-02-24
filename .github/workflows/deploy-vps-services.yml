@@ -37,7 +37,7 @@ jobs:
 
             mkdir -p /opt/padel/apps/backend /opt/padel/apps/bot
 
-            printf "%s\n" "DATABASE_URL='${{ secrets.BACKEND_DATABASE_URL }}'" "REDIS_URL='${{ secrets.BACKEND_REDIS_URL }}'" "BOT_TOKEN='${{ secrets.BOT_TOKEN }}'" "SECRET_KEY='${{ secrets.BACKEND_SECRET_KEY }}'" "ENVIRONMENT='production'" "LOG_LEVEL='info'" "CORS_ORIGINS='${{ secrets.BACKEND_CORS_ORIGINS }}'" > /opt/padel/apps/backend/.env
+            printf "%s\n" "DATABASE_URL='${{ secrets.BACKEND_DATABASE_URL }}'" "REDIS_URL='${{ secrets.BACKEND_REDIS_URL }}'" "BOT_TOKEN='${{ secrets.BOT_TOKEN }}'" "SECRET_KEY='${{ secrets.BACKEND_SECRET_KEY }}'" "ENVIRONMENT='production'" "LOG_LEVEL='info'" "CORS_ORIGINS='${{ secrets.BACKEND_CORS_ORIGINS }}'" "ADMIN_TELEGRAM_IDS='${{ secrets.BACKEND_ADMIN_TELEGRAM_IDS }}'" > /opt/padel/apps/backend/.env
 
             cd /opt/padel/apps/backend
             python3 -m venv .venv

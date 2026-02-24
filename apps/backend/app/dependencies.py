@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+from collections.abc import Callable
 from urllib.parse import parse_qsl
 
 from fastapi import Depends, Header, HTTPException, status
@@ -8,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
 from app.schemas.user import UserCreate
 
@@ -73,4 +74,39 @@ async def get_current_user(
             photo_url=tg_user.get("photo_url"),
         )
     )
+    if user.telegram_id in settings.admin_telegram_ids_set and user.role not in {
+        UserRole.admin.value,
+        UserRole.superadmin.value,
+    }:
+        user.role = UserRole.admin.value
+        await session.flush()
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User is disabled")
     return user
+
+
+def require_roles(*roles: UserRole) -> Callable[..., User]:
+    allowed_roles = {role.value for role in roles}
+
+    async def _checker(current_user: User = Depends(get_current_user)) -> User:
+        if current_user.role not in allowed_roles:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
+        return current_user
+
+    return _checker
+
+
+async def require_admin(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role not in {UserRole.admin.value, UserRole.superadmin.value}:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
+    return current_user
+
+
+async def require_organizer_or_admin(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role not in {
+        UserRole.organizer.value,
+        UserRole.admin.value,
+        UserRole.superadmin.value,
+    }:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organizer access required")
+    return current_user
