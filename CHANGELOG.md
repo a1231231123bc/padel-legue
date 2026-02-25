@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.10 - 2026-02-25
+
+### Changed
+- Profile: renamed stats label from `Матчи` to `Турниры`.
+- Profile: stats labels (`Уровень`, `Турниры`) are aligned to the same hint color used in menu items.
+- Profile: removed fill background from the stats block (kept only accent outline).
+
 ## 1.21.9 - 2026-02-25
 
 ### Changed

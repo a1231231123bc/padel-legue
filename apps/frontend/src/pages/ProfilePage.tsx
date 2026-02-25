@@ -65,7 +65,7 @@ export function ProfilePage() {
     },
     {
       key: 'games',
-      node: <StatItem value={user?.games_count ?? 0} label="Матчи" />,
+      node: <StatItem value={user?.games_count ?? 0} label="Турниры" />,
     },
     ...(showWins
       ? [{
@@ -104,7 +104,7 @@ export function ProfilePage() {
 
       {/* Stats */}
       <div className="mx-4 mt-2 mb-5 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))]">
-        <div className="bg-tg-secondary rounded-[15px] p-4 flex items-center">
+        <div className="rounded-[15px] p-4 flex items-center">
           {statItems.map((item, index) => (
             <div key={item.key} className="contents">
               <div className="flex-1">{item.node}</div>
