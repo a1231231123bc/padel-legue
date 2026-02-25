@@ -56,7 +56,7 @@ export function ProfilePage() {
   return (
     <div className="flex flex-col pb-6">
       {/* Profile header */}
-      <div className="px-4 pt-6 pb-5 flex flex-col items-center">
+      <div className="px-4 pt-6 pb-3 flex flex-col items-center">
         <Avatar
           firstName={firstName}
           lastName={lastName}
@@ -67,7 +67,7 @@ export function ProfilePage() {
         <div className="flex items-center gap-2">
           <p className="text-tg-text font-extrabold text-xl">{displayName}</p>
           {isOrganizerVerified && (
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-tg-accent text-tg-btn-text text-[11px] font-extrabold">
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-tg-accent text-tg-text text-[11px] font-extrabold">
               ✓
             </span>
           )}
@@ -78,17 +78,17 @@ export function ProfilePage() {
       </div>
 
       {/* Stats */}
-      <div className="mx-4 bg-tg-card rounded-tg p-4 flex items-center justify-around mb-6">
+      <div className="mx-4 mt-2 bg-tg-card rounded-tg p-4 flex items-center justify-around mb-5">
         <LevelStatItem
           value={user?.level ?? '-'}
           levels={LEVELS}
           disabled={isUpdatingLevel}
           onSelect={(level) => updateLevel(level)}
         />
-        <div className="w-px h-10 bg-tg-border" />
-        <StatItem value={user?.games_count ?? 0} label="Матчи" positive={false} />
-        <div className="w-px h-10 bg-tg-border" />
-        <StatItem value={user?.wins_count ?? 0} label="Победы" positive={(user?.wins_count ?? 0) > 0} />
+        <div className="w-px h-8 bg-tg-border/35" />
+        <StatItem value={user?.games_count ?? 0} label="Матчи" />
+        <div className="w-px h-8 bg-tg-border/35" />
+        <StatItem value={user?.wins_count ?? 0} label="Победы" />
       </div>
 
       {/* Menu */}
@@ -96,13 +96,13 @@ export function ProfilePage() {
         {menuItems.map((item, i) => {
           const isLast = i === menuItems.length - 1
           const inner = (
-            <div className={`flex items-center gap-3 px-4 py-3.5 ${!isLast ? 'border-b border-tg-border' : ''}`}>
+            <div className="flex items-center gap-3 px-4 py-3.5">
               <span className="text-slate-300 w-6 h-6 flex items-center justify-center">
                 <MenuIcon type={item.icon} />
               </span>
               <span className="flex-1 text-tg-text text-sm font-semibold">{item.label}</span>
               {item.to === '/notifications' && (unread?.count ?? 0) > 0 && (
-                <span className="bg-tg-accent text-tg-btn-text text-[10px] leading-none px-1.5 py-1 rounded-full font-bold">
+                <span className="bg-tg-accent text-white text-[11px] leading-none px-1.5 py-1 rounded-full font-extrabold min-w-[20px] text-center">
                   {unread?.count}
                 </span>
               )}
@@ -112,15 +112,21 @@ export function ProfilePage() {
 
           if (item.to) {
             return (
-              <button key={item.label} onClick={() => navigate(item.to!)} className="w-full text-left active:opacity-70">
-                {inner}
-              </button>
+              <div key={item.label}>
+                <button onClick={() => navigate(item.to!)} className="w-full text-left active:opacity-70">
+                  {inner}
+                </button>
+                {!isLast && <div className="ml-[52px] mr-4 border-t border-tg-border/50" />}
+              </div>
             )
           }
           return (
-            <a key={item.label} href={item.href} target="_blank" rel="noreferrer" className="block active:opacity-70">
-              {inner}
-            </a>
+            <div key={item.label}>
+              <a href={item.href} target="_blank" rel="noreferrer" className="block active:opacity-70">
+                {inner}
+              </a>
+              {!isLast && <div className="ml-[52px] mr-4 border-t border-tg-border/50" />}
+            </div>
           )
         })}
       </div>
@@ -131,13 +137,10 @@ export function ProfilePage() {
   )
 }
 
-function StatItem({ value, label, positive }: { value: string | number; label: string; positive: boolean }) {
-  const asNumber = typeof value === 'number' ? value : Number.NaN
-  const isPositiveNumber = !Number.isNaN(asNumber) && asNumber > 0
-  const color = positive || isPositiveNumber ? 'text-tg-accent' : 'text-white'
+function StatItem({ value, label }: { value: string | number; label: string }) {
   return (
     <div className="flex flex-col items-center gap-0.5">
-      <span className={`${color} font-extrabold text-xl`}>{value}</span>
+      <span className="text-white font-extrabold text-xl">{value}</span>
       <span className="text-tg-muted text-xs">{label}</span>
     </div>
   )
@@ -155,12 +158,12 @@ function LevelStatItem({
   onSelect: (level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+') => void
 }) {
   return (
-    <div className="flex flex-col items-center gap-0.5">
+    <label className="flex flex-col items-center gap-0.5 cursor-pointer">
       <select
         value={value}
         onChange={(e) => onSelect(e.target.value as 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+')}
         disabled={disabled}
-        className="bg-transparent text-tg-accent font-extrabold text-xl text-center outline-none disabled:opacity-60"
+        className="appearance-none bg-transparent text-white font-extrabold text-xl text-center outline-none disabled:opacity-60 cursor-pointer"
       >
         <option value="-" disabled>-</option>
         {levels.map((level) => (
@@ -169,8 +172,14 @@ function LevelStatItem({
           </option>
         ))}
       </select>
-      <span className="text-tg-muted text-xs">Уровень</span>
-    </div>
+      <span className="text-tg-muted text-xs inline-flex items-center gap-1">
+        Уровень
+        <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4z" />
+        </svg>
+      </span>
+    </label>
   )
 }
 
