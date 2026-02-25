@@ -68,8 +68,8 @@ export function ProfilePage() {
         <div className="flex items-center gap-2">
           <p className="text-tg-text font-extrabold text-xl">{displayName}</p>
           {isOrganizerVerified && (
-            <span className="inline-flex items-center justify-center text-tg-text">
-              <BadgeCheck className="w-4 h-4" strokeWidth={2.2} />
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-tg-accent text-tg-btn-text">
+              <BadgeCheck className="w-3.5 h-3.5" strokeWidth={2.4} />
             </span>
           )}
         </div>
