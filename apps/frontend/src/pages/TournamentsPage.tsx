@@ -97,7 +97,7 @@ function TournamentCard({ t }: { t: Tournament }) {
 
 export function TournamentsPage() {
   const navigate = useNavigate()
-  const [showAll, setShowAll] = useState(false)
+  const [tab, setTab] = useState<'open' | 'all' | 'draft'>('open')
   const [joinCode, setJoinCode] = useState('')
   const [showJoin, setShowJoin] = useState(false)
   const queryClient = useQueryClient()
@@ -107,11 +107,15 @@ export function TournamentsPage() {
     staleTime: 60_000,
   })
 
+  const fetchAll = tab === 'all' || tab === 'draft'
   const { data: tournaments, isLoading } = useQuery({
-    queryKey: ['tournaments', showAll],
-    queryFn: () => tournamentsApi.list(showAll),
+    queryKey: ['tournaments', tab],
+    queryFn: () => tournamentsApi.list(fetchAll),
     staleTime: 30_000,
   })
+  const visibleTournaments = tab === 'draft'
+    ? tournaments?.filter((t) => t.status === 'draft')
+    : tournaments
 
   const { mutate: join, isPending: isJoining } = useMutation({
     mutationFn: () => tournamentsApi.join(joinCode.trim().toUpperCase()),
@@ -181,16 +185,20 @@ export function TournamentsPage() {
 
         {/* Filter */}
         <div className="mb-3 bg-tg-card border border-tg-border rounded-full p-1 flex gap-1">
-          {[false, true].map(all => (
+          {[
+            { key: 'open' as const, label: 'Открытые' },
+            { key: 'all' as const, label: 'Все' },
+            { key: 'draft' as const, label: 'Запланированные' },
+          ].map((item) => (
             <button
-              key={String(all)}
-              onClick={() => setShowAll(all)}
+              key={item.key}
+              onClick={() => setTab(item.key)}
               className={cn(
                 'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors',
-                showAll === all ? 'bg-tg-secondary text-tg-text' : 'text-tg-muted',
+                tab === item.key ? 'bg-tg-secondary text-tg-text' : 'text-tg-muted',
               )}
             >
-              {all ? 'Все' : 'Открытые'}
+              {item.label}
             </button>
           ))}
         </div>
@@ -198,9 +206,9 @@ export function TournamentsPage() {
 
       {isLoading ? (
         <PageSpinner />
-      ) : tournaments && tournaments.length > 0 ? (
+      ) : visibleTournaments && visibleTournaments.length > 0 ? (
         <div className="px-4 pb-4 flex flex-col gap-3">
-          {tournaments.map(t => (
+          {visibleTournaments.map(t => (
             <TournamentCard key={t.id} t={t} />
           ))}
         </div>

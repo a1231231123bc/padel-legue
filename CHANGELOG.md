@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.1 - 2026-02-25
+
+### Changed
+- Tournament details:
+  - stats values switched to white in stats block;
+  - copy icon moved to the label line after `Код`;
+  - removed extra border/highlight styling from code block in stats.
+- Tournaments list:
+  - added `Запланированные` tab (shows tournaments with `draft` status).
+
 ## 1.21.0 - 2026-02-25
 
 ### Changed

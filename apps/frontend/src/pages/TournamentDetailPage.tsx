@@ -231,24 +231,26 @@ export function TournamentDetailPage() {
         <div className="mb-4 rounded-tg p-px bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(255,255,255,0.03))]">
           <div className="bg-tg-card rounded-[15px] p-3 grid grid-cols-3 gap-2">
             <div className="text-center">
-              <p className="text-tg-accent font-extrabold text-[24px] leading-none">
+              <p className="text-white font-extrabold text-[24px] leading-none">
                 {currentTournament.participant_count}/{currentTournament.max_participants}
               </p>
               <p className="text-tg-text text-[10px] font-semibold mt-1">Участников</p>
             </div>
             <div className="text-center">
-              <p className="text-tg-accent font-extrabold text-[24px] leading-none">{currentTournament.courts_count}</p>
+              <p className="text-white font-extrabold text-[24px] leading-none">{currentTournament.courts_count}</p>
               <p className="text-tg-text text-[10px] font-semibold mt-1">Кортов</p>
             </div>
             <button
               onClick={handleCopyCode}
-              className="text-center rounded-tg-sm border border-tg-border bg-tg-secondary/50 py-1.5 active:opacity-80"
+              className="text-center py-1.5 active:opacity-80"
             >
-              <p className="text-tg-accent font-extrabold text-[22px] leading-none inline-flex items-center gap-1.5">
+              <p className="text-white font-extrabold text-[22px] leading-none">
                 {currentTournament.entry_code}
-                <Copy className="h-3.5 w-3.5" strokeWidth={2.2} />
               </p>
-              <p className="text-tg-text text-[10px] font-semibold mt-1">Код</p>
+              <p className="text-tg-text text-[10px] font-semibold mt-1 inline-flex items-center gap-1">
+                Код
+                <Copy className="h-3 w-3" strokeWidth={2.2} />
+              </p>
             </button>
           </div>
         </div>
