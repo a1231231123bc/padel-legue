@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.19.2',
+    date: '2026-02-25',
+    title: 'Фикс pnpm в CI и деплое',
+    changes: [
+      'Workflow фронтенда переведен на corepack + pnpm вместо pnpm/action-setup.',
+      'В CI явно задан публичный npm registry для устранения 403 при bootstrap pnpm.',
+      'Добавлен cache pnpm для ускорения фронтенд pipeline.',
+    ],
+  },
+  {
     version: '1.19.1',
     date: '2026-02-25',
     title: 'Стабильный CI деплой фронтенда',

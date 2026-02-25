@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.19.2 - 2026-02-25
+
+### Fixed
+- Frontend CI/deploy switched back to `pnpm` with `corepack` (without `pnpm/action-setup` self-installer).
+- Added explicit public npm registry config in workflow (`https://registry.npmjs.org/`) to avoid auth-related `403` on `pnpm` bootstrap.
+- Enabled pnpm cache in GitHub Actions for frontend jobs.
+
 ## 1.19.1 - 2026-02-25
 
 ### Fixed
