@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.25 - 2026-02-25
+
+### Fixed
+- Tournament details crash fixed by restoring valid React hooks order (MainButton `useEffect` is now called consistently on every render).
+- Main action/MainButton logic now safely handles loading and missing tournament states without breaking the page.
+- Added null-guards for share/copy handlers to prevent runtime errors during transitional states.
+
 ## 1.21.24 - 2026-02-25
 
 ### Changed

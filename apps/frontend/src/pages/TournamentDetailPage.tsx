@@ -157,23 +157,25 @@ export function TournamentDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
 
-  if (isLoading) return <PageSpinner />
-  if (!tournament) return <div className="p-4 text-tg-muted text-sm">Турнир не найден</div>
-  const currentTournament = tournament
-
-  const isOrganizer = me?.id === currentTournament.organizer.id
+  const currentTournament = tournament ?? null
+  const isOrganizer = currentTournament ? me?.id === currentTournament.organizer.id : false
   const isAdmin = me?.role === 'admin' || me?.role === 'superadmin'
-  const canModerateParticipants = (isOrganizer || isAdmin)
+  const canModerateParticipants = !!currentTournament
+    && (isOrganizer || isAdmin)
     && (currentTournament.status === 'draft' || currentTournament.status === 'registration')
-  const isParticipant = currentTournament.participants?.some(p => p.user.id === me?.id)
-  const isFull = currentTournament.participant_count >= currentTournament.max_participants
-  const participantProgress = Math.max(0, Math.min(100, Math.round((currentTournament.participant_count / Math.max(1, currentTournament.max_participants)) * 100)))
-  const allMatchesCompleted = (currentTournament.matches?.length ?? 0) > 0
+  const isParticipant = currentTournament?.participants?.some(p => p.user.id === me?.id) ?? false
+  const isFull = currentTournament ? currentTournament.participant_count >= currentTournament.max_participants : false
+  const participantProgress = currentTournament
+    ? Math.max(0, Math.min(100, Math.round((currentTournament.participant_count / Math.max(1, currentTournament.max_participants)) * 100)))
+    : 0
+  const allMatchesCompleted = !!currentTournament
+    && (currentTournament.matches?.length ?? 0) > 0
     && currentTournament.matches!.every((m) => m.status === 'completed')
-  const sb = STATUS_BADGE[currentTournament.status]
-  const canCancel = isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
+  const sb = currentTournament ? (STATUS_BADGE[currentTournament.status] ?? STATUS_BADGE.draft) : STATUS_BADGE.draft
+  const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
 
   const primaryAction = (() => {
+    if (!currentTournament) return null
     if (isOrganizer && currentTournament.status === 'draft') {
       return {
         label: 'Открыть регистрацию',
@@ -243,7 +245,7 @@ export function TournamentDetailPage() {
         return
       }
 
-      if (!primaryAction) {
+      if (!currentTournament || !primaryAction) {
         mainButton.hide()
         return
       }
@@ -289,9 +291,10 @@ export function TournamentDetailPage() {
         // ignore Telegram client-specific MainButton errors
       }
     }
-  }, [primaryAction])
+  }, [currentTournament, primaryAction])
 
   async function handleShareTournament() {
+    if (!currentTournament) return
     const ok = await shareTournamentInvite({
       title: currentTournament.title,
       entryCode: currentTournament.entry_code,
@@ -323,6 +326,7 @@ export function TournamentDetailPage() {
   }
 
   async function handleCopyCode() {
+    if (!currentTournament) return
     try {
       await navigator.clipboard.writeText(currentTournament.entry_code)
       haptic('success')
@@ -331,6 +335,9 @@ export function TournamentDetailPage() {
       alert(`Код турнира: ${currentTournament.entry_code}`)
     }
   }
+
+  if (isLoading) return <PageSpinner />
+  if (!currentTournament) return <div className="p-4 text-tg-muted text-sm">Турнир не найден</div>
 
   return (
     <div className="flex flex-col min-h-full relative">

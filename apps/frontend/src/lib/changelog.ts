@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.25',
+    date: '2026-02-25',
+    title: 'Фикс краша деталей турнира',
+    changes: [
+      'Исправлен крэш экрана деталей турнира из-за нарушения порядка React hooks.',
+      'Эффект Telegram MainButton теперь вызывается стабильно на каждом рендере.',
+      'Добавлены guard-проверки для состояний без загруженного турнира в main action, share и copy.',
+    ],
+  },
+  {
     version: '1.21.24',
     date: '2026-02-25',
     title: 'Турниры: вход по коду в модальном окне',
