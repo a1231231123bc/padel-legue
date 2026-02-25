@@ -1,8 +1,8 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
-from app.models.user import UserRole
+from app.models.user import UserLevel, UserRole
 
 
 class UserBase(BaseModel):
@@ -11,6 +11,7 @@ class UserBase(BaseModel):
     first_name: str
     last_name: str | None = None
     photo_url: str | None = None
+    level: UserLevel = UserLevel.c
 
 
 class UserCreate(UserBase):
@@ -22,6 +23,16 @@ class UserUpdate(BaseModel):
     first_name: str | None = None
     last_name: str | None = None
     photo_url: str | None = None
+    level: UserLevel | None = None
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def normalize_level(cls, value):
+        if value is None:
+            return value
+        if isinstance(value, str):
+            return value.strip().upper()
+        return value
 
 
 class AdminUserGrantRequest(BaseModel):

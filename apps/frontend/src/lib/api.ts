@@ -60,6 +60,7 @@ export interface User {
   first_name: string
   last_name: string | null
   photo_url: string | null
+  level: '-D' | '-C' | '-B' | '-A' | 'D' | 'C' | 'B'
   role: 'user' | 'organizer' | 'admin' | 'superadmin'
   organizer_approved: boolean
   is_active: boolean
@@ -113,6 +114,8 @@ export const courtsApi = {
 
 export const usersApi = {
   me: () => api.get<User>('/users/me').then(r => r.data),
+  updateMe: (data: Partial<Pick<User, 'first_name' | 'last_name' | 'username' | 'photo_url' | 'level'>>) =>
+    api.patch<User>('/users/me', data).then(r => r.data),
 }
 
 export const bookingsApi = {
@@ -143,6 +146,7 @@ export interface UserSnippet {
   last_name: string | null
   username: string | null
   photo_url: string | null
+  level: '-D' | '-C' | '-B' | '-A' | 'D' | 'C' | 'B'
   rating: number
 }
 

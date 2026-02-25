@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.tournament import MatchStatus, TournamentFormat, TournamentStatus
+from app.models.user import UserLevel
 
 # ── Shared user snippet ──────────────────────────────────────────────────────
 
@@ -12,6 +13,7 @@ class UserSnippet(BaseModel):
     last_name: str | None = None
     username: str | None = None
     photo_url: str | None = None
+    level: UserLevel
     rating: float
 
     model_config = {'from_attributes': True}

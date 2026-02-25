@@ -334,6 +334,9 @@ export function TournamentDetailPage() {
                     </p>
                     {p.user.username && <p className="text-tg-muted text-xs">@{p.user.username}</p>}
                   </div>
+                  <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-tg-secondary text-tg-accent border border-tg-border">
+                    {p.user.level}
+                  </span>
                   <span className="text-tg-muted text-xs">★ {p.user.rating.toFixed(1)}</span>
                   {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
                     <div className="flex items-center gap-1.5">

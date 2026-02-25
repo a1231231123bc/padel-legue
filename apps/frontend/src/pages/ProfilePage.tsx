@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notificationsApi, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser } from '@/lib/telegram'
@@ -14,7 +14,9 @@ const BASE_MENU_ITEMS = [
 
 export function ProfilePage() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const tgUser = getTgUser()
+  const LEVELS: Array<'-D' | '-C' | '-B' | '-A' | 'D' | 'C' | 'B'> = ['-D', '-C', '-B', '-A', 'D', 'C', 'B']
 
   const { data: user, isLoading } = useQuery({
     queryKey: ['me'],
@@ -25,6 +27,10 @@ export function ProfilePage() {
     queryKey: ['notifications', 'unread-count'],
     queryFn: notificationsApi.unreadCount,
     staleTime: 15_000,
+  })
+  const { mutate: updateLevel, isPending: isUpdatingLevel } = useMutation({
+    mutationFn: (level: '-D' | '-C' | '-B' | '-A' | 'D' | 'C' | 'B') => usersApi.updateMe({ level }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
   })
 
   if (isLoading) return <PageSpinner />
@@ -84,6 +90,26 @@ export function ProfilePage() {
         ) : (
           <p className="text-sm font-bold text-tg-muted">👤 Игрок</p>
         )}
+      </div>
+
+      <div className="mx-4 bg-tg-card rounded-tg-sm px-4 py-3 mb-4">
+        <p className="text-tg-muted text-xs uppercase tracking-wide mb-2">Уровень игрока</p>
+        <div className="flex flex-wrap gap-2">
+          {LEVELS.map((lvl) => (
+            <button
+              key={lvl}
+              onClick={() => updateLevel(lvl)}
+              disabled={isUpdatingLevel}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                user?.level === lvl
+                  ? 'bg-tg-accent text-tg-btn-text border-tg-accent'
+                  : 'bg-tg-secondary text-tg-muted border-tg-border'
+              } ${isUpdatingLevel ? 'opacity-60' : 'active:opacity-70'}`}
+            >
+              {lvl}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Menu */}

@@ -14,6 +14,16 @@ class UserRole(str, Enum):
     superadmin = "superadmin"
 
 
+class UserLevel(str, Enum):
+    minus_d = "-D"
+    minus_c = "-C"
+    minus_b = "-B"
+    minus_a = "-A"
+    d = "D"
+    c = "C"
+    b = "B"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -23,6 +33,7 @@ class User(Base):
     first_name: Mapped[str] = mapped_column(String(128), nullable=False)
     last_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    level: Mapped[str] = mapped_column(String(4), nullable=False, default=UserLevel.c.value)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default=UserRole.user.value)
     organizer_approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
