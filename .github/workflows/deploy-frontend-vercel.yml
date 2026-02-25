@@ -23,9 +23,6 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup npm registry
-        run: npm config set registry https://registry.npmjs.org/
-
       - name: Install deps
         run: npm install
 

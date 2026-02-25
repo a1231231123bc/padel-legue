@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.20.3 - 2026-02-25
+
+### Fixed
+- Restored CI/deploy workflow configs to the last known working baseline from commit `c8e9675`.
+- Frontend CI and Vercel deploy now use the exact same `setup-node + npm install` flow that previously passed.
+
 ## 1.20.2 - 2026-02-25
 
 ### Fixed

@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.20.3',
+    date: '2026-02-25',
+    title: 'Откат CI к рабочей версии',
+    changes: [
+      'Workflow CI и деплоя фронтенда возвращены к последней рабочей конфигурации из коммита c8e9675.',
+      'Используется проверенный пайплайн setup-node + npm install + build.',
+    ],
+  },
+  {
     version: '1.20.2',
     date: '2026-02-25',
     title: 'CI fallback на npm',
