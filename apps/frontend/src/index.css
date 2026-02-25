@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 :root {
+  /* Brand accents (light/default) */
+  --brand-accent-primary: #14b875;
+  --brand-accent-secondary: #0e98ba;
+  --brand-dark: #121438;
+
   /* Telegram UI Colors as base palette */
   --tg-bg: var(--tg-theme-bg-color, #0f1115);
   --tg-secondary: var(--tg-theme-secondary-bg-color, #1a1d24);
@@ -11,14 +16,27 @@
   --tg-muted: var(--tg-theme-hint-color, rgba(255, 255, 255, 0.6));
   --tg-border: var(--tg-theme-section-separator-color, rgba(255, 255, 255, 0.08));
 
-  /* Custom brand accent (hardcoded by design) */
-  --tg-accent: #00d170;
-  --tg-accent2: #00b85f;
+  /* App accent tokens (mapped to brand accents) */
+  --tg-accent: var(--brand-accent-primary);
+  --tg-accent2: var(--brand-accent-secondary);
   --tg-btn: var(--tg-accent);
-  --tg-btn-text: var(--tg-theme-button-text-color, #ffffff);
+  --tg-btn-text: var(--tg-theme-button-text-color, var(--brand-dark));
   --tg-safe-top: env(safe-area-inset-top, 0px);
   --tg-top-overlay: 0px;
   --tg-content-top-padding: calc(var(--tg-safe-top) + var(--tg-top-overlay));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand-accent-primary: #8eefa4;
+    --brand-accent-secondary: #7ce4f5;
+  }
+}
+
+:root.dark,
+.dark {
+  --brand-accent-primary: #8eefa4;
+  --brand-accent-secondary: #7ce4f5;
 }
 
 .tg-webapp {

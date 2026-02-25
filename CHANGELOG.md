@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.6 - 2026-02-25
+
+### Changed
+- Added global brand accent tokens: `--brand-accent-primary`, `--brand-accent-secondary`, `--brand-dark`.
+- Added dark theme override for brand accents via `prefers-color-scheme: dark` and `.dark` class support.
+- Mapped app accent variables (`--tg-accent`, `--tg-accent2`, `--tg-btn`) to brand tokens so accent updates apply across all screens.
+
+## 1.21.5 - 2026-02-25
+
+### Changed
+- Tournament details screen redesigned:
+  - sharper meta header (title + status badge + compact subtitle + location);
+  - replaced stat tiles with participant progress bar (`participants/max` + courts count);
+  - `Share` moved to secondary button under progress.
+- Added tournament actions menu (top-right): copy tournament code and cancel tournament.
+- Main tournament action moved to sticky bottom CTA (join/start/open/leave/complete by context).
+- Tabs styling updated: inactive muted labels, active tab with thicker accent underline.
+
 ## 1.21.4 - 2026-02-25
 
 ### Changed

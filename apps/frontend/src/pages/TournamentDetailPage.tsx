@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, Flag, Link2, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Users, UserPlus, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, Link2, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Users, UserPlus, Volleyball } from 'lucide-react'
 import { tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Badge } from '@/components/ui/Badge'
@@ -32,6 +32,13 @@ const MATCH_STATUS: Record<string, string> = {
 }
 
 type Tab = 'info' | 'matches' | 'leaderboard'
+
+function formatMetaDate(dateStr: string): string {
+  const date = new Date(`${dateStr}T00:00:00`)
+  const weekdays = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
+  const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+  return `${weekdays[date.getDay()]}, ${date.getDate()} ${months[date.getMonth()]}`
+}
 
 function MatchCard(
   { match, tournamentId, canManageResults }:
@@ -101,6 +108,7 @@ export function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('info')
+  const [actionsOpen, setActionsOpen] = useState(false)
 
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', id],
@@ -159,9 +167,60 @@ export function TournamentDetailPage() {
     && (currentTournament.status === 'draft' || currentTournament.status === 'registration')
   const isParticipant = currentTournament.participants?.some(p => p.user.id === me?.id)
   const isFull = currentTournament.participant_count >= currentTournament.max_participants
+  const participantProgress = Math.max(0, Math.min(100, Math.round((currentTournament.participant_count / Math.max(1, currentTournament.max_participants)) * 100)))
   const allMatchesCompleted = (currentTournament.matches?.length ?? 0) > 0
     && currentTournament.matches!.every((m) => m.status === 'completed')
   const sb = STATUS_BADGE[currentTournament.status]
+  const canCancel = isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
+
+  const primaryAction = (() => {
+    if (isOrganizer && currentTournament.status === 'draft') {
+      return {
+        label: 'Открыть регистрацию',
+        icon: Play,
+        onClick: () => openReg(),
+        disabled: isOpening,
+        tone: 'accent' as const,
+      }
+    }
+    if (isOrganizer && currentTournament.status === 'registration' && isFull) {
+      return {
+        label: 'Запустить турнир',
+        icon: Rocket,
+        onClick: () => start(),
+        disabled: isStarting,
+        tone: 'accent' as const,
+      }
+    }
+    if (currentTournament.status === 'registration' && !isParticipant && !isFull) {
+      return {
+        label: 'Присоединиться',
+        icon: UserPlus,
+        onClick: () => join(),
+        disabled: isJoining,
+        tone: 'accent' as const,
+      }
+    }
+    if (isParticipant && currentTournament.status === 'registration') {
+      return {
+        label: 'Выйти из турнира',
+        icon: LogOut,
+        onClick: handleLeaveTournament,
+        disabled: isLeaving,
+        tone: 'secondary' as const,
+      }
+    }
+    if (isOrganizer && currentTournament.status === 'active' && allMatchesCompleted) {
+      return {
+        label: 'Завершить турнир',
+        icon: Flag,
+        onClick: () => completeTournament(),
+        disabled: isCompleting,
+        tone: 'accent' as const,
+      }
+    }
+    return null
+  })()
 
   async function handleShareTournament() {
     const ok = await shareTournamentInvite({
@@ -205,20 +264,65 @@ export function TournamentDetailPage() {
   }
 
   return (
-    <div className="flex flex-col">
-      <PageHeader title="" backTo="/tournaments" />
+    <div className="flex flex-col min-h-full relative">
+      <div className="relative">
+        <PageHeader title="" backTo="/tournaments" />
+        <div className="absolute right-4 top-2">
+          <button
+            onClick={() => setActionsOpen((prev) => !prev)}
+            className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+            aria-label="Действия турнира"
+          >
+            <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
+          </button>
+        </div>
+      </div>
 
-      {/* Hero */}
-      <div className="px-4 pb-4">
-        <div className="flex items-start justify-between gap-2 mb-1">
-          <h1 className="text-tg-text font-extrabold text-xl flex-1">{currentTournament.title}</h1>
+      {actionsOpen && (
+        <>
+          <button
+            aria-label="Закрыть меню действий"
+            className="fixed inset-0 z-20"
+            onClick={() => setActionsOpen(false)}
+          />
+          <div className="absolute right-4 top-12 z-30 w-56 bg-tg-card border border-tg-border rounded-tg-sm p-1.5">
+            <button
+              onClick={() => {
+                setActionsOpen(false)
+                void handleCopyCode()
+              }}
+              className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center justify-between"
+            >
+              <span>Код: {currentTournament.entry_code}</span>
+              <Copy className="h-3.5 w-3.5 text-tg-muted" strokeWidth={2} />
+            </button>
+            {canCancel && (
+              <button
+                onClick={() => {
+                  setActionsOpen(false)
+                  cancelTournament()
+                }}
+                disabled={isCancelling}
+                className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 active:opacity-70 inline-flex items-center gap-2 disabled:opacity-60"
+              >
+                <Ban className="h-3.5 w-3.5" strokeWidth={2} />
+                {isCancelling ? 'Отмена...' : 'Отменить турнир'}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      <div className="px-4 pb-2">
+        <div className="flex items-start justify-between gap-3 mb-1">
+          <h1 className="text-tg-text font-extrabold text-[30px] leading-tight flex-1">{currentTournament.title}</h1>
           <Badge variant={sb.variant}>{sb.label}</Badge>
         </div>
         <p className="text-tg-muted text-sm mb-1">
-          {FORMAT_LABELS[currentTournament.format]} · {formatDate(currentTournament.date)} · {currentTournament.start_time.slice(0, 5)}
+          {formatMetaDate(currentTournament.date)} • {currentTournament.start_time.slice(0, 5)} • {FORMAT_LABELS[currentTournament.format]}
         </p>
         {currentTournament.venue_name && (
-          <p className="text-tg-muted text-xs mb-3 inline-flex items-center gap-1.5">
+          <p className="text-tg-muted text-sm mb-3 inline-flex items-center gap-1.5">
             <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
             {currentTournament.venue_name}
           </p>
@@ -227,150 +331,41 @@ export function TournamentDetailPage() {
           <p className="text-tg-text text-sm leading-relaxed mb-3">{currentTournament.description}</p>
         )}
 
-        {/* Stats row */}
-        <div className="mb-4 rounded-tg p-px bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(255,255,255,0.03))]">
-          <div className="bg-tg-card rounded-[15px] p-4 flex items-center">
-            <div className="flex-1 text-center">
-              <p className="text-white font-extrabold text-[24px] leading-none">
-                {currentTournament.participant_count}/{currentTournament.max_participants}
-              </p>
-              <p className="text-tg-text text-[10px] font-semibold mt-1">Участников</p>
-            </div>
-            <div className="w-px h-8 bg-white/15" />
-            <div className="flex-1 text-center">
-              <p className="text-white font-extrabold text-[24px] leading-none">{currentTournament.courts_count}</p>
-              <p className="text-tg-text text-[10px] font-semibold mt-1">Кортов</p>
-            </div>
-            <div className="w-px h-8 bg-white/15" />
-            <div className="flex-1 text-center">
-              <button
-                onClick={handleCopyCode}
-                className="w-full py-1.5 active:opacity-80 flex flex-col items-center"
-              >
-                <p className="text-white font-extrabold text-[22px] leading-none">
-                  {currentTournament.entry_code}
-                </p>
-                <p className="text-tg-text text-[10px] font-semibold mt-1 inline-flex items-center gap-1">
-                  Код
-                  <Copy className="h-3 w-3" strokeWidth={2.2} />
-                </p>
-              </button>
-            </div>
+        <div className="mb-3 rounded-tg-sm border border-tg-border bg-tg-card px-3 py-3">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <p className="text-sm text-white font-semibold">
+              Участники: {currentTournament.participant_count} / {currentTournament.max_participants}
+            </p>
+            <p className="text-xs text-tg-muted">🎾 {currentTournament.courts_count} {currentTournament.courts_count === 1 ? 'корт' : 'корта'}</p>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-white/12 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-tg-accent transition-[width] duration-300"
+              style={{ width: `${participantProgress}%` }}
+            />
           </div>
         </div>
 
-        {/* Action buttons */}
-        <div className="flex flex-col gap-2">
-          {currentTournament.status !== 'cancelled' && (
-            <button
-              onClick={handleShareTournament}
-              className={cn(
-                'w-full font-bold text-sm py-2.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-2',
-                currentTournament.status === 'active'
-                  ? 'bg-tg-accent text-tg-btn-text'
-                  : 'bg-white/10 text-tg-text',
-              )}
-            >
-              <Link2 className="h-4 w-4" strokeWidth={2} />
-              Поделиться турниром
-            </button>
-          )}
-          {isOrganizer && currentTournament.status === 'draft' && (
-            <button
-              onClick={() => openReg()}
-              disabled={isOpening}
-              className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
-            >
-              {isOpening ? '...' : (
-                <span className="inline-flex items-center gap-2">
-                  <Play className="h-4 w-4" strokeWidth={2} />
-                  Открыть регистрацию
-                </span>
-              )}
-            </button>
-          )}
-          {isOrganizer && currentTournament.status === 'registration' && (
-            <button
-              onClick={() => start()}
-              disabled={isStarting || currentTournament.participant_count < 4}
-              className="w-full bg-tg-accent2 text-white font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
-            >
-              {isStarting ? '...' : (
-                <span className="inline-flex items-center gap-2">
-                  <Rocket className="h-4 w-4" strokeWidth={2} />
-                  {`Запустить турнир (${currentTournament.participant_count} уч.)`}
-                </span>
-              )}
-            </button>
-          )}
-          {isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status) && (
-            <button
-              onClick={() => cancelTournament()}
-              disabled={isCancelling}
-              className="w-full bg-red-500/20 text-red-300 font-bold text-sm py-2.5 rounded-3xl border border-red-500/30 active:opacity-70 disabled:opacity-60"
-            >
-              {isCancelling ? '...' : (
-                <span className="inline-flex items-center gap-2">
-                  <Ban className="h-4 w-4" strokeWidth={2} />
-                  Отменить турнир
-                </span>
-              )}
-            </button>
-          )}
-          {isOrganizer && currentTournament.status === 'active' && allMatchesCompleted && (
-            <button
-              onClick={() => completeTournament()}
-              disabled={isCompleting}
-              className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
-            >
-              {isCompleting ? '...' : (
-                <span className="inline-flex items-center gap-2">
-                  <Flag className="h-4 w-4" strokeWidth={2} />
-                  Завершить турнир
-                </span>
-              )}
-            </button>
-          )}
-          {currentTournament.status === 'registration' && !isParticipant && !isFull && (
-            <button
-              onClick={() => join()}
-              disabled={isJoining}
-              className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
-            >
-              {isJoining ? '...' : (
-                <span className="inline-flex items-center gap-2">
-                  <UserPlus className="h-4 w-4" strokeWidth={2} />
-                  Присоединиться
-                </span>
-              )}
-            </button>
-          )}
-          {isParticipant && currentTournament.status === 'registration' && (
-            <button
-              onClick={handleLeaveTournament}
-              disabled={isLeaving}
-              className="w-full bg-white/10 text-tg-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
-            >
-              {isLeaving ? '...' : (
-                <span className="inline-flex items-center gap-2">
-                  <LogOut className="h-4 w-4" strokeWidth={2} />
-                  Выйти из турнира
-                </span>
-              )}
-            </button>
-          )}
-        </div>
+        {currentTournament.status !== 'cancelled' && (
+          <button
+            onClick={handleShareTournament}
+            className="w-full font-bold text-sm py-2.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-2 bg-white/7 border border-tg-border text-tg-text mb-2"
+          >
+            <Link2 className="h-4 w-4" strokeWidth={2} />
+            Поделиться турниром
+          </button>
+        )}
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-tg-border px-4 mb-4">
+      <div className="flex border-b border-tg-border px-4 mb-3">
         {(['info', 'matches', 'leaderboard'] as Tab[]).map(t => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={cn(
               'flex-1 py-2.5 text-xs font-bold transition-colors',
-              tab === t ? 'text-tg-accent border-b-2 border-tg-accent' : 'text-tg-muted',
+              tab === t ? 'text-tg-accent border-b-[3px] border-tg-accent' : 'text-tg-muted',
             )}
           >
             {t === 'info' ? (
@@ -394,7 +389,7 @@ export function TournamentDetailPage() {
       </div>
 
       {/* Tab content */}
-      <div className="px-4 pb-6">
+      <div className={cn('px-4', primaryAction ? 'pb-32' : 'pb-6')}>
         {tab === 'info' && (
           <div className="flex flex-col gap-2">
             {currentTournament.participants && currentTournament.participants.length > 0 ? (
@@ -497,6 +492,27 @@ export function TournamentDetailPage() {
           </div>
         )}
       </div>
+
+      {primaryAction && (
+        <div className="fixed bottom-[74px] left-1/2 -translate-x-1/2 w-full max-w-md px-4 z-40">
+          <button
+            onClick={primaryAction.onClick}
+            disabled={primaryAction.disabled}
+            className={cn(
+              'w-full rounded-3xl py-3 text-sm font-extrabold inline-flex items-center justify-center gap-2 border active:opacity-70 disabled:opacity-60',
+              primaryAction.tone === 'accent'
+                ? 'bg-tg-accent text-tg-btn-text border-transparent'
+                : 'bg-white/8 text-tg-text border-tg-border',
+            )}
+          >
+            {(() => {
+              const ActionIcon = primaryAction.icon
+              return <ActionIcon className="h-4 w-4" strokeWidth={2.2} />
+            })()}
+            {primaryAction.disabled ? '...' : primaryAction.label}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
