@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.20.7 - 2026-02-25
+
+### Fixed
+- Restored `pnpm` usage in CI and frontend deploy workflows.
+- Added explicit `pnpm` installation (`npm i -g pnpm@8.15.8`) so `vercel build` can run without `spawn pnpm ENOENT`.
+- Added explicit npm/pnpm registry setup and retries for `pnpm install` to reduce `ERR_PNPM_FETCH_403` risk.
+
 ## 1.20.6 - 2026-02-25
 
 ### Fixed

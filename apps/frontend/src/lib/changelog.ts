@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.20.7',
+    date: '2026-02-25',
+    title: 'Возврат pnpm в pipeline',
+    changes: [
+      'CI и frontend deploy снова используют pnpm.',
+      'В workflow добавлена явная установка pnpm@8.15.8 для совместимости с pnpm-lock.yaml.',
+      'Исправлен краш vercel build по ошибке spawn pnpm ENOENT.',
+    ],
+  },
+  {
     version: '1.20.6',
     date: '2026-02-25',
     title: 'Фикс фронт-деплоя на Vercel',
