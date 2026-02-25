@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, CalendarClock, Copy, EllipsisVertical, Link2, ListChecks, MapPin, Medal, Users, Volleyball } from 'lucide-react'
@@ -109,6 +109,7 @@ export function TournamentDetailPage() {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('info')
   const [actionsOpen, setActionsOpen] = useState(false)
+  const mainButtonFailedRef = useRef(false)
 
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', id],
@@ -213,13 +214,19 @@ export function TournamentDetailPage() {
   })()
 
   useEffect(() => {
+    if (mainButtonFailedRef.current) return
+
     const webapp = tg()
     const mainButton = webapp?.MainButton
     if (!mainButton) return
 
     if (!primaryAction) {
-      if (typeof mainButton.hide === 'function') {
-        mainButton.hide()
+      try {
+        if (typeof mainButton.hide === 'function') {
+          mainButton.hide()
+        }
+      } catch {
+        mainButtonFailedRef.current = true
       }
       return
     }
@@ -238,19 +245,28 @@ export function TournamentDetailPage() {
       return
     }
 
-    mainButton.setParams({
-      text: primaryAction.disabled ? '...' : primaryAction.label,
-      color: buttonColor,
-      text_color: buttonTextColor,
-      is_active: !primaryAction.disabled,
-      is_visible: true,
-    })
-    mainButton.onClick(onMainAction)
-    mainButton.show()
+    try {
+      mainButton.setParams({
+        text: primaryAction.disabled ? '...' : primaryAction.label,
+        color: buttonColor,
+        text_color: buttonTextColor,
+        is_active: !primaryAction.disabled,
+        is_visible: true,
+      })
+      mainButton.onClick(onMainAction)
+      mainButton.show()
+    } catch {
+      mainButtonFailedRef.current = true
+      return
+    }
 
     return () => {
-      mainButton.offClick(onMainAction)
-      mainButton.hide()
+      try {
+        mainButton.offClick(onMainAction)
+        mainButton.hide()
+      } catch {
+        mainButtonFailedRef.current = true
+      }
     }
   }, [primaryAction])
 

@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.15 - 2026-02-25
+
+### Fixed
+- Added fail-safe handling for Telegram `MainButton` in tournament details:
+  - all `MainButton` calls are wrapped in `try/catch`;
+  - if Telegram client throws once, MainButton integration is disabled for that screen session.
+- Prevents blank details screen on Telegram clients with unstable/incompatible MainButton behavior.
+
 ## 1.21.14 - 2026-02-25
 
 ### Fixed
