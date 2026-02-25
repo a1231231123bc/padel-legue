@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.23 - 2026-02-25
+
+### Fixed
+- Tournament details blank-screen crash fixed by hardening Telegram button initialization.
+- Added full safe guards around both Telegram APIs used on this screen:
+  - native `BackButton` in `PageHeader`
+  - native `MainButton` in tournament details.
+- Initialization and cleanup now avoid unsafe access paths and handle partial Telegram WebApp API implementations.
+
 ## 1.21.22 - 2026-02-25
 
 ### Changed

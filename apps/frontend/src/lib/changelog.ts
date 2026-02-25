@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.23',
+    date: '2026-02-25',
+    title: 'Фикс падения экрана деталей турнира',
+    changes: [
+      'Исправлено падение в пустой экран при переходе в детали турнира.',
+      'Усилены safe-guards в инициализации Telegram BackButton в PageHeader.',
+      'Усилены safe-guards в инициализации Telegram MainButton на экране деталей.',
+    ],
+  },
+  {
     version: '1.21.22',
     date: '2026-02-25',
     title: 'Турниры: меню действий в шапке',

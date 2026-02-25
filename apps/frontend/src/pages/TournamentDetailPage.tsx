@@ -223,13 +223,15 @@ export function TournamentDetailPage() {
   })()
 
   useEffect(() => {
-    const webapp = tg()
-    const mainButton = webapp?.MainButton
-    if (!mainButton) return
-
+    let mainButton: NonNullable<ReturnType<typeof tg>>['MainButton'] | undefined
+    let webapp: ReturnType<typeof tg> | undefined
     let onMainAction: (() => void) | undefined
 
     try {
+      webapp = tg()
+      mainButton = webapp?.MainButton
+      if (!webapp || !mainButton) return
+
       const canUseMainButton =
         typeof mainButton.setParams === 'function'
         && typeof mainButton.show === 'function'
@@ -250,7 +252,7 @@ export function TournamentDetailPage() {
       const accentLight = '#14B875'
       const accentDark = '#8EEFA4'
       const fallbackDark = '#121438'
-      const colorScheme = webapp.colorScheme ?? 'dark'
+      const colorScheme = webapp?.colorScheme ?? 'dark'
       const primaryColor = colorScheme === 'dark' ? accentDark : accentLight
       const secondaryColor = styles.getPropertyValue('--tg-secondary').trim() || '#1a1d24'
       const textColor =
@@ -271,7 +273,7 @@ export function TournamentDetailPage() {
       mainButton.show()
     } catch {
       try {
-        mainButton.hide()
+        mainButton?.hide()
       } catch {
         // ignore Telegram client-specific MainButton errors
       }
@@ -279,10 +281,10 @@ export function TournamentDetailPage() {
 
     return () => {
       try {
-        if (onMainAction) {
+        if (onMainAction && mainButton) {
           mainButton.offClick(onMainAction)
         }
-        mainButton.hide()
+        mainButton?.hide()
       } catch {
         // ignore Telegram client-specific MainButton errors
       }
