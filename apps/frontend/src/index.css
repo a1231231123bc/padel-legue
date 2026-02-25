@@ -6,13 +6,13 @@
   --tg-bg: #1c1c2e;
   --tg-secondary: #252540;
   --tg-card: #2a2a4a;
-  --tg-accent: #4de8b0;
+  --tg-accent: #1a9b6f;
   --tg-accent2: #7b61ff;
   --tg-text: #f0f0ff;
   --tg-muted: #8888aa;
   --tg-border: rgba(255, 255, 255, 0.08);
-  --tg-btn: #4de8b0;
-  --tg-btn-text: #0d1a14;
+  --tg-btn: #1a9b6f;
+  --tg-btn-text: #ffffff;
   --tg-safe-top: env(safe-area-inset-top, 0px);
   --tg-top-overlay: 0px;
   --tg-content-top-padding: calc(var(--tg-safe-top) + var(--tg-top-overlay));

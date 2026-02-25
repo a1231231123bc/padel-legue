@@ -78,17 +78,23 @@ export function ProfilePage() {
       </div>
 
       {/* Stats */}
-      <div className="mx-4 mt-2 bg-tg-card rounded-tg p-4 flex items-center justify-around mb-5">
-        <LevelStatItem
-          value={user?.level ?? '-'}
-          levels={LEVELS}
-          disabled={isUpdatingLevel}
-          onSelect={(level) => updateLevel(level)}
-        />
-        <div className="w-px h-8 bg-tg-border/35" />
-        <StatItem value={user?.games_count ?? 0} label="Матчи" />
-        <div className="w-px h-8 bg-tg-border/35" />
-        <StatItem value={user?.wins_count ?? 0} label="Победы" />
+      <div className="mx-4 mt-2 bg-tg-card rounded-tg p-4 flex items-center mb-5">
+        <div className="flex-1">
+          <LevelStatItem
+            value={user?.level ?? '-'}
+            levels={LEVELS}
+            disabled={isUpdatingLevel}
+            onSelect={(level) => updateLevel(level)}
+          />
+        </div>
+        <div className="w-px h-[60%] self-center bg-white/15" />
+        <div className="flex-1">
+          <StatItem value={user?.games_count ?? 0} label="Матчи" />
+        </div>
+        <div className="w-px h-[60%] self-center bg-white/15" />
+        <div className="flex-1">
+          <StatItem value={user?.wins_count ?? 0} label="Победы" />
+        </div>
       </div>
 
       {/* Menu */}
@@ -106,7 +112,9 @@ export function ProfilePage() {
                   {unread?.count}
                 </span>
               )}
-              <span className="text-tg-muted text-xs">→</span>
+              <span className="text-slate-200">
+                <ChevronRightIcon />
+              </span>
             </div>
           )
 
@@ -116,7 +124,7 @@ export function ProfilePage() {
                 <button onClick={() => navigate(item.to!)} className="w-full text-left active:opacity-70">
                   {inner}
                 </button>
-                {!isLast && <div className="ml-[52px] mr-4 border-t border-tg-border/50" />}
+                {!isLast && <div className="ml-[52px] mr-4 border-t border-white/15" />}
               </div>
             )
           }
@@ -125,7 +133,7 @@ export function ProfilePage() {
               <a href={item.href} target="_blank" rel="noreferrer" className="block active:opacity-70">
                 {inner}
               </a>
-              {!isLast && <div className="ml-[52px] mr-4 border-t border-tg-border/50" />}
+              {!isLast && <div className="ml-[52px] mr-4 border-t border-white/15" />}
             </div>
           )
         })}
@@ -163,7 +171,7 @@ function LevelStatItem({
         value={value}
         onChange={(e) => onSelect(e.target.value as 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+')}
         disabled={disabled}
-        className="appearance-none bg-transparent text-white font-extrabold text-xl text-center outline-none disabled:opacity-60 cursor-pointer"
+        className="appearance-none bg-transparent text-tg-accent font-extrabold text-xl text-center outline-none disabled:opacity-60 cursor-pointer"
       >
         <option value="-" disabled>-</option>
         {levels.map((level) => (
@@ -180,6 +188,14 @@ function LevelStatItem({
         </svg>
       </span>
     </label>
+  )
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.25">
+      <path d="m9 6 6 6-6 6" />
+    </svg>
   )
 }
 
