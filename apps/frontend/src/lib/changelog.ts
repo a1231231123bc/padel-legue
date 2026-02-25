@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.20.4',
+    date: '2026-02-25',
+    title: 'Диагностика деплоя Vercel',
+    changes: [
+      'В deploy workflow добавлен fallback токена: VERCEL_TOKEN или VERSEL_TOKEN.',
+      'Добавлена явная проверка Vercel-секретов с понятной ошибкой в логах.',
+    ],
+  },
+  {
     version: '1.20.3',
     date: '2026-02-25',
     title: 'Откат CI к рабочей версии',

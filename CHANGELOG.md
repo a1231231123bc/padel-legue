@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.20.4 - 2026-02-25
+
+### Fixed
+- Added robust Vercel token handling in deploy workflow: `VERCEL_TOKEN || VERSEL_TOKEN`.
+- Added explicit secret validation step for `VERCEL_TOKEN/VERSEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` to fail with clear diagnostics.
+
 ## 1.20.3 - 2026-02-25
 
 ### Fixed
