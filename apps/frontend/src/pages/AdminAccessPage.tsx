@@ -43,7 +43,7 @@ export function AdminAccessPage() {
       <div className="p-4 text-tg-muted text-sm">
         Доступ запрещен
         <button onClick={() => navigate('/profile')} className="block mt-3 text-tg-accent text-sm font-bold">
-          ← В профиль
+          В профиль
         </button>
       </div>
     )

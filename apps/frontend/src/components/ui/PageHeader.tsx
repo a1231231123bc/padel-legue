@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
+import { tg } from '@/lib/telegram'
 
 interface PageHeaderProps {
   title: string
@@ -10,16 +12,26 @@ interface PageHeaderProps {
 export function PageHeader({ title, backTo, className }: PageHeaderProps) {
   const navigate = useNavigate()
 
+  useEffect(() => {
+    const webapp = tg()
+    if (!webapp || backTo === undefined) return
+
+    const onBack = () => {
+      if (backTo) navigate(backTo)
+      else navigate(-1)
+    }
+
+    webapp.BackButton.onClick(onBack)
+    webapp.BackButton.show()
+
+    return () => {
+      webapp.BackButton.offClick(onBack)
+      webapp.BackButton.hide()
+    }
+  }, [backTo, navigate])
+
   return (
-    <div className={cn('flex items-center gap-3 px-4 pt-2 pb-4', className)}>
-      {backTo !== undefined && (
-        <button
-          onClick={() => (backTo ? navigate(backTo) : navigate(-1))}
-          className="w-8 h-8 rounded-full bg-white/7 flex items-center justify-center text-sm flex-shrink-0"
-        >
-          ←
-        </button>
-      )}
+    <div className={cn('flex items-center px-4 pt-2 pb-4', className)}>
       <span className="text-base font-extrabold">{title}</span>
     </div>
   )

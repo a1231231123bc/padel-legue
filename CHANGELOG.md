@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.9 - 2026-02-25
+
+### Changed
+- Replaced in-app back arrows with native Telegram BackButton API (`show/hide + onClick/offClick`) via `PageHeader`.
+- Removed remaining arrow glyph in admin fallback navigation label.
+
 ## 1.21.8 - 2026-02-25
 
 ### Changed

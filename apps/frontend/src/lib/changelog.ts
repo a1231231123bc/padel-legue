@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.9',
+    date: '2026-02-25',
+    title: 'Нативная кнопка назад Telegram',
+    changes: [
+      'Экранные стрелки назад заменены на Telegram WebApp BackButton API.',
+      'PageHeader теперь управляет show/hide и подпиской на onClick/offClick для BackButton.',
+      'На админ-экране убрана символическая стрелка в fallback-кнопке перехода в профиль.',
+    ],
+  },
+  {
     version: '1.21.8',
     date: '2026-02-25',
     title: 'Текст на акцентном фоне',
