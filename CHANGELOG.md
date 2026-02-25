@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.20.1 - 2026-02-25
+
+### Fixed
+- Fixed GitHub Actions failure in `actions/setup-node@v4` (`Unable to locate executable file: pnpm`).
+- Removed `cache: pnpm` from `setup-node` steps in CI and frontend deploy workflows, because `pnpm` is installed in the next step.
+
 ## 1.20.0 - 2026-02-25
 
 ### Changed

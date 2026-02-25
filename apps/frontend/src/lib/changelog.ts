@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.20.1',
+    date: '2026-02-25',
+    title: 'Фикс pipeline setup-node',
+    changes: [
+      'Исправлено падение setup-node с ошибкой "Unable to locate executable file: pnpm".',
+      'Из setup-node в CI и деплое убран cache: pnpm, так как pnpm ставится следующим шагом.',
+    ],
+  },
+  {
     version: '1.20.0',
     date: '2026-02-25',
     title: 'Единая библиотека иконок',
