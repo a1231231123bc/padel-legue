@@ -75,6 +75,11 @@ export function CreateTournamentPage() {
 
   const [step, setStep] = useState<Step>('info')
 
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const todayLocalISO = new Date(today.getTime() - today.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+  const isPastDate = !!date && new Date(`${date}T00:00:00`).getTime() < today.getTime()
+
   const { data: availableCourts, isLoading: isCourtsLoading } = useQuery({
     queryKey: ['courts', 'all-for-tournament'],
     queryFn: () => courtsApi.list(),
@@ -85,6 +90,7 @@ export function CreateTournamentPage() {
   const finalVenueName = venueSource === 'court'
     ? (selectedCourt?.name ?? '')
     : customVenueName.trim()
+  const canProceedFromVenue = !!date && !!finalVenueName && !isPastDate
 
   const currentSettings = formatSettings[format]
 
@@ -267,7 +273,7 @@ export function CreateTournamentPage() {
                   type="date"
                   value={date}
                   onChange={e => setDate(e.target.value)}
-                  min={new Date().toISOString().slice(0, 10)}
+                  min={todayLocalISO}
                   className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
                 />
               </div>
@@ -367,6 +373,10 @@ export function CreateTournamentPage() {
               </p>
             </div>
 
+            {isPastDate && (
+              <p className="text-red-400 text-sm text-center">Нельзя выбрать прошедшую дату</p>
+            )}
+
             <div className="flex gap-3 mt-auto">
               <button onClick={() => setStep('info')} className="flex-1 bg-tg-card text-tg-muted font-bold text-sm py-3 rounded-3xl active:opacity-70">
                 <span className="inline-flex items-center gap-1.5">
@@ -376,10 +386,10 @@ export function CreateTournamentPage() {
               </button>
               <button
                 onClick={() => setStep('confirm')}
-                disabled={!date || !finalVenueName}
+                disabled={!canProceedFromVenue}
                 className={cn(
                   'flex-1 font-extrabold text-sm py-3 rounded-3xl',
-                  date && finalVenueName ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
+                  canProceedFromVenue ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
                 )}
               >
                 <span className="inline-flex items-center gap-1.5">
@@ -426,8 +436,11 @@ export function CreateTournamentPage() {
                 </span>
               </button>
               <button
-                onClick={() => create()}
-                disabled={isPending}
+                onClick={() => {
+                  if (isPastDate) return
+                  create()
+                }}
+                disabled={isPending || isPastDate}
                 className="flex-1 bg-tg-accent text-tg-btn-text font-extrabold text-sm py-3 rounded-3xl active:opacity-70 disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {isPending && <Spinner className="w-4 h-4" />}

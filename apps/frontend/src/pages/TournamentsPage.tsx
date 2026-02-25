@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, Circle, KeyRound, MapPin, Plus, Trophy, Volleyball, X } from 'lucide-react'
+import { CalendarDays, Circle, EllipsisVertical, KeyRound, MapPin, Trophy, Volleyball, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -95,11 +95,33 @@ function TournamentCard({ t }: { t: Tournament }) {
   )
 }
 
+function tournamentTimestamp(t: Tournament): number {
+  const fullTime = t.start_time?.length >= 5 ? t.start_time.slice(0, 5) : '00:00'
+  const ts = new Date(`${t.date}T${fullTime}:00`).getTime()
+  return Number.isNaN(ts) ? Number.MAX_SAFE_INTEGER : ts
+}
+
+function sortByNearestFuture(tournaments: Tournament[]): Tournament[] {
+  const now = Date.now()
+  return [...tournaments].sort((a, b) => {
+    const ta = tournamentTimestamp(a)
+    const tb = tournamentTimestamp(b)
+    const aFuture = ta >= now
+    const bFuture = tb >= now
+
+    if (aFuture && !bFuture) return -1
+    if (!aFuture && bFuture) return 1
+    if (aFuture && bFuture) return ta - tb
+    return tb - ta
+  })
+}
+
 export function TournamentsPage() {
   const navigate = useNavigate()
-  const [tab, setTab] = useState<'open' | 'all' | 'draft'>('open')
+  const [tab, setTab] = useState<'my' | 'open' | 'draft' | 'all'>('open')
   const [joinCode, setJoinCode] = useState('')
   const [showJoin, setShowJoin] = useState(false)
+  const [actionsOpen, setActionsOpen] = useState(false)
   const queryClient = useQueryClient()
   const { data: me } = useQuery({
     queryKey: ['me'],
@@ -107,15 +129,41 @@ export function TournamentsPage() {
     staleTime: 60_000,
   })
 
-  const fetchAll = tab === 'all' || tab === 'draft'
   const { data: tournaments, isLoading } = useQuery({
-    queryKey: ['tournaments', tab],
-    queryFn: () => tournamentsApi.list(fetchAll),
+    queryKey: ['tournaments', 'all-for-tabs'],
+    queryFn: () => tournamentsApi.list(true),
     staleTime: 30_000,
   })
-  const visibleTournaments = tab === 'draft'
-    ? tournaments?.filter((t) => t.status === 'draft')
-    : tournaments
+
+  const hasMyTournaments = useMemo(() => {
+    if (!me || !tournaments) return false
+    return tournaments.some((t) => (
+      t.organizer.id === me.id
+      || t.participants?.some((p) => p.user.id === me.id)
+    ))
+  }, [me, tournaments])
+
+  useEffect(() => {
+    if (tab === 'my' && !hasMyTournaments) {
+      setTab('open')
+    }
+  }, [tab, hasMyTournaments])
+
+  const visibleTournaments = useMemo(() => {
+    if (!tournaments) return []
+
+    const filtered = tournaments.filter((t) => {
+      if (tab === 'draft') return t.status === 'draft'
+      if (tab === 'open') return t.status === 'registration' || t.status === 'active'
+      if (tab === 'my') {
+        if (!me) return false
+        return t.organizer.id === me.id || t.participants?.some((p) => p.user.id === me.id)
+      }
+      return true
+    })
+
+    return sortByNearestFuture(filtered)
+  }, [tournaments, tab, me])
 
   const { mutate: join, isPending: isJoining } = useMutation({
     mutationFn: () => tournamentsApi.join(joinCode.trim().toUpperCase()),
@@ -134,22 +182,56 @@ export function TournamentsPage() {
   return (
     <div>
       <div className="px-4 pt-4 pb-2">
-        <div className="flex items-center justify-between mb-4">
-          <p className="text-tg-text font-extrabold text-lg inline-flex items-center gap-2">
-            Турниры <Trophy className="h-5 w-5" strokeWidth={2.2} />
-          </p>
-          {canCreateTournament && (
+        <div className="relative mb-4">
+          <div className="flex items-center justify-between">
+            <p className="text-tg-text font-extrabold text-lg inline-flex items-center gap-2">
+              Турниры <Trophy className="h-5 w-5" strokeWidth={2.2} />
+            </p>
             <button
-              onClick={() => navigate('/tournaments/create')}
-              className="bg-tg-accent text-tg-btn-text text-xs font-bold px-3 py-1.5 rounded-full active:opacity-70"
+              onClick={() => setActionsOpen((prev) => !prev)}
+              className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+              aria-label="Действия"
             >
-              <span className="inline-flex items-center gap-1"><Plus className="h-3.5 w-3.5" />Создать</span>
+              <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
             </button>
+          </div>
+
+          {actionsOpen && (
+            <>
+              <button
+                aria-label="Закрыть меню действий"
+                className="fixed inset-0 z-20"
+                onClick={() => setActionsOpen(false)}
+              />
+              <div className="absolute right-0 top-10 z-30 w-56 bg-tg-card border border-tg-border rounded-tg-sm p-1.5">
+                {canCreateTournament && (
+                  <button
+                    onClick={() => {
+                      setActionsOpen(false)
+                      navigate('/tournaments/create')
+                    }}
+                    className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70"
+                  >
+                    Создать
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setActionsOpen(false)
+                    setShowJoin(true)
+                  }}
+                  className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center gap-2"
+                >
+                  <KeyRound className="h-4 w-4 text-tg-muted" strokeWidth={2} />
+                  Войти по коду турнира
+                </button>
+              </div>
+            </>
           )}
         </div>
 
         {/* Join by code */}
-        {showJoin ? (
+        {showJoin && (
           <div className="flex gap-2 mb-4">
             <input
               autoFocus
@@ -171,23 +253,14 @@ export function TournamentsPage() {
               <X className="h-4 w-4" strokeWidth={2} />
             </button>
           </div>
-        ) : (
-          <button
-            onClick={() => setShowJoin(true)}
-            className="w-full border border-tg-border text-tg-muted text-sm py-2 rounded-tg-sm mb-4 active:opacity-70"
-          >
-            <span className="inline-flex items-center gap-2">
-              <KeyRound className="h-4 w-4" strokeWidth={2} />
-              Войти по коду турнира
-            </span>
-          </button>
         )}
 
         {/* Filter */}
         <div className="mb-3 bg-tg-card border border-tg-border rounded-full p-1 flex gap-1">
           {[
+            ...(hasMyTournaments ? [{ key: 'my' as const, label: 'Мои' }] : []),
             { key: 'open' as const, label: 'Открытые' },
-            { key: 'draft' as const, label: 'Запланированные' },
+            { key: 'draft' as const, label: 'Черновики' },
             { key: 'all' as const, label: 'Все' },
           ].map((item) => (
             <button
@@ -206,7 +279,7 @@ export function TournamentsPage() {
 
       {isLoading ? (
         <PageSpinner />
-      ) : visibleTournaments && visibleTournaments.length > 0 ? (
+      ) : visibleTournaments.length > 0 ? (
         <div className="px-4 pb-4 flex flex-col gap-3">
           {visibleTournaments.map(t => (
             <TournamentCard key={t.id} t={t} />

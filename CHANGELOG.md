@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.22 - 2026-02-25
+
+### Changed
+- Tournaments list header now has a `...` actions menu.
+- Moved actions into the menu:
+  - `Создать`
+  - `Войти по коду турнира`
+- Removed standalone inline button for `Войти по коду турнира`; code input opens from actions menu.
+
+## 1.21.21 - 2026-02-25
+
+### Changed
+- Create tournament: date input now enforces local `today` minimum and blocks moving forward/creating when selected date is in the past.
+- Tournaments list: items are sorted by nearest upcoming first (future first, then past).
+- Tournaments list: added `Мои` tab as the first tab when user has joined/organized tournaments.
+- Tournaments list: renamed `Запланированные` tab to `Черновики`.
+
 ## 1.21.20 - 2026-02-25
 
 ### Fixed
