@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BadgeCheck, Bell, ChevronRight, CircleHelp, Info, PencilLine, Shield } from 'lucide-react'
+import { Bell, Check, ChevronRight, CircleHelp, Info, PencilLine, Shield } from 'lucide-react'
 import { notificationsApi, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser } from '@/lib/telegram'
@@ -50,6 +50,30 @@ export function ProfilePage() {
   const displayName = [firstName, lastName].filter(Boolean).join(' ').trim() || '—'
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin'
   const isOrganizerVerified = user?.role === 'organizer' && user.organizer_approved
+  const showWins = (user?.wins_count ?? 0) > 0
+  const statItems = [
+    {
+      key: 'level',
+      node: (
+        <LevelStatItem
+          value={user?.level ?? '-'}
+          levels={LEVELS}
+          disabled={isUpdatingLevel}
+          onSelect={(level) => updateLevel(level)}
+        />
+      ),
+    },
+    {
+      key: 'games',
+      node: <StatItem value={user?.games_count ?? 0} label="Матчи" />,
+    },
+    ...(showWins
+      ? [{
+          key: 'wins',
+          node: <StatItem value={user?.wins_count ?? 0} label="Победы" />,
+        }]
+      : []),
+  ]
   const menuItems = isAdmin
     ? [{ icon: 'shield', label: 'Админка', to: '/admin/access' } as MenuItem, ...BASE_MENU_ITEMS]
     : BASE_MENU_ITEMS
@@ -69,7 +93,7 @@ export function ProfilePage() {
           <p className="text-tg-text font-extrabold text-xl">{displayName}</p>
           {isOrganizerVerified && (
             <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-tg-accent text-tg-btn-text">
-              <BadgeCheck className="w-3.5 h-3.5" strokeWidth={2.4} />
+              <Check className="w-3 h-3" strokeWidth={3} />
             </span>
           )}
         </div>
@@ -81,20 +105,12 @@ export function ProfilePage() {
       {/* Stats */}
       <div className="mx-4 mt-2 mb-5 rounded-tg p-px bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(255,255,255,0.03))]">
         <div className="bg-tg-card rounded-[15px] p-4 flex items-center">
-          <div className="flex-1">
-            <LevelStatItem
-              value={user?.level ?? '-'}
-              levels={LEVELS}
-              disabled={isUpdatingLevel}
-              onSelect={(level) => updateLevel(level)}
-            />
-          </div>
-          <div className="flex-1">
-            <StatItem value={user?.games_count ?? 0} label="Матчи" />
-          </div>
-          <div className="flex-1">
-            <StatItem value={user?.wins_count ?? 0} label="Победы" />
-          </div>
+          {statItems.map((item, index) => (
+            <div key={item.key} className="contents">
+              <div className="flex-1">{item.node}</div>
+              {index < statItems.length - 1 && <div className="w-px h-8 bg-white/15" />}
+            </div>
+          ))}
         </div>
       </div>
 

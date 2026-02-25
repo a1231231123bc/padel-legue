@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.2 - 2026-02-25
+
+### Changed
+- Profile:
+  - restored stats separators with the same style as menu separators (`white/15`);
+  - "Wins" stat is hidden when wins count is `0`;
+  - stats columns stay equal-width based on visible items count;
+  - organizer badge near name now uses accent background with a simple white check icon.
+
 ## 1.21.1 - 2026-02-25
 
 ### Changed
