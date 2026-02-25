@@ -7,16 +7,6 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
-    version: '1.20.9',
-    date: '2026-02-25',
-    title: 'Premium dark UI tokens',
-    changes: [
-      'Тема переведена на глубокую нейтральную палитру и белую opacity-типографику.',
-      'Добавлен компонент TournamentDetailsCard в новом стиле.',
-      'Экран деталей турнира обновлен с использованием нового карточного паттерна.',
-    ],
-  },
-  {
     version: '1.20.8',
     date: '2026-02-25',
     title: 'Полный откат workflow',
