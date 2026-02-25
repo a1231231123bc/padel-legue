@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.30 - 2026-02-25
+
+### Changed
+- `Я учавствую` tab now excludes `cancelled` tournaments.
+- Reverted tournaments list tabs styling back to pill/segmented style.
+
+## 1.21.29 - 2026-02-25
+
+### Changed
+- Added icon for `Создать` action in tournaments `...` menu to align with menu item icon style.
+
 ## 1.21.28 - 2026-02-25
 
 ### Changed

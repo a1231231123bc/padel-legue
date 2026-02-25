@@ -1,7 +1,7 @@
 import { useMemo, useState, type TouchEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, Circle, EllipsisVertical, KeyRound, MapPin, Trash2, Trophy, Volleyball, X } from 'lucide-react'
+import { CalendarDays, Circle, EllipsisVertical, KeyRound, MapPin, Plus, Trash2, Trophy, Volleyball, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
@@ -230,7 +230,12 @@ export function TournamentsPage() {
       if (tab === 'open') return t.status === 'registration'
       if (!me) return false
       if (tab === 'my') return t.organizer.id === me.id && t.date >= todayYmd
-      return (t.participants?.some((p) => p.user.id === me.id) ?? false) && t.date >= todayYmd
+      if (tab === 'participating') {
+        return (t.participants?.some((p) => p.user.id === me.id) ?? false)
+          && t.date >= todayYmd
+          && t.status !== 'cancelled'
+      }
+      return false
     })
 
     return sortByNearestFuture(filtered)
@@ -299,8 +304,9 @@ export function TournamentsPage() {
                       setActionsOpen(false)
                       navigate('/tournaments/create')
                     }}
-                    className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70"
+                    className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center gap-2"
                   >
+                    <Plus className="h-4 w-4 text-tg-muted" strokeWidth={2} />
                     Создать
                   </button>
                 )}
@@ -320,7 +326,7 @@ export function TournamentsPage() {
         </div>
 
         {/* Filter */}
-        <div className="mb-3 flex border-b border-tg-border">
+        <div className="mb-3 bg-tg-card border border-tg-border rounded-full p-1 flex gap-1">
           {[
             { key: 'my' as const, label: 'Мои' },
             { key: 'participating' as const, label: 'Я учавствую' },
@@ -330,8 +336,8 @@ export function TournamentsPage() {
               key={item.key}
               onClick={() => setTab(item.key)}
               className={cn(
-                'flex-1 py-2.5 text-xs font-bold transition-colors',
-                tab === item.key ? 'text-tg-accent border-b-[3px] border-tg-accent' : 'text-tg-muted',
+                'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors',
+                tab === item.key ? 'bg-tg-secondary text-tg-text' : 'text-tg-muted',
               )}
             >
               {item.label}
