@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Link2, ListChecks, MapPin, Medal, Users, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, Link2, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Users, UserPlus, Volleyball } from 'lucide-react'
 import { tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
-import { haptic, shareTournamentInvite, tg } from '@/lib/telegram'
+import { haptic, shareTournamentInvite } from '@/lib/telegram'
 
 const FORMAT_LABELS: Record<string, string> = {
   round_robin: 'Круговой',
@@ -109,7 +109,6 @@ export function TournamentDetailPage() {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('info')
   const [actionsOpen, setActionsOpen] = useState(false)
-  const mainButtonFailedRef = useRef(false)
 
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', id],
@@ -178,97 +177,50 @@ export function TournamentDetailPage() {
     if (isOrganizer && currentTournament.status === 'draft') {
       return {
         label: 'Открыть регистрацию',
+        icon: Play,
         onClick: () => openReg(),
         disabled: isOpening,
+        tone: 'accent' as const,
       }
     }
     if (isOrganizer && currentTournament.status === 'registration' && isFull) {
       return {
         label: 'Запустить турнир',
+        icon: Rocket,
         onClick: () => start(),
         disabled: isStarting,
+        tone: 'accent' as const,
       }
     }
     if (currentTournament.status === 'registration' && !isParticipant && !isFull) {
       return {
         label: 'Присоединиться',
+        icon: UserPlus,
         onClick: () => join(),
         disabled: isJoining,
+        tone: 'accent' as const,
       }
     }
     if (isParticipant && currentTournament.status === 'registration') {
       return {
         label: 'Выйти из турнира',
+        icon: LogOut,
         onClick: handleLeaveTournament,
         disabled: isLeaving,
+        tone: 'secondary' as const,
       }
     }
     if (isOrganizer && currentTournament.status === 'active' && allMatchesCompleted) {
       return {
         label: 'Завершить турнир',
+        icon: Flag,
         onClick: () => completeTournament(),
         disabled: isCompleting,
+        tone: 'accent' as const,
       }
     }
     return null
   })()
-
-  useEffect(() => {
-    if (mainButtonFailedRef.current) return
-
-    const webapp = tg()
-    const mainButton = webapp?.MainButton
-    if (!mainButton) return
-
-    if (!primaryAction) {
-      try {
-        if (typeof mainButton.hide === 'function') {
-          mainButton.hide()
-        }
-      } catch {
-        mainButtonFailedRef.current = true
-      }
-      return
-    }
-
-    const buttonColor = getComputedStyle(document.documentElement).getPropertyValue('--tg-accent').trim() || '#14b875'
-    const buttonTextColor = getComputedStyle(document.documentElement).getPropertyValue('--tg-btn-text').trim() || '#121438'
-    const onMainAction = () => primaryAction.onClick()
-
-    if (
-      typeof mainButton.setParams !== 'function'
-      || typeof mainButton.onClick !== 'function'
-      || typeof mainButton.offClick !== 'function'
-      || typeof mainButton.show !== 'function'
-      || typeof mainButton.hide !== 'function'
-    ) {
-      return
-    }
-
-    try {
-      mainButton.setParams({
-        text: primaryAction.disabled ? '...' : primaryAction.label,
-        color: buttonColor,
-        text_color: buttonTextColor,
-        is_active: !primaryAction.disabled,
-        is_visible: true,
-      })
-      mainButton.onClick(onMainAction)
-      mainButton.show()
-    } catch {
-      mainButtonFailedRef.current = true
-      return
-    }
-
-    return () => {
-      try {
-        mainButton.offClick(onMainAction)
-        mainButton.hide()
-      } catch {
-        mainButtonFailedRef.current = true
-      }
-    }
-  }, [primaryAction])
 
   async function handleShareTournament() {
     const ok = await shareTournamentInvite({
@@ -441,7 +393,7 @@ export function TournamentDetailPage() {
       </div>
 
       {/* Tab content */}
-      <div className="px-4 pb-6">
+      <div className={cn('px-4', primaryAction ? 'pb-32' : 'pb-6')}>
         {tab === 'info' && (
           <div className="flex flex-col gap-2">
             {currentTournament.participants && currentTournament.participants.length > 0 ? (
@@ -543,6 +495,27 @@ export function TournamentDetailPage() {
           </div>
         )}
       </div>
+
+      {primaryAction && (
+        <div className="fixed bottom-[74px] left-1/2 -translate-x-1/2 w-full max-w-md px-4 z-40">
+          <button
+            onClick={primaryAction.onClick}
+            disabled={primaryAction.disabled}
+            className={cn(
+              'w-full rounded-3xl py-3 text-sm font-extrabold inline-flex items-center justify-center gap-2 border active:opacity-70 disabled:opacity-60',
+              primaryAction.tone === 'accent'
+                ? 'bg-tg-accent text-tg-btn-text border-transparent'
+                : 'bg-white/8 text-tg-text border-tg-border',
+            )}
+          >
+            {(() => {
+              const ActionIcon = primaryAction.icon
+              return <ActionIcon className="h-4 w-4" strokeWidth={2.2} />
+            })()}
+            {primaryAction.disabled ? '...' : primaryAction.label}
+          </button>
+        </div>
+      )}
 
     </div>
   )

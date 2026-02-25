@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.16',
+    date: '2026-02-25',
+    title: 'Откат MainButton в деталях турнира',
+    changes: [
+      'Интеграция Telegram MainButton на экране деталей турнира отменена.',
+      'Возвращена локальная sticky-кнопка основного действия турнира.',
+      'Устранены риски повторного вызова действий в обработчиках меню.',
+    ],
+  },
+  {
     version: '1.21.15',
     date: '2026-02-25',
     title: 'Fail-safe для Telegram MainButton',

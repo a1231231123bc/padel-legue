@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.16 - 2026-02-25
+
+### Changed
+- Reverted Telegram `MainButton` integration on tournament details screen.
+- Restored in-app sticky primary action button for tournament actions (join/start/open/leave/complete).
+
+### Fixed
+- Removed duplicate mutation trigger risks in tournament details action handlers.
+
 ## 1.21.15 - 2026-02-25
 
 ### Fixed
