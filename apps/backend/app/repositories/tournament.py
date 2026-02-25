@@ -484,9 +484,11 @@ class TournamentRepository:
         return result.scalar_one_or_none()
 
     def compute_leaderboard(self, tournament: Tournament) -> list[LeaderboardEntry]:
-        """Compute Round Robin leaderboard from completed matches."""
+        """Compute leaderboard from completed matches with format-specific scoring."""
         # {user_id: {wins, losses, points, sets_won, sets_lost}}
         stats: dict[int, dict] = {}
+        tournament_format = tournament.format
+        format_settings = tournament.format_settings or {}
 
         def ensure(uid: int, user_obj) -> None:
             if uid not in stats:
@@ -495,6 +497,58 @@ class TournamentRepository:
                     'wins': 0, 'losses': 0, 'points': 0,
                     'sets_won': 0, 'sets_lost': 0,
                 }
+
+        def parse_score_total(score: str | None) -> int:
+            """Parse score like '6-4, 7-5' as total won games/points for one side."""
+            if not score:
+                return 0
+            total = 0
+            for part in [x.strip() for x in score.split(',')]:
+                try:
+                    left, _ = part.split('-', 1)
+                    total += int(left)
+                except (ValueError, TypeError):
+                    continue
+            return total
+
+        def points_split(
+            *,
+            team1_units: int,
+            team2_units: int,
+            winner_team: int | None,
+        ) -> tuple[int, int]:
+            # Classic league scoring
+            if tournament_format in {
+                TournamentFormat.round_robin,
+                TournamentFormat.doubles_matches,
+                TournamentFormat.single_elimination,
+            }:
+                if winner_team == 1:
+                    return 3, 0
+                if winner_team == 2:
+                    return 0, 3
+                return 0, 0
+
+            # Americano: normalize to configured points per match
+            if tournament_format == TournamentFormat.americano:
+                points_per_match = 24
+                try:
+                    points_per_match = int(format_settings.get('points_per_match', 24))
+                except (TypeError, ValueError):
+                    points_per_match = 24
+                total = team1_units + team2_units
+                if total <= 0:
+                    if winner_team == 1:
+                        return points_per_match, 0
+                    if winner_team == 2:
+                        return 0, points_per_match
+                    return 0, 0
+                p1 = round((team1_units / total) * points_per_match)
+                p2 = points_per_match - p1
+                return p1, p2
+
+            # Mexicano / King of Court: raw points won in match
+            return max(0, team1_units), max(0, team2_units)
 
         for match in tournament.matches:
             if match.status != MatchStatus.completed:
@@ -510,47 +564,46 @@ class TournamentRepository:
                 if p:
                     ensure(p.id, p)
 
-            # Parse sets from score strings like "6-4, 7-5"
-            def parse_sets(s1: str | None, s2: str | None) -> tuple[int, int]:
-                if not s1 or not s2:
-                    return 0, 0
-                sw, sl = 0, 0
-                parts1 = [x.strip() for x in s1.split(',')]
-                parts2 = [x.strip() for x in s2.split(',')]
-                for p1, p2 in zip(parts1, parts2):
-                    try:
-                        g1, g2 = int(p1), int(p2)
-                        sw += g1
-                        sl += g2
-                    except ValueError:
-                        pass
-                return sw, sl
-
-            sw1, sl1 = parse_sets(match.score_team1, match.score_team2)
+            t1_units = parse_score_total(match.score_team1)
+            t2_units = parse_score_total(match.score_team2)
+            p1_points, p2_points = points_split(
+                team1_units=t1_units,
+                team2_units=t2_units,
+                winner_team=match.winner_team,
+            )
 
             winner_team = match.winner_team
             for p in t1:
                 if p and p.id in stats:
                     if winner_team == 1:
                         stats[p.id]['wins'] += 1
-                        stats[p.id]['points'] += 3
                     else:
                         stats[p.id]['losses'] += 1
-                    stats[p.id]['sets_won'] += sw1
-                    stats[p.id]['sets_lost'] += sl1
+                    stats[p.id]['points'] += p1_points
+                    stats[p.id]['sets_won'] += t1_units
+                    stats[p.id]['sets_lost'] += t2_units
             for p in t2:
                 if p and p.id in stats:
                     if winner_team == 2:
                         stats[p.id]['wins'] += 1
-                        stats[p.id]['points'] += 3
                     else:
                         stats[p.id]['losses'] += 1
-                    stats[p.id]['sets_won'] += sl1
-                    stats[p.id]['sets_lost'] += sw1
+                    stats[p.id]['points'] += p2_points
+                    stats[p.id]['sets_won'] += t2_units
+                    stats[p.id]['sets_lost'] += t1_units
+
+        if tournament_format in {
+            TournamentFormat.americano,
+            TournamentFormat.mexicano,
+            TournamentFormat.king_of_court,
+        }:
+            sort_key = lambda x: (-x['points'], -x['wins'], -(x['sets_won'] - x['sets_lost']))  # noqa: E731
+        else:
+            sort_key = lambda x: (-x['points'], -(x['sets_won'] - x['sets_lost']), -x['wins'])  # noqa: E731
 
         sorted_entries = sorted(
             stats.values(),
-            key=lambda x: (-x['points'], -(x['sets_won'] - x['sets_lost'])),
+            key=sort_key,
         )
 
         leaderboard = []

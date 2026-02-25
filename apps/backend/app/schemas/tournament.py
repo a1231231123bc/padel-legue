@@ -165,7 +165,7 @@ class LeaderboardEntry(BaseModel):
     partner: UserSnippet | None = None
     wins: int
     losses: int
-    points: int         # win=3, draw=1, loss=0
+    points: int         # format-specific tournament points
     sets_won: int
     sets_lost: int
     set_diff: int

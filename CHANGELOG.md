@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.17.0 - 2026-02-25
+
+### Changed
+- Added format-specific leaderboard scoring and ranking rules for all tournament formats.
+- Americano leaderboard points are normalized by `points_per_match`.
+- Mexicano and King of Court now rank by raw scored points from submitted match scores.
+
+### Added
+- Documentation of scoring and ranking rules: `docs/tournament_scoring.md`.
+
 ## 1.16.0 - 2026-02-25
 
 ### Changed
