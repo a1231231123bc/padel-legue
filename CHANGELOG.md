@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.18 - 2026-02-25
+
+### Changed
+- Tournament details: removed extra top spacing by zeroing `PageHeader` paddings for this screen.
+- `PageHeader` no longer renders empty title node when `title=""`.
+
 ## 1.21.17 - 2026-02-25
 
 ### Changed

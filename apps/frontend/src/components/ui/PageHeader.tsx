@@ -32,7 +32,7 @@ export function PageHeader({ title, backTo, className }: PageHeaderProps) {
 
   return (
     <div className={cn('flex items-center px-4 pt-2 pb-4', className)}>
-      <span className="text-base font-extrabold">{title}</span>
+      {title ? <span className="text-base font-extrabold">{title}</span> : null}
     </div>
   )
 }

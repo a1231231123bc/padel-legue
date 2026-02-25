@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.18',
+    date: '2026-02-25',
+    title: 'Детали турнира: верхний отступ',
+    changes: [
+      'Убран лишний верхний отступ на экране деталей турнира.',
+      'PageHeader больше не рендерит пустой заголовок, если title пустой.',
+    ],
+  },
+  {
     version: '1.21.17',
     date: '2026-02-25',
     title: 'Детали турнира: нативная MainButton',

@@ -326,7 +326,7 @@ export function TournamentDetailPage() {
 
   return (
     <div className="flex flex-col min-h-full relative">
-      <PageHeader title="" backTo="/tournaments" />
+      <PageHeader title="" backTo="/tournaments" className="pt-0 pb-0" />
 
       {actionsOpen && (
         <>
