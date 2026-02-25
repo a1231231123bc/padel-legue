@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, KeyRound, MapPin, Plus, Trophy, X } from 'lucide-react'
+import { CalendarDays, Circle, KeyRound, MapPin, Plus, Trophy, Volleyball, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { Badge } from '@/components/ui/Badge'
 import { cn, formatDate } from '@/lib/utils'
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -17,12 +16,12 @@ const FORMAT_LABELS: Record<string, string> = {
   doubles_matches: 'Парные матчи',
 }
 
-const STATUS_BADGE: Record<string, { label: string; variant: 'accent' | 'purple' | 'muted' }> = {
-  draft: { label: 'Черновик', variant: 'muted' },
-  registration: { label: 'Регистрация', variant: 'accent' },
-  active: { label: 'Идёт', variant: 'purple' },
-  completed: { label: 'Завершён', variant: 'muted' },
-  cancelled: { label: 'Отменён', variant: 'muted' },
+const STATUS_BADGE: Record<string, { label: string }> = {
+  draft: { label: 'Черновик' },
+  registration: { label: 'Регистрация' },
+  active: { label: 'Идёт' },
+  completed: { label: 'Завершён' },
+  cancelled: { label: 'Отменён' },
 }
 
 function TournamentCard({ t }: { t: Tournament }) {
@@ -36,26 +35,30 @@ function TournamentCard({ t }: { t: Tournament }) {
       className="bg-tg-card rounded-tg p-4 cursor-pointer active:opacity-80 transition-opacity"
       onClick={() => navigate(`/tournaments/${t.id}`)}
     >
-      <div className="flex items-start justify-between gap-2 mb-2">
+      <div className="flex items-start justify-between gap-2 mb-1">
         <p className="text-tg-text font-extrabold text-base leading-tight flex-1">{t.title}</p>
-        <Badge variant={sb.variant}>{sb.label}</Badge>
+        <span className="text-[11px] text-tg-muted">{sb.label}</span>
       </div>
+      {t.venue_name && (
+        <p className="text-xs text-tg-muted mb-2 inline-flex items-center gap-1.5">
+          <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+          {t.venue_name}
+        </p>
+      )}
 
-      <div className="flex flex-wrap gap-2 mb-3">
+      <div className="flex flex-wrap items-center gap-2 mb-3">
         <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
           {FORMAT_LABELS[t.format] ?? t.format}
         </span>
-        <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
-          <CalendarDays className="inline mr-1 h-3.5 w-3.5" strokeWidth={2} /> {formatDate(t.date)}
+        <span className="text-xs text-tg-muted inline-flex items-center gap-1">
+          <CalendarDays className="h-3.5 w-3.5" strokeWidth={2} />
+          {formatDate(t.date)}
         </span>
-        <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
+        <Circle className="h-1.5 w-1.5 text-tg-muted/60 fill-current" />
+        <span className="text-xs text-tg-muted inline-flex items-center gap-1">
+          <Volleyball className="h-3.5 w-3.5" strokeWidth={2} />
           {t.courts_count} {t.courts_count === 1 ? 'корт' : 'корта'}
         </span>
-        {t.venue_name && (
-          <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
-            <MapPin className="inline mr-1 h-3.5 w-3.5" strokeWidth={2} /> {t.venue_name}
-          </span>
-        )}
       </div>
 
       <div className="flex items-center justify-between">
@@ -177,14 +180,14 @@ export function TournamentsPage() {
         )}
 
         {/* Filter */}
-        <div className="flex gap-2 mb-3">
+        <div className="mb-3 bg-tg-card border border-tg-border rounded-full p-1 flex gap-1">
           {[false, true].map(all => (
             <button
               key={String(all)}
               onClick={() => setShowAll(all)}
               className={cn(
-                'text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors',
-                showAll === all ? 'bg-tg-accent text-tg-btn-text' : 'bg-tg-card text-tg-muted',
+                'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors',
+                showAll === all ? 'bg-tg-secondary text-tg-text' : 'text-tg-muted',
               )}
             >
               {all ? 'Все' : 'Открытые'}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Flag, Link2, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Users, UserPlus, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Copy, Flag, Link2, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Users, UserPlus, Volleyball } from 'lucide-react'
 import { tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Badge } from '@/components/ui/Badge'
@@ -194,6 +194,16 @@ export function TournamentDetailPage() {
     leave()
   }
 
+  async function handleCopyCode() {
+    try {
+      await navigator.clipboard.writeText(currentTournament.entry_code)
+      haptic('success')
+    } catch {
+      haptic('error')
+      alert(`Код турнира: ${currentTournament.entry_code}`)
+    }
+  }
+
   return (
     <div className="flex flex-col">
       <PageHeader title="" backTo="/tournaments" />
@@ -218,30 +228,47 @@ export function TournamentDetailPage() {
         )}
 
         {/* Stats row */}
-        <div className="grid grid-cols-3 gap-2 mb-4">
-            {[
-            { label: 'Участников', value: `${currentTournament.participant_count}/${currentTournament.max_participants}` },
-            { label: 'Кортов', value: currentTournament.courts_count },
-            { label: 'Код', value: currentTournament.entry_code },
-          ].map(s => (
-            <div key={s.label} className="bg-tg-card rounded-tg-sm p-2.5 text-center">
-              <p className="text-tg-accent font-extrabold text-base">{s.value}</p>
-              <p className="text-tg-muted text-[10px]">{s.label}</p>
+        <div className="mb-4 rounded-tg p-px bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(255,255,255,0.03))]">
+          <div className="bg-tg-card rounded-[15px] p-3 grid grid-cols-3 gap-2">
+            <div className="text-center">
+              <p className="text-tg-accent font-extrabold text-[24px] leading-none">
+                {currentTournament.participant_count}/{currentTournament.max_participants}
+              </p>
+              <p className="text-tg-text text-[10px] font-semibold mt-1">Участников</p>
             </div>
-          ))}
+            <div className="text-center">
+              <p className="text-tg-accent font-extrabold text-[24px] leading-none">{currentTournament.courts_count}</p>
+              <p className="text-tg-text text-[10px] font-semibold mt-1">Кортов</p>
+            </div>
+            <button
+              onClick={handleCopyCode}
+              className="text-center rounded-tg-sm border border-tg-border bg-tg-secondary/50 py-1.5 active:opacity-80"
+            >
+              <p className="text-tg-accent font-extrabold text-[22px] leading-none inline-flex items-center gap-1.5">
+                {currentTournament.entry_code}
+                <Copy className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </p>
+              <p className="text-tg-text text-[10px] font-semibold mt-1">Код</p>
+            </button>
+          </div>
         </div>
 
         {/* Action buttons */}
         <div className="flex flex-col gap-2">
-          <button
-            onClick={handleShareTournament}
-            className="w-full bg-white/10 text-tg-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70"
-          >
-            <span className="inline-flex items-center gap-2">
+          {currentTournament.status !== 'cancelled' && (
+            <button
+              onClick={handleShareTournament}
+              className={cn(
+                'w-full font-bold text-sm py-2.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-2',
+                currentTournament.status === 'active'
+                  ? 'bg-tg-accent text-tg-btn-text'
+                  : 'bg-white/10 text-tg-text',
+              )}
+            >
               <Link2 className="h-4 w-4" strokeWidth={2} />
               Поделиться турниром
-            </span>
-          </button>
+            </button>
+          )}
           {isOrganizer && currentTournament.status === 'draft' && (
             <button
               onClick={() => openReg()}

@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.0 - 2026-02-25
+
+### Changed
+- Profile: stats card highlighted as main block, values increased to `24px` bold, labels aligned with menu text color, separators removed.
+- Profile: menu block background softened to blend with app background.
+- Tournaments list: simplified cards (only format as tag, date/courts as plain text with monochrome icons, location as secondary text line).
+- Tournaments list: top filter switched to segmented-control style.
+- Tournament details: share button becomes accent-filled in active status and hidden for cancelled status.
+- Tournament details: stats card restyled to match profile stats style.
+- Tournament details: tournament code is now clickable and copies value to clipboard with copy icon.
+- Tournament status labels remain text-only (no status icons).
+
 ## 1.20.8 - 2026-02-25
 
 ### Fixed

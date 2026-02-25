@@ -79,27 +79,27 @@ export function ProfilePage() {
       </div>
 
       {/* Stats */}
-      <div className="mx-4 mt-2 bg-tg-card rounded-tg p-4 flex items-center mb-5">
-        <div className="flex-1">
-          <LevelStatItem
-            value={user?.level ?? '-'}
-            levels={LEVELS}
-            disabled={isUpdatingLevel}
-            onSelect={(level) => updateLevel(level)}
-          />
-        </div>
-        <div className="w-px h-8 self-center bg-white/15" />
-        <div className="flex-1">
-          <StatItem value={user?.games_count ?? 0} label="Матчи" />
-        </div>
-        <div className="w-px h-8 self-center bg-white/15" />
-        <div className="flex-1">
-          <StatItem value={user?.wins_count ?? 0} label="Победы" />
+      <div className="mx-4 mt-2 mb-5 rounded-tg p-px bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(255,255,255,0.03))]">
+        <div className="bg-tg-card rounded-[15px] p-4 flex items-center">
+          <div className="flex-1">
+            <LevelStatItem
+              value={user?.level ?? '-'}
+              levels={LEVELS}
+              disabled={isUpdatingLevel}
+              onSelect={(level) => updateLevel(level)}
+            />
+          </div>
+          <div className="flex-1">
+            <StatItem value={user?.games_count ?? 0} label="Матчи" />
+          </div>
+          <div className="flex-1">
+            <StatItem value={user?.wins_count ?? 0} label="Победы" />
+          </div>
         </div>
       </div>
 
       {/* Menu */}
-      <div className="mx-4 bg-tg-card rounded-tg overflow-hidden mb-4">
+      <div className="mx-4 bg-[rgba(255,255,255,0.01)] border border-white/5 rounded-tg overflow-hidden mb-4">
         {menuItems.map((item, i) => {
           const isLast = i === menuItems.length - 1
           const inner = (
@@ -149,8 +149,8 @@ export function ProfilePage() {
 function StatItem({ value, label }: { value: string | number; label: string }) {
   return (
     <div className="flex flex-col items-center gap-0.5">
-      <span className="text-white font-extrabold text-xl">{value}</span>
-      <span className="text-tg-muted text-xs">{label}</span>
+      <span className="text-white font-extrabold text-[24px] leading-none">{value}</span>
+      <span className="text-tg-text text-xs font-semibold">{label}</span>
     </div>
   )
 }
@@ -172,7 +172,7 @@ function LevelStatItem({
         value={value}
         onChange={(e) => onSelect(e.target.value as 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+')}
         disabled={disabled}
-        className="appearance-none bg-transparent text-tg-accent font-extrabold text-xl text-center outline-none disabled:opacity-60 cursor-pointer"
+        className="appearance-none bg-transparent text-tg-accent font-extrabold text-[24px] leading-none text-center outline-none disabled:opacity-60 cursor-pointer"
       >
         <option value="-" disabled>-</option>
         {levels.map((level) => (
@@ -181,7 +181,7 @@ function LevelStatItem({
           </option>
         ))}
       </select>
-      <span className="text-tg-muted text-xs inline-flex items-center gap-1">
+      <span className="text-tg-text text-xs font-semibold inline-flex items-center gap-1">
         Уровень
         <PencilLine className="w-3 h-3" strokeWidth={2} />
       </span>
