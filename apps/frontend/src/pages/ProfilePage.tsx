@@ -6,10 +6,17 @@ import { getTgUser } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 
-const BASE_MENU_ITEMS = [
-  { icon: '🔔', label: 'Уведомления', to: '/notifications' },
-  { icon: '🧾', label: 'О приложении', to: '/about' },
-  { icon: '❓', label: 'Помощь', href: 'https://t.me/PadelBooking66_bot' },
+type MenuItem = {
+  icon: 'bell' | 'info' | 'support' | 'shield'
+  label: string
+  to?: string
+  href?: string
+}
+
+const BASE_MENU_ITEMS: MenuItem[] = [
+  { icon: 'bell', label: 'Уведомления', to: '/notifications' },
+  { icon: 'info', label: 'О приложении', to: '/about' },
+  { icon: 'support', label: 'Поддержка', href: 'https://t.me/PadelBooking66_bot' },
 ]
 
 export function ProfilePage() {
@@ -35,18 +42,15 @@ export function ProfilePage() {
 
   if (isLoading) return <PageSpinner />
 
-  const winRate = user && user.games_count > 0
-    ? Math.round((user.wins_count / user.games_count) * 100)
-    : 0
-
   const firstName = user?.first_name || tgUser?.first_name || '?'
   const lastName = user?.last_name || tgUser?.last_name
   const photoUrl = user?.photo_url || tgUser?.photo_url
   const username = user?.username || tgUser?.username
   const displayName = [firstName, lastName].filter(Boolean).join(' ').trim() || '—'
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin'
+  const isOrganizerVerified = user?.role === 'organizer' && user.organizer_approved
   const menuItems = isAdmin
-    ? [{ icon: '🛡️', label: 'Админка', to: '/admin/access' }, ...BASE_MENU_ITEMS]
+    ? [{ icon: 'shield', label: 'Админка', to: '/admin/access' } as MenuItem, ...BASE_MENU_ITEMS]
     : BASE_MENU_ITEMS
 
   return (
@@ -60,9 +64,14 @@ export function ProfilePage() {
           size="lg"
           className="mb-3"
         />
-        <p className="text-tg-text font-extrabold text-xl">
-          {displayName}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="text-tg-text font-extrabold text-xl">{displayName}</p>
+          {isOrganizerVerified && (
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-tg-accent text-tg-btn-text text-[11px] font-extrabold">
+              ✓
+            </span>
+          )}
+        </div>
         {username && (
           <p className="text-tg-muted text-sm mt-0.5">@{username}</p>
         )}
@@ -70,46 +79,16 @@ export function ProfilePage() {
 
       {/* Stats */}
       <div className="mx-4 bg-tg-card rounded-tg p-4 flex items-center justify-around mb-6">
-        <StatItem value={user?.games_count ?? 0} label="Игр" />
+        <LevelStatItem
+          value={user?.level ?? '-'}
+          levels={LEVELS}
+          disabled={isUpdatingLevel}
+          onSelect={(level) => updateLevel(level)}
+        />
         <div className="w-px h-10 bg-tg-border" />
-        <StatItem value={user?.wins_count ?? 0} label="Побед" />
+        <StatItem value={user?.games_count ?? 0} label="Матчи" positive={false} />
         <div className="w-px h-10 bg-tg-border" />
-        <StatItem value={`${winRate}%`} label="Винрейт" />
-        <div className="w-px h-10 bg-tg-border" />
-        <StatItem value={user?.rating.toFixed(1) ?? '—'} label="Рейтинг" />
-      </div>
-
-      <div className="mx-4 bg-tg-card rounded-tg-sm px-4 py-3 mb-4">
-        <p className="text-tg-muted text-xs uppercase tracking-wide mb-1">Статус организатора</p>
-        {user?.role === 'organizer' ? (
-          <p className={`text-sm font-bold ${user.organizer_approved ? 'text-tg-accent' : 'text-yellow-400'}`}>
-            {user.organizer_approved ? '✅ Аппрувнут' : '🕐 На модерации'}
-          </p>
-        ) : user?.role === 'admin' || user?.role === 'superadmin' ? (
-          <p className="text-sm font-bold text-tg-accent">🛡️ Админ-доступ</p>
-        ) : (
-          <p className="text-sm font-bold text-tg-muted">👤 Игрок</p>
-        )}
-      </div>
-
-      <div className="mx-4 bg-tg-card rounded-tg-sm px-4 py-3 mb-4">
-        <p className="text-tg-muted text-xs uppercase tracking-wide mb-2">Уровень игрока</p>
-        <div className="flex flex-wrap gap-2">
-          {LEVELS.map((lvl) => (
-            <button
-              key={lvl}
-              onClick={() => updateLevel(lvl)}
-              disabled={isUpdatingLevel}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
-                user?.level === lvl
-                  ? 'bg-tg-accent text-tg-btn-text border-tg-accent'
-                  : 'bg-tg-secondary text-tg-muted border-tg-border'
-              } ${isUpdatingLevel ? 'opacity-60' : 'active:opacity-70'}`}
-            >
-              {lvl}
-            </button>
-          ))}
-        </div>
+        <StatItem value={user?.wins_count ?? 0} label="Победы" positive={(user?.wins_count ?? 0) > 0} />
       </div>
 
       {/* Menu */}
@@ -118,7 +97,9 @@ export function ProfilePage() {
           const isLast = i === menuItems.length - 1
           const inner = (
             <div className={`flex items-center gap-3 px-4 py-3.5 ${!isLast ? 'border-b border-tg-border' : ''}`}>
-              <span className="text-xl w-6 text-center">{item.icon}</span>
+              <span className="text-slate-300 w-6 h-6 flex items-center justify-center">
+                <MenuIcon type={item.icon} />
+              </span>
               <span className="flex-1 text-tg-text text-sm font-semibold">{item.label}</span>
               {item.to === '/notifications' && (unread?.count ?? 0) > 0 && (
                 <span className="bg-tg-accent text-tg-btn-text text-[10px] leading-none px-1.5 py-1 rounded-full font-bold">
@@ -150,11 +131,78 @@ export function ProfilePage() {
   )
 }
 
-function StatItem({ value, label }: { value: string | number; label: string }) {
+function StatItem({ value, label, positive }: { value: string | number; label: string; positive: boolean }) {
+  const asNumber = typeof value === 'number' ? value : Number.NaN
+  const isPositiveNumber = !Number.isNaN(asNumber) && asNumber > 0
+  const color = positive || isPositiveNumber ? 'text-tg-accent' : 'text-white'
   return (
     <div className="flex flex-col items-center gap-0.5">
-      <span className="text-tg-accent font-extrabold text-xl">{value}</span>
+      <span className={`${color} font-extrabold text-xl`}>{value}</span>
       <span className="text-tg-muted text-xs">{label}</span>
     </div>
+  )
+}
+
+function LevelStatItem({
+  value,
+  levels,
+  disabled,
+  onSelect,
+}: {
+  value: string
+  levels: Array<'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'>
+  disabled: boolean
+  onSelect: (level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+') => void
+}) {
+  return (
+    <div className="flex flex-col items-center gap-0.5">
+      <select
+        value={value}
+        onChange={(e) => onSelect(e.target.value as 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+')}
+        disabled={disabled}
+        className="bg-transparent text-tg-accent font-extrabold text-xl text-center outline-none disabled:opacity-60"
+      >
+        <option value="-" disabled>-</option>
+        {levels.map((level) => (
+          <option key={level} value={level} className="text-black">
+            {level}
+          </option>
+        ))}
+      </select>
+      <span className="text-tg-muted text-xs">Уровень</span>
+    </div>
+  )
+}
+
+function MenuIcon({ type }: { type: MenuItem['icon'] }) {
+  if (type === 'bell') {
+    return (
+      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M6 8a6 6 0 1 1 12 0v5l2 3H4l2-3z" />
+        <path d="M10 19a2 2 0 0 0 4 0" />
+      </svg>
+    )
+  }
+  if (type === 'info') {
+    return (
+      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 10v6" />
+        <path d="M12 7h.01" />
+      </svg>
+    )
+  }
+  if (type === 'shield') {
+    return (
+      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
+      <path d="M8 9h8M8 13h5" />
+    </svg>
   )
 }

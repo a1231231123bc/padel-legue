@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.18.0 - 2026-02-25
+
+### Changed
+- Profile stats block redesigned to 3 columns: `Level`, `Matches`, `Wins`.
+- Removed win rate and rating from profile stats.
+- Moved organizer verification indicator near user name (green check).
+- Removed separate organizer status block from profile.
+- Menu icons switched to unified monochrome style.
+- `Help` renamed to `Support`; `About app` icon changed to info icon.
+
 ## 1.17.0 - 2026-02-25
 
 ### Changed
