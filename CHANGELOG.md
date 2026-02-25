@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.19.0 - 2026-02-25
+
+### Changed
+- Bottom navigation switched to unified monochrome SVG icon set.
+- Active tab now uses filled accent icon + accent text; inactive tabs stay muted outline.
+- Bottom nav got translucent background, clear top border, and blur effect.
+- Bottom nav icon/text proportions aligned to 24px icon and 11px medium text.
+- Profile stats separators restored and matched to menu divider style (`1px`, `white/15`).
+
 ## 1.18.0 - 2026-02-25
 
 ### Changed

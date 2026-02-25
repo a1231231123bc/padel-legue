@@ -87,11 +87,11 @@ export function ProfilePage() {
             onSelect={(level) => updateLevel(level)}
           />
         </div>
-        <div className="w-px h-[60%] self-center bg-white/15" />
+        <div className="w-px h-8 self-center bg-white/15" />
         <div className="flex-1">
           <StatItem value={user?.games_count ?? 0} label="Матчи" />
         </div>
-        <div className="w-px h-[60%] self-center bg-white/15" />
+        <div className="w-px h-8 self-center bg-white/15" />
         <div className="flex-1">
           <StatItem value={user?.wins_count ?? 0} label="Победы" />
         </div>
