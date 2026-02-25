@@ -230,31 +230,6 @@ export function TournamentsPage() {
           )}
         </div>
 
-        {/* Join by code */}
-        {showJoin && (
-          <div className="flex gap-2 mb-4">
-            <input
-              autoFocus
-              type="text"
-              value={joinCode}
-              onChange={e => setJoinCode(e.target.value.toUpperCase())}
-              placeholder="Код турнира (8 символов)"
-              maxLength={8}
-              className="flex-1 bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 tracking-widest font-bold"
-            />
-            <button
-              onClick={() => join()}
-              disabled={joinCode.length !== 8 || isJoining}
-              className="bg-tg-accent text-tg-btn-text text-sm font-bold px-4 py-2 rounded-tg-sm active:opacity-70 disabled:opacity-50"
-            >
-              {isJoining ? '...' : 'Войти'}
-            </button>
-            <button onClick={() => setShowJoin(false)} className="text-tg-muted text-sm px-2" aria-label="Закрыть">
-              <X className="h-4 w-4" strokeWidth={2} />
-            </button>
-          </div>
-        )}
-
         {/* Filter */}
         <div className="mb-3 bg-tg-card border border-tg-border rounded-full p-1 flex gap-1">
           {[
@@ -292,6 +267,51 @@ export function TournamentsPage() {
           <p className="text-tg-muted text-sm">
             {canCreateTournament ? 'Создай первый или войди по коду' : 'Войди по коду турнира'}
           </p>
+        </div>
+      )}
+
+      {showJoin && (
+        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center p-4">
+          <button
+            aria-label="Закрыть диалог входа по коду"
+            className="absolute inset-0 bg-black/60"
+            onClick={() => setShowJoin(false)}
+          />
+
+          <div className="relative w-full max-w-md bg-tg-card border border-tg-border rounded-tg p-4">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-tg-text text-base font-bold">Войти по коду турнира</p>
+                <p className="text-tg-muted text-xs mt-0.5">Введите 8 символов</p>
+              </div>
+              <button
+                onClick={() => setShowJoin(false)}
+                className="text-tg-muted active:opacity-70"
+                aria-label="Закрыть"
+              >
+                <X className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                autoFocus
+                type="text"
+                value={joinCode}
+                onChange={e => setJoinCode(e.target.value.toUpperCase())}
+                placeholder="Код турнира (8 символов)"
+                maxLength={8}
+                className="flex-1 bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 tracking-widest font-bold"
+              />
+              <button
+                onClick={() => join()}
+                disabled={joinCode.length !== 8 || isJoining}
+                className="bg-tg-accent text-tg-btn-text text-sm font-bold px-4 py-2 rounded-tg-sm active:opacity-70 disabled:opacity-50"
+              >
+                {isJoining ? '...' : 'Войти'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

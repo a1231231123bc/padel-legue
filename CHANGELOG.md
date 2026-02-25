@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.24 - 2026-02-25
+
+### Changed
+- Tournaments list: `Join by code` flow moved from inline row into modal dialog.
+- Join modal now opens from actions menu and includes backdrop + card layout.
+- Existing join behavior preserved: 8-char code input, submit button, close by backdrop or `X`.
+
 ## 1.21.23 - 2026-02-25
 
 ### Fixed
