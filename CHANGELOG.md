@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.20.2 - 2026-02-25
+
+### Fixed
+- Switched frontend GitHub workflows from `pnpm` to `npm` to remove dependency on `pnpm` binary in runners.
+- CI and frontend deploy now run `npm install` + `npm run ...`, eliminating `Unable to locate executable file: pnpm` failures.
+
 ## 1.20.1 - 2026-02-25
 
 ### Fixed

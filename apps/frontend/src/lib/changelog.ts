@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.20.2',
+    date: '2026-02-25',
+    title: 'CI fallback на npm',
+    changes: [
+      'Фронтовые workflow в GitHub Actions переведены с pnpm на npm.',
+      'Исправлена серия падений pipeline из-за отсутствия бинаря pnpm на раннере.',
+    ],
+  },
+  {
     version: '1.20.1',
     date: '2026-02-25',
     title: 'Фикс pipeline setup-node',

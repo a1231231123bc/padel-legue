@@ -18,14 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Setup pnpm
-        run: |
-          npm config set registry https://registry.npmjs.org/
-          npm install -g pnpm@9.12.3
-          pnpm --version
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run type-check
-      - run: pnpm run build
+      - run: npm config set registry https://registry.npmjs.org/
+      - run: npm install
+      - run: npm run type-check
+      - run: npm run build
 
   backend:
     name: Backend lint
