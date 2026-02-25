@@ -278,74 +278,78 @@ export function TournamentsPage() {
 
   return (
     <div>
-      <div className="px-4 pt-4 pb-2">
-        <div className="relative mb-4">
-          <div className="flex items-center justify-between">
-            <p className="text-tg-text font-extrabold text-lg inline-flex items-center gap-2">
-              Турниры <Trophy className="h-5 w-5" strokeWidth={2.2} />
-            </p>
-            <button
-              onClick={() => setActionsOpen((prev) => !prev)}
-              className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
-              aria-label="Действия"
-            >
-              <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
-            </button>
-          </div>
-
-          {actionsOpen && (
-            <>
+      <div className="sticky top-0 z-20 border-b border-white/10 bg-tg-bg/65 backdrop-blur-md">
+        <div className="px-4 pt-4 pb-2">
+          <div className="relative mb-4">
+            <div className="flex items-center justify-between">
+              <p className="text-tg-text font-extrabold text-lg inline-flex items-center gap-2">
+                Турниры <Trophy className="h-5 w-5" strokeWidth={2.2} />
+              </p>
               <button
-                aria-label="Закрыть меню действий"
-                className="fixed inset-0 z-20"
-                onClick={() => setActionsOpen(false)}
-              />
-              <div className="absolute right-0 top-10 z-30 w-56 bg-tg-card border border-tg-border rounded-tg-sm p-1.5">
-                {canCreateTournament && (
+                onClick={() => setActionsOpen((prev) => !prev)}
+                className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+                aria-label="Действия"
+              >
+                <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
+              </button>
+            </div>
+
+            {actionsOpen && (
+              <>
+                <button
+                  aria-label="Закрыть меню действий"
+                  className="fixed inset-0 z-20"
+                  onClick={() => setActionsOpen(false)}
+                />
+                <div className="absolute right-0 top-10 z-30 w-56 bg-tg-card border border-tg-border rounded-tg-sm p-1.5">
+                  {canCreateTournament && (
+                    <button
+                      onClick={() => {
+                        setActionsOpen(false)
+                        navigate('/tournaments/create')
+                      }}
+                      className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center gap-2"
+                    >
+                      <Plus className="h-4 w-4 text-tg-muted" strokeWidth={2} />
+                      Создать
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setActionsOpen(false)
-                      navigate('/tournaments/create')
+                      setShowJoin(true)
                     }}
                     className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center gap-2"
                   >
-                    <Plus className="h-4 w-4 text-tg-muted" strokeWidth={2} />
-                    Создать
+                    <KeyRound className="h-4 w-4 text-tg-muted" strokeWidth={2} />
+                    Войти по коду турнира
                   </button>
-                )}
-                <button
-                  onClick={() => {
-                    setActionsOpen(false)
-                    setShowJoin(true)
-                  }}
-                  className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center gap-2"
-                >
-                  <KeyRound className="h-4 w-4 text-tg-muted" strokeWidth={2} />
-                  Войти по коду турнира
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+                </div>
+              </>
+            )}
+          </div>
 
-        {/* Filter */}
-        <div className="mb-3 flex gap-1">
-          {[
-            { key: 'my' as const, label: 'Мои' },
-            { key: 'participating' as const, label: 'Я учавствую' },
-            { key: 'open' as const, label: 'Открыта запись' },
-          ].map((item) => (
-            <button
-              key={item.key}
-              onClick={() => setTab(item.key)}
-              className={cn(
-                'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full border transition-colors',
-                tab === item.key ? 'border-tg-accent text-tg-accent' : 'border-transparent text-tg-muted',
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
+          {/* Filter */}
+          <div className="mb-3 flex gap-1 rounded-full border border-white/20 bg-white/10 p-1 backdrop-blur-md">
+            {[
+              { key: 'my' as const, label: 'Мои' },
+              { key: 'participating' as const, label: 'Я учавствую' },
+              { key: 'open' as const, label: 'Открыта запись' },
+            ].map((item) => (
+              <button
+                key={item.key}
+                onClick={() => setTab(item.key)}
+                className={cn(
+                  'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors text-tg-text',
+                  tab === item.key
+                    ? 'bg-tg-secondary/75 border border-tg-border'
+                    : 'border border-transparent opacity-75',
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

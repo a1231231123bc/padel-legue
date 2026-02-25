@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.34 - 2026-02-25
+
+### Changed
+- Tournaments list tabs redesigned in Telegram latest folder style with translucent glass background.
+- All tab labels now use theme text color; active tab uses a soft background substrate.
+- Tournaments list header (title + tabs) is now sticky on scroll with glass translucent background.
+
 ## 1.21.32 - 2026-02-25
 
 ### Changed
