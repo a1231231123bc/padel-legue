@@ -139,10 +139,6 @@ export function TournamentDetailPage() {
     mutationFn: () => tournamentsApi.complete(Number(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
-  const { mutateAsync: kickParticipant, isPending: isKickingParticipant } = useMutation({
-    mutationFn: (userId: number) => tournamentsApi.kickParticipant(Number(id), userId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
-  })
   const { mutateAsync: replaceParticipant, isPending: isReplacingParticipant } = useMutation({
     mutationFn: ({ userId, payload }: { userId: number; payload: { new_user_id?: number; new_username?: string } }) =>
       tournamentsApi.replaceParticipant(Number(id), userId, payload),
@@ -174,11 +170,6 @@ export function TournamentDetailPage() {
     if (!ok) {
       alert('Не удалось открыть шаринг. Скопируйте код турнира: ' + currentTournament.entry_code)
     }
-  }
-
-  async function handleKickParticipant(userId: number, firstName: string) {
-    if (!window.confirm(`Удалить ${firstName} из турнира?`)) return
-    await kickParticipant(userId)
   }
 
   async function handleReplaceParticipant(userId: number, firstName: string) {
@@ -281,19 +272,14 @@ export function TournamentDetailPage() {
               {isJoining ? '...' : '✅ Присоединиться'}
             </button>
           )}
-          {isOrganizer && isParticipant && ['draft', 'registration'].includes(currentTournament.status) && (
+          {isParticipant && currentTournament.status === 'registration' && (
             <button
               onClick={() => leave()}
               disabled={isLeaving}
               className="w-full bg-white/10 text-tg-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
             >
-              {isLeaving ? '...' : '↩️ Выйти из участников'}
+              {isLeaving ? '...' : '↩️ Выйти из турнира'}
             </button>
-          )}
-          {isParticipant && currentTournament.status === 'registration' && (
-            <div className="text-center text-tg-accent text-sm font-bold py-2">
-              ✓ Вы зарегистрированы
-            </div>
           )}
         </div>
       </div>
@@ -339,22 +325,13 @@ export function TournamentDetailPage() {
                   </span>
                   <span className="text-tg-muted text-xs">★ {p.user.rating.toFixed(1)}</span>
                   {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => void handleReplaceParticipant(p.user.id, p.user.first_name)}
-                        disabled={isReplacingParticipant || isKickingParticipant}
-                        className="text-[10px] font-bold px-2 py-1 rounded-full bg-white/10 text-tg-text disabled:opacity-50"
-                      >
-                        Заменить
-                      </button>
-                      <button
-                        onClick={() => void handleKickParticipant(p.user.id, p.user.first_name)}
-                        disabled={isReplacingParticipant || isKickingParticipant}
-                        className="text-[10px] font-bold px-2 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 disabled:opacity-50"
-                      >
-                        Удалить
-                      </button>
-                    </div>
+                    <button
+                      onClick={() => void handleReplaceParticipant(p.user.id, p.user.first_name)}
+                      disabled={isReplacingParticipant}
+                      className="text-[10px] font-bold px-2 py-1 rounded-full bg-white/10 text-tg-text disabled:opacity-50"
+                    >
+                      Заменить
+                    </button>
                   )}
                 </div>
               ))

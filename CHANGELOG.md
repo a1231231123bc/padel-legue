@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.15.0 - 2026-02-25
+
+### Changed
+- In tournament participants list, only organizer/admin can see `Replace` action.
+- Removed inline `Delete` action from participant cards.
+- Replaced `You are registered` status with explicit `Leave tournament` action button.
+
 ## 1.14.0 - 2026-02-25
 
 ### Added
