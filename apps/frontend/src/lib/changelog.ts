@@ -7,6 +7,17 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.17',
+    date: '2026-02-25',
+    title: 'Детали турнира: нативная MainButton',
+    changes: [
+      'Главная кнопка действия на экране деталей турнира переведена на Telegram MainButton.',
+      'Параметры MainButton настраиваются динамически через setParams (текст, цвет, активность).',
+      'Для позитивных действий используются брендовые акцентные цвета по теме Telegram.',
+      'При уходе со страницы выполняется обязательный cleanup: MainButton.offClick() и MainButton.hide().',
+    ],
+  },
+  {
     version: '1.21.16',
     date: '2026-02-25',
     title: 'Откат MainButton в деталях турнира',

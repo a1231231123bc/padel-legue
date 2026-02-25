@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.17 - 2026-02-25
+
+### Changed
+- Tournament details: primary action is now driven by native Telegram `MainButton` instead of in-app sticky button.
+- MainButton params (`text`, `color`, `text_color`, `is_active`) are configured dynamically per action state.
+- For positive primary actions, MainButton uses brand accent color (`#14B875` in light, `#8EEFA4` in dark).
+
+### Fixed
+- Added proper MainButton lifecycle cleanup on page exit/unmount: `offClick` + `hide`.
+
 ## 1.21.16 - 2026-02-25
 
 ### Changed

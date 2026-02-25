@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, Link2, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Users, UserPlus, Volleyball } from 'lucide-react'
@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
-import { haptic, shareTournamentInvite } from '@/lib/telegram'
+import { haptic, shareTournamentInvite, tg } from '@/lib/telegram'
 
 const FORMAT_LABELS: Record<string, string> = {
   round_robin: 'Круговой',
@@ -222,6 +222,67 @@ export function TournamentDetailPage() {
     return null
   })()
 
+  useEffect(() => {
+    const webapp = tg()
+    const mainButton = webapp?.MainButton
+    if (!mainButton) return
+
+    const canUseMainButton =
+      typeof mainButton.setParams === 'function'
+      && typeof mainButton.show === 'function'
+      && typeof mainButton.hide === 'function'
+      && typeof mainButton.onClick === 'function'
+      && typeof mainButton.offClick === 'function'
+
+    if (!canUseMainButton) return
+
+    if (!primaryAction) {
+      try {
+        mainButton.hide()
+      } catch {
+        // ignore Telegram client-specific MainButton errors
+      }
+      return
+    }
+
+    const styles = getComputedStyle(document.documentElement)
+    const accentLight = '#14B875'
+    const accentDark = '#8EEFA4'
+    const fallbackDark = '#121438'
+    const colorScheme = webapp.colorScheme ?? 'dark'
+    const primaryColor = colorScheme === 'dark' ? accentDark : accentLight
+    const secondaryColor = styles.getPropertyValue('--tg-secondary').trim() || '#1a1d24'
+    const textColor =
+      styles.getPropertyValue('--brand-dark').trim()
+      || styles.getPropertyValue('--tg-btn-text').trim()
+      || fallbackDark
+    const actionColor = primaryAction.tone === 'accent' ? primaryColor : secondaryColor
+    const onMainAction = () => primaryAction.onClick()
+
+    try {
+      mainButton.setParams({
+        text: primaryAction.disabled ? '...' : primaryAction.label,
+        color: actionColor,
+        text_color: textColor,
+        is_active: !primaryAction.disabled,
+        is_visible: true,
+      })
+      mainButton.onClick(onMainAction)
+      mainButton.show()
+    } catch {
+      // ignore Telegram client-specific MainButton errors
+    }
+
+    return () => {
+      try {
+        mainButton.offClick(onMainAction)
+        mainButton.hide()
+      } catch {
+        // ignore Telegram client-specific MainButton errors
+      }
+    }
+  }, [primaryAction])
+
   async function handleShareTournament() {
     const ok = await shareTournamentInvite({
       title: currentTournament.title,
@@ -393,7 +454,7 @@ export function TournamentDetailPage() {
       </div>
 
       {/* Tab content */}
-      <div className={cn('px-4', primaryAction ? 'pb-32' : 'pb-6')}>
+      <div className="px-4 pb-6">
         {tab === 'info' && (
           <div className="flex flex-col gap-2">
             {currentTournament.participants && currentTournament.participants.length > 0 ? (
@@ -495,27 +556,6 @@ export function TournamentDetailPage() {
           </div>
         )}
       </div>
-
-      {primaryAction && (
-        <div className="fixed bottom-[74px] left-1/2 -translate-x-1/2 w-full max-w-md px-4 z-40">
-          <button
-            onClick={primaryAction.onClick}
-            disabled={primaryAction.disabled}
-            className={cn(
-              'w-full rounded-3xl py-3 text-sm font-extrabold inline-flex items-center justify-center gap-2 border active:opacity-70 disabled:opacity-60',
-              primaryAction.tone === 'accent'
-                ? 'bg-tg-accent text-tg-btn-text border-transparent'
-                : 'bg-white/8 text-tg-text border-tg-border',
-            )}
-          >
-            {(() => {
-              const ActionIcon = primaryAction.icon
-              return <ActionIcon className="h-4 w-4" strokeWidth={2.2} />
-            })()}
-            {primaryAction.disabled ? '...' : primaryAction.label}
-          </button>
-        </div>
-      )}
 
     </div>
   )
