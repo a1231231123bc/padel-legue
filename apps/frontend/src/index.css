@@ -24,12 +24,22 @@
   --tg-safe-top: env(safe-area-inset-top, 0px);
   --tg-top-overlay: 0px;
   --tg-content-top-padding: calc(var(--tg-safe-top) + var(--tg-top-overlay));
+
+  /* Tournament status colors (light/default) */
+  --status-draft-rgb: 142 142 147;
+  --status-registration-rgb: 20 184 117;
+  --status-active-rgb: 14 152 186;
+  --status-completed-rgb: 52 199 89;
+  --status-cancelled-rgb: 255 69 58;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --brand-accent-primary: #8eefa4;
     --brand-accent-secondary: #7ce4f5;
+    --status-registration-rgb: 142 239 164;
+    --status-active-rgb: 124 228 245;
+    --status-completed-rgb: 118 255 188;
   }
 }
 
@@ -37,6 +47,9 @@
 .dark {
   --brand-accent-primary: #8eefa4;
   --brand-accent-secondary: #7ce4f5;
+  --status-registration-rgb: 142 239 164;
+  --status-active-rgb: 124 228 245;
+  --status-completed-rgb: 118 255 188;
 }
 
 .tg-webapp {

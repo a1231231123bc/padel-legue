@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, Circle, EllipsisVertical, KeyRound, MapPin, Trash2, Trophy, Volleyball, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { Avatar } from '@/components/ui/Avatar'
+import { Badge } from '@/components/ui/Badge'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
 
@@ -16,12 +17,12 @@ const FORMAT_LABELS: Record<string, string> = {
   doubles_matches: 'Парные матчи',
 }
 
-const STATUS_BADGE: Record<string, { label: string }> = {
-  draft: { label: 'Черновик' },
-  registration: { label: 'Регистрация' },
-  active: { label: 'Идёт' },
-  completed: { label: 'Завершён' },
-  cancelled: { label: 'Отменён' },
+const STATUS_BADGE: Record<string, { label: string; variant: 'statusDraft' | 'statusRegistration' | 'statusActive' | 'statusCompleted' | 'statusCancelled' }> = {
+  draft: { label: 'Черновик', variant: 'statusDraft' },
+  registration: { label: 'Регистрация', variant: 'statusRegistration' },
+  active: { label: 'Идёт', variant: 'statusActive' },
+  completed: { label: 'Завершён', variant: 'statusCompleted' },
+  cancelled: { label: 'Отменён', variant: 'statusCancelled' },
 }
 
 const MAX_SWIPE_REVEAL = 92
@@ -114,7 +115,7 @@ function TournamentCard(
       >
         <div className="flex items-start justify-between gap-2 mb-1">
           <p className="text-tg-text font-extrabold text-base leading-tight flex-1">{t.title}</p>
-          <span className="text-[11px] text-tg-muted">{sb.label}</span>
+          <Badge variant={sb.variant}>{sb.label}</Badge>
         </div>
         {t.venue_name && (
           <p className="text-xs text-tg-muted mb-2 inline-flex items-center gap-1.5">
@@ -319,7 +320,7 @@ export function TournamentsPage() {
         </div>
 
         {/* Filter */}
-        <div className="mb-3 bg-tg-card border border-tg-border rounded-full p-1 flex gap-1">
+        <div className="mb-3 flex border-b border-tg-border">
           {[
             { key: 'my' as const, label: 'Мои' },
             { key: 'participating' as const, label: 'Я учавствую' },
@@ -329,8 +330,8 @@ export function TournamentsPage() {
               key={item.key}
               onClick={() => setTab(item.key)}
               className={cn(
-                'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors',
-                tab === item.key ? 'bg-tg-secondary text-tg-text' : 'text-tg-muted',
+                'flex-1 py-2.5 text-xs font-bold transition-colors',
+                tab === item.key ? 'text-tg-accent border-b-[3px] border-tg-accent' : 'text-tg-muted',
               )}
             >
               {item.label}

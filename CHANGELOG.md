@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.28 - 2026-02-25
+
+### Changed
+- Tournaments list tabs restyled to match tournament details tabs.
+- Removed pills background/border styling from tabs block.
+- Active tab now has accent text and bottom accent underline; inactive tabs keep muted text.
+
+## 1.21.27 - 2026-02-25
+
+### Changed
+- Tournament status labels now use translucent colored badges by status (draft/registration/active/completed/cancelled).
+- Status badge colors are theme-aware for light and dark modes via dedicated status color tokens.
+- Applied unified status badges on both tournaments list and tournament details screen.
+
 ## 1.21.26 - 2026-02-25
 
 ### Changed

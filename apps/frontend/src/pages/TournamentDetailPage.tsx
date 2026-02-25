@@ -18,12 +18,12 @@ const FORMAT_LABELS: Record<string, string> = {
   king_of_court: 'Король корта',
   doubles_matches: 'Парные матчи',
 }
-const STATUS_BADGE: Record<string, { label: string; variant: 'accent' | 'purple' | 'muted' }> = {
-  draft: { label: 'Черновик', variant: 'muted' },
-  registration: { label: 'Регистрация', variant: 'accent' },
-  active: { label: 'Идёт', variant: 'purple' },
-  completed: { label: 'Завершён', variant: 'muted' },
-  cancelled: { label: 'Отменён', variant: 'muted' },
+const STATUS_BADGE: Record<string, { label: string; variant: 'statusDraft' | 'statusRegistration' | 'statusActive' | 'statusCompleted' | 'statusCancelled' }> = {
+  draft: { label: 'Черновик', variant: 'statusDraft' },
+  registration: { label: 'Регистрация', variant: 'statusRegistration' },
+  active: { label: 'Идёт', variant: 'statusActive' },
+  completed: { label: 'Завершён', variant: 'statusCompleted' },
+  cancelled: { label: 'Отменён', variant: 'statusCancelled' },
 }
 const MATCH_STATUS: Record<string, string> = {
   scheduled: 'Запланирован',
@@ -176,12 +176,18 @@ export function TournamentDetailPage() {
   const participantProgress = currentTournament
     ? Math.max(0, Math.min(100, Math.round((currentTournament.participant_count / Math.max(1, currentTournament.max_participants)) * 100)))
     : 0
+  const hasStarted = !!currentTournament && (
+    currentTournament.status === 'active'
+    || currentTournament.status === 'completed'
+    || (currentTournament.matches?.length ?? 0) > 0
+  )
   const allMatchesCompleted = !!currentTournament
     && (currentTournament.matches?.length ?? 0) > 0
     && currentTournament.matches!.every((m) => m.status === 'completed')
   const sb = currentTournament ? (STATUS_BADGE[currentTournament.status] ?? STATUS_BADGE.draft) : STATUS_BADGE.draft
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
   const canDeleteTournament = !!currentTournament && isOrganizer && ['draft', 'cancelled'].includes(currentTournament.status)
+  const availableTabs: Tab[] = hasStarted ? ['info', 'matches', 'leaderboard'] : ['info']
 
   const primaryAction = (() => {
     if (!currentTournament) return null
@@ -354,6 +360,12 @@ export function TournamentDetailPage() {
     deleteTournament()
   }
 
+  useEffect(() => {
+    if (!hasStarted && tab !== 'info') {
+      setTab('info')
+    }
+  }, [hasStarted, tab])
+
   if (isLoading) return <PageSpinner />
   if (!currentTournament) return <div className="p-4 text-tg-muted text-sm">Турнир не найден</div>
 
@@ -442,7 +454,7 @@ export function TournamentDetailPage() {
         </div>
 
         <div className="flex border-b border-tg-border px-4 mb-3">
-          {(['info', 'matches', 'leaderboard'] as Tab[]).map(t => (
+          {availableTabs.map(t => (
             <button
               key={t}
               onClick={() => setTab(t)}
