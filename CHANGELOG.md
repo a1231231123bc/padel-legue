@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.19.1 - 2026-02-25
+
+### Fixed
+- GitHub Actions frontend jobs no longer depend on `pnpm/action-setup`.
+- CI and Vercel deploy workflows switched to `npm install` + `npm run ...`, fixing pipeline failures caused by `pnpm` installer fetch `403`.
+
 ## 1.19.0 - 2026-02-25
 
 ### Changed

@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.19.1',
+    date: '2026-02-25',
+    title: 'Стабильный CI деплой фронтенда',
+    changes: [
+      'Из CI и фронтенд-деплоя убран шаг pnpm/action-setup, который падал с 403.',
+      'Установка зависимостей в workflow переведена на npm install.',
+      'Сборка в workflow выполняется через npm run build и npm run type-check.',
+    ],
+  },
+  {
     version: '1.19.0',
     date: '2026-02-25',
     title: 'Нижнее меню и ритм профиля',
