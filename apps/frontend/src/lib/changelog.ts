@@ -7,6 +7,14 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.20.8',
+    date: '2026-02-25',
+    title: 'Полный откат workflow',
+    changes: [
+      'CI и Deploy Frontend workflow полностью восстановлены из коммита a3256ab.',
+    ],
+  },
+  {
     version: '1.20.7',
     date: '2026-02-25',
     title: 'Возврат pnpm в pipeline',

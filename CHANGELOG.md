@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.20.8 - 2026-02-25
+
+### Fixed
+- Fully restored `.github/workflows/ci.yml` and `.github/workflows/deploy-frontend-vercel.yml` from commit `a3256ab63107517d6eae298af20ffbf2baefa4b0`.
+
 ## 1.20.7 - 2026-02-25
 
 ### Fixed
