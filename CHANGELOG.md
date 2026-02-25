@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.16.0 - 2026-02-25
+
+### Changed
+- Added confirmation dialog before leaving a tournament from the registration screen.
+
 ## 1.15.0 - 2026-02-25
 
 ### Changed

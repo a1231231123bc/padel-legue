@@ -185,6 +185,11 @@ export function TournamentDetailPage() {
     await replaceParticipant({ userId, payload })
   }
 
+  function handleLeaveTournament() {
+    if (!window.confirm('Точно выйти из турнира?')) return
+    leave()
+  }
+
   return (
     <div className="flex flex-col">
       <PageHeader title="" backTo="/tournaments" />
@@ -274,7 +279,7 @@ export function TournamentDetailPage() {
           )}
           {isParticipant && currentTournament.status === 'registration' && (
             <button
-              onClick={() => leave()}
+              onClick={handleLeaveTournament}
               disabled={isLeaving}
               className="w-full bg-white/10 text-tg-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
             >

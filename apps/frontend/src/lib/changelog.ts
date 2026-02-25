@@ -7,6 +7,14 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.16.0',
+    date: '2026-02-25',
+    title: 'Подтверждение выхода из турнира',
+    changes: [
+      'Перед выходом из турнира теперь показывается подтверждение действия.',
+    ],
+  },
+  {
     version: '1.15.0',
     date: '2026-02-25',
     title: 'Действия с участниками',
