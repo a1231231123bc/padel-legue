@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.20.6 - 2026-02-25
+
+### Fixed
+- Frontend Vercel deploy workflow no longer uses `pnpm` for install/build.
+- Switched deploy job to `npm install` and `npm run build` to avoid `ERR_PNPM_FETCH_403` during dependency installation.
+
 ## 1.20.5 - 2026-02-25
 
 ### Fixed

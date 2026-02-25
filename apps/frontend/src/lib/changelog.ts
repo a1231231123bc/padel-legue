@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.20.6',
+    date: '2026-02-25',
+    title: 'Фикс фронт-деплоя на Vercel',
+    changes: [
+      'В workflow деплоя фронтенда убран pnpm для install/build шагов.',
+      'Деплой переведен на npm install и npm run build, чтобы устранить ERR_PNPM_FETCH_403.',
+    ],
+  },
+  {
     version: '1.20.5',
     date: '2026-02-25',
     title: 'Откат CI/Deploy к рабочему снапшоту',
