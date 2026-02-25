@@ -15,13 +15,12 @@ class UserRole(str, Enum):
 
 
 class UserLevel(str, Enum):
-    minus_d = "-D"
-    minus_c = "-C"
-    minus_b = "-B"
-    minus_a = "-A"
+    d_minus = "D-"
     d = "D"
+    d_plus = "D+"
+    c_minus = "C-"
     c = "C"
-    b = "B"
+    c_plus = "C+"
 
 
 class User(Base):

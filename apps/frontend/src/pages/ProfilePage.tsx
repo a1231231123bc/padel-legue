@@ -16,7 +16,7 @@ export function ProfilePage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const tgUser = getTgUser()
-  const LEVELS: Array<'-D' | '-C' | '-B' | '-A' | 'D' | 'C' | 'B'> = ['-D', '-C', '-B', '-A', 'D', 'C', 'B']
+  const LEVELS: Array<'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'> = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
 
   const { data: user, isLoading } = useQuery({
     queryKey: ['me'],
@@ -29,7 +29,7 @@ export function ProfilePage() {
     staleTime: 15_000,
   })
   const { mutate: updateLevel, isPending: isUpdatingLevel } = useMutation({
-    mutationFn: (level: '-D' | '-C' | '-B' | '-A' | 'D' | 'C' | 'B') => usersApi.updateMe({ level }),
+    mutationFn: (level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+') => usersApi.updateMe({ level }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
   })
 

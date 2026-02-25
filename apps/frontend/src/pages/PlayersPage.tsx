@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 const MOCK_PARTNERS: User[] = [
   { id: 2, telegram_id: 22222, username: 'maria_padel', first_name: 'Мария', last_name: 'К.', photo_url: null, level: 'C', role: 'organizer', organizer_approved: true, is_active: true, games_count: 24, wins_count: 18, rating: 4.8 },
   { id: 3, telegram_id: 33333, username: 'sergey_s', first_name: 'Сергей', last_name: 'С.', photo_url: null, level: 'D', role: 'organizer', organizer_approved: true, is_active: true, games_count: 15, wins_count: 9, rating: 4.5 },
-  { id: 4, telegram_id: 44444, username: 'dmitry_d', first_name: 'Дмитрий', last_name: 'Д.', photo_url: null, level: '-A', role: 'organizer', organizer_approved: true, is_active: true, games_count: 8, wins_count: 4, rating: 4.2 },
+  { id: 4, telegram_id: 44444, username: 'dmitry_d', first_name: 'Дмитрий', last_name: 'Д.', photo_url: null, level: 'C-', role: 'organizer', organizer_approved: true, is_active: true, games_count: 8, wins_count: 4, rating: 4.2 },
 ]
 
 export function PlayersPage() {

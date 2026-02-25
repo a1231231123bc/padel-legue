@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 ## 1.14.0 - 2026-02-25
 
 ### Added
-- Player level model (`-D` to `B`) in backend user profile and API.
+- Player level model (`D-` to `C+`) in backend user profile and API.
 - Profile UI level selector with immediate update (`PATCH /users/me`).
 - Participant level badge on tournament details screen.
 
