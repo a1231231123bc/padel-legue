@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.20.9 - 2026-02-25
+
+### Changed
+- Applied a new premium dark design system with deep neutral surfaces (`#0F1115`, `#1A1D24`, `#252830`) and white-opacity typography scale.
+- Updated Tailwind token mapping to use the new design variables and crisp border system.
+- Added reusable `TournamentDetailsCard` component and integrated it into tournament details screen.
+- Removed muddy purple accent usage from core theme aliases and aligned actions to mint primary accent.
+
 ## 1.20.8 - 2026-02-25
 
 ### Fixed

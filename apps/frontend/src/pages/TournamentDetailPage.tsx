@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Flag, Link2, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Users, UserPlus, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Flag, ListChecks, LogOut, Medal, Play, Rocket, Users, UserPlus, Volleyball } from 'lucide-react'
 import { tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { TournamentDetailsCard } from '@/components/ui/TournamentDetailsCard'
 import { cn, formatDate } from '@/lib/utils'
 import { haptic, shareTournamentInvite } from '@/lib/telegram'
 
@@ -200,19 +201,18 @@ export function TournamentDetailPage() {
 
       {/* Hero */}
       <div className="px-4 pb-4">
-        <div className="flex items-start justify-between gap-2 mb-1">
-          <h1 className="text-tg-text font-extrabold text-xl flex-1">{currentTournament.title}</h1>
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <div className="flex-1">
+            <TournamentDetailsCard
+              title={currentTournament.title}
+              dateLabel={`${formatDate(currentTournament.date)} · ${currentTournament.start_time.slice(0, 5)}`}
+              location={currentTournament.venue_name}
+              format={FORMAT_LABELS[currentTournament.format]}
+              onShare={handleShareTournament}
+            />
+          </div>
           <Badge variant={sb.variant}>{sb.label}</Badge>
         </div>
-        <p className="text-tg-muted text-sm mb-1">
-          {FORMAT_LABELS[currentTournament.format]} · {formatDate(currentTournament.date)} · {currentTournament.start_time.slice(0, 5)}
-        </p>
-        {currentTournament.venue_name && (
-          <p className="text-tg-muted text-xs mb-3 inline-flex items-center gap-1.5">
-            <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
-            {currentTournament.venue_name}
-          </p>
-        )}
         {currentTournament.description && (
           <p className="text-tg-text text-sm leading-relaxed mb-3">{currentTournament.description}</p>
         )}
@@ -233,15 +233,6 @@ export function TournamentDetailPage() {
 
         {/* Action buttons */}
         <div className="flex flex-col gap-2">
-          <button
-            onClick={handleShareTournament}
-            className="w-full bg-white/10 text-tg-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Link2 className="h-4 w-4" strokeWidth={2} />
-              Поделиться турниром
-            </span>
-          </button>
           {isOrganizer && currentTournament.status === 'draft' && (
             <button
               onClick={() => openReg()}
