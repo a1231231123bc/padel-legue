@@ -98,38 +98,38 @@ export function ProfilePage() {
           )}
         </div>
         {username && (
-          <p className="text-tg-muted text-sm mt-0.5">@{username}</p>
+          <p className="text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))] text-sm mt-0.5">@{username}</p>
         )}
       </div>
 
       {/* Stats */}
-      <div className="mx-4 mt-2 mb-5 rounded-tg p-px bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(255,255,255,0.03))]">
-        <div className="bg-tg-card rounded-[15px] p-4 flex items-center">
+      <div className="mx-4 mt-2 mb-5 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))]">
+        <div className="bg-tg-secondary rounded-[15px] p-4 flex items-center">
           {statItems.map((item, index) => (
             <div key={item.key} className="contents">
               <div className="flex-1">{item.node}</div>
-              {index < statItems.length - 1 && <div className="w-px h-8 bg-white/15" />}
+              {index < statItems.length - 1 && <div className="w-px h-8 bg-[rgba(142,142,147,0.3)]" />}
             </div>
           ))}
         </div>
       </div>
 
       {/* Menu */}
-      <div className="mx-4 bg-[rgba(255,255,255,0.01)] border border-white/5 rounded-tg overflow-hidden mb-4">
+      <div className="mx-4 bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg overflow-hidden mb-4">
         {menuItems.map((item, i) => {
           const isLast = i === menuItems.length - 1
           const inner = (
             <div className="flex items-center gap-3 px-4 py-3.5">
-              <span className="text-slate-300 w-6 h-6 flex items-center justify-center">
+              <span className="text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))] w-6 h-6 flex items-center justify-center">
                 <MenuIcon type={item.icon} />
               </span>
               <span className="flex-1 text-tg-text text-sm font-semibold">{item.label}</span>
               {item.to === '/notifications' && (unread?.count ?? 0) > 0 && (
-                <span className="bg-tg-accent text-white text-[11px] leading-none px-1.5 py-1 rounded-full font-extrabold min-w-[20px] text-center">
+                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-tg-accent text-tg-btn-text text-[11px] leading-none font-extrabold text-center">
                   {unread?.count}
                 </span>
               )}
-              <span className="text-slate-200">
+              <span className="text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]">
                 <ChevronRightIcon />
               </span>
             </div>
@@ -141,7 +141,7 @@ export function ProfilePage() {
                 <button onClick={() => navigate(item.to!)} className="w-full text-left active:opacity-70">
                   {inner}
                 </button>
-                {!isLast && <div className="ml-[52px] mr-4 border-t border-white/15" />}
+                {!isLast && <div className="ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]" />}
               </div>
             )
           }
@@ -150,7 +150,7 @@ export function ProfilePage() {
               <a href={item.href} target="_blank" rel="noreferrer" className="block active:opacity-70">
                 {inner}
               </a>
-              {!isLast && <div className="ml-[52px] mr-4 border-t border-white/15" />}
+              {!isLast && <div className="ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]" />}
             </div>
           )
         })}
@@ -165,8 +165,8 @@ export function ProfilePage() {
 function StatItem({ value, label }: { value: string | number; label: string }) {
   return (
     <div className="flex flex-col items-center gap-0.5">
-      <span className="text-white font-extrabold text-[24px] leading-none">{value}</span>
-      <span className="text-tg-text text-xs font-semibold">{label}</span>
+      <span className="text-[color:var(--tg-theme-text-color,#ffffff)] font-extrabold text-[24px] leading-none">{value}</span>
+      <span className="text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))] text-xs font-semibold">{label}</span>
     </div>
   )
 }
@@ -197,7 +197,7 @@ function LevelStatItem({
           </option>
         ))}
       </select>
-      <span className="text-tg-text text-xs font-semibold inline-flex items-center gap-1">
+      <span className="text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))] text-xs font-semibold inline-flex items-center gap-1">
         Уровень
         <PencilLine className="w-3 h-3" strokeWidth={2} />
       </span>

@@ -20,7 +20,7 @@
   --tg-accent: var(--brand-accent-primary);
   --tg-accent2: var(--brand-accent-secondary);
   --tg-btn: var(--tg-accent);
-  --tg-btn-text: var(--tg-theme-button-text-color, var(--brand-dark));
+  --tg-btn-text: var(--brand-dark);
   --tg-safe-top: env(safe-area-inset-top, 0px);
   --tg-top-overlay: 0px;
   --tg-content-top-padding: calc(var(--tg-safe-top) + var(--tg-top-overlay));

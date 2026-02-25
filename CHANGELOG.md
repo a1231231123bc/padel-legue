@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.8 - 2026-02-25
+
+### Changed
+- Accent-filled elements now use a forced dark text color token (`--tg-btn-text: --brand-dark`), including dark theme.
+- Removed remaining `text-white` on accent badge in profile and switched to `text-tg-btn-text`.
+
+## 1.21.7 - 2026-02-25
+
+### Changed
+- Profile stats block now uses Telegram secondary background and brand accent border treatment.
+- Profile colors updated:
+  - level value uses brand primary accent;
+  - matches value uses Telegram text color;
+  - labels, username and menu icons use Telegram hint color.
+- All profile gray separators/borders switched to `rgba(142, 142, 147, 0.3)`.
+
 ## 1.21.6 - 2026-02-25
 
 ### Changed
