@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.14 - 2026-02-25
+
+### Fixed
+- Tournament details no longer crash to a blank screen when Telegram `MainButton` API is partially unavailable.
+- Added defensive guards for `MainButton` methods before calling `show/hide/setParams/onClick/offClick`.
+
+## 1.21.13 - 2026-02-25
+
+### Changed
+- Tournament details header layout updated:
+  - status moved below tournament title;
+  - actions menu (`...`) moved to the right of title/status block.
+- Tournament title now safely wraps up to 2 lines without overlapping status/menu controls.
+- Removed star rating display from participants list on tournament details screen.
+
 ## 1.21.12 - 2026-02-25
 
 ### Changed

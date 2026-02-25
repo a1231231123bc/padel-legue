@@ -214,10 +214,13 @@ export function TournamentDetailPage() {
 
   useEffect(() => {
     const webapp = tg()
-    if (!webapp) return
+    const mainButton = webapp?.MainButton
+    if (!mainButton) return
 
     if (!primaryAction) {
-      webapp.MainButton.hide()
+      if (typeof mainButton.hide === 'function') {
+        mainButton.hide()
+      }
       return
     }
 
@@ -225,19 +228,29 @@ export function TournamentDetailPage() {
     const buttonTextColor = getComputedStyle(document.documentElement).getPropertyValue('--tg-btn-text').trim() || '#121438'
     const onMainAction = () => primaryAction.onClick()
 
-    webapp.MainButton.setParams({
+    if (
+      typeof mainButton.setParams !== 'function'
+      || typeof mainButton.onClick !== 'function'
+      || typeof mainButton.offClick !== 'function'
+      || typeof mainButton.show !== 'function'
+      || typeof mainButton.hide !== 'function'
+    ) {
+      return
+    }
+
+    mainButton.setParams({
       text: primaryAction.disabled ? '...' : primaryAction.label,
       color: buttonColor,
       text_color: buttonTextColor,
       is_active: !primaryAction.disabled,
       is_visible: true,
     })
-    webapp.MainButton.onClick(onMainAction)
-    webapp.MainButton.show()
+    mainButton.onClick(onMainAction)
+    mainButton.show()
 
     return () => {
-      webapp.MainButton.offClick(onMainAction)
-      webapp.MainButton.hide()
+      mainButton.offClick(onMainAction)
+      mainButton.hide()
     }
   }, [primaryAction])
 
@@ -284,18 +297,7 @@ export function TournamentDetailPage() {
 
   return (
     <div className="flex flex-col min-h-full relative">
-      <div className="relative">
-        <PageHeader title="" backTo="/tournaments" />
-        <div className="absolute right-4 top-2">
-          <button
-            onClick={() => setActionsOpen((prev) => !prev)}
-            className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
-            aria-label="Действия турнира"
-          >
-            <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
-          </button>
-        </div>
-      </div>
+      <PageHeader title="" backTo="/tournaments" />
 
       {actionsOpen && (
         <>
@@ -333,9 +335,24 @@ export function TournamentDetailPage() {
       )}
 
       <div className="px-4 pb-2">
-        <div className="flex items-start justify-between gap-3 mb-1">
-          <h1 className="text-tg-text font-extrabold text-[30px] leading-tight flex-1">{currentTournament.title}</h1>
-          <Badge variant={sb.variant}>{sb.label}</Badge>
+        <div className="flex items-start gap-3 mb-1">
+          <div className="flex-1 min-w-0">
+            <h1
+              className="text-tg-text font-extrabold text-[30px] leading-tight overflow-hidden [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
+            >
+              {currentTournament.title}
+            </h1>
+            <div className="mt-1">
+              <Badge variant={sb.variant}>{sb.label}</Badge>
+            </div>
+          </div>
+          <button
+            onClick={() => setActionsOpen((prev) => !prev)}
+            className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 flex-shrink-0 mt-1"
+            aria-label="Действия турнира"
+          >
+            <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
+          </button>
         </div>
         <p className="text-tg-muted text-sm mb-1">
           {formatMetaDate(currentTournament.date)} • {currentTournament.start_time.slice(0, 5)} • {FORMAT_LABELS[currentTournament.format]}
@@ -430,7 +447,6 @@ export function TournamentDetailPage() {
                   <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-tg-secondary text-tg-accent border border-tg-border">
                     {p.user.level}
                   </span>
-                  <span className="text-tg-muted text-xs">★ {p.user.rating.toFixed(1)}</span>
                   {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
                     <button
                       onClick={() => void handleReplaceParticipant(p.user.id, p.user.first_name)}
