@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
+import { Banknote, CreditCard, Smartphone } from 'lucide-react'
 import { bookingsApi } from '@/lib/api'
 import { useBookingStore } from '@/stores/bookingStore'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -9,9 +10,9 @@ import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate, formatTime } from '@/lib/utils'
 
 const PAYMENT_METHODS = [
-  { value: 'card', label: '💳 Картой на месте' },
-  { value: 'cash', label: '💵 Наличными' },
-  { value: 'online', label: '📱 Онлайн' },
+  { value: 'card', label: 'Картой на месте', icon: CreditCard },
+  { value: 'cash', label: 'Наличными', icon: Banknote },
+  { value: 'online', label: 'Онлайн', icon: Smartphone },
 ]
 
 export function ConfirmPage() {
@@ -129,7 +130,10 @@ export function ConfirmPage() {
                   )}
                 </div>
                 <span className={cn('text-sm font-semibold', payment === m.value ? 'text-tg-text' : 'text-tg-muted')}>
-                  {m.label}
+                  <span className="inline-flex items-center gap-2">
+                    <m.icon className="h-4 w-4" strokeWidth={2} />
+                    {m.label}
+                  </span>
                 </span>
               </button>
             ))}

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BadgeCheck, Bell, ChevronRight, CircleHelp, Info, PencilLine, Shield } from 'lucide-react'
 import { notificationsApi, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser } from '@/lib/telegram'
@@ -67,8 +68,8 @@ export function ProfilePage() {
         <div className="flex items-center gap-2">
           <p className="text-tg-text font-extrabold text-xl">{displayName}</p>
           {isOrganizerVerified && (
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-tg-accent text-tg-text text-[11px] font-extrabold">
-              ✓
+            <span className="inline-flex items-center justify-center text-tg-text">
+              <BadgeCheck className="w-4 h-4" strokeWidth={2.2} />
             </span>
           )}
         </div>
@@ -182,52 +183,25 @@ function LevelStatItem({
       </select>
       <span className="text-tg-muted text-xs inline-flex items-center gap-1">
         Уровень
-        <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M12 20h9" />
-          <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4z" />
-        </svg>
+        <PencilLine className="w-3 h-3" strokeWidth={2} />
       </span>
     </label>
   )
 }
 
 function ChevronRightIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.25">
-      <path d="m9 6 6 6-6 6" />
-    </svg>
-  )
+  return <ChevronRight className="w-5 h-5" strokeWidth={2.25} />
 }
 
 function MenuIcon({ type }: { type: MenuItem['icon'] }) {
   if (type === 'bell') {
-    return (
-      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M6 8a6 6 0 1 1 12 0v5l2 3H4l2-3z" />
-        <path d="M10 19a2 2 0 0 0 4 0" />
-      </svg>
-    )
+    return <Bell className="w-4 h-4" strokeWidth={2} />
   }
   if (type === 'info') {
-    return (
-      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 10v6" />
-        <path d="M12 7h.01" />
-      </svg>
-    )
+    return <Info className="w-4 h-4" strokeWidth={2} />
   }
   if (type === 'shield') {
-    return (
-      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
-      </svg>
-    )
+    return <Shield className="w-4 h-4" strokeWidth={2} />
   }
-  return (
-    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
-      <path d="M8 9h8M8 13h5" />
-    </svg>
-  )
+  return <CircleHelp className="w-4 h-4" strokeWidth={2} />
 }

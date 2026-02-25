@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { MapPin, Plus, Trophy, Waves } from 'lucide-react'
 import { tournamentsApi, usersApi } from '@/lib/api'
 import { getTgUser } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
@@ -18,10 +19,10 @@ const FORMAT_LABELS: Record<string, string> = {
 
 const STATUS_BADGE: Record<string, { label: string; variant: 'accent' | 'purple' | 'muted' }> = {
   draft: { label: 'Черновик', variant: 'muted' },
-  registration: { label: '🟢 Регистрация', variant: 'accent' },
-  active: { label: '🔥 Идёт', variant: 'purple' },
+  registration: { label: 'Регистрация', variant: 'accent' },
+  active: { label: 'Идёт', variant: 'purple' },
   completed: { label: 'Завершён', variant: 'muted' },
-  cancelled: { label: '⛔ Отменён', variant: 'muted' },
+  cancelled: { label: 'Отменён', variant: 'muted' },
 }
 
 export function HomePage() {
@@ -51,7 +52,7 @@ export function HomePage() {
     <div className="flex flex-col min-h-full">
       <div className="flex items-center justify-between px-4 pt-4 pb-2">
         <div>
-          <p className="text-tg-muted text-xs">Добро пожаловать 👋</p>
+          <p className="text-tg-muted text-xs">Добро пожаловать</p>
           <p className="text-tg-text font-extrabold text-base leading-tight">{firstName}</p>
         </div>
         <button onClick={() => navigate('/profile')} className="active:opacity-70">
@@ -60,7 +61,7 @@ export function HomePage() {
       </div>
 
       <div className="mx-4 mb-4 rounded-tg bg-gradient-to-br from-tg-accent2/80 to-tg-accent/60 p-4 relative overflow-hidden">
-        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-5xl opacity-20">🏆</div>
+        <Trophy className="absolute right-4 top-1/2 -translate-y-1/2 h-11 w-11 opacity-20 text-tg-text" strokeWidth={1.75} />
         <p className="text-tg-text text-xs font-semibold opacity-80 mb-1">Турнирная платформа</p>
         <p className="text-tg-text font-extrabold text-lg leading-tight mb-3">
           Играй турниры —<br />создавай и присоединяйся
@@ -71,7 +72,10 @@ export function HomePage() {
               onClick={() => navigate('/tournaments/create')}
               className="bg-white/15 text-tg-text text-sm font-bold px-4 py-1.5 rounded-full active:opacity-70"
             >
-              + Создать
+              <span className="inline-flex items-center gap-1.5">
+                <Plus className="h-4 w-4" strokeWidth={2} />
+                Создать
+              </span>
             </button>
           )}
           <button
@@ -105,7 +109,10 @@ export function HomePage() {
                     {FORMAT_LABELS[tournament.format] ?? tournament.format} · {formatDate(tournament.date)} · {tournament.start_time.slice(0, 5)}
                   </p>
                   {tournament.venue_name && (
-                    <p className="text-tg-muted text-xs">📍 {tournament.venue_name}</p>
+                    <p className="text-tg-muted text-xs inline-flex items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+                      {tournament.venue_name}
+                    </p>
                   )}
                 </button>
               )
@@ -122,7 +129,10 @@ export function HomePage() {
                 onClick={() => navigate('/tournaments/create')}
                 className="bg-tg-accent text-tg-btn-text text-xs font-bold px-3 py-1.5 rounded-full active:opacity-70"
               >
-                + Создать турнир
+                <span className="inline-flex items-center gap-1.5">
+                  <Waves className="h-3.5 w-3.5" strokeWidth={2} />
+                  Создать турнир
+                </span>
               </button>
             )}
           </div>

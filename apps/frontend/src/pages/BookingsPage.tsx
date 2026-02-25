@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { CalendarDays, Clock3, ClipboardList, Coins, Users } from 'lucide-react'
 import { bookingsApi, type Booking } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, formatDate, formatTime, STATUS_LABELS } from '@/lib/utils'
@@ -42,24 +43,24 @@ function BookingCard({ booking }: { booking: Booking }) {
       {/* Details */}
       <div className="flex flex-col gap-1.5 mb-3">
         <div className="flex items-center gap-2 text-sm">
-          <span className="text-base">📅</span>
+          <CalendarDays className="h-4 w-4 text-tg-muted" strokeWidth={2} />
           <span className="text-tg-text">{formatDate(booking.date)}</span>
         </div>
         <div className="flex items-center gap-2 text-sm">
-          <span className="text-base">⏱</span>
+          <Clock3 className="h-4 w-4 text-tg-muted" strokeWidth={2} />
           <span className="text-tg-text">
             {formatTime(booking.start_time)} – {formatTime(booking.end_time)} · {booking.duration_hours}ч
           </span>
         </div>
         <div className="flex items-center gap-2 text-sm">
-          <span className="text-base">💰</span>
+          <Coins className="h-4 w-4 text-tg-muted" strokeWidth={2} />
           <span className="text-tg-text">
             {booking.total_price} {booking.currency}
           </span>
         </div>
         {booking.players.length > 0 && (
           <div className="flex items-center gap-2 text-sm">
-            <span className="text-base">👥</span>
+            <Users className="h-4 w-4 text-tg-muted" strokeWidth={2} />
             <span className="text-tg-text">{booking.players.length + 1} игрока</span>
           </div>
         )}
@@ -138,7 +139,7 @@ export function BookingsPage() {
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-          <span className="text-5xl mb-4 opacity-40">📋</span>
+          <ClipboardList className="h-12 w-12 mb-4 opacity-40 text-tg-muted" strokeWidth={1.75} />
           <p className="text-tg-text font-bold mb-1">Нет броней</p>
           <p className="text-tg-muted text-sm">Забронируй первый корт и сыграй!</p>
         </div>

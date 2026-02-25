@@ -30,11 +30,11 @@ export function initials(firstName: string, lastName?: string | null): string {
 }
 
 export const AMENITY_LABELS: Record<string, string> = {
-  shower: '🚿 Душ',
-  parking: '🅿️ Парковка',
-  cafe: '☕ Кафе',
-  equipment_rental: '🎽 Аренда',
-  locker: '🔒 Шкафчики',
+  shower: 'Душ',
+  parking: 'Парковка',
+  cafe: 'Кафе',
+  equipment_rental: 'Аренда',
+  locker: 'Шкафчики',
 }
 
 export const COURT_TYPE_LABELS: Record<string, string> = {
@@ -43,8 +43,8 @@ export const COURT_TYPE_LABELS: Record<string, string> = {
 }
 
 export const STATUS_LABELS: Record<string, { label: string; className: string }> = {
-  confirmed: { label: '✓ Подтверждено', className: 'bg-tg-accent/10 text-tg-accent' },
-  pending: { label: '⏳ Ожидание', className: 'bg-yellow-500/10 text-yellow-400' },
+  confirmed: { label: 'Подтверждено', className: 'bg-tg-accent/10 text-tg-accent' },
+  pending: { label: 'Ожидание', className: 'bg-yellow-500/10 text-yellow-400' },
   cancelled: { label: 'Отменено', className: 'bg-red-500/10 text-red-400' },
   completed: { label: 'Завершено', className: 'bg-tg-muted/10 text-tg-muted' },
 }

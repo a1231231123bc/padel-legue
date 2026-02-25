@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { Volleyball } from 'lucide-react'
 import { courtsApi, type Court } from '@/lib/api'
 import { useBookingStore } from '@/stores/bookingStore'
 import { Badge } from '@/components/ui/Badge'
@@ -31,7 +32,7 @@ function CourtRow({ court }: { court: Court }) {
         {court.image_url ? (
           <img src={court.image_url} alt={court.name} className="w-full h-full object-cover" />
         ) : (
-          <span className="text-5xl opacity-30">🎾</span>
+          <Volleyball className="h-12 w-12 opacity-30 text-tg-muted" strokeWidth={1.75} />
         )}
         <div className="absolute top-3 left-3">
           <Badge variant={court.court_type === 'indoor' ? 'purple' : 'accent'}>

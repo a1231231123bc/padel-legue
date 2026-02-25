@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Ban, CalendarClock, Flag, Link2, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Users, UserPlus, Volleyball } from 'lucide-react'
 import { tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Badge } from '@/components/ui/Badge'
@@ -19,15 +20,15 @@ const FORMAT_LABELS: Record<string, string> = {
 }
 const STATUS_BADGE: Record<string, { label: string; variant: 'accent' | 'purple' | 'muted' }> = {
   draft: { label: 'Черновик', variant: 'muted' },
-  registration: { label: '🟢 Регистрация', variant: 'accent' },
-  active: { label: '🔥 Идёт', variant: 'purple' },
-  completed: { label: '✓ Завершён', variant: 'muted' },
-  cancelled: { label: '⛔ Отменён', variant: 'muted' },
+  registration: { label: 'Регистрация', variant: 'accent' },
+  active: { label: 'Идёт', variant: 'purple' },
+  completed: { label: 'Завершён', variant: 'muted' },
+  cancelled: { label: 'Отменён', variant: 'muted' },
 }
 const MATCH_STATUS: Record<string, string> = {
-  scheduled: '⏳ Запланирован',
-  pending_confirmation: '🕐 Ожидает подтверждения',
-  completed: '✓ Завершён',
+  scheduled: 'Запланирован',
+  pending_confirmation: 'Ожидает подтверждения',
+  completed: 'Завершён',
 }
 
 type Tab = 'info' | 'matches' | 'leaderboard'
@@ -58,7 +59,10 @@ function MatchCard(
       </div>
 
       {match.scheduled_time && (
-        <p className="text-tg-muted text-xs mb-2">🕐 {match.scheduled_time.slice(0, 5)}</p>
+        <p className="text-tg-muted text-xs mb-2 inline-flex items-center gap-1.5">
+          <CalendarClock className="h-3.5 w-3.5" strokeWidth={2} />
+          {match.scheduled_time.slice(0, 5)}
+        </p>
       )}
 
       <div className="flex items-center gap-2">
@@ -204,7 +208,10 @@ export function TournamentDetailPage() {
           {FORMAT_LABELS[currentTournament.format]} · {formatDate(currentTournament.date)} · {currentTournament.start_time.slice(0, 5)}
         </p>
         {currentTournament.venue_name && (
-          <p className="text-tg-muted text-xs mb-3">📍 {currentTournament.venue_name}</p>
+          <p className="text-tg-muted text-xs mb-3 inline-flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+            {currentTournament.venue_name}
+          </p>
         )}
         {currentTournament.description && (
           <p className="text-tg-text text-sm leading-relaxed mb-3">{currentTournament.description}</p>
@@ -230,7 +237,10 @@ export function TournamentDetailPage() {
             onClick={handleShareTournament}
             className="w-full bg-white/10 text-tg-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70"
           >
-            🔗 Поделиться турниром
+            <span className="inline-flex items-center gap-2">
+              <Link2 className="h-4 w-4" strokeWidth={2} />
+              Поделиться турниром
+            </span>
           </button>
           {isOrganizer && currentTournament.status === 'draft' && (
             <button
@@ -238,7 +248,12 @@ export function TournamentDetailPage() {
               disabled={isOpening}
               className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
             >
-              {isOpening ? '...' : '🟢 Открыть регистрацию'}
+              {isOpening ? '...' : (
+                <span className="inline-flex items-center gap-2">
+                  <Play className="h-4 w-4" strokeWidth={2} />
+                  Открыть регистрацию
+                </span>
+              )}
             </button>
           )}
           {isOrganizer && currentTournament.status === 'registration' && (
@@ -247,7 +262,12 @@ export function TournamentDetailPage() {
               disabled={isStarting || currentTournament.participant_count < 4}
               className="w-full bg-tg-accent2 text-white font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
             >
-              {isStarting ? '...' : `🚀 Запустить турнир (${currentTournament.participant_count} уч.)`}
+              {isStarting ? '...' : (
+                <span className="inline-flex items-center gap-2">
+                  <Rocket className="h-4 w-4" strokeWidth={2} />
+                  {`Запустить турнир (${currentTournament.participant_count} уч.)`}
+                </span>
+              )}
             </button>
           )}
           {isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status) && (
@@ -256,7 +276,12 @@ export function TournamentDetailPage() {
               disabled={isCancelling}
               className="w-full bg-red-500/20 text-red-300 font-bold text-sm py-2.5 rounded-3xl border border-red-500/30 active:opacity-70 disabled:opacity-60"
             >
-              {isCancelling ? '...' : '⛔ Отменить турнир'}
+              {isCancelling ? '...' : (
+                <span className="inline-flex items-center gap-2">
+                  <Ban className="h-4 w-4" strokeWidth={2} />
+                  Отменить турнир
+                </span>
+              )}
             </button>
           )}
           {isOrganizer && currentTournament.status === 'active' && allMatchesCompleted && (
@@ -265,7 +290,12 @@ export function TournamentDetailPage() {
               disabled={isCompleting}
               className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
             >
-              {isCompleting ? '...' : '🏁 Завершить турнир'}
+              {isCompleting ? '...' : (
+                <span className="inline-flex items-center gap-2">
+                  <Flag className="h-4 w-4" strokeWidth={2} />
+                  Завершить турнир
+                </span>
+              )}
             </button>
           )}
           {currentTournament.status === 'registration' && !isParticipant && !isFull && (
@@ -274,7 +304,12 @@ export function TournamentDetailPage() {
               disabled={isJoining}
               className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
             >
-              {isJoining ? '...' : '✅ Присоединиться'}
+              {isJoining ? '...' : (
+                <span className="inline-flex items-center gap-2">
+                  <UserPlus className="h-4 w-4" strokeWidth={2} />
+                  Присоединиться
+                </span>
+              )}
             </button>
           )}
           {isParticipant && currentTournament.status === 'registration' && (
@@ -283,7 +318,12 @@ export function TournamentDetailPage() {
               disabled={isLeaving}
               className="w-full bg-white/10 text-tg-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
             >
-              {isLeaving ? '...' : '↩️ Выйти из турнира'}
+              {isLeaving ? '...' : (
+                <span className="inline-flex items-center gap-2">
+                  <LogOut className="h-4 w-4" strokeWidth={2} />
+                  Выйти из турнира
+                </span>
+              )}
             </button>
           )}
         </div>
@@ -300,7 +340,22 @@ export function TournamentDetailPage() {
               tab === t ? 'text-tg-accent border-b-2 border-tg-accent' : 'text-tg-muted',
             )}
           >
-            {t === 'info' ? '👥 Участники' : t === 'matches' ? '🎾 Матчи' : '🏆 Таблица'}
+            {t === 'info' ? (
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="h-4 w-4" strokeWidth={2} />
+                Участники
+              </span>
+            ) : t === 'matches' ? (
+              <span className="inline-flex items-center gap-1.5">
+                <Volleyball className="h-4 w-4" strokeWidth={2} />
+                Матчи
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5">
+                <ListChecks className="h-4 w-4" strokeWidth={2} />
+                Таблица
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -385,8 +440,8 @@ export function TournamentDetailPage() {
                       entry.rank === 1 ? 'bg-tg-accent/10' : 'bg-tg-card',
                     )}
                   >
-                    <span className={cn('w-6 font-extrabold text-sm', entry.rank === 1 ? 'text-tg-accent' : 'text-tg-muted')}>
-                      {entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : entry.rank}
+                    <span className={cn('w-6 font-extrabold text-sm inline-flex items-center justify-center', entry.rank <= 3 ? 'text-tg-accent' : 'text-tg-muted')}>
+                      {entry.rank <= 3 ? <Medal className="h-4 w-4" strokeWidth={2} /> : entry.rank}
                     </span>
                     <div className="flex-1 min-w-0">
                       <p className="text-tg-text text-sm font-bold truncate">

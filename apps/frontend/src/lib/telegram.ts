@@ -92,7 +92,7 @@ export async function shareTournamentInvite(
   const startAppUrl = appShortName
     ? `https://t.me/${botUsername}/${appShortName}?startapp=${startParam}`
     : `https://t.me/${botUsername}?startapp=${startParam}`
-  const text = `🎾 ${params.title}\n📅 ${params.date} ${params.startTime.slice(0, 5)}\n🔑 Код: ${params.entryCode}\nПрисоединяйся к турниру в PadelBook`
+  const text = `${params.title}\nДата: ${params.date} ${params.startTime.slice(0, 5)}\nКод: ${params.entryCode}\nПрисоединяйся к турниру в PadelBook`
 
   const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(startAppUrl)}&text=${encodeURIComponent(text)}`
   const webapp = tg()

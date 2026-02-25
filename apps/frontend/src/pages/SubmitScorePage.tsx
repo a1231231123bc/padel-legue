@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Trophy } from 'lucide-react'
 import { tournamentsApi } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
@@ -68,7 +69,10 @@ export function SubmitScorePage() {
                     : 'border-tg-border bg-tg-card text-tg-muted',
                 )}
               >
-                🏆 {team === 1 ? team1Label : team2Label}
+                <span className="inline-flex items-center gap-1.5">
+                  <Trophy className="h-4 w-4" strokeWidth={2} />
+                  {team === 1 ? team1Label : team2Label}
+                </span>
               </button>
             ))}
           </div>

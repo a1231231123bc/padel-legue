@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { CalendarDays, KeyRound, MapPin, Plus, Trophy, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -18,10 +19,10 @@ const FORMAT_LABELS: Record<string, string> = {
 
 const STATUS_BADGE: Record<string, { label: string; variant: 'accent' | 'purple' | 'muted' }> = {
   draft: { label: 'Черновик', variant: 'muted' },
-  registration: { label: '🟢 Регистрация', variant: 'accent' },
-  active: { label: '🔥 Идёт', variant: 'purple' },
+  registration: { label: 'Регистрация', variant: 'accent' },
+  active: { label: 'Идёт', variant: 'purple' },
   completed: { label: 'Завершён', variant: 'muted' },
-  cancelled: { label: '⛔ Отменён', variant: 'muted' },
+  cancelled: { label: 'Отменён', variant: 'muted' },
 }
 
 function TournamentCard({ t }: { t: Tournament }) {
@@ -45,14 +46,14 @@ function TournamentCard({ t }: { t: Tournament }) {
           {FORMAT_LABELS[t.format] ?? t.format}
         </span>
         <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
-          📅 {formatDate(t.date)}
+          <CalendarDays className="inline mr-1 h-3.5 w-3.5" strokeWidth={2} /> {formatDate(t.date)}
         </span>
         <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
-          🎾 {t.courts_count} {t.courts_count === 1 ? 'корт' : 'корта'}
+          {t.courts_count} {t.courts_count === 1 ? 'корт' : 'корта'}
         </span>
         {t.venue_name && (
           <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
-            📍 {t.venue_name}
+            <MapPin className="inline mr-1 h-3.5 w-3.5" strokeWidth={2} /> {t.venue_name}
           </span>
         )}
       </div>
@@ -127,13 +128,15 @@ export function TournamentsPage() {
     <div>
       <div className="px-4 pt-4 pb-2">
         <div className="flex items-center justify-between mb-4">
-          <p className="text-tg-text font-extrabold text-lg">Турниры 🏆</p>
+          <p className="text-tg-text font-extrabold text-lg inline-flex items-center gap-2">
+            Турниры <Trophy className="h-5 w-5" strokeWidth={2.2} />
+          </p>
           {canCreateTournament && (
             <button
               onClick={() => navigate('/tournaments/create')}
               className="bg-tg-accent text-tg-btn-text text-xs font-bold px-3 py-1.5 rounded-full active:opacity-70"
             >
-              + Создать
+              <span className="inline-flex items-center gap-1"><Plus className="h-3.5 w-3.5" />Создать</span>
             </button>
           )}
         </div>
@@ -157,14 +160,19 @@ export function TournamentsPage() {
             >
               {isJoining ? '...' : 'Войти'}
             </button>
-            <button onClick={() => setShowJoin(false)} className="text-tg-muted text-sm px-2">✕</button>
+            <button onClick={() => setShowJoin(false)} className="text-tg-muted text-sm px-2" aria-label="Закрыть">
+              <X className="h-4 w-4" strokeWidth={2} />
+            </button>
           </div>
         ) : (
           <button
             onClick={() => setShowJoin(true)}
             className="w-full border border-tg-border text-tg-muted text-sm py-2 rounded-tg-sm mb-4 active:opacity-70"
           >
-            🔑 Войти по коду турнира
+            <span className="inline-flex items-center gap-2">
+              <KeyRound className="h-4 w-4" strokeWidth={2} />
+              Войти по коду турнира
+            </span>
           </button>
         )}
 
@@ -195,7 +203,7 @@ export function TournamentsPage() {
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-          <span className="text-5xl mb-4 opacity-40">🏆</span>
+          <Trophy className="h-12 w-12 mb-4 opacity-40 text-tg-muted" strokeWidth={1.75} />
           <p className="text-tg-text font-bold mb-1">Нет турниров</p>
           <p className="text-tg-muted text-sm">
             {canCreateTournament ? 'Создай первый или войди по коду' : 'Войди по коду турнира'}

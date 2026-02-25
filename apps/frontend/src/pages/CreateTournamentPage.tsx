@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, ArrowRight, Crown, RefreshCcw, Swords, Trophy } from 'lucide-react'
 import { courtsApi, tournamentsApi, type TournamentFormat } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
@@ -9,33 +10,33 @@ import { cn } from '@/lib/utils'
 const FORMAT_OPTIONS: { value: TournamentFormat; label: string; desc: string }[] = [
   {
     value: 'americano',
-    label: '🇺🇸 Американо',
+    label: 'Американо',
     desc: 'Индивидуальный зачёт, постоянная ротация партнёров и соперников',
   },
   {
     value: 'mexicano',
-    label: '🇲🇽 Мексикано',
+    label: 'Мексикано',
     desc: 'После каждого раунда пары перестраиваются по текущему рейтингу',
   },
   {
     value: 'king_of_court',
-    label: '👑 Король корта',
+    label: 'Король корта',
     desc: 'Победители остаются на центральном корте, остальные ротируются',
   },
   {
     value: 'doubles_matches',
-    label: '🎾 Парные матчи',
+    label: 'Парные матчи',
     desc: 'Классические пары и турнирная сетка матчей между командами',
   },
 ]
 
 const FORMAT_LABELS: Record<TournamentFormat, string> = {
-  round_robin: '🔄 Круговой',
-  single_elimination: '⚡ Олимпийка',
-  americano: '🇺🇸 Американо',
-  mexicano: '🇲🇽 Мексикано',
-  king_of_court: '👑 Король корта',
-  doubles_matches: '🎾 Парные матчи',
+  round_robin: 'Круговой',
+  single_elimination: 'Олимпийка',
+  americano: 'Американо',
+  mexicano: 'Мексикано',
+  king_of_court: 'Король корта',
+  doubles_matches: 'Парные матчи',
 }
 
 type NumericSettings = Record<string, number>
@@ -196,7 +197,10 @@ export function CreateTournamentPage() {
                 ))}
               </select>
               <p className="text-tg-muted text-xs mt-2">
-                {FORMAT_OPTIONS.find((opt) => opt.value === format)?.desc}
+                <span className="inline-flex items-center gap-1.5">
+                  <FormatIcon format={format} />
+                  {FORMAT_OPTIONS.find((opt) => opt.value === format)?.desc}
+                </span>
               </p>
             </div>
 
@@ -243,7 +247,10 @@ export function CreateTournamentPage() {
                 title.trim() ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
               )}
             >
-              Далее →
+              <span className="inline-flex items-center gap-1.5">
+                Далее
+                <ArrowRight className="h-4 w-4" strokeWidth={2} />
+              </span>
             </button>
           </>
         )}
@@ -362,7 +369,10 @@ export function CreateTournamentPage() {
 
             <div className="flex gap-3 mt-auto">
               <button onClick={() => setStep('info')} className="flex-1 bg-tg-card text-tg-muted font-bold text-sm py-3 rounded-3xl active:opacity-70">
-                ← Назад
+                <span className="inline-flex items-center gap-1.5">
+                  <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+                  Назад
+                </span>
               </button>
               <button
                 onClick={() => setStep('confirm')}
@@ -372,7 +382,10 @@ export function CreateTournamentPage() {
                   date && finalVenueName ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
                 )}
               >
-                Проверить →
+                <span className="inline-flex items-center gap-1.5">
+                  Проверить
+                  <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                </span>
               </button>
             </div>
           </>
@@ -407,7 +420,10 @@ export function CreateTournamentPage() {
 
             <div className="flex gap-3 mt-auto">
               <button onClick={() => setStep('venue')} className="flex-1 bg-tg-card text-tg-muted font-bold text-sm py-3 rounded-3xl active:opacity-70">
-                ← Назад
+                <span className="inline-flex items-center gap-1.5">
+                  <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+                  Назад
+                </span>
               </button>
               <button
                 onClick={() => create()}
@@ -415,7 +431,10 @@ export function CreateTournamentPage() {
                 className="flex-1 bg-tg-accent text-tg-btn-text font-extrabold text-sm py-3 rounded-3xl active:opacity-70 disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {isPending && <Spinner className="w-4 h-4" />}
-                Создать 🏆
+                <span className="inline-flex items-center gap-1.5">
+                  Создать
+                  <Trophy className="h-4 w-4" strokeWidth={2} />
+                </span>
               </button>
             </div>
           </>
@@ -461,4 +480,14 @@ function SettingField({
       />
     </label>
   )
+}
+
+function FormatIcon({ format }: { format: TournamentFormat }) {
+  if (format === 'king_of_court') {
+    return <Crown className="w-4 h-4" strokeWidth={2} />
+  }
+  if (format === 'doubles_matches') {
+    return <Swords className="w-4 h-4" strokeWidth={2} />
+  }
+  return <RefreshCcw className="w-4 h-4" strokeWidth={2} />
 }

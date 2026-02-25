@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Check, ChevronRight, Send, Star, X } from 'lucide-react'
 import { useBookingStore } from '@/stores/bookingStore'
 import { type User } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -62,7 +63,9 @@ export function PlayersPage() {
             <button key={p.id} onClick={() => removePlayer(p.id)} className="flex flex-col items-center gap-1 active:opacity-70">
               <div className="relative">
                 <Avatar firstName={p.first_name} lastName={p.last_name} size="md" />
-                <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full text-white text-[10px] flex items-center justify-center font-bold">×</span>
+                <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full text-white text-[10px] flex items-center justify-center font-bold">
+                  <X className="h-2.5 w-2.5" strokeWidth={2.5} />
+                </span>
               </div>
               <span className="text-[10px] text-tg-muted truncate max-w-[48px]">{p.first_name}</span>
             </button>
@@ -115,14 +118,19 @@ export function PlayersPage() {
                     {user.first_name} {user.last_name ?? ''}
                   </p>
                   <p className="text-tg-muted text-xs">
-                    {user.username ? `@${user.username}` : ''} · {user.games_count} игр · ★ {user.rating}
+                    {user.username ? `@${user.username}` : ''} · {user.games_count} игр ·
+                    {' '}
+                    <span className="inline-flex items-center gap-1">
+                      <Star className="h-3 w-3 text-tg-muted" strokeWidth={2} />
+                      {user.rating}
+                    </span>
                   </p>
                 </div>
                 <div className={cn(
                   'w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors',
                   added ? 'bg-tg-accent border-tg-accent' : 'border-tg-border',
                 )}>
-                  {added && <span className="text-tg-btn-text text-xs font-bold">✓</span>}
+                  {added && <Check className="text-tg-btn-text h-3.5 w-3.5" strokeWidth={3} />}
                 </div>
               </button>
             )
@@ -138,12 +146,12 @@ export function PlayersPage() {
           rel="noreferrer"
           className="flex items-center gap-3 bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 active:opacity-70"
         >
-          <span className="text-2xl">📤</span>
+          <Send className="h-5 w-5 text-tg-muted" strokeWidth={2} />
           <div className="flex-1 text-left">
             <p className="text-tg-text text-sm font-bold">Пригласить из Telegram</p>
             <p className="text-tg-muted text-xs">Поделиться ссылкой</p>
           </div>
-          <span className="text-tg-muted text-xs">→</span>
+          <ChevronRight className="h-4 w-4 text-tg-muted" strokeWidth={2.25} />
         </a>
       </div>
 

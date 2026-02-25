@@ -20,15 +20,11 @@ jobs:
           node-version: '20'
           cache: 'pnpm'
           cache-dependency-path: apps/frontend/pnpm-lock.yaml
-      - name: Setup pnpm via corepack
-        env:
-          NPM_CONFIG_USERCONFIG: /dev/null
-          NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
-          NPM_CONFIG_ALWAYS_AUTH: "false"
+      - name: Setup pnpm
         run: |
-          corepack enable
-          corepack prepare pnpm@9.12.3 --activate
-          pnpm config set registry https://registry.npmjs.org/
+          npm config set registry https://registry.npmjs.org/
+          npm install -g pnpm@9.12.3
+          pnpm --version
       - run: pnpm install --frozen-lockfile
       - run: pnpm run type-check
       - run: pnpm run build

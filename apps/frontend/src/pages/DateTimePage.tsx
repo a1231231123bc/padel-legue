@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { Volleyball } from 'lucide-react'
 import { courtsApi } from '@/lib/api'
 import { useBookingStore } from '@/stores/bookingStore'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -60,7 +61,7 @@ export function DateTimePage() {
       {draft.court && (
         <div className="mx-4 mb-4 bg-tg-card rounded-tg p-3 flex items-center gap-3">
           <div className="w-10 h-10 rounded-tg-sm bg-gradient-to-br from-tg-accent2/40 to-tg-accent/30 flex items-center justify-center flex-shrink-0">
-            <span className="text-lg">🎾</span>
+            <Volleyball className="h-5 w-5 text-tg-text/80" strokeWidth={2} />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-tg-text font-bold text-sm truncate">{draft.court.name}</p>

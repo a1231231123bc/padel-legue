@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { Star, Volleyball } from 'lucide-react'
 import { courtsApi } from '@/lib/api'
 import { useBookingStore } from '@/stores/bookingStore'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -44,14 +45,14 @@ export function CourtDetailPage() {
         {court.image_url ? (
           <img src={court.image_url} alt={court.name} className="w-full h-full object-cover" />
         ) : (
-          <span className="text-6xl opacity-25">🎾</span>
+          <Volleyball className="h-14 w-14 opacity-25 text-tg-muted" strokeWidth={1.75} />
         )}
         {/* back button on top of image */}
         <div className="absolute top-0 left-0 right-0">
           <PageHeader title="" backTo="/courts" className="pt-3 bg-transparent" />
         </div>
         <div className="absolute top-3 right-3 flex items-center gap-1 bg-black/50 rounded-full px-2 py-0.5">
-          <span className="text-yellow-400 text-xs">★</span>
+          <Star className="h-3.5 w-3.5 text-yellow-400 fill-current" />
           <span className="text-tg-text text-xs font-semibold">{court.rating.toFixed(1)}</span>
           <span className="text-tg-muted text-[10px]">({court.reviews_count})</span>
         </div>

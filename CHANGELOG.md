@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.20.0 - 2026-02-25
+
+### Changed
+- Unified app icons to a single free library: `lucide-react`.
+- Replaced emoji/custom icon mix with minimal monochrome vector icons across frontend screens.
+- Updated bottom navigation, profile menu/icons, tournaments, bookings, booking flow, and success/score screens to one icon style.
+- Removed emoji-based icon labels from shared UI/status labels and Telegram share text.
+
+## 1.19.3 - 2026-02-25
+
+### Fixed
+- Frontend CI/deploy now installs `pnpm` via `npm install -g pnpm@9.12.3`.
+- This bypasses `pnpm/action-setup` and `corepack` bootstrap instability on GitHub runners while keeping pnpm-based install/build.
+
 ## 1.19.2 - 2026-02-25
 
 ### Fixed
