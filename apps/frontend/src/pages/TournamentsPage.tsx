@@ -187,8 +187,8 @@ export function TournamentsPage() {
         <div className="mb-3 bg-tg-card border border-tg-border rounded-full p-1 flex gap-1">
           {[
             { key: 'open' as const, label: 'Открытые' },
-            { key: 'all' as const, label: 'Все' },
             { key: 'draft' as const, label: 'Запланированные' },
+            { key: 'all' as const, label: 'Все' },
           ].map((item) => (
             <button
               key={item.key}

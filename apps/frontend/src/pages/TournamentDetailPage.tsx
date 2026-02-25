@@ -229,29 +229,33 @@ export function TournamentDetailPage() {
 
         {/* Stats row */}
         <div className="mb-4 rounded-tg p-px bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(255,255,255,0.03))]">
-          <div className="bg-tg-card rounded-[15px] p-3 grid grid-cols-3 gap-2">
-            <div className="text-center">
+          <div className="bg-tg-card rounded-[15px] p-4 flex items-center">
+            <div className="flex-1 text-center">
               <p className="text-white font-extrabold text-[24px] leading-none">
                 {currentTournament.participant_count}/{currentTournament.max_participants}
               </p>
               <p className="text-tg-text text-[10px] font-semibold mt-1">Участников</p>
             </div>
-            <div className="text-center">
+            <div className="w-px h-8 bg-white/15" />
+            <div className="flex-1 text-center">
               <p className="text-white font-extrabold text-[24px] leading-none">{currentTournament.courts_count}</p>
               <p className="text-tg-text text-[10px] font-semibold mt-1">Кортов</p>
             </div>
-            <button
-              onClick={handleCopyCode}
-              className="text-center py-1.5 active:opacity-80"
-            >
-              <p className="text-white font-extrabold text-[22px] leading-none">
-                {currentTournament.entry_code}
-              </p>
-              <p className="text-tg-text text-[10px] font-semibold mt-1 inline-flex items-center gap-1">
-                Код
-                <Copy className="h-3 w-3" strokeWidth={2.2} />
-              </p>
-            </button>
+            <div className="w-px h-8 bg-white/15" />
+            <div className="flex-1 text-center">
+              <button
+                onClick={handleCopyCode}
+                className="w-full py-1.5 active:opacity-80 flex flex-col items-center"
+              >
+                <p className="text-white font-extrabold text-[22px] leading-none">
+                  {currentTournament.entry_code}
+                </p>
+                <p className="text-tg-text text-[10px] font-semibold mt-1 inline-flex items-center gap-1">
+                  Код
+                  <Copy className="h-3 w-3" strokeWidth={2.2} />
+                </p>
+              </button>
+            </div>
           </div>
         </div>
 

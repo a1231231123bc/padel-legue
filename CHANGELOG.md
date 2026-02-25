@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.3 - 2026-02-25
+
+### Changed
+- Tournaments list: reordered tabs so `Все` is the last tab.
+- Tournament details: stats block aligned and rebuilt to match profile stats style, with same gradient border and vertical separators.
+
 ## 1.21.2 - 2026-02-25
 
 ### Changed
