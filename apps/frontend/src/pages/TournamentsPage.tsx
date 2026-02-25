@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState, type TouchEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, Circle, EllipsisVertical, KeyRound, MapPin, Trophy, Volleyball, X } from 'lucide-react'
+import { CalendarDays, Circle, EllipsisVertical, KeyRound, MapPin, Trash2, Trophy, Volleyball, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -24,72 +24,150 @@ const STATUS_BADGE: Record<string, { label: string }> = {
   cancelled: { label: 'Отменён' },
 }
 
-function TournamentCard({ t }: { t: Tournament }) {
+const MAX_SWIPE_REVEAL = 92
+const SWIPE_OPEN_THRESHOLD = 40
+
+function TournamentCard(
+  { t, canDelete, deleting, onDelete }:
+  { t: Tournament; canDelete: boolean; deleting: boolean; onDelete: (t: Tournament) => void }
+) {
   const navigate = useNavigate()
   const sb = STATUS_BADGE[t.status] ?? STATUS_BADGE.draft
   const spotsLeft = t.max_participants - t.participant_count
   const isFull = spotsLeft <= 0
+  const [translateX, setTranslateX] = useState(0)
+  const [startX, setStartX] = useState<number | null>(null)
+  const [startOffset, setStartOffset] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
+  const [hasDragged, setHasDragged] = useState(false)
+
+  function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
+    if (!canDelete) return
+    const x = event.touches[0]?.clientX
+    if (typeof x !== 'number') return
+    setStartX(x)
+    setStartOffset(translateX)
+    setIsDragging(true)
+    setHasDragged(false)
+  }
+
+  function handleTouchMove(event: TouchEvent<HTMLDivElement>) {
+    if (!canDelete || !isDragging || startX === null) return
+    const x = event.touches[0]?.clientX
+    if (typeof x !== 'number') return
+    const delta = x - startX
+    const next = Math.max(-MAX_SWIPE_REVEAL, Math.min(0, startOffset + delta))
+    if (Math.abs(next - startOffset) > 6) setHasDragged(true)
+    setTranslateX(next)
+  }
+
+  function handleTouchEnd() {
+    if (!canDelete || !isDragging) return
+    setIsDragging(false)
+    setStartX(null)
+    const shouldOpen = Math.abs(translateX) > SWIPE_OPEN_THRESHOLD
+    setTranslateX(shouldOpen ? -MAX_SWIPE_REVEAL : 0)
+  }
+
+  function handleCardClick() {
+    if (hasDragged) {
+      setHasDragged(false)
+      return
+    }
+    if (translateX !== 0) {
+      setTranslateX(0)
+      return
+    }
+    navigate(`/tournaments/${t.id}`)
+  }
 
   return (
-    <div
-      className="bg-tg-card rounded-tg p-4 cursor-pointer active:opacity-80 transition-opacity"
-      onClick={() => navigate(`/tournaments/${t.id}`)}
-    >
-      <div className="flex items-start justify-between gap-2 mb-1">
-        <p className="text-tg-text font-extrabold text-base leading-tight flex-1">{t.title}</p>
-        <span className="text-[11px] text-tg-muted">{sb.label}</span>
-      </div>
-      {t.venue_name && (
-        <p className="text-xs text-tg-muted mb-2 inline-flex items-center gap-1.5">
-          <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
-          {t.venue_name}
-        </p>
+    <div className="relative rounded-tg overflow-hidden">
+      {canDelete && (
+        <div className="absolute inset-y-0 right-0 w-[92px] rounded-tg bg-red-500/15 border border-red-500/35 flex items-center justify-center">
+          <button
+            onClick={(event) => {
+              event.stopPropagation()
+              onDelete(t)
+            }}
+            disabled={deleting}
+            className="inline-flex flex-col items-center gap-1 text-red-300 active:opacity-70 disabled:opacity-50"
+            aria-label="Удалить турнир"
+          >
+            <Trash2 className="h-4 w-4" strokeWidth={2} />
+            <span className="text-[10px] font-bold">{deleting ? '...' : 'Удалить'}</span>
+          </button>
+        </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
-          {FORMAT_LABELS[t.format] ?? t.format}
-        </span>
-        <span className="text-xs text-tg-muted inline-flex items-center gap-1">
-          <CalendarDays className="h-3.5 w-3.5" strokeWidth={2} />
-          {formatDate(t.date)}
-        </span>
-        <Circle className="h-1.5 w-1.5 text-tg-muted/60 fill-current" />
-        <span className="text-xs text-tg-muted inline-flex items-center gap-1">
-          <Volleyball className="h-3.5 w-3.5" strokeWidth={2} />
-          {t.courts_count} {t.courts_count === 1 ? 'корт' : 'корта'}
-        </span>
-      </div>
+      <div
+        className={cn(
+          'bg-tg-card rounded-tg p-4 cursor-pointer active:opacity-80 transition-opacity',
+          !isDragging && 'transition-transform duration-200',
+        )}
+        style={{ transform: `translateX(${canDelete ? translateX : 0}px)` }}
+        onClick={handleCardClick}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
+      >
+        <div className="flex items-start justify-between gap-2 mb-1">
+          <p className="text-tg-text font-extrabold text-base leading-tight flex-1">{t.title}</p>
+          <span className="text-[11px] text-tg-muted">{sb.label}</span>
+        </div>
+        {t.venue_name && (
+          <p className="text-xs text-tg-muted mb-2 inline-flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+            {t.venue_name}
+          </p>
+        )}
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <div className="flex -space-x-1">
-            {t.participants && t.participants.length > 0 ? (
-              t.participants.slice(0, 5).map((participant) => (
-                <Avatar
-                  key={participant.id}
-                  firstName={participant.user.first_name}
-                  lastName={participant.user.last_name}
-                  photoUrl={participant.user.photo_url}
-                  size="sm"
-                  className="border border-tg-secondary"
-                />
-              ))
-            ) : (
-              Array.from({ length: Math.min(t.participant_count, 5) }).map((_, i) => (
-                <div key={i} className="w-5 h-5 rounded-full bg-tg-accent2/60 border border-tg-secondary" />
-              ))
-            )}
-          </div>
-          <span className="text-tg-muted text-xs">
-            {t.participant_count}/{t.max_participants} игроков
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
+            {FORMAT_LABELS[t.format] ?? t.format}
+          </span>
+          <span className="text-xs text-tg-muted inline-flex items-center gap-1">
+            <CalendarDays className="h-3.5 w-3.5" strokeWidth={2} />
+            {formatDate(t.date)}
+          </span>
+          <Circle className="h-1.5 w-1.5 text-tg-muted/60 fill-current" />
+          <span className="text-xs text-tg-muted inline-flex items-center gap-1">
+            <Volleyball className="h-3.5 w-3.5" strokeWidth={2} />
+            {t.courts_count} {t.courts_count === 1 ? 'корт' : 'корта'}
           </span>
         </div>
-        {t.status === 'registration' && (
-          <span className={cn('text-xs font-bold', isFull ? 'text-red-400' : 'text-tg-accent')}>
-            {isFull ? 'Мест нет' : `${spotsLeft} мест`}
-          </span>
-        )}
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <div className="flex -space-x-1">
+              {t.participants && t.participants.length > 0 ? (
+                t.participants.slice(0, 5).map((participant) => (
+                  <Avatar
+                    key={participant.id}
+                    firstName={participant.user.first_name}
+                    lastName={participant.user.last_name}
+                    photoUrl={participant.user.photo_url}
+                    size="sm"
+                    className="border border-tg-secondary"
+                  />
+                ))
+              ) : (
+                Array.from({ length: Math.min(t.participant_count, 5) }).map((_, i) => (
+                  <div key={i} className="w-5 h-5 rounded-full bg-tg-accent2/60 border border-tg-secondary" />
+                ))
+              )}
+            </div>
+            <span className="text-tg-muted text-xs">
+              {t.participant_count}/{t.max_participants} игроков
+            </span>
+          </div>
+          {t.status === 'registration' && (
+            <span className={cn('text-xs font-bold', isFull ? 'text-red-400' : 'text-tg-accent')}>
+              {isFull ? 'Мест нет' : `${spotsLeft} мест`}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -118,10 +196,11 @@ function sortByNearestFuture(tournaments: Tournament[]): Tournament[] {
 
 export function TournamentsPage() {
   const navigate = useNavigate()
-  const [tab, setTab] = useState<'my' | 'open' | 'draft' | 'all'>('open')
+  const [tab, setTab] = useState<'my' | 'participating' | 'open'>('my')
   const [joinCode, setJoinCode] = useState('')
   const [showJoin, setShowJoin] = useState(false)
   const [actionsOpen, setActionsOpen] = useState(false)
+  const [deletingTournamentId, setDeletingTournamentId] = useState<number | null>(null)
   const queryClient = useQueryClient()
   const { data: me } = useQuery({
     queryKey: ['me'],
@@ -135,35 +214,26 @@ export function TournamentsPage() {
     staleTime: 30_000,
   })
 
-  const hasMyTournaments = useMemo(() => {
-    if (!me || !tournaments) return false
-    return tournaments.some((t) => (
-      t.organizer.id === me.id
-      || t.participants?.some((p) => p.user.id === me.id)
-    ))
-  }, [me, tournaments])
-
-  useEffect(() => {
-    if (tab === 'my' && !hasMyTournaments) {
-      setTab('open')
-    }
-  }, [tab, hasMyTournaments])
+  const todayYmd = useMemo(() => {
+    const now = new Date()
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }, [])
 
   const visibleTournaments = useMemo(() => {
     if (!tournaments) return []
 
     const filtered = tournaments.filter((t) => {
-      if (tab === 'draft') return t.status === 'draft'
-      if (tab === 'open') return t.status === 'registration' || t.status === 'active'
-      if (tab === 'my') {
-        if (!me) return false
-        return t.organizer.id === me.id || t.participants?.some((p) => p.user.id === me.id)
-      }
-      return true
+      if (tab === 'open') return t.status === 'registration'
+      if (!me) return false
+      if (tab === 'my') return t.organizer.id === me.id && t.date >= todayYmd
+      return (t.participants?.some((p) => p.user.id === me.id) ?? false) && t.date >= todayYmd
     })
 
     return sortByNearestFuture(filtered)
-  }, [tournaments, tab, me])
+  }, [tournaments, tab, me, todayYmd])
 
   const { mutate: join, isPending: isJoining } = useMutation({
     mutationFn: () => tournamentsApi.join(joinCode.trim().toUpperCase()),
@@ -174,10 +244,28 @@ export function TournamentsPage() {
       navigate(`/tournaments/${t.id}`)
     },
   })
+  const { mutate: deleteTournament } = useMutation({
+    mutationFn: (tournamentId: number) => tournamentsApi.delete(tournamentId),
+    onMutate: (tournamentId) => {
+      setDeletingTournamentId(tournamentId)
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+    },
+    onSettled: () => {
+      setDeletingTournamentId(null)
+    },
+  })
 
   const canCreateTournament = me
     ? (me.role === 'admin' || me.role === 'superadmin' || (me.role === 'organizer' && me.organizer_approved))
     : false
+
+  function handleDeleteTournament(tournament: Tournament) {
+    const ok = window.confirm(`Удалить турнир "${tournament.title}" навсегда?`)
+    if (!ok) return
+    deleteTournament(tournament.id)
+  }
 
   return (
     <div>
@@ -233,10 +321,9 @@ export function TournamentsPage() {
         {/* Filter */}
         <div className="mb-3 bg-tg-card border border-tg-border rounded-full p-1 flex gap-1">
           {[
-            ...(hasMyTournaments ? [{ key: 'my' as const, label: 'Мои' }] : []),
-            { key: 'open' as const, label: 'Открытые' },
-            { key: 'draft' as const, label: 'Черновики' },
-            { key: 'all' as const, label: 'Все' },
+            { key: 'my' as const, label: 'Мои' },
+            { key: 'participating' as const, label: 'Я учавствую' },
+            { key: 'open' as const, label: 'Открыта запись' },
           ].map((item) => (
             <button
               key={item.key}
@@ -257,7 +344,13 @@ export function TournamentsPage() {
       ) : visibleTournaments.length > 0 ? (
         <div className="px-4 pb-4 flex flex-col gap-3">
           {visibleTournaments.map(t => (
-            <TournamentCard key={t.id} t={t} />
+            <TournamentCard
+              key={t.id}
+              t={t}
+              canDelete={Boolean(me && t.organizer.id === me.id && ['draft', 'cancelled'].includes(t.status))}
+              deleting={deletingTournamentId === t.id}
+              onDelete={handleDeleteTournament}
+            />
           ))}
         </div>
       ) : (

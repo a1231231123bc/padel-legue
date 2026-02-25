@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, Link2, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Users, UserPlus, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, Link2, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Trash2, Users, UserPlus, Volleyball } from 'lucide-react'
 import { tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Badge } from '@/components/ui/Badge'
@@ -106,6 +106,7 @@ function MatchCard(
 
 export function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('info')
   const [actionsOpen, setActionsOpen] = useState(false)
@@ -151,6 +152,13 @@ export function TournamentDetailPage() {
     mutationFn: () => tournamentsApi.complete(Number(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
+  const { mutate: deleteTournament, isPending: isDeletingTournament } = useMutation({
+    mutationFn: () => tournamentsApi.delete(Number(id)),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+      navigate('/tournaments', { replace: true })
+    },
+  })
   const { mutateAsync: replaceParticipant, isPending: isReplacingParticipant } = useMutation({
     mutationFn: ({ userId, payload }: { userId: number; payload: { new_user_id?: number; new_username?: string } }) =>
       tournamentsApi.replaceParticipant(Number(id), userId, payload),
@@ -173,6 +181,7 @@ export function TournamentDetailPage() {
     && currentTournament.matches!.every((m) => m.status === 'completed')
   const sb = currentTournament ? (STATUS_BADGE[currentTournament.status] ?? STATUS_BADGE.draft) : STATUS_BADGE.draft
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
+  const canDeleteTournament = !!currentTournament && isOrganizer && ['draft', 'cancelled'].includes(currentTournament.status)
 
   const primaryAction = (() => {
     if (!currentTournament) return null
@@ -256,18 +265,20 @@ export function TournamentDetailPage() {
       const fallbackDark = '#121438'
       const colorScheme = webapp?.colorScheme ?? 'dark'
       const primaryColor = colorScheme === 'dark' ? accentDark : accentLight
-      const secondaryColor = styles.getPropertyValue('--tg-secondary').trim() || '#1a1d24'
-      const textColor =
+      const secondaryColor = styles.getPropertyValue('--tg-bg').trim() || '#0f1115'
+      const accentTextColor =
         styles.getPropertyValue('--brand-dark').trim()
         || styles.getPropertyValue('--tg-btn-text').trim()
         || fallbackDark
+      const secondaryTextColor = styles.getPropertyValue('--tg-muted').trim() || '#8e8e93'
       const actionColor = primaryAction.tone === 'accent' ? primaryColor : secondaryColor
+      const actionTextColor = primaryAction.tone === 'accent' ? accentTextColor : secondaryTextColor
 
       onMainAction = () => primaryAction.onClick()
       mainButton.setParams({
         text: primaryAction.disabled ? '...' : primaryAction.label,
         color: actionColor,
-        text_color: textColor,
+        text_color: actionTextColor,
         is_active: !primaryAction.disabled,
         is_visible: true,
       })
@@ -336,13 +347,18 @@ export function TournamentDetailPage() {
     }
   }
 
+  function handleDeleteTournament() {
+    if (!currentTournament) return
+    const ok = window.confirm('Удалить турнир навсегда? Это действие нельзя отменить.')
+    if (!ok) return
+    deleteTournament()
+  }
+
   if (isLoading) return <PageSpinner />
   if (!currentTournament) return <div className="p-4 text-tg-muted text-sm">Турнир не найден</div>
 
   return (
     <div className="flex flex-col min-h-full relative">
-      <PageHeader title="" backTo="/tournaments" className="pt-0 pb-0" />
-
       {actionsOpen && (
         <>
           <button
@@ -374,39 +390,89 @@ export function TournamentDetailPage() {
                 {isCancelling ? 'Отмена...' : 'Отменить турнир'}
               </button>
             )}
+            {canDeleteTournament && (
+              <button
+                onClick={() => {
+                  setActionsOpen(false)
+                  handleDeleteTournament()
+                }}
+                disabled={isDeletingTournament}
+                className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 active:opacity-70 inline-flex items-center gap-2 disabled:opacity-60"
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                {isDeletingTournament ? 'Удаление...' : 'Удалить турнир'}
+              </button>
+            )}
           </div>
         </>
       )}
 
-      <div className="px-4 pb-2">
-        <div className="flex items-start gap-3 mb-1">
-          <div className="flex-1 min-w-0">
-            <h1
-              className="text-tg-text font-extrabold text-[30px] leading-tight overflow-hidden [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
-            >
-              {currentTournament.title}
-            </h1>
-            <div className="mt-1">
-              <Badge variant={sb.variant}>{sb.label}</Badge>
+      <div className="sticky top-0 z-10 bg-tg-bg">
+        <PageHeader title="" backTo="/tournaments" className="pt-0 pb-0" />
+
+        <div className="px-4 pb-2">
+          <div className="flex items-start gap-3 mb-1">
+            <div className="flex-1 min-w-0">
+              <h1
+                className="text-tg-text font-extrabold text-[30px] leading-tight overflow-hidden [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
+              >
+                {currentTournament.title}
+              </h1>
+              <div className="mt-1">
+                <Badge variant={sb.variant}>{sb.label}</Badge>
+              </div>
             </div>
+            <button
+              onClick={() => setActionsOpen((prev) => !prev)}
+              className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 flex-shrink-0 mt-1"
+              aria-label="Действия турнира"
+            >
+              <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
+            </button>
           </div>
-          <button
-            onClick={() => setActionsOpen((prev) => !prev)}
-            className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 flex-shrink-0 mt-1"
-            aria-label="Действия турнира"
-          >
-            <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
-          </button>
-        </div>
-        <p className="text-tg-muted text-sm mb-1">
-          {formatMetaDate(currentTournament.date)} • {currentTournament.start_time.slice(0, 5)} • {FORMAT_LABELS[currentTournament.format]}
-        </p>
-        {currentTournament.venue_name && (
-          <p className="text-tg-muted text-sm mb-3 inline-flex items-center gap-1.5">
-            <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
-            {currentTournament.venue_name}
+          <p className="text-tg-muted text-sm mb-1">
+            {formatMetaDate(currentTournament.date)} • {currentTournament.start_time.slice(0, 5)} • {FORMAT_LABELS[currentTournament.format]}
           </p>
-        )}
+          {currentTournament.venue_name && (
+            <p className="text-tg-muted text-sm mb-3 inline-flex items-center gap-1.5">
+              <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+              {currentTournament.venue_name}
+            </p>
+          )}
+        </div>
+
+        <div className="flex border-b border-tg-border px-4 mb-3">
+          {(['info', 'matches', 'leaderboard'] as Tab[]).map(t => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={cn(
+                'flex-1 py-2.5 text-xs font-bold transition-colors',
+                tab === t ? 'text-tg-accent border-b-[3px] border-tg-accent' : 'text-tg-muted',
+              )}
+            >
+              {t === 'info' ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="h-4 w-4" strokeWidth={2} />
+                  Участники
+                </span>
+              ) : t === 'matches' ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Volleyball className="h-4 w-4" strokeWidth={2} />
+                  Матчи
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  <ListChecks className="h-4 w-4" strokeWidth={2} />
+                  Таблица
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="px-4 pb-2">
         {currentTournament.description && (
           <p className="text-tg-text text-sm leading-relaxed mb-3">{currentTournament.description}</p>
         )}
@@ -435,37 +501,6 @@ export function TournamentDetailPage() {
             Поделиться турниром
           </button>
         )}
-      </div>
-
-      {/* Tabs */}
-      <div className="flex border-b border-tg-border px-4 mb-3">
-        {(['info', 'matches', 'leaderboard'] as Tab[]).map(t => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={cn(
-              'flex-1 py-2.5 text-xs font-bold transition-colors',
-              tab === t ? 'text-tg-accent border-b-[3px] border-tg-accent' : 'text-tg-muted',
-            )}
-          >
-            {t === 'info' ? (
-              <span className="inline-flex items-center gap-1.5">
-                <Users className="h-4 w-4" strokeWidth={2} />
-                Участники
-              </span>
-            ) : t === 'matches' ? (
-              <span className="inline-flex items-center gap-1.5">
-                <Volleyball className="h-4 w-4" strokeWidth={2} />
-                Матчи
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5">
-                <ListChecks className="h-4 w-4" strokeWidth={2} />
-                Таблица
-              </span>
-            )}
-          </button>
-        ))}
       </div>
 
       {/* Tab content */}

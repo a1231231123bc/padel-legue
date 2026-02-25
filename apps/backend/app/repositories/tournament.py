@@ -149,6 +149,10 @@ class TournamentRepository:
         await self._db.refresh(tournament)
         return tournament
 
+    async def delete(self, tournament: Tournament) -> None:
+        await self._db.delete(tournament)
+        await self._db.commit()
+
     # ── Registration ─────────────────────────────────────────────────────────
 
     async def join(self, tournament: Tournament, user_id: int) -> TournamentParticipant:

@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.26 - 2026-02-25
+
+### Changed
+- Added hard delete for tournaments (`DELETE /api/v1/tournaments/{id}`) for organizer/admin, only for `draft` and `cancelled` statuses.
+- Tournament details (`...` menu): added `Удалить турнир` action for organizer on `draft/cancelled` tournaments.
+- Tournaments list: organizer can delete own `draft/cancelled` tournaments with swipe-left card action.
+
 ## 1.21.25 - 2026-02-25
 
 ### Fixed

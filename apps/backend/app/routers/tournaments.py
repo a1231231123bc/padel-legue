@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -375,6 +375,24 @@ async def cancel_tournament(
         button_text="Открыть турнир",
     )
     return _to_response(tournament)
+
+
+@router.delete('/{tournament_id}', status_code=status.HTTP_204_NO_CONTENT)
+async def delete_tournament(
+    tournament_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    if tournament.status not in {TournamentStatus.draft, TournamentStatus.cancelled}:
+        raise HTTPException(status_code=400, detail='Only draft or cancelled tournament can be deleted')
+    await repo.delete(tournament)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # ── Complete tournament ──────────────────────────────────────────────────────
