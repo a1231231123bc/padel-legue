@@ -4,8 +4,10 @@ import { BottomNav } from './BottomNav'
 export function Layout() {
   const location = useLocation()
   const tournamentDetailMatch = matchPath('/tournaments/:id', location.pathname)
+  const isCreateTournamentPage = Boolean(matchPath('/tournaments/create', location.pathname))
   const hideBottomNav = Boolean(
-    tournamentDetailMatch && /^\d+$/.test(tournamentDetailMatch.params.id ?? '')
+    isCreateTournamentPage
+    || (tournamentDetailMatch && /^\d+$/.test(tournamentDetailMatch.params.id ?? ''))
   )
 
   return (

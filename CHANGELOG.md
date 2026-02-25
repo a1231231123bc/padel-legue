@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.32 - 2026-02-25
+
+### Changed
+- Tournament creation now includes participant level range (`min_level` / `max_level`).
+- Added backend support for level range in tournaments model/API and create validation (`min_level <= max_level`).
+- Added DB migration `0011_tournament_level_range` with defaults `D-` .. `C+`.
+- Tournament level range is now displayed on tournament cards and tournament details screen.
+
+## 1.21.33 - 2026-02-25
+
+### Changed
+- Bottom navigation is now hidden on tournament creation screen (`/tournaments/create`).
+
 ## 1.21.31 - 2026-02-25
 
 ### Changed

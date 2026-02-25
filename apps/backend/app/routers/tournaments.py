@@ -40,6 +40,8 @@ def _to_response(t, leaderboard=None) -> dict:
         'start_time': t.start_time,
         'venue_name': t.venue_name,
         'courts_count': t.courts_count,
+        'min_level': t.min_level,
+        'max_level': t.max_level,
         'format_settings': t.format_settings or {},
         'max_participants': t.max_participants,
         'entry_code': t.entry_code,
@@ -143,6 +145,8 @@ async def create_tournament(
             organizer_id=current_user.id,
             venue_name=body.venue_name,
             courts_count=body.courts_count,
+            min_level=body.min_level,
+            max_level=body.max_level,
             format_settings=body.format_settings or {},
         )
     except ValueError as exc:

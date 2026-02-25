@@ -195,6 +195,8 @@ export interface Tournament {
   start_time: string
   venue_name: string
   courts_count: number
+  min_level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
+  max_level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
   format_settings: Record<string, number | string | boolean>
   max_participants: number
   entry_code: string
@@ -224,6 +226,8 @@ export interface TournamentCreate {
   start_time: string
   venue_name: string
   courts_count: number
+  min_level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
+  max_level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
   format_settings?: Record<string, number | string | boolean>
 }
 

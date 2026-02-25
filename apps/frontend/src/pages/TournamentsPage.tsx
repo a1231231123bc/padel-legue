@@ -125,13 +125,16 @@ function TournamentCard(
         )}
 
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
-            {FORMAT_LABELS[t.format] ?? t.format}
-          </span>
-          <span className="text-xs text-tg-muted inline-flex items-center gap-1">
-            <CalendarDays className="h-3.5 w-3.5" strokeWidth={2} />
-            {formatDate(t.date)}
-          </span>
+        <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
+          {FORMAT_LABELS[t.format] ?? t.format}
+        </span>
+        <span className="text-xs text-tg-muted">
+          Уровень: {t.min_level} - {t.max_level}
+        </span>
+        <span className="text-xs text-tg-muted inline-flex items-center gap-1">
+          <CalendarDays className="h-3.5 w-3.5" strokeWidth={2} />
+          {formatDate(t.date)}
+        </span>
           <Circle className="h-1.5 w-1.5 text-tg-muted/60 fill-current" />
           <span className="text-xs text-tg-muted inline-flex items-center gap-1">
             <Volleyball className="h-3.5 w-3.5" strokeWidth={2} />

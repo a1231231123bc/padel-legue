@@ -63,6 +63,8 @@ class TournamentRepository:
         organizer_id: int,
         venue_name: str,
         courts_count: int,
+        min_level: str,
+        max_level: str,
         format_settings: dict,
     ) -> Tournament:
         """Create a tournament. Organizer books courts offline; we just store venue + count."""
@@ -81,6 +83,8 @@ class TournamentRepository:
             organizer_id=organizer_id,
             venue_name=venue_name,
             courts_count=courts_count,
+            min_level=min_level,
+            max_level=max_level,
             format_settings=normalized_settings,
             max_participants=courts_count * 4,
         )

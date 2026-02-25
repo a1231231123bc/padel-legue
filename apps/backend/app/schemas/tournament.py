@@ -5,6 +5,9 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.models.tournament import MatchStatus, TournamentFormat, TournamentStatus
 from app.models.user import UserLevel
 
+LEVEL_ORDER = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
+LEVEL_RANK = {level: idx for idx, level in enumerate(LEVEL_ORDER)}
+
 # ── Shared user snippet ──────────────────────────────────────────────────────
 
 class UserSnippet(BaseModel):
@@ -29,6 +32,8 @@ class TournamentCreate(BaseModel):
     start_time: str     # HH:MM
     venue_name: str
     courts_count: int = 1
+    min_level: UserLevel = UserLevel.d_minus
+    max_level: UserLevel = UserLevel.c_plus
     format_settings: dict | None = None
 
     @field_validator('start_time')
@@ -74,6 +79,9 @@ class TournamentCreate(BaseModel):
         elif self.format == TournamentFormat.single_elimination:
             _require_int('match_duration_minutes', 20, 180, 90)
 
+        if LEVEL_RANK[self.min_level.value] > LEVEL_RANK[self.max_level.value]:
+            raise ValueError('min_level must be less than or equal to max_level')
+
         self.format_settings = settings
 
         return self
@@ -89,6 +97,8 @@ class TournamentResponse(BaseModel):
     start_time: str
     venue_name: str = ''
     courts_count: int = 0
+    min_level: UserLevel = UserLevel.d_minus
+    max_level: UserLevel = UserLevel.c_plus
     format_settings: dict = Field(default_factory=dict)
     max_participants: int
     entry_code: str

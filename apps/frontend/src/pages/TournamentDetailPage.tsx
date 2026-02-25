@@ -445,6 +445,9 @@ export function TournamentDetailPage() {
           <p className="text-tg-muted text-sm mb-1">
             {formatMetaDate(currentTournament.date)} • {currentTournament.start_time.slice(0, 5)} • {FORMAT_LABELS[currentTournament.format]}
           </p>
+          <p className="text-tg-muted text-sm mb-1">
+            Уровни: {currentTournament.min_level} - {currentTournament.max_level}
+          </p>
           {currentTournament.venue_name && (
             <p className="text-tg-muted text-sm mb-3 inline-flex items-center gap-1.5">
               <MapPin className="h-3.5 w-3.5" strokeWidth={2} />

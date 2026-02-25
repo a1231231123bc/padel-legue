@@ -39,6 +39,18 @@ const FORMAT_LABELS: Record<TournamentFormat, string> = {
   doubles_matches: 'Парные матчи',
 }
 
+type PlayerLevel = 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
+
+const LEVEL_OPTIONS: PlayerLevel[] = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
+const LEVEL_RANK: Record<PlayerLevel, number> = {
+  'D-': 0,
+  'D': 1,
+  'D+': 2,
+  'C-': 3,
+  'C': 4,
+  'C+': 5,
+}
+
 type NumericSettings = Record<string, number>
 
 const DEFAULT_FORMAT_SETTINGS: Record<TournamentFormat, NumericSettings> = {
@@ -61,6 +73,8 @@ export function CreateTournamentPage() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [format, setFormat] = useState<TournamentFormat>('americano')
+  const [minLevel, setMinLevel] = useState<PlayerLevel>('D-')
+  const [maxLevel, setMaxLevel] = useState<PlayerLevel>('C+')
   const [formatSettings, setFormatSettings] = useState<Record<TournamentFormat, NumericSettings>>(
     DEFAULT_FORMAT_SETTINGS,
   )
@@ -105,6 +119,8 @@ export function CreateTournamentPage() {
         start_time: startTime,
         venue_name: finalVenueName,
         courts_count: courtsCount,
+        min_level: minLevel,
+        max_level: maxLevel,
       }),
     onSuccess: (t) => {
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
@@ -123,6 +139,20 @@ export function CreateTournamentPage() {
         [key]: value,
       },
     }))
+  }
+
+  function handleMinLevelChange(nextLevel: PlayerLevel) {
+    setMinLevel(nextLevel)
+    if (LEVEL_RANK[nextLevel] > LEVEL_RANK[maxLevel]) {
+      setMaxLevel(nextLevel)
+    }
+  }
+
+  function handleMaxLevelChange(nextLevel: PlayerLevel) {
+    setMaxLevel(nextLevel)
+    if (LEVEL_RANK[nextLevel] < LEVEL_RANK[minLevel]) {
+      setMinLevel(nextLevel)
+    }
   }
 
   // ── Step indicators ─────────────────────────────────────────────────────
@@ -208,6 +238,36 @@ export function CreateTournamentPage() {
                   {FORMAT_OPTIONS.find((opt) => opt.value === format)?.desc}
                 </span>
               </p>
+            </div>
+
+            <div className="bg-tg-card rounded-tg-sm p-3">
+              <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">Уровни участников</p>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-tg-muted text-[11px] mb-1 block">От</label>
+                  <select
+                    value={minLevel}
+                    onChange={(e) => handleMinLevelChange(e.target.value as PlayerLevel)}
+                    className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                  >
+                    {LEVEL_OPTIONS.map((level) => (
+                      <option key={level} value={level}>{level}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-tg-muted text-[11px] mb-1 block">До</label>
+                  <select
+                    value={maxLevel}
+                    onChange={(e) => handleMaxLevelChange(e.target.value as PlayerLevel)}
+                    className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                  >
+                    {LEVEL_OPTIONS.map((level) => (
+                      <option key={level} value={level}>{level}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
             </div>
 
             <div className="bg-tg-card rounded-tg-sm p-3">
@@ -408,6 +468,7 @@ export function CreateTournamentPage() {
               <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide">Сводка турнира</p>
               <Row label="Название" value={title} />
               <Row label="Формат" value={FORMAT_LABELS[format]} />
+              <Row label="Уровни" value={`${minLevel} - ${maxLevel}`} />
               <Row label="Дата" value={`${date} · ${startTime}`} />
               <Row label="Место" value={finalVenueName} />
               <Row label="Кортов" value={`${courtsCount} шт.`} />

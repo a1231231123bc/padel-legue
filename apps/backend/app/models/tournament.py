@@ -22,6 +22,7 @@ from app.database import Base
 if TYPE_CHECKING:
     from app.models.court import Court
     from app.models.user import User
+from app.models.user import UserLevel
 
 
 def _gen_entry_code() -> str:
@@ -70,6 +71,8 @@ class Tournament(Base):
     start_time: Mapped[str] = mapped_column(String(8), nullable=False)
     venue_name: Mapped[str] = mapped_column(String(200), nullable=False, default='')
     courts_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    min_level: Mapped[str] = mapped_column(String(4), nullable=False, default=UserLevel.d_minus.value)
+    max_level: Mapped[str] = mapped_column(String(4), nullable=False, default=UserLevel.c_plus.value)
     format_settings: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     max_participants: Mapped[int] = mapped_column(Integer, nullable=False)
     entry_code: Mapped[str] = mapped_column(String(8), unique=True, nullable=False, default=_gen_entry_code)
