@@ -109,6 +109,7 @@ export function TournamentDetailPage() {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('info')
   const [actionsOpen, setActionsOpen] = useState(false)
+  const [mainButtonError, setMainButtonError] = useState(false)
 
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', id],
@@ -223,43 +224,46 @@ export function TournamentDetailPage() {
   })()
 
   useEffect(() => {
+    if (mainButtonError) return
+
     const webapp = tg()
     const mainButton = webapp?.MainButton
     if (!mainButton) return
 
-    const canUseMainButton =
-      typeof mainButton.setParams === 'function'
-      && typeof mainButton.show === 'function'
-      && typeof mainButton.hide === 'function'
-      && typeof mainButton.onClick === 'function'
-      && typeof mainButton.offClick === 'function'
-
-    if (!canUseMainButton) return
-
-    if (!primaryAction) {
-      try {
-        mainButton.hide()
-      } catch {
-        // ignore Telegram client-specific MainButton errors
-      }
-      return
-    }
-
-    const styles = getComputedStyle(document.documentElement)
-    const accentLight = '#14B875'
-    const accentDark = '#8EEFA4'
-    const fallbackDark = '#121438'
-    const colorScheme = webapp.colorScheme ?? 'dark'
-    const primaryColor = colorScheme === 'dark' ? accentDark : accentLight
-    const secondaryColor = styles.getPropertyValue('--tg-secondary').trim() || '#1a1d24'
-    const textColor =
-      styles.getPropertyValue('--brand-dark').trim()
-      || styles.getPropertyValue('--tg-btn-text').trim()
-      || fallbackDark
-    const actionColor = primaryAction.tone === 'accent' ? primaryColor : secondaryColor
-    const onMainAction = () => primaryAction.onClick()
+    let onMainAction: (() => void) | undefined
 
     try {
+      const canUseMainButton =
+        typeof mainButton.setParams === 'function'
+        && typeof mainButton.show === 'function'
+        && typeof mainButton.hide === 'function'
+        && typeof mainButton.onClick === 'function'
+        && typeof mainButton.offClick === 'function'
+
+      if (!canUseMainButton) {
+        setMainButtonError(true)
+        return
+      }
+
+      if (!primaryAction) {
+        mainButton.hide()
+        return
+      }
+
+      const styles = getComputedStyle(document.documentElement)
+      const accentLight = '#14B875'
+      const accentDark = '#8EEFA4'
+      const fallbackDark = '#121438'
+      const colorScheme = webapp.colorScheme ?? 'dark'
+      const primaryColor = colorScheme === 'dark' ? accentDark : accentLight
+      const secondaryColor = styles.getPropertyValue('--tg-secondary').trim() || '#1a1d24'
+      const textColor =
+        styles.getPropertyValue('--brand-dark').trim()
+        || styles.getPropertyValue('--tg-btn-text').trim()
+        || fallbackDark
+      const actionColor = primaryAction.tone === 'accent' ? primaryColor : secondaryColor
+
+      onMainAction = () => primaryAction.onClick()
       mainButton.setParams({
         text: primaryAction.disabled ? '...' : primaryAction.label,
         color: actionColor,
@@ -269,19 +273,27 @@ export function TournamentDetailPage() {
       })
       mainButton.onClick(onMainAction)
       mainButton.show()
+      setMainButtonError(false)
     } catch {
-      // ignore Telegram client-specific MainButton errors
-    }
-
-    return () => {
+      setMainButtonError(true)
       try {
-        mainButton.offClick(onMainAction)
         mainButton.hide()
       } catch {
         // ignore Telegram client-specific MainButton errors
       }
     }
-  }, [primaryAction])
+
+    return () => {
+      try {
+        if (onMainAction) {
+          mainButton.offClick(onMainAction)
+        }
+        mainButton.hide()
+      } catch {
+        // ignore Telegram client-specific MainButton errors
+      }
+    }
+  }, [primaryAction, mainButtonError])
 
   async function handleShareTournament() {
     const ok = await shareTournamentInvite({

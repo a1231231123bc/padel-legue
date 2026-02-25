@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.19 - 2026-02-25
+
+### Fixed
+- Tournament details blank screen issue after MainButton integration:
+  - hardened MainButton setup in guarded `try/catch`;
+  - added strict capability checks before using MainButton methods;
+  - ensured safe cleanup (`offClick` + `hide`) without runtime crashes.
+
 ## 1.21.18 - 2026-02-25
 
 ### Changed
