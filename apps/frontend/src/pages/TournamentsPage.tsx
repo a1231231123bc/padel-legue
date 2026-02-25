@@ -326,7 +326,7 @@ export function TournamentsPage() {
         </div>
 
         {/* Filter */}
-        <div className="mb-3 bg-tg-card border border-tg-border rounded-full p-1 flex gap-1">
+        <div className="mb-3 flex gap-1">
           {[
             { key: 'my' as const, label: 'Мои' },
             { key: 'participating' as const, label: 'Я учавствую' },
@@ -336,8 +336,8 @@ export function TournamentsPage() {
               key={item.key}
               onClick={() => setTab(item.key)}
               className={cn(
-                'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors',
-                tab === item.key ? 'bg-tg-secondary text-tg-text' : 'text-tg-muted',
+                'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full border transition-colors',
+                tab === item.key ? 'border-tg-accent text-tg-accent' : 'border-transparent text-tg-muted',
               )}
             >
               {item.label}

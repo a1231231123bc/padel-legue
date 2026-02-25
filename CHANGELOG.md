@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.31 - 2026-02-25
+
+### Changed
+- Tournaments list tabs now have transparent container background.
+- Active tab style updated to accent outline + accent text.
+
 ## 1.21.30 - 2026-02-25
 
 ### Changed
