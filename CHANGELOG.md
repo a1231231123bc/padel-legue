@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.20.5 - 2026-02-25
+
+### Fixed
+- Restored both `.github/workflows/ci.yml` and `.github/workflows/deploy-frontend-vercel.yml` exactly to commit `a3256ab` (last known state where frontend deploy was successful).
+
 ## 1.20.4 - 2026-02-25
 
 ### Fixed

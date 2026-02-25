@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.20.5',
+    date: '2026-02-25',
+    title: 'Откат CI/Deploy к рабочему снапшоту',
+    changes: [
+      'CI и Deploy Frontend workflow восстановлены в состояние коммита a3256ab.',
+      'Используется тот же pipeline, при котором frontend deploy ранее проходил успешно.',
+    ],
+  },
+  {
     version: '1.20.4',
     date: '2026-02-25',
     title: 'Диагностика деплоя Vercel',
