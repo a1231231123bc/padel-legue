@@ -3,16 +3,19 @@
 @tailwind utilities;
 
 :root {
-  --tg-bg: #1c1c2e;
-  --tg-secondary: #252540;
-  --tg-card: #2a2a4a;
-  --tg-accent: #1a9b6f;
-  --tg-accent2: #7b61ff;
-  --tg-text: #f0f0ff;
-  --tg-muted: #8888aa;
-  --tg-border: rgba(255, 255, 255, 0.08);
-  --tg-btn: #1a9b6f;
-  --tg-btn-text: #ffffff;
+  /* Telegram UI Colors as base palette */
+  --tg-bg: var(--tg-theme-bg-color, #0f1115);
+  --tg-secondary: var(--tg-theme-secondary-bg-color, #1a1d24);
+  --tg-card: var(--tg-theme-section-bg-color, var(--tg-theme-secondary-bg-color, #1a1d24));
+  --tg-text: var(--tg-theme-text-color, #ffffff);
+  --tg-muted: var(--tg-theme-hint-color, rgba(255, 255, 255, 0.6));
+  --tg-border: var(--tg-theme-section-separator-color, rgba(255, 255, 255, 0.08));
+
+  /* Custom brand accent (hardcoded by design) */
+  --tg-accent: #00d170;
+  --tg-accent2: #00b85f;
+  --tg-btn: var(--tg-accent);
+  --tg-btn-text: var(--tg-theme-button-text-color, #ffffff);
   --tg-safe-top: env(safe-area-inset-top, 0px);
   --tg-top-overlay: 0px;
   --tg-content-top-padding: calc(var(--tg-safe-top) + var(--tg-top-overlay));
@@ -48,13 +51,13 @@ body {
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 bg-tg-accent text-tg-btn-text font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer border-none;
+    @apply inline-flex items-center justify-center gap-1.5 bg-tg-accent text-tg-btn-text font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer border border-tg-border shadow-none;
   }
   .btn-outline {
-    @apply inline-flex items-center justify-center gap-1.5 bg-transparent border border-tg-accent text-tg-accent font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 bg-transparent border border-tg-accent text-tg-accent font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer shadow-none;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 bg-white/5 text-tg-text font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer border-none;
+    @apply inline-flex items-center justify-center gap-1.5 bg-tg-secondary text-tg-text font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer border border-tg-border shadow-none;
   }
   .card {
     @apply bg-tg-card border border-tg-border rounded-tg;

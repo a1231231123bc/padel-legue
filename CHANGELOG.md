@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.4 - 2026-02-25
+
+### Changed
+- Frontend design tokens switched to Telegram UI Colors for all base surfaces/text/borders.
+- Tailwind `tg.*` palette now resolves from CSS variables (`var(--tg-...)`) instead of hardcoded base hex colors.
+- Kept hardcoded only brand accent tokens and accent gradient.
+
 ## 1.21.3 - 2026-02-25
 
 ### Changed

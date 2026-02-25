@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.4',
+    date: '2026-02-25',
+    title: 'Telegram UI Colors',
+    changes: [
+      'Базовые цвета приложения переведены на Telegram UI Colors (theme variables).',
+      'Tailwind палитра tg.* теперь использует CSS-переменные вместо хардкода.',
+      'Хардкодом оставлены только акцентный цвет и акцентный градиент бренда.',
+    ],
+  },
+  {
     version: '1.21.3',
     date: '2026-02-25',
     title: 'Выравнивание статистики турнира',

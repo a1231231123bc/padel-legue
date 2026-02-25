@@ -5,16 +5,16 @@ export default {
     extend: {
       colors: {
         tg: {
-          bg: '#1c1c2e',
-          secondary: '#252540',
-          card: '#2a2a4a',
-          accent: '#4de8b0',
-          accent2: '#7b61ff',
-          text: '#f0f0ff',
-          muted: '#8888aa',
-          border: 'rgba(255,255,255,0.08)',
-          btn: '#4de8b0',
-          'btn-text': '#0d1a14',
+          bg: 'var(--tg-bg)',
+          secondary: 'var(--tg-secondary)',
+          card: 'var(--tg-card)',
+          accent: 'var(--tg-accent)',
+          accent2: 'var(--tg-accent2)',
+          text: 'var(--tg-text)',
+          muted: 'var(--tg-muted)',
+          border: 'var(--tg-border)',
+          btn: 'var(--tg-btn)',
+          'btn-text': 'var(--tg-btn-text)',
         },
       },
       fontFamily: {
@@ -25,7 +25,7 @@ export default {
         'tg-sm': '10px',
       },
       backgroundImage: {
-        'gradient-accent': 'linear-gradient(135deg, #4de8b0, #7b61ff)',
+        'gradient-accent': 'linear-gradient(135deg, var(--tg-accent), var(--tg-accent2))',
       },
     },
   },
