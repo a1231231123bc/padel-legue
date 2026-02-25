@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.12 - 2026-02-25
+
+### Changed
+- Profile: restored fill background for stats block and set it to the same color as page background (`bg-tg-bg`).
+
+## 1.21.11 - 2026-02-25
+
+### Changed
+- Tournament details: removed custom sticky CTA button.
+- Primary tournament action now uses native Telegram `MainButton` (`show/hide`, `setParams`, `onClick/offClick`).
+
 ## 1.21.10 - 2026-02-25
 
 ### Changed
