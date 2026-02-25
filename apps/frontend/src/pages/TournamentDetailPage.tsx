@@ -126,6 +126,10 @@ export function TournamentDetailPage() {
     mutationFn: () => tournamentsApi.join(tournament!.entry_code),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
+  const { mutate: leave, isPending: isLeaving } = useMutation({
+    mutationFn: () => tournamentsApi.leave(Number(id)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
 
   const { mutate: cancelTournament, isPending: isCancelling } = useMutation({
     mutationFn: () => tournamentsApi.cancel(Number(id)),
@@ -268,13 +272,22 @@ export function TournamentDetailPage() {
               {isCompleting ? '...' : '🏁 Завершить турнир'}
             </button>
           )}
-          {!isOrganizer && currentTournament.status === 'registration' && !isParticipant && !isFull && (
+          {currentTournament.status === 'registration' && !isParticipant && !isFull && (
             <button
               onClick={() => join()}
               disabled={isJoining}
               className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
             >
               {isJoining ? '...' : '✅ Присоединиться'}
+            </button>
+          )}
+          {isOrganizer && isParticipant && ['draft', 'registration'].includes(currentTournament.status) && (
+            <button
+              onClick={() => leave()}
+              disabled={isLeaving}
+              className="w-full bg-white/10 text-tg-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
+            >
+              {isLeaving ? '...' : '↩️ Выйти из участников'}
             </button>
           )}
           {isParticipant && currentTournament.status === 'registration' && (

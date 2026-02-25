@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.13.0 - 2026-02-24
+
+### Changed
+- Organizer is no longer auto-added to tournament participants on create/open.
+- Organizer can now explicitly join their own tournament during registration.
+- Added leave endpoint so organizer can leave participant list without losing organizer rights.
+
 ## 1.12.0 - 2026-02-24
 
 ### Changed

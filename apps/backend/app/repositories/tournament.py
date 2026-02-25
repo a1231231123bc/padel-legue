@@ -86,7 +86,6 @@ class TournamentRepository:
         )
         self._db.add(tournament)
         await self._db.flush()
-        await self.ensure_participant(tournament.id, organizer_id)
         await self._db.commit()
         return await self.get(tournament.id)  # type: ignore[return-value]
 
@@ -166,6 +165,15 @@ class TournamentRepository:
         self._db.add(participant)
         await self._db.commit()
         return participant
+
+    async def leave(self, tournament: Tournament, user_id: int) -> None:
+        if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
+            raise ValueError('Leaving is allowed only before tournament start')
+        participant = next((p for p in tournament.participants if p.user_id == user_id), None)
+        if not participant:
+            raise ValueError('You are not registered in this tournament')
+        await self._db.delete(participant)
+        await self._db.commit()
 
     async def kick_participant(self, tournament: Tournament, user_id: int) -> None:
         participant = next((p for p in tournament.participants if p.user_id == user_id), None)

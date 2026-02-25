@@ -209,8 +209,6 @@ async def open_registration(
         raise HTTPException(status_code=403, detail='Not the organizer')
     if tournament.status != TournamentStatus.draft:
         raise HTTPException(status_code=400, detail='Tournament is not in draft status')
-    # Backward compatibility: old drafts may have organizer missing in participants.
-    await repo.ensure_participant(tournament.id, current_user.id)
     tournament = await repo.set_status(tournament, TournamentStatus.registration)
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
@@ -250,17 +248,18 @@ async def join_tournament(
     participants_count = await repo.count_participants(tournament.id)
 
     deep_link = tournament_deep_link(tournament.entry_code)
-    await _notify(
-        db=db,
-        background_tasks=background_tasks,
-        user_ids=[tournament.organizer.id],
-        chat_ids=[tournament.organizer.telegram_id],
-        type="tournament_participant_joined",
-        title=f"✅ Новый участник: {current_user.first_name}",
-        body=f"Турнир: {tournament.title}\n👥 {participants_count}/{tournament.max_participants}",
-        link_url=deep_link,
-        button_text="Открыть турнир",
-    )
+    if current_user.id != tournament.organizer.id:
+        await _notify(
+            db=db,
+            background_tasks=background_tasks,
+            user_ids=[tournament.organizer.id],
+            chat_ids=[tournament.organizer.telegram_id],
+            type="tournament_participant_joined",
+            title=f"✅ Новый участник: {current_user.first_name}",
+            body=f"Турнир: {tournament.title}\n👥 {participants_count}/{tournament.max_participants}",
+            link_url=deep_link,
+            button_text="Открыть турнир",
+        )
     await _notify(
         db=db,
         background_tasks=background_tasks,
@@ -269,6 +268,40 @@ async def join_tournament(
         type="tournament_joined",
         title=f"✅ Вы зарегистрированы: {tournament.title}",
         body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+        link_url=deep_link,
+        button_text="Открыть турнир",
+    )
+    return _to_response(tournament)
+
+
+@router.post('/{tournament_id}/leave', response_model=TournamentResponse)
+async def leave_tournament(
+    tournament_id: int,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    try:
+        await repo.leave(tournament, current_user.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+
+    deep_link = tournament_deep_link(tournament.entry_code)
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=[current_user.id],
+        chat_ids=[current_user.telegram_id],
+        type="tournament_left",
+        title=f"↩️ Вы вышли из турнира: {tournament.title}",
+        body=None,
         link_url=deep_link,
         button_text="Открыть турнир",
     )
