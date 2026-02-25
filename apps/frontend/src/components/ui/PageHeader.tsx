@@ -14,19 +14,36 @@ export function PageHeader({ title, backTo, className }: PageHeaderProps) {
 
   useEffect(() => {
     const webapp = tg()
-    if (!webapp || backTo === undefined) return
+    const backButton = webapp?.BackButton
+    if (!webapp || !backButton || backTo === undefined) return
 
     const onBack = () => {
       if (backTo) navigate(backTo)
       else navigate(-1)
     }
 
-    webapp.BackButton.onClick(onBack)
-    webapp.BackButton.show()
+    const canUseBackButton =
+      typeof backButton.onClick === 'function'
+      && typeof backButton.offClick === 'function'
+      && typeof backButton.show === 'function'
+      && typeof backButton.hide === 'function'
+
+    if (!canUseBackButton) return
+
+    try {
+      backButton.onClick(onBack)
+      backButton.show()
+    } catch {
+      return
+    }
 
     return () => {
-      webapp.BackButton.offClick(onBack)
-      webapp.BackButton.hide()
+      try {
+        backButton.offClick(onBack)
+        backButton.hide()
+      } catch {
+        // ignore Telegram client-specific BackButton errors
+      }
     }
   }, [backTo, navigate])
 

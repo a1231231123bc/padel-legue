@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.20',
+    date: '2026-02-25',
+    title: 'Стабилизация кнопок Telegram API',
+    changes: [
+      'Усилена надежность интеграции MainButton на экране деталей турнира.',
+      'PageHeader BackButton переведен на безопасные проверки методов и guarded-вызовы.',
+      'Устранены падения экрана деталей на клиентах Telegram с неполной реализацией WebApp API.',
+    ],
+  },
+  {
     version: '1.21.19',
     date: '2026-02-25',
     title: 'Фикс пустого экрана в деталях турнира',

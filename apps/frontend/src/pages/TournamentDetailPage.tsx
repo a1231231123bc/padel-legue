@@ -109,7 +109,6 @@ export function TournamentDetailPage() {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('info')
   const [actionsOpen, setActionsOpen] = useState(false)
-  const [mainButtonError, setMainButtonError] = useState(false)
 
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', id],
@@ -224,8 +223,6 @@ export function TournamentDetailPage() {
   })()
 
   useEffect(() => {
-    if (mainButtonError) return
-
     const webapp = tg()
     const mainButton = webapp?.MainButton
     if (!mainButton) return
@@ -241,7 +238,6 @@ export function TournamentDetailPage() {
         && typeof mainButton.offClick === 'function'
 
       if (!canUseMainButton) {
-        setMainButtonError(true)
         return
       }
 
@@ -273,9 +269,7 @@ export function TournamentDetailPage() {
       })
       mainButton.onClick(onMainAction)
       mainButton.show()
-      setMainButtonError(false)
     } catch {
-      setMainButtonError(true)
       try {
         mainButton.hide()
       } catch {
@@ -293,7 +287,7 @@ export function TournamentDetailPage() {
         // ignore Telegram client-specific MainButton errors
       }
     }
-  }, [primaryAction, mainButtonError])
+  }, [primaryAction])
 
   async function handleShareTournament() {
     const ok = await shareTournamentInvite({

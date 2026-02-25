@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.20 - 2026-02-25
+
+### Fixed
+- Hardened Telegram native button integration on tournament details:
+  - stabilized `MainButton` setup/cleanup with strict method checks and guarded calls.
+- Hardened `PageHeader` Telegram `BackButton` integration:
+  - added method availability checks and safe try/catch around show/onClick/offClick/hide.
+- Prevents blank tournament details screen on Telegram clients with partial WebApp API support.
+
 ## 1.21.19 - 2026-02-25
 
 ### Fixed
