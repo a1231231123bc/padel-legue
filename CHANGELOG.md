@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.88 - 2026-02-26
+
+### Changed
+- Tournament creation flow UI was cleaned up: removed heavy section backgrounds/borders and switched to spacing/divider-based grouping.
+- Kept only input-level affordances while simplifying large container surfaces for a cleaner, lighter layout.
+
 ## 1.21.87 - 2026-02-26
 
 ### Changed

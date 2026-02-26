@@ -281,12 +281,12 @@ export function CreateTournamentPage() {
         </div>
       </div>
 
-      <div className="px-4 flex flex-col gap-4 flex-1 pb-6">
+      <div className="px-4 flex flex-col gap-6 flex-1 pb-6">
 
         {/* ── Step 1: Info ── */}
         {step === 'info' && (
           <>
-            <div className="bg-tg-card border border-tg-border rounded-tg p-4 ui-stack-4">
+            <div className="ui-stack-4">
               <div>
                 <label className="ui-label block mb-1.5">
                   Название *
@@ -337,7 +337,7 @@ export function CreateTournamentPage() {
               </div>
             </div>
 
-            <div className="bg-tg-card border border-tg-border rounded-tg p-4 ui-stack-4">
+            <div className="ui-stack-4 border-t border-[rgba(142,142,147,0.3)] pt-4">
               <div>
                 <p className="ui-label mb-2">Уровни участников</p>
                 <div className="grid grid-cols-2 gap-2">
@@ -444,9 +444,9 @@ export function CreateTournamentPage() {
         {/* ── Step 2: Venue & Courts ── */}
         {step === 'venue' && (
           <>
-            <div className="bg-tg-card border border-tg-border rounded-tg p-4 ui-stack-4">
-              <div className="flex gap-3">
-                <div className="flex-1">
+            <div className="ui-stack-4">
+              <div className="flex gap-3 items-end">
+                <div className="flex-1 min-w-0">
                   <label className="ui-label block mb-1.5">
                     Дата *
                   </label>
@@ -455,10 +455,10 @@ export function CreateTournamentPage() {
                     value={date}
                     onChange={e => setDate(e.target.value)}
                     min={todayLocalISO}
-                    className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                    className="w-full min-w-0 bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
                   />
                 </div>
-                <div className="w-28">
+                <div className="w-24 flex-shrink-0">
                   <label className="ui-label block mb-1.5">
                     Время
                   </label>
@@ -471,7 +471,7 @@ export function CreateTournamentPage() {
                 </div>
               </div>
 
-              <div>
+              <div className="border-t border-[rgba(142,142,147,0.3)] pt-4">
                 <label className="ui-label block mb-1.5">
                   Место проведения *
                 </label>
@@ -527,7 +527,7 @@ export function CreateTournamentPage() {
                 )}
               </div>
 
-              <div>
+              <div className="border-t border-[rgba(142,142,147,0.3)] pt-4">
                 <label className="ui-label block mb-2">
                   Количество кортов *
                 </label>
@@ -552,7 +552,7 @@ export function CreateTournamentPage() {
                 </div>
               </div>
 
-              <div className="bg-tg-secondary rounded-tg-sm p-3 border border-tg-border">
+              <div className="pt-2">
                 <p className="ui-text-secondary text-center">
                   Вы сами договариваетесь с площадкой о кортах — в приложении просто указываем место и количество
                 </p>
@@ -590,7 +590,7 @@ export function CreateTournamentPage() {
         {/* ── Step 3: Confirm ── */}
         {step === 'confirm' && (
           <>
-            <div className="bg-tg-card border border-tg-border rounded-tg p-4 flex flex-col gap-3">
+            <div className="flex flex-col gap-3">
               <p className="ui-label">Сводка турнира</p>
               <Row label="Название" value={title} />
               <Row label="Формат" value={FORMAT_LABELS[format]} />
@@ -605,7 +605,7 @@ export function CreateTournamentPage() {
               </div>
             </div>
 
-            <div className="bg-tg-card border border-tg-border rounded-tg-sm p-3">
+            <div className="pt-2">
               <p className="ui-text-secondary text-center">
                 После создания турнир будет в статусе <span className="text-tg-text font-bold">Черновик</span>.
                 Открой регистрацию и поделись кодом с участниками.
