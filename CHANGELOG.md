@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.50 - 2026-02-26
+
+### Changed
+- Active tab in tournaments list now uses explicit secondary background fill for clearer selected-state contrast.
+
 ## 1.21.49 - 2026-02-26
 
 ### Changed

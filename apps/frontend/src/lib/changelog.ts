@@ -7,6 +7,14 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.50',
+    date: '2026-02-26',
+    title: 'Табы турниров: активный secondary фон',
+    changes: [
+      'Активный таб на списке турниров теперь выделяется явным secondary-фоном для более читаемого selected-state.',
+    ],
+  },
+  {
     version: '1.21.49',
     date: '2026-02-26',
     title: 'Плавное сворачивание шапки турниров',

@@ -464,7 +464,7 @@ export function TournamentsPage() {
                 className={cn(
                   'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors text-tg-text',
                   tab === item.key
-                    ? 'bg-tg-secondary/75'
+                    ? 'bg-tg-secondary'
                     : 'bg-transparent opacity-75',
                 )}
               >
