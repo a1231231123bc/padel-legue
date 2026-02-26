@@ -585,37 +585,43 @@ export function TournamentDetailPage() {
 
         </div>
 
-        <div className="px-4 mb-3">
-          <div className="flex gap-1 rounded-full border border-[rgba(142,142,147,0.3)] bg-white/10 p-1 backdrop-blur-md">
-          {availableTabs.map(t => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={cn(
-                'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors text-tg-text',
-                tab === t ? 'bg-white/10' : 'bg-transparent opacity-75',
-              )}
-            >
-              {t === 'info' ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Users className="h-4 w-4" strokeWidth={2} />
-                  Участники
-                </span>
-              ) : t === 'matches' ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Volleyball className="h-4 w-4" strokeWidth={2} />
-                  Матчи
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5">
-                  <ListChecks className="h-4 w-4" strokeWidth={2} />
-                  Таблица
-                </span>
-              )}
-            </button>
-          ))}
+        {availableTabs.length > 1 ? (
+          <div className="px-4 mb-3">
+            <div className="flex gap-1 rounded-full border border-[rgba(142,142,147,0.3)] bg-white/10 p-1 backdrop-blur-md">
+            {availableTabs.map(t => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={cn(
+                  'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors text-tg-text',
+                  tab === t ? 'bg-white/10' : 'bg-transparent opacity-75',
+                )}
+              >
+                {t === 'info' ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Users className="h-4 w-4" strokeWidth={2} />
+                    Участники
+                  </span>
+                ) : t === 'matches' ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Volleyball className="h-4 w-4" strokeWidth={2} />
+                    Матчи
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5">
+                    <ListChecks className="h-4 w-4" strokeWidth={2} />
+                    Таблица
+                  </span>
+                )}
+              </button>
+            ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="px-4 mb-3">
+            <h2 className="text-[18px] font-semibold text-tg-text">Участники</h2>
+          </div>
+        )}
       </div>
 
       <div className="px-4 pb-2">
