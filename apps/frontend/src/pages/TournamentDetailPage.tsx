@@ -547,15 +547,11 @@ export function TournamentDetailPage() {
             />
 
             <div className="relative z-10">
-              <p className="text-[16px] text-tg-text leading-snug inline-flex items-center">
-                <span>{formatMetaDate(currentTournament.date)}</span>
-                <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
-                <span>{currentTournament.start_time.slice(0, 5)}</span>
+              <p className="text-[16px] text-tg-text leading-snug">
+                {formatMetaDate(currentTournament.date)} <span className="text-[14px] leading-none opacity-80 mx-1">•</span> {currentTournament.start_time.slice(0, 5)}
               </p>
-              <p className="text-[16px] text-tg-text leading-snug mt-2 inline-flex items-center">
-                <span>{FORMAT_LABELS[currentTournament.format]}</span>
-                <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
-                <span>{currentTournament.min_level} / {currentTournament.max_level}</span>
+              <p className="text-[16px] text-tg-text leading-snug mt-2">
+                {FORMAT_LABELS[currentTournament.format]} <span className="text-[14px] leading-none opacity-80 mx-1">•</span> {currentTournament.min_level} / {currentTournament.max_level}
               </p>
               <p className="text-[16px] text-tg-text font-semibold leading-snug mt-2">
                 {formatParticipationPrice(currentTournament.format_settings)}

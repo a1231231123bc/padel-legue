@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.69',
+    date: '2026-02-26',
+    title: 'Info Card: фикс порядка строк',
+    changes: [
+      'В инфо-блоке деталей турнира закреплён порядок мета-строк.',
+      'Формат турнира и уровни теперь всегда отображаются на второй строке.',
+    ],
+  },
+  {
     version: '1.21.68',
     date: '2026-02-26',
     title: 'Info Card: унификация разделителей и локации',
