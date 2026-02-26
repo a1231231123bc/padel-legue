@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, Link2, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Trash2, Users, UserPlus, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, Link2, ListChecks, LogOut, Medal, Play, Rocket, Trash2, Users, UserPlus, Volleyball } from 'lucide-react'
 import { tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { Badge } from '@/components/ui/Badge'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
@@ -24,6 +23,13 @@ const STATUS_BADGE: Record<string, { label: string; variant: 'statusDraft' | 'st
   active: { label: 'Идёт', variant: 'statusActive' },
   completed: { label: 'Завершён', variant: 'statusCompleted' },
   cancelled: { label: 'Отменён', variant: 'statusCancelled' },
+}
+const STATUS_TEXT_CLASS: Record<string, string> = {
+  draft: 'text-tg-muted',
+  registration: 'text-tg-accent',
+  active: 'text-[var(--status-active-fg)]',
+  completed: 'text-[var(--status-completed-fg)]',
+  cancelled: 'text-[var(--status-cancelled-fg)]',
 }
 const MATCH_STATUS: Record<string, string> = {
   scheduled: 'Запланирован',
@@ -193,13 +199,10 @@ export function TournamentDetailPage() {
     && (currentTournament.matches?.length ?? 0) > 0
     && currentTournament.matches!.every((m) => m.status === 'completed')
   const sb = currentTournament ? (STATUS_BADGE[currentTournament.status] ?? STATUS_BADGE.draft) : STATUS_BADGE.draft
+  const statusTextClass = STATUS_TEXT_CLASS[currentTournament?.status ?? 'draft'] ?? 'text-tg-muted'
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
   const canDeleteTournament = !!currentTournament && isOrganizer && ['draft', 'cancelled'].includes(currentTournament.status)
   const availableTabs: Tab[] = hasStarted ? ['info', 'matches', 'leaderboard'] : ['info']
-  const spotsLeft = currentTournament ? Math.max(0, currentTournament.max_participants - currentTournament.participant_count) : 0
-  const capacityText = currentTournament?.status === 'registration'
-    ? `Осталось ${spotsLeft} мест`
-    : `${currentTournament?.participant_count ?? 0} / ${currentTournament?.max_participants ?? 0} участников`
 
   const primaryAction = (() => {
     if (!currentTournament) return null
@@ -452,25 +455,27 @@ export function TournamentDetailPage() {
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <Badge variant={sb.variant}>{sb.label}</Badge>
-            <span className="text-xs font-semibold text-tg-muted">{capacityText}</span>
-          </div>
+          <p className={cn('text-sm font-semibold leading-tight mb-0.5', statusTextClass)}>
+            {sb.label} <span className="text-tg-muted">· {currentTournament.participant_count}/{currentTournament.max_participants} участников</span>
+          </p>
 
           <p className="text-tg-muted text-sm leading-tight mb-0.5">
-            {formatMetaDate(currentTournament.date)} • {currentTournament.start_time.slice(0, 5)} • {FORMAT_LABELS[currentTournament.format]}
+            • {formatMetaDate(currentTournament.date)} · {currentTournament.start_time.slice(0, 5)}
+          </p>
+
+          <p className="text-tg-muted text-sm leading-tight mb-0.5">
+            • {FORMAT_LABELS[currentTournament.format]} · {currentTournament.min_level}/{currentTournament.max_level}
+          </p>
+
+          <p className="text-tg-muted text-sm leading-tight mb-0.5">
+            • {formatParticipationPrice(currentTournament.format_settings)}
           </p>
 
           {currentTournament.venue_name && (
-            <p className="text-tg-muted text-sm leading-tight mb-0.5 inline-flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
-              {currentTournament.venue_name}
+            <p className="text-tg-muted text-sm leading-tight mb-2">
+              • {currentTournament.venue_name}
             </p>
           )}
-
-          <p className="text-tg-muted text-sm leading-tight mb-2">
-            {currentTournament.min_level} - {currentTournament.max_level} • {formatParticipationPrice(currentTournament.format_settings)}
-          </p>
 
           {currentTournament.status !== 'cancelled' && (
             <button
