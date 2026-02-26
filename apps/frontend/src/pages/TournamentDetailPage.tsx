@@ -516,13 +516,24 @@ export function TournamentDetailPage() {
                   {currentTournament.title}
                 </h1>
               </div>
-              <button
-                onClick={() => setActionsOpen((prev) => !prev)}
-                className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 flex-shrink-0 mt-1"
-                aria-label="Действия турнира"
-              >
-                <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
-              </button>
+              <div className="inline-flex items-center gap-2 flex-shrink-0 mt-1">
+                {currentTournament.status !== 'cancelled' && (
+                  <button
+                    onClick={handleShareTournament}
+                    className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+                    aria-label="Поделиться турниром"
+                  >
+                    <Share2 className="h-4.5 w-4.5" strokeWidth={2} />
+                  </button>
+                )}
+                <button
+                  onClick={() => setActionsOpen((prev) => !prev)}
+                  className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+                  aria-label="Действия турнира"
+                >
+                  <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
+                </button>
+              </div>
             </div>
 
             <p className={cn('text-[16px] font-semibold leading-tight mt-2', statusTextClass)}>
@@ -572,15 +583,6 @@ export function TournamentDetailPage() {
             </div>
           </div>
 
-          {currentTournament.status !== 'cancelled' && (
-            <button
-              onClick={handleShareTournament}
-              className="w-full font-bold text-sm py-2.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-2 bg-white/7 border border-tg-border text-tg-text mt-3 mb-3"
-            >
-              <Share2 className="h-4 w-4" strokeWidth={2} />
-              Поделиться турниром
-            </button>
-          )}
         </div>
 
         <div className="px-4 mb-3">
