@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.80 - 2026-02-26
+
+### Changed
+- Tournaments list tabs were simplified to text-only style (no gray capsule background).
+- Active tab now uses brand-colored text with a thin brand underline.
+
 ## 1.21.79 - 2026-02-26
 
 ### Changed

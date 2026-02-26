@@ -77,7 +77,6 @@ export function TournamentsPage() {
   const [isHeaderScrolled, setIsHeaderScrolled] = useState(false)
   const [headerScrollTop, setHeaderScrollTop] = useState(0)
   const [stickyHeaderBg, setStickyHeaderBg] = useState('rgba(26, 29, 36, 0.78)')
-  const [activeTabBg, setActiveTabBg] = useState('rgba(0, 0, 0, 0.08)')
   const queryClient = useQueryClient()
   const headerCollapseProgress = Math.min(headerScrollTop / 72, 1)
   const { data: me } = useQuery({
@@ -208,10 +207,6 @@ export function TournamentsPage() {
       || '#1a1d24'
     setStickyHeaderBg(withAlpha(tgSecondary, 0.78))
 
-    const tgText = styles.getPropertyValue('--tg-theme-text-color').trim()
-      || styles.getPropertyValue('--tg-text').trim()
-      || '#000000'
-    setActiveTabBg(withAlpha(tgText, 0.1))
   }, [])
 
   useEffect(() => {
@@ -299,17 +294,16 @@ export function TournamentsPage() {
           </div>
 
           {/* Filter */}
-          <div className="mb-3 flex gap-1 rounded-full border border-[rgba(142,142,147,0.3)] bg-white/10 p-1 backdrop-blur-md">
+          <div className="mb-3 flex items-center gap-5">
             {tabItems.map((item) => (
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                style={tab === item.key ? { backgroundColor: activeTabBg } : undefined}
                 className={cn(
-                  'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors text-tg-text',
+                  'text-base font-semibold pb-1 border-b transition-colors',
                   tab === item.key
-                    ? ''
-                    : 'bg-transparent opacity-75',
+                    ? 'text-tg-accent border-tg-accent'
+                    : 'text-tg-text/75 border-transparent',
                 )}
               >
                 {item.label}
