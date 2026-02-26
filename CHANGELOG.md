@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.36 - 2026-02-26
+
+### Changed
+- Home screen header redesigned: welcome text, large user name, and level badge near the name with right-aligned avatar.
+- Home hero is now dynamic:
+  - shows "Мой следующий турнир" with name/date/time/location when user is registered to an upcoming tournament;
+  - otherwise shows platform promo hero with trophy background graphic.
+- "Ближайшие турниры" feed now strictly shows only upcoming tournaments in `registration` status, sorted by nearest date/time.
+- Tournament cards in home feed now use registration outline badge and compact metadata row (format/date/time) with micro-icons.
+
 ## 1.21.35 - 2026-02-26
 
 ### Changed
