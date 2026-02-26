@@ -1,7 +1,7 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { MapPin, Trophy } from 'lucide-react'
+import { Trophy } from 'lucide-react'
 import { tournamentsApi, usersApi } from '@/lib/api'
 import { getTgUser } from '@/lib/telegram'
 import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tournaments/TournamentListCard'
@@ -16,14 +16,19 @@ const FORMAT_LABELS: Record<string, string> = {
   doubles_matches: 'Парные матчи',
 }
 
-function formatMetaDateTime(dateStr: string, startTime: string): string {
-  const date = new Date(`${dateStr}T00:00:00`)
-  const day = date.getDate()
-  const month = new Intl.DateTimeFormat('ru-RU', { month: 'short' }).format(date).replace('.', '')
-  const weekdayRaw = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date).replace('.', '')
-  const weekday = weekdayRaw.charAt(0).toUpperCase() + weekdayRaw.slice(1)
-  const time = startTime?.slice(0, 5) ?? '00:00'
-  return `${day} ${month}, ${weekday} • ${time}`
+function formatCountdown(ms: number): string {
+  if (ms <= 0) return 'сейчас'
+
+  const totalSeconds = Math.floor(ms / 1000)
+  const days = Math.floor(totalSeconds / 86400)
+  const hours = Math.floor((totalSeconds % 86400) / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+
+  if (days > 0) return `${days}д ${hours}ч ${minutes}м`
+  if (hours > 0) return `${hours}ч ${minutes}м ${seconds}с`
+  if (minutes > 0) return `${minutes}м ${seconds}с`
+  return `${seconds}с`
 }
 
 function tournamentTimestamp(date: string, startTime: string): number {
@@ -35,6 +40,7 @@ function tournamentTimestamp(date: string, startTime: string): number {
 export function HomePage() {
   const navigate = useNavigate()
   const tgUser = getTgUser()
+  const [nowMs, setNowMs] = useState(Date.now())
 
   const { data: user } = useQuery({
     queryKey: ['me'],
@@ -77,6 +83,19 @@ export function HomePage() {
     return next ?? null
   }, [tournaments, user?.id])
 
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const nextTournamentCountdown = useMemo(() => {
+    if (!myNextTournament) return null
+    const targetTime = tournamentTimestamp(myNextTournament.date, myNextTournament.start_time)
+    return formatCountdown(targetTime - nowMs)
+  }, [myNextTournament, nowMs])
+
   return (
     <div className="flex flex-col min-h-full">
       <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">
@@ -103,12 +122,11 @@ export function HomePage() {
             <p className="ui-label mb-2">Мой следующий турнир</p>
             <div className="flex flex-col gap-2">
               <p className="text-xs font-semibold text-tg-accent">
-                {formatMetaDateTime(myNextTournament.date, myNextTournament.start_time)}
+                через {nextTournamentCountdown}
               </p>
               <p className="text-tg-text font-extrabold text-base leading-tight">{myNextTournament.title}</p>
               {myNextTournament.venue_name && (
-                <p className="text-xs text-tg-muted inline-flex items-center gap-1.5 w-full">
-                  <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+                <p className="text-xs text-tg-muted w-full">
                   <span className="truncate">{myNextTournament.venue_name}</span>
                 </p>
               )}
