@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.56',
+    date: '2026-02-26',
+    title: 'Детали турнира: табы и action-блок',
+    changes: [
+      'На экране деталей турнира удалён прогресс-бар участников.',
+      'Кнопка "Поделиться турниром" перенесена сразу после header-блока.',
+      'Табы деталей приведены к стилю списка турниров (segmented/glass), sticky-поведение убрано.',
+    ],
+  },
+  {
     version: '1.21.55',
     date: '2026-02-26',
     title: 'Детали турнира: компактный header',

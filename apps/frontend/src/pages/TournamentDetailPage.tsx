@@ -184,9 +184,6 @@ export function TournamentDetailPage() {
     && (currentTournament.status === 'draft' || currentTournament.status === 'registration')
   const isParticipant = currentTournament?.participants?.some(p => p.user.id === me?.id) ?? false
   const isFull = currentTournament ? currentTournament.participant_count >= currentTournament.max_participants : false
-  const participantProgress = currentTournament
-    ? Math.max(0, Math.min(100, Math.round((currentTournament.participant_count / Math.max(1, currentTournament.max_participants)) * 100)))
-    : 0
   const hasStarted = !!currentTournament && (
     currentTournament.status === 'active'
     || currentTournament.status === 'completed'
@@ -434,7 +431,7 @@ export function TournamentDetailPage() {
         </>
       )}
 
-      <div className="sticky top-0 z-10 bg-tg-bg">
+      <div className="bg-tg-bg">
         <PageHeader title="" backTo="/tournaments" className="pt-0 pb-0" />
 
         <div className="px-4 pb-2">
@@ -474,16 +471,27 @@ export function TournamentDetailPage() {
           <p className="text-tg-muted text-sm leading-tight mb-2">
             {currentTournament.min_level} - {currentTournament.max_level} • {formatParticipationPrice(currentTournament.format_settings)}
           </p>
+
+          {currentTournament.status !== 'cancelled' && (
+            <button
+              onClick={handleShareTournament}
+              className="w-full font-bold text-sm py-2.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-2 bg-white/7 border border-tg-border text-tg-text mb-3"
+            >
+              <Link2 className="h-4 w-4" strokeWidth={2} />
+              Поделиться турниром
+            </button>
+          )}
         </div>
 
-        <div className="flex border-b border-tg-border px-4 mb-3">
+        <div className="px-4 mb-3">
+          <div className="flex gap-1 rounded-full border border-[rgba(142,142,147,0.3)] bg-white/10 p-1 backdrop-blur-md">
           {availableTabs.map(t => (
             <button
               key={t}
               onClick={() => setTab(t)}
               className={cn(
-                'flex-1 py-2.5 text-xs font-bold transition-colors',
-                tab === t ? 'text-tg-accent border-b-[3px] border-tg-accent' : 'text-tg-muted',
+                'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors text-tg-text',
+                tab === t ? 'bg-white/10' : 'bg-transparent opacity-75',
               )}
             >
               {t === 'info' ? (
@@ -504,6 +512,7 @@ export function TournamentDetailPage() {
               )}
             </button>
           ))}
+          </div>
         </div>
       </div>
 
@@ -512,30 +521,6 @@ export function TournamentDetailPage() {
           <p className="text-tg-text text-sm leading-relaxed mb-3">{currentTournament.description}</p>
         )}
 
-        <div className="mb-3 rounded-tg-sm border border-tg-border bg-tg-card px-3 py-3">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <p className="text-sm text-white font-semibold">
-              Участники: {currentTournament.participant_count} / {currentTournament.max_participants}
-            </p>
-            <p className="text-xs text-tg-muted">🎾 {currentTournament.courts_count} {currentTournament.courts_count === 1 ? 'корт' : 'корта'}</p>
-          </div>
-          <div className="h-1.5 w-full rounded-full bg-white/12 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-tg-accent transition-[width] duration-300"
-              style={{ width: `${participantProgress}%` }}
-            />
-          </div>
-        </div>
-
-        {currentTournament.status !== 'cancelled' && (
-          <button
-            onClick={handleShareTournament}
-            className="w-full font-bold text-sm py-2.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-2 bg-white/7 border border-tg-border text-tg-text mb-2"
-          >
-            <Link2 className="h-4 w-4" strokeWidth={2} />
-            Поделиться турниром
-          </button>
-        )}
       </div>
 
       {/* Tab content */}
