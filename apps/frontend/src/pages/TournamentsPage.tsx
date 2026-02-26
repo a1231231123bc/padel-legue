@@ -200,9 +200,8 @@ export function TournamentsPage() {
   const [showJoin, setShowJoin] = useState(false)
   const [actionsOpen, setActionsOpen] = useState(false)
   const [deletingTournamentId, setDeletingTournamentId] = useState<number | null>(null)
-  const [isPinned, setIsPinned] = useState(false)
-  const stickySentinelRef = useRef<HTMLDivElement | null>(null)
   const stickyHeaderRef = useRef<HTMLDivElement | null>(null)
+  const [stickyHeaderHeight, setStickyHeaderHeight] = useState(0)
   const queryClient = useQueryClient()
   const { data: me } = useQuery({
     queryKey: ['me'],
@@ -275,29 +274,28 @@ export function TournamentsPage() {
   }
 
   useEffect(() => {
-    const sentinel = stickySentinelRef.current
-    if (!sentinel) return
+    const header = stickyHeaderRef.current
+    if (!header) return
 
-    const scrollRoot = stickyHeaderRef.current?.closest('main') ?? null
-    const observer = new IntersectionObserver(
-      ([entry]) => setIsPinned(!entry.isIntersecting),
-      { root: scrollRoot, threshold: 0 },
-    )
+    const updateHeight = () => setStickyHeaderHeight(header.offsetHeight)
+    updateHeight()
 
-    observer.observe(sentinel)
+    const observer = new ResizeObserver(updateHeight)
+    observer.observe(header)
     return () => observer.disconnect()
   }, [])
 
   return (
     <div>
-      <div ref={stickySentinelRef} className="h-px -mt-px" />
       <div
         ref={stickyHeaderRef}
-        className={cn(
-          'sticky top-[-1px] z-[100] backdrop-blur-md',
-          isPinned && 'is-pinned border-b border-[rgba(142,142,147,0.3)] shadow-[0_1px_0_rgba(0,0,0,0.12)]',
-        )}
-        style={{ backgroundColor: 'var(--tg-theme-bg-color, #000000)' }}
+        className="is-pinned fixed z-[100] w-full max-w-md border-b border-[rgba(142,142,147,0.3)] shadow-[0_1px_0_rgba(0,0,0,0.12)] backdrop-blur-md"
+        style={{
+          top: 'calc(var(--tg-content-top-padding) - 1px)',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          backgroundColor: 'var(--tg-theme-bg-color, #000000)',
+        }}
       >
         <div className="px-4 pt-4 pb-2">
           <div className="relative mb-4">
@@ -372,6 +370,7 @@ export function TournamentsPage() {
           </div>
         </div>
       </div>
+      <div style={{ height: stickyHeaderHeight }} />
 
       {isLoading ? (
         <PageSpinner />

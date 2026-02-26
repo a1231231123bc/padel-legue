@@ -40,6 +40,17 @@ function formatMetaDate(dateStr: string): string {
   return `${weekdays[date.getDay()]}, ${date.getDate()} ${months[date.getMonth()]}`
 }
 
+function formatParticipationPrice(settings: Record<string, number | string | boolean> | undefined): string {
+  const value = settings?.participation_price_aed ?? settings?.participation_price ?? settings?.entry_fee ?? settings?.price_per_player ?? settings?.price
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return `${value} AED`
+  }
+  if (typeof value === 'string' && value.trim()) {
+    return value.trim()
+  }
+  return 'Цена не указана'
+}
+
 function MatchCard(
   { match, tournamentId, canManageResults }:
   { match: TournamentMatch; tournamentId: number; canManageResults: boolean }
@@ -447,6 +458,9 @@ export function TournamentDetailPage() {
           </p>
           <p className="text-tg-muted text-sm mb-1">
             Уровни: {currentTournament.min_level} - {currentTournament.max_level}
+          </p>
+          <p className="text-tg-muted text-sm mb-1">
+            Цена участия: {formatParticipationPrice(currentTournament.format_settings)}
           </p>
           {currentTournament.venue_name && (
             <p className="text-tg-muted text-sm mb-3 inline-flex items-center gap-1.5">
