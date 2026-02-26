@@ -62,7 +62,7 @@ function formatParticipationPrice(t: Tournament): string {
   const rawPrice = settings.participation_price_aed ?? settings.participation_price ?? settings.entry_fee ?? settings.price_per_player ?? settings.price
   if (typeof rawPrice === 'number' && Number.isFinite(rawPrice)) return `${rawPrice} AED`
   if (typeof rawPrice === 'string' && rawPrice.trim()) return rawPrice.trim()
-  return 'Цена уточняется'
+  return ''
 }
 
 function slotsTone(spotsLeft: number): string {
@@ -73,7 +73,13 @@ function slotsTone(spotsLeft: number): string {
 
 function TournamentCardSkeleton() {
   return (
-    <div className="bg-tg-card rounded-tg p-4 border border-tg-border animate-pulse">
+    <div
+      className="rounded-tg p-4 border animate-pulse"
+      style={{
+        backgroundColor: 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
+        borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
+      }}
+    >
       <div className="flex items-center justify-between mb-3">
         <div className="h-4 w-44 rounded bg-white/10" />
         <div className="h-4 w-28 rounded bg-white/10" />
@@ -87,12 +93,6 @@ function TournamentCardSkeleton() {
       </div>
     </div>
   )
-}
-
-function resolveCtaState(t: Tournament, spotsLeft: number) {
-  if (t.status !== 'registration') return { label: 'Скоро', disabled: true }
-  if (spotsLeft <= 0) return { label: 'Мест нет', disabled: true }
-  return { label: 'Записаться', disabled: false }
 }
 
 function EmptyState({ title }: { title: string }) {
@@ -110,7 +110,7 @@ function TournamentCard(
 ) {
   const navigate = useNavigate()
   const spotsLeft = Math.max(0, t.max_participants - t.participant_count)
-  const cta = resolveCtaState(t, spotsLeft)
+  const priceLabel = formatParticipationPrice(t)
   const [translateX, setTranslateX] = useState(0)
   const [startX, setStartX] = useState<number | null>(null)
   const [startOffset, setStartOffset] = useState(0)
@@ -178,10 +178,14 @@ function TournamentCard(
 
       <div
         className={cn(
-          'bg-tg-card rounded-tg p-4 cursor-pointer active:opacity-80 transition-opacity',
+          'rounded-tg p-4 cursor-pointer active:opacity-80 transition-opacity border',
           !isDragging && 'transition-transform duration-200',
         )}
-        style={{ transform: `translateX(${canDelete ? translateX : 0}px)` }}
+        style={{
+          transform: `translateX(${canDelete ? translateX : 0}px)`,
+          backgroundColor: 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
+          borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
+        }}
         onClick={handleCardClick}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -208,25 +212,11 @@ function TournamentCard(
           {FORMAT_LABELS[t.format] ?? t.format} · {t.min_level}/{t.max_level}
         </div>
 
-        <div className="flex items-end justify-between gap-3">
-          <p className="text-sm font-extrabold text-tg-text">{formatParticipationPrice(t)}</p>
-          <button
-            type="button"
-            disabled={cta.disabled}
-            onClick={(event) => {
-              event.stopPropagation()
-              navigate(`/tournaments/${t.id}`)
-            }}
-            className={cn(
-              'min-h-[44px] px-4 rounded-2xl text-sm font-bold transition-colors',
-              cta.disabled
-                ? 'bg-tg-secondary text-tg-muted'
-                : 'bg-tg-accent text-tg-btn-text active:opacity-80',
-            )}
-          >
-            {cta.label}
-          </button>
-        </div>
+        {priceLabel && (
+          <div className="flex items-end justify-between gap-3">
+            <p className="text-sm font-extrabold text-tg-text">{priceLabel}</p>
+          </div>
+        )}
       </div>
     </div>
   )

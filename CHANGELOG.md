@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.44 - 2026-02-26
+
+### Changed
+- Tournaments list cards no longer show inline CTA buttons (`Записаться` / `Скоро`).
+- Price block is now rendered only when actual price exists; fallback text `Цена уточняется` removed.
+
 ## 1.21.43 - 2026-02-26
 
 ### Changed
