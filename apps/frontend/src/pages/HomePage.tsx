@@ -116,7 +116,7 @@ export function HomePage() {
       {myNextTournament ? (
         <button
           onClick={() => navigate(`/tournaments/${myNextTournament.id}`)}
-          className="mx-4 mt-1 mb-8 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
+          className="mx-4 mt-4 mb-8 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
         >
           <div className="relative overflow-hidden rounded-[15px] p-4 bg-tg-bg">
             <Trophy
@@ -182,13 +182,15 @@ export function HomePage() {
             <p className="ui-text-secondary">Следи за обновлениями в разделе турниров</p>
           </div>
         )}
-        <button
-          type="button"
-          onClick={() => navigate('/tournaments')}
-          className="mt-3 w-full rounded-tg-sm bg-transparent px-4 py-2.5 text-sm font-semibold text-tg-accent active:opacity-70"
-        >
-          Все турниры
-        </button>
+        {nearestOpenTournaments.length > 0 && (
+          <button
+            type="button"
+            onClick={() => navigate('/tournaments')}
+            className="mt-3 w-full rounded-tg-sm bg-transparent px-4 py-2.5 text-sm font-semibold text-tg-accent active:opacity-70"
+          >
+            Все турниры
+          </button>
+        )}
       </div>
     </div>
   )

@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.93 - 2026-02-26
+
+### Changed
+- Tournaments list header alignment refined: removed baseline alignment from header row and `...` button (`items-center` + no `self-baseline`).
+- Tournaments list sticky header top offset returned to `top: 0`.
+- Home: `Мой следующий турнир` top spacing increased to `16px`.
+- Home: hidden `Все турниры` button when there are no open tournaments in the section.
+
 ## 1.21.92 - 2026-02-26
 
 ### Changed

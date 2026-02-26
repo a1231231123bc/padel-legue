@@ -232,7 +232,7 @@ export function TournamentsPage() {
           isHeaderScrolled && 'shadow-[0_6px_20px_rgba(0,0,0,0.14)]',
         )}
         style={{
-          top: 'var(--tg-content-top-padding)',
+          top: 0,
           left: '50%',
           transform: 'translateX(-50%)',
           backgroundColor: isHeaderScrolled ? stickyHeaderBg : 'transparent',
@@ -253,13 +253,13 @@ export function TournamentsPage() {
               pointerEvents: headerCollapseProgress > 0.98 ? 'none' : 'auto',
             }}
           >
-            <div className="flex items-baseline justify-between">
-              <p className="text-tg-text font-semibold text-[35px] leading-[1.14] inline-flex items-baseline gap-2">
+            <div className="flex items-center justify-between">
+              <p className="text-tg-text font-semibold text-[35px] leading-[1.14] inline-flex items-center gap-2">
                 Турниры
               </p>
               <button
                 onClick={() => setActionsOpen((prev) => !prev)}
-                className="self-baseline w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+                className="w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
                 aria-label="Действия"
               >
                 <EllipsisVertical className="h-4 w-4" strokeWidth={2} />
