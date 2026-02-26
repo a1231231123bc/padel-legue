@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.43 - 2026-02-26
+
+### Changed
+- Tournaments list fixed header now uses translucent blurred background based on Telegram theme background color.
+- Header background is dynamically converted to rgba for consistent glass effect in both light and dark themes.
+
 ## 1.21.42 - 2026-02-26
 
 ### Changed

@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.43',
+    date: '2026-02-26',
+    title: 'Стеклянная шапка турниров',
+    changes: [
+      'У фиксированной шапки списка турниров включен полупрозрачный blur-фон.',
+      'Цвет фона шапки теперь вычисляется из Telegram theme background и переводится в rgba.',
+    ],
+  },
+  {
     version: '1.21.42',
     date: '2026-02-26',
     title: 'Список турниров: новая карточка и CTA',
