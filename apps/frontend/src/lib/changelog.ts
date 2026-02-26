@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.66',
+    date: '2026-02-26',
+    title: 'Детали турнира: гео-иконка и мягкий branded watermark',
+    changes: [
+      'В Info Card перед названием корта добавлена иконка геолокации.',
+      'Для блока информации добавлен еле заметный SVG watermark теннисного мяча в брендовых цветах.',
+      'Фон watermark сделан низкоконтрастным, чтобы не конкурировать с контентом.',
+    ],
+  },
+  {
     version: '1.21.65',
     date: '2026-02-26',
     title: 'Global UI pass: spacing & typography unification',
