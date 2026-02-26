@@ -192,33 +192,35 @@ function TournamentCard(
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
       >
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-tg-accent">{formatMetaDateTime(t.date, t.start_time)}</p>
-          <p className={cn('text-xs font-semibold', spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400')}>
-            {spotsLeft > 0 ? `Осталось ${spotsLeft} мест` : 'Мест нет'}
-          </p>
-        </div>
-
-        <p className="text-tg-text font-extrabold text-base leading-tight mb-1">{t.title}</p>
-
-        {t.venue_name && (
-          <p className="text-xs text-tg-muted mb-2 inline-flex items-center gap-1.5 w-full">
-            <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
-            <span className="truncate">{t.venue_name}</span>
-          </p>
-        )}
-
-        <div className="mb-4 text-xs text-tg-muted inline-flex items-center">
-          <span>{FORMAT_LABELS[t.format] ?? t.format}</span>
-          <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
-          <span>{t.min_level}/{t.max_level}</span>
-        </div>
-
-        {priceLabel && (
-          <div className="flex items-end justify-between gap-3">
-            <p className="text-sm font-extrabold text-tg-text">{priceLabel}</p>
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-tg-accent">{formatMetaDateTime(t.date, t.start_time)}</p>
+            <p className={cn('text-xs font-semibold', spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400')}>
+              {spotsLeft > 0 ? `Осталось ${spotsLeft} мест` : 'Мест нет'}
+            </p>
           </div>
-        )}
+
+          <p className="text-tg-text font-extrabold text-base leading-tight">{t.title}</p>
+
+          {t.venue_name && (
+            <p className="text-xs text-tg-muted inline-flex items-center gap-1.5 w-full">
+              <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+              <span className="truncate">{t.venue_name}</span>
+            </p>
+          )}
+
+          <div className="text-xs text-tg-muted inline-flex items-center">
+            <span>{FORMAT_LABELS[t.format] ?? t.format}</span>
+            <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
+            <span>{t.min_level}/{t.max_level}</span>
+          </div>
+
+          {priceLabel && (
+            <div className="flex items-end justify-between gap-3">
+              <p className="text-sm font-extrabold text-tg-text">{priceLabel}</p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )
