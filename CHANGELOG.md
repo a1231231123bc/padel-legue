@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.35 - 2026-02-26
+
+### Changed
+- Tournament details: `Выйти из турнира` MainButton restyled as a proper secondary action using Telegram theme secondary background + primary text for better contrast in both themes.
+- Tournaments list: swipe-left delete is less sensitive (higher drag/open thresholds) to reduce accidental swipes while scrolling.
+
 ## 1.21.34 - 2026-02-25
 
 ### Changed

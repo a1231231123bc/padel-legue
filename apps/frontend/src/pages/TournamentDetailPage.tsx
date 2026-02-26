@@ -271,12 +271,12 @@ export function TournamentDetailPage() {
       const fallbackDark = '#121438'
       const colorScheme = webapp?.colorScheme ?? 'dark'
       const primaryColor = colorScheme === 'dark' ? accentDark : accentLight
-      const secondaryColor = styles.getPropertyValue('--tg-bg').trim() || '#0f1115'
+      const secondaryColor = styles.getPropertyValue('--tg-secondary').trim() || '#1a1d24'
       const accentTextColor =
         styles.getPropertyValue('--brand-dark').trim()
         || styles.getPropertyValue('--tg-btn-text').trim()
         || fallbackDark
-      const secondaryTextColor = styles.getPropertyValue('--tg-muted').trim() || '#8e8e93'
+      const secondaryTextColor = styles.getPropertyValue('--tg-text').trim() || '#ffffff'
       const actionColor = primaryAction.tone === 'accent' ? primaryColor : secondaryColor
       const actionTextColor = primaryAction.tone === 'accent' ? accentTextColor : secondaryTextColor
 

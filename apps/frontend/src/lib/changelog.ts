@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.35',
+    date: '2026-02-26',
+    title: 'Secondary action + swipe sensitivity',
+    changes: [
+      'Кнопка "Выйти из турнира" (Telegram MainButton) оформлена как второстепенная: фон secondary, текст primary.',
+      'Снижена чувствительность swipe-влево на карточках турниров, чтобы уменьшить случайные срабатывания.',
+    ],
+  },
+  {
     version: '1.21.34',
     date: '2026-02-25',
     title: 'Табы турниров в стиле Telegram folders',

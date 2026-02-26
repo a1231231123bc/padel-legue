@@ -26,7 +26,8 @@ const STATUS_BADGE: Record<string, { label: string; variant: 'statusDraft' | 'st
 }
 
 const MAX_SWIPE_REVEAL = 92
-const SWIPE_OPEN_THRESHOLD = 40
+const SWIPE_OPEN_THRESHOLD = 56
+const SWIPE_DRAG_THRESHOLD = 12
 
 function TournamentCard(
   { t, canDelete, deleting, onDelete }:
@@ -58,7 +59,7 @@ function TournamentCard(
     if (typeof x !== 'number') return
     const delta = x - startX
     const next = Math.max(-MAX_SWIPE_REVEAL, Math.min(0, startOffset + delta))
-    if (Math.abs(next - startOffset) > 6) setHasDragged(true)
+    if (Math.abs(next - startOffset) > SWIPE_DRAG_THRESHOLD) setHasDragged(true)
     setTranslateX(next)
   }
 
