@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.45',
+    date: '2026-02-26',
+    title: 'Единый цвет фиксированных панелей',
+    changes: [
+      'Шапка списка турниров и нижнее меню приведены к одному color token Telegram.',
+      'Обе панели используют `--tg-theme-secondary-bg-color` и `--tg-theme-section-separator-color` для одинакового вида в светлой и тёмной теме.',
+    ],
+  },
+  {
     version: '1.21.44',
     date: '2026-02-26',
     title: 'Список турниров: чистка action-зоны',

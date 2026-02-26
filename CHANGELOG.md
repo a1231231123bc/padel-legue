@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.45 - 2026-02-26
+
+### Changed
+- Unified fixed header and bottom navigation surfaces to the same Telegram theme color token.
+- Both top and bottom fixed panels now use `--tg-theme-secondary-bg-color` background and `--tg-theme-section-separator-color` borders for consistent light/dark appearance.
+
 ## 1.21.44 - 2026-02-26
 
 ### Changed

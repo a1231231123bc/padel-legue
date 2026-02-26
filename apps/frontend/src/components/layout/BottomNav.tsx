@@ -11,7 +11,13 @@ const navItems = [
 
 export function BottomNav() {
   return (
-    <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[rgba(28,28,46,0.72)] backdrop-blur-md border-t border-white/15 flex z-50">
+    <nav
+      className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md backdrop-blur-md border-t flex z-50"
+      style={{
+        backgroundColor: 'var(--tg-theme-secondary-bg-color, #1a1d24)',
+        borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
+      }}
+    >
       {navItems.map((item) => (
         <NavLink
           key={item.to}
