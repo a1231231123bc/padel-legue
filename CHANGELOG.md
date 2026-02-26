@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.76 - 2026-02-26
+
+### Changed
+- Unified vertical spacing between tournament cards on Home and Tournaments screens by aligning list container gap values.
+
 ## 1.21.75 - 2026-02-26
 
 ### Changed

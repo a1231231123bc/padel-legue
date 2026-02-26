@@ -157,13 +157,13 @@ export function HomePage() {
       <div className="px-4 pb-4">
         <p className="text-[18px] font-semibold text-tg-text mb-3">Ближайшие турниры</p>
         {isLoading ? (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
             {Array.from({ length: 3 }).map((_, index) => (
               <TournamentListCardSkeleton key={index} />
             ))}
           </div>
         ) : nearestOpenTournaments.length > 0 ? (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
             {nearestOpenTournaments.slice(0, 5).map((tournament) => (
               <TournamentListCard key={tournament.id} t={tournament} />
             ))}
