@@ -1,12 +1,30 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, Clock3, MapPin, Trophy } from 'lucide-react'
+import { MapPin, Trophy } from 'lucide-react'
 import { tournamentsApi, usersApi } from '@/lib/api'
 import { getTgUser } from '@/lib/telegram'
 import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tournaments/TournamentListCard'
 import { Avatar } from '@/components/ui/Avatar'
-import { formatDate } from '@/lib/utils'
+
+const FORMAT_LABELS: Record<string, string> = {
+  round_robin: 'Круговой',
+  single_elimination: 'Олимпийка',
+  americano: 'Американо',
+  mexicano: 'Мексикано',
+  king_of_court: 'Король корта',
+  doubles_matches: 'Парные матчи',
+}
+
+function formatMetaDateTime(dateStr: string, startTime: string): string {
+  const date = new Date(`${dateStr}T00:00:00`)
+  const day = date.getDate()
+  const month = new Intl.DateTimeFormat('ru-RU', { month: 'short' }).format(date).replace('.', '')
+  const weekdayRaw = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date).replace('.', '')
+  const weekday = weekdayRaw.charAt(0).toUpperCase() + weekdayRaw.slice(1)
+  const time = startTime?.slice(0, 5) ?? '00:00'
+  return `${day} ${month}, ${weekday} • ${time}`
+}
 
 function tournamentTimestamp(date: string, startTime: string): number {
   const normalizedTime = startTime?.length >= 5 ? startTime.slice(0, 5) : '00:00'
@@ -79,23 +97,28 @@ export function HomePage() {
       {myNextTournament ? (
         <button
           onClick={() => navigate(`/tournaments/${myNextTournament.id}`)}
-          className="mx-4 mb-4 rounded-tg bg-tg-card border border-tg-border p-4 text-left active:opacity-80"
+          className="mx-4 mb-4 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
         >
-          <p className="ui-label mb-1">Мой следующий турнир</p>
-          <p className="text-tg-text font-extrabold text-lg leading-tight mb-1">{myNextTournament.title}</p>
-          <p className="ui-text-secondary inline-flex items-center gap-1.5 mb-1">
-            <CalendarDays className="h-3.5 w-3.5" strokeWidth={2} />
-            {formatDate(myNextTournament.date)}
-            <span className="opacity-50">•</span>
-            <Clock3 className="h-3.5 w-3.5" strokeWidth={2} />
-            {myNextTournament.start_time.slice(0, 5)}
-          </p>
-          {myNextTournament.venue_name && (
-            <p className="ui-text-secondary inline-flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
-              {myNextTournament.venue_name}
-            </p>
-          )}
+          <div className="rounded-[15px] p-4 bg-tg-bg">
+            <p className="ui-label mb-2">Мой следующий турнир</p>
+            <div className="flex flex-col gap-2">
+              <p className="text-xs font-semibold text-tg-accent">
+                {formatMetaDateTime(myNextTournament.date, myNextTournament.start_time)}
+              </p>
+              <p className="text-tg-text font-extrabold text-base leading-tight">{myNextTournament.title}</p>
+              {myNextTournament.venue_name && (
+                <p className="text-xs text-tg-muted inline-flex items-center gap-1.5 w-full">
+                  <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+                  <span className="truncate">{myNextTournament.venue_name}</span>
+                </p>
+              )}
+              <div className="text-xs text-tg-muted inline-flex items-center">
+                <span>{FORMAT_LABELS[myNextTournament.format] ?? myNextTournament.format}</span>
+                <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
+                <span>{myNextTournament.min_level}/{myNextTournament.max_level}</span>
+              </div>
+            </div>
+          </div>
         </button>
       ) : (
         <div className="mx-4 mb-4 rounded-tg bg-tg-card border border-tg-border p-4 relative overflow-hidden">
