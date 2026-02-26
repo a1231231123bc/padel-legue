@@ -669,7 +669,14 @@ export function TournamentDetailPage() {
           <div className="flex flex-col gap-2">
             {currentTournament.participants && currentTournament.participants.length > 0 ? (
               currentTournament.participants.map(p => (
-                <div key={p.id} className="flex items-center gap-3 bg-tg-card rounded-tg-sm px-3 py-2.5">
+                <div
+                  key={p.id}
+                  className="flex items-center gap-3 rounded-tg-sm px-3 py-2.5 border"
+                  style={{
+                    backgroundColor: 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
+                    borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
+                  }}
+                >
                   <div className="relative">
                     <Avatar
                       firstName={p.user.first_name}
