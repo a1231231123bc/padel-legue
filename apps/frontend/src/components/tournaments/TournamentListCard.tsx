@@ -189,17 +189,16 @@ export function TournamentListCard(
             </p>
           )}
 
-          <div className="text-[16px] leading-snug text-tg-text inline-flex items-center">
-            <span>{FORMAT_LABELS[t.format] ?? t.format}</span>
-            <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
-            <span>{t.min_level}/{t.max_level}</span>
-          </div>
-
-          {priceLabel && (
-            <div className="flex items-end justify-between gap-3">
-              <p className="text-[16px] leading-snug font-semibold text-tg-text">{priceLabel}</p>
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-[16px] leading-snug text-tg-text inline-flex items-center min-w-0">
+              <span className="truncate">{FORMAT_LABELS[t.format] ?? t.format}</span>
+              <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
+              <span className="truncate">{t.min_level}/{t.max_level}</span>
             </div>
-          )}
+            {priceLabel && (
+              <p className="text-[16px] leading-snug font-semibold text-tg-text whitespace-nowrap">{priceLabel}</p>
+            )}
+          </div>
         </div>
       </div>
     </div>

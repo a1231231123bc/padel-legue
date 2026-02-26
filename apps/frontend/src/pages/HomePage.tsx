@@ -23,12 +23,10 @@ function formatCountdown(ms: number): string {
   const days = Math.floor(totalSeconds / 86400)
   const hours = Math.floor((totalSeconds % 86400) / 3600)
   const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
 
   if (days > 0) return `${days}д ${hours}ч ${minutes}м`
-  if (hours > 0) return `${hours}ч ${minutes}м ${seconds}с`
-  if (minutes > 0) return `${minutes}м ${seconds}с`
-  return `${seconds}с`
+  if (hours > 0) return `${hours}ч ${minutes}м`
+  return `${minutes}м`
 }
 
 function tournamentTimestamp(date: string, startTime: string): number {
