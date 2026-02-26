@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.51',
+    date: '2026-02-26',
+    title: 'Табы sticky-шапки: контраст в light theme',
+    changes: [
+      'Активный таб в sticky-шапке списка турниров получил контрастный фон, вычисляемый из Telegram text color.',
+      'Исправлена слабая видимость активного состояния на светлой теме.',
+    ],
+  },
+  {
     version: '1.21.50',
     date: '2026-02-26',
     title: 'Табы турниров: активный secondary фон',

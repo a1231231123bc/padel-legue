@@ -255,6 +255,7 @@ export function TournamentsPage() {
   const [isHeaderScrolled, setIsHeaderScrolled] = useState(false)
   const [headerScrollTop, setHeaderScrollTop] = useState(0)
   const [stickyHeaderBg, setStickyHeaderBg] = useState('rgba(26, 29, 36, 0.78)')
+  const [activeTabBg, setActiveTabBg] = useState('rgba(0, 0, 0, 0.08)')
   const queryClient = useQueryClient()
   const { data: me } = useQuery({
     queryKey: ['me'],
@@ -372,6 +373,11 @@ export function TournamentsPage() {
       || styles.getPropertyValue('--tg-secondary').trim()
       || '#1a1d24'
     setStickyHeaderBg(withAlpha(tgSecondary, 0.78))
+
+    const tgText = styles.getPropertyValue('--tg-theme-text-color').trim()
+      || styles.getPropertyValue('--tg-text').trim()
+      || '#000000'
+    setActiveTabBg(withAlpha(tgText, 0.1))
   }, [])
 
   const headerCollapseProgress = Math.min(headerScrollTop / 72, 1)
@@ -461,10 +467,11 @@ export function TournamentsPage() {
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
+                style={tab === item.key ? { backgroundColor: activeTabBg } : undefined}
                 className={cn(
                   'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors text-tg-text',
                   tab === item.key
-                    ? 'bg-tg-secondary'
+                    ? ''
                     : 'bg-transparent opacity-75',
                 )}
               >

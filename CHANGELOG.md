@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.51 - 2026-02-26
+
+### Fixed
+- Improved active tab visibility in tournaments sticky header on light theme by using explicit theme-aware contrasting background tint.
+
 ## 1.21.50 - 2026-02-26
 
 ### Changed
