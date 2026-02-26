@@ -205,9 +205,19 @@ function TournamentCard(
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-tg-accent">{formatMetaDateTime(t.date, t.start_time)}</p>
-            <p className={cn('text-xs font-semibold', spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400')}>
-              {spotsLeft > 0 ? `Осталось ${spotsLeft} мест` : 'Мест нет'}
-            </p>
+            {t.status === 'active' ? (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-yellow-400/15 text-yellow-300">
+                Активен
+              </span>
+            ) : t.status === 'completed' ? (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-tg-muted">
+                Завершен
+              </span>
+            ) : t.status !== 'draft' && (
+              <p className={cn('text-xs font-semibold', spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400')}>
+                {spotsLeft > 0 ? `Осталось ${spotsLeft} мест` : 'Мест нет'}
+              </p>
+            )}
           </div>
 
           <p className="text-tg-text font-extrabold text-base leading-tight">{t.title}</p>

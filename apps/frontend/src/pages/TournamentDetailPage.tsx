@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, ListChecks, LogOut, Medal, MessageCircle, Pencil, Play, RefreshCw, Rocket, Share2, Trash2, Trophy, Users, UserPlus, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, LogOut, Medal, MessageCircle, Pencil, Play, RefreshCw, Rocket, Share2, Trash2, Trophy, UserPlus } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -651,22 +651,7 @@ export function TournamentDetailPage() {
                   tab === t ? 'bg-white/10' : 'bg-transparent opacity-75',
                 )}
               >
-                {t === 'info' ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Users className="h-4 w-4" strokeWidth={2} />
-                    Участники
-                  </span>
-                ) : t === 'matches' ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Volleyball className="h-4 w-4" strokeWidth={2} />
-                    Матчи
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5">
-                    <ListChecks className="h-4 w-4" strokeWidth={2} />
-                    Таблица
-                  </span>
-                )}
+                {t === 'info' ? 'Участники' : t === 'matches' ? 'Матчи' : 'Таблица'}
               </button>
             ))}
             </div>
