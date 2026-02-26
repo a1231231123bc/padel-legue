@@ -691,7 +691,6 @@ export function TournamentDetailPage() {
                   <div className="flex-1 min-w-0">
                     <p className="ui-body-strong truncate whitespace-nowrap">
                       {p.user.first_name} {p.user.last_name ?? ''}
-                      {p.partner && <span className="text-tg-muted font-normal"> / {p.partner.first_name}</span>}
                     </p>
                     {p.user.username && <p className="ui-text-secondary">@{p.user.username}</p>}
                   </div>
