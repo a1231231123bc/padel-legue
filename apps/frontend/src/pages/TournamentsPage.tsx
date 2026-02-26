@@ -206,11 +206,17 @@ function TournamentCard(
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-tg-accent">{formatMetaDateTime(t.date, t.start_time)}</p>
             {t.status === 'active' ? (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-yellow-400/15 text-yellow-300">
+              <span
+                className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-yellow-400/20"
+                style={{ color: 'var(--tg-theme-text-color, #111)' }}
+              >
                 Активен
               </span>
             ) : t.status === 'completed' ? (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-tg-muted">
+              <span
+                className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10"
+                style={{ color: 'var(--tg-theme-text-color, #111)' }}
+              >
                 Завершен
               </span>
             ) : t.status !== 'draft' && (

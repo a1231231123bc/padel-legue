@@ -72,7 +72,7 @@ export function BottomNav() {
           {({ isActive }) => (
             <>
               <span className="w-6 h-6 flex items-center justify-center">
-                <NavIcon Icon={item.icon} active={isActive} />
+                <NavIcon Icon={item.icon} active={isActive} path={item.to} />
               </span>
               {item.label}
             </>
@@ -83,7 +83,19 @@ export function BottomNav() {
   )
 }
 
-function NavIcon({ Icon, active }: { Icon: LucideIcon; active: boolean }) {
+function SolidTrophyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-6 h-6 fill-current" aria-hidden>
+      <path d="M7 3h10v2h3v3c0 2.79-2.02 5.1-4.67 5.56A5.01 5.01 0 0 1 13 17v2h4v2H7v-2h4v-2a5.01 5.01 0 0 1-2.33-3.44C6.02 13.1 4 10.79 4 8V5h3V3Zm10 2v3a3 3 0 0 1-1.78 2.74A5.02 5.02 0 0 0 16 8V5h1Zm-9 0H7v3c0 1.11.6 2.08 1.49 2.6A5.02 5.02 0 0 1 8 8V5Z" />
+    </svg>
+  )
+}
+
+function NavIcon({ Icon, active, path }: { Icon: LucideIcon; active: boolean; path: string }) {
+  if (active && path === '/tournaments') {
+    return <SolidTrophyIcon />
+  }
+
   return (
     <Icon
       className={clsx('w-6 h-6', active && 'fill-current')}
