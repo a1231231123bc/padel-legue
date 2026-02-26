@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.47',
+    date: '2026-02-26',
+    title: 'Sticky-шапка: только табы',
+    changes: [
+      'При переходе шапки турниров в sticky-режим скрываются заголовок и кнопка `...`, остаются только табы.',
+      'Добавлено автозакрытие меню действий при начале скролла.',
+    ],
+  },
+  {
     version: '1.21.46',
     date: '2026-02-26',
     title: 'Sticky surfaces: scroll-aware glass',

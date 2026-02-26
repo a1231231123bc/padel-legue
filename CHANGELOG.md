@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.47 - 2026-02-26
+
+### Changed
+- Tournaments list header now collapses on sticky state: after scroll start, only tabs remain visible; title and `...` actions button are hidden.
+- Added auto-close for actions menu when header switches into sticky-tabs-only mode.
+
 ## 1.21.46 - 2026-02-26
 
 ### Changed
