@@ -13,6 +13,9 @@ export function AdminAccessPage() {
   const [role, setRole] = useState<GrantRole>('organizer')
   const [organizerApproved, setOrganizerApproved] = useState(true)
   const [result, setResult] = useState<string | null>(null)
+  const [courtName, setCourtName] = useState('')
+  const [courtMapsUrl, setCourtMapsUrl] = useState('')
+  const [courtResult, setCourtResult] = useState<string | null>(null)
 
   const { data: me, isLoading } = useQuery({
     queryKey: ['me'],
@@ -34,6 +37,20 @@ export function AdminAccessPage() {
     },
     onError: () => {
       setResult('Не удалось выдать права. Проверь Telegram ID и попробуй снова.')
+    },
+  })
+  const { mutate: createCourt, isPending: isCourtCreating } = useMutation({
+    mutationFn: () => adminApi.createCourt({
+      name: courtName.trim(),
+      maps_url: courtMapsUrl.trim(),
+    }),
+    onSuccess: (court) => {
+      setCourtResult(`Корт добавлен: ${court.name}`)
+      setCourtName('')
+      setCourtMapsUrl('')
+    },
+    onError: () => {
+      setCourtResult('Не удалось добавить корт. Проверь название и ссылку на карты.')
     },
   })
 
@@ -106,6 +123,42 @@ export function AdminAccessPage() {
             {result}
           </div>
         )}
+
+        <div className="bg-tg-card rounded-tg p-4 mt-4">
+          <p className="text-tg-text text-sm font-bold mb-3">Добавить корт</p>
+
+          <p className="text-tg-muted text-xs uppercase tracking-wide mb-2">Название</p>
+          <input
+            type="text"
+            value={courtName}
+            onChange={(e) => setCourtName(e.target.value)}
+            placeholder="например Padel X"
+            className="w-full bg-white/5 border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 mb-3"
+          />
+
+          <p className="text-tg-muted text-xs uppercase tracking-wide mb-2">Ссылка на карты</p>
+          <input
+            type="url"
+            value={courtMapsUrl}
+            onChange={(e) => setCourtMapsUrl(e.target.value)}
+            placeholder="https://maps.google.com/..."
+            className="w-full bg-white/5 border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50"
+          />
+
+          <button
+            onClick={() => createCourt()}
+            disabled={courtName.trim().length < 2 || courtMapsUrl.trim().length < 10 || isCourtCreating}
+            className="w-full mt-3 bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
+          >
+            {isCourtCreating ? 'Сохраняем...' : 'Добавить корт'}
+          </button>
+
+          {courtResult && (
+            <div className="mt-3 text-xs text-tg-muted bg-white/5 rounded-tg-sm p-3">
+              {courtResult}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )

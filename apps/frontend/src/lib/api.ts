@@ -33,6 +33,7 @@ export interface Court {
   id: number
   name: string
   description: string | null
+  maps_url: string | null
   court_type: 'indoor' | 'outdoor'
   surface: string
   price_per_hour: number
@@ -242,6 +243,11 @@ export interface AdminGrantAccessPayload {
   organizer_approved?: boolean
 }
 
+export interface AdminCourtCreatePayload {
+  name: string
+  maps_url: string
+}
+
 export const tournamentsApi = {
   list: (all = false) =>
     api.get<Tournament[]>('/tournaments/', { params: all ? { all: true } : {} }).then(r => r.data),
@@ -287,4 +293,6 @@ export const notificationsApi = {
 export const adminApi = {
   grantAccess: (payload: AdminGrantAccessPayload) =>
     api.post<User>('/admin/users/grant', payload).then(r => r.data),
+  createCourt: (payload: AdminCourtCreatePayload) =>
+    api.post<Court>('/admin/courts', payload).then(r => r.data),
 }

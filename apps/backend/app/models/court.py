@@ -13,6 +13,7 @@ class Court(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    maps_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
 
     # Type: indoor / outdoor
     court_type: Mapped[str] = mapped_column(String(32), nullable=False, default="indoor")

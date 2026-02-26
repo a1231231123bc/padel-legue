@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
 
 
 class CourtOut(BaseModel):
@@ -9,6 +9,7 @@ class CourtOut(BaseModel):
     id: int
     name: str
     description: str | None
+    maps_url: str | None
     court_type: str
     surface: str
     price_per_hour: float
@@ -28,6 +29,7 @@ class CourtOut(BaseModel):
 class CourtCreate(BaseModel):
     name: str
     description: str | None = None
+    maps_url: str | None = None
     court_type: str = "indoor"
     surface: str = "artificial_grass"
     price_per_hour: float = Field(gt=0)
@@ -38,6 +40,11 @@ class CourtCreate(BaseModel):
     open_time: str = "08:00"
     close_time: str = "22:00"
     slot_duration: int = Field(default=60, ge=30, le=120)
+
+
+class AdminCourtCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=128)
+    maps_url: AnyHttpUrl
 
 
 class SlotOut(BaseModel):

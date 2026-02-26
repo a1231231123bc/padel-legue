@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.61',
+    date: '2026-02-26',
+    title: 'Админка: добавление кортов',
+    changes: [
+      'В админке добавлена форма создания корта с двумя полями: "Название" и "Ссылка на карты".',
+      'Добавлен API-запрос `POST /admin/courts` и фронтовый вызов `adminApi.createCourt`.',
+      'В модель/схемы корта добавлено поле `maps_url` для хранения ссылки на карту.',
+    ],
+  },
+  {
     version: '1.21.60',
     date: '2026-02-26',
     title: 'Info Card: цвета и ритм строк',
