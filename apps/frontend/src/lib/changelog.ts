@@ -7,6 +7,17 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.59',
+    date: '2026-02-26',
+    title: 'Tournament Details: Hero + Info Card',
+    changes: [
+      'Шапка деталей турнира разделена на Hero-блок (название, статус, вместимость) и отдельную Info Card.',
+      'Из Hero удалены вторичные данные (дата, формат, цена, локация) для чистой визуальной иерархии.',
+      'Info Card переведена на Telegram secondary-bg с компактными строками без иконок и лейблов.',
+      'Статус приведён к текстовым значениям: Регистрация / Активен / Завершён.',
+    ],
+  },
+  {
     version: '1.21.58',
     date: '2026-02-26',
     title: 'Табы и share-иконка: точечные UI правки',

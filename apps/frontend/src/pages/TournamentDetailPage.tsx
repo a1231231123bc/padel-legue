@@ -17,12 +17,12 @@ const FORMAT_LABELS: Record<string, string> = {
   king_of_court: 'Король корта',
   doubles_matches: 'Парные матчи',
 }
-const STATUS_BADGE: Record<string, { label: string; variant: 'statusDraft' | 'statusRegistration' | 'statusActive' | 'statusCompleted' | 'statusCancelled' }> = {
-  draft: { label: 'Черновик', variant: 'statusDraft' },
-  registration: { label: 'Регистрация', variant: 'statusRegistration' },
-  active: { label: 'Идёт', variant: 'statusActive' },
-  completed: { label: 'Завершён', variant: 'statusCompleted' },
-  cancelled: { label: 'Отменён', variant: 'statusCancelled' },
+const STATUS_LABEL: Record<string, string> = {
+  draft: 'Черновик',
+  registration: 'Регистрация',
+  active: 'Активен',
+  completed: 'Завершён',
+  cancelled: 'Отменён',
 }
 const STATUS_TEXT_CLASS: Record<string, string> = {
   draft: 'text-tg-muted',
@@ -198,7 +198,7 @@ export function TournamentDetailPage() {
   const allMatchesCompleted = !!currentTournament
     && (currentTournament.matches?.length ?? 0) > 0
     && currentTournament.matches!.every((m) => m.status === 'completed')
-  const sb = currentTournament ? (STATUS_BADGE[currentTournament.status] ?? STATUS_BADGE.draft) : STATUS_BADGE.draft
+  const statusLabel = STATUS_LABEL[currentTournament?.status ?? 'draft'] ?? STATUS_LABEL.draft
   const statusTextClass = STATUS_TEXT_CLASS[currentTournament?.status ?? 'draft'] ?? 'text-tg-muted'
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
   const canDeleteTournament = !!currentTournament && isOrganizer && ['draft', 'cancelled'].includes(currentTournament.status)
@@ -438,49 +438,54 @@ export function TournamentDetailPage() {
         <PageHeader title="" backTo="/tournaments" className="pt-0 pb-0" />
 
         <div className="px-4 pb-2">
-          <div className="flex items-start gap-3 mb-1">
-            <div className="flex-1 min-w-0">
-              <h1
-                className="text-tg-text font-extrabold text-[30px] leading-tight overflow-hidden [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
+          <div className="mb-5">
+            <div className="flex items-start gap-3">
+              <div className="flex-1 min-w-0">
+                <h1
+                  className="text-tg-text font-semibold text-[35px] leading-[1.08] overflow-hidden [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
+                >
+                  {currentTournament.title}
+                </h1>
+              </div>
+              <button
+                onClick={() => setActionsOpen((prev) => !prev)}
+                className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 flex-shrink-0 mt-1"
+                aria-label="Действия турнира"
               >
-                {currentTournament.title}
-              </h1>
+                <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
+              </button>
             </div>
-            <button
-              onClick={() => setActionsOpen((prev) => !prev)}
-              className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 flex-shrink-0 mt-1"
-              aria-label="Действия турнира"
-            >
-              <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
-            </button>
+
+            <p className={cn('text-[16px] font-semibold leading-tight mt-2', statusTextClass)}>
+              {statusLabel}
+            </p>
+            <p className="text-[16px] text-tg-muted leading-tight mt-1">
+              {currentTournament.participant_count} / {currentTournament.max_participants} участников
+            </p>
           </div>
 
-          <p className={cn('text-sm font-semibold leading-tight mb-0.5', statusTextClass)}>
-            {sb.label} <span className="text-tg-muted">· {currentTournament.participant_count}/{currentTournament.max_participants} участников</span>
-          </p>
-
-          <p className="text-tg-muted text-sm leading-tight mb-0.5">
-            • {formatMetaDate(currentTournament.date)} · {currentTournament.start_time.slice(0, 5)}
-          </p>
-
-          <p className="text-tg-muted text-sm leading-tight mb-0.5">
-            • {FORMAT_LABELS[currentTournament.format]} · {currentTournament.min_level}/{currentTournament.max_level}
-          </p>
-
-          <p className="text-tg-muted text-sm leading-tight mb-0.5">
-            • {formatParticipationPrice(currentTournament.format_settings)}
-          </p>
-
-          {currentTournament.venue_name && (
-            <p className="text-tg-muted text-sm leading-tight mb-2">
-              • {currentTournament.venue_name}
+          <div
+            className="rounded-[14px] p-4"
+            style={{ backgroundColor: 'var(--tg-theme-secondary-bg-color, var(--tg-secondary, #1A1D24))' }}
+          >
+            <p className="text-[16px] text-tg-muted leading-snug">
+              {formatMetaDate(currentTournament.date)} · {currentTournament.start_time.slice(0, 5)}
             </p>
-          )}
+            <p className="text-[16px] text-tg-muted leading-snug mt-1.5">
+              {FORMAT_LABELS[currentTournament.format]} · {currentTournament.min_level} / {currentTournament.max_level}
+            </p>
+            <p className="text-[16px] text-tg-muted leading-snug mt-1.5">
+              {formatParticipationPrice(currentTournament.format_settings)}
+            </p>
+            <p className="text-[16px] text-tg-muted leading-snug mt-1.5">
+              {currentTournament.venue_name || 'Локация не указана'}
+            </p>
+          </div>
 
           {currentTournament.status !== 'cancelled' && (
             <button
               onClick={handleShareTournament}
-              className="w-full font-bold text-sm py-2.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-2 bg-white/7 border border-tg-border text-tg-text mb-3"
+              className="w-full font-bold text-sm py-2.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-2 bg-white/7 border border-tg-border text-tg-text mt-3 mb-3"
             >
               <Share2 className="h-4 w-4" strokeWidth={2} />
               Поделиться турниром
