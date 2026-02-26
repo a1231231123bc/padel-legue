@@ -199,6 +199,10 @@ export function TournamentDetailPage() {
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
   const canDeleteTournament = !!currentTournament && isOrganizer && ['draft', 'cancelled'].includes(currentTournament.status)
   const availableTabs: Tab[] = hasStarted ? ['info', 'matches', 'leaderboard'] : ['info']
+  const spotsLeft = currentTournament ? Math.max(0, currentTournament.max_participants - currentTournament.participant_count) : 0
+  const capacityText = currentTournament?.status === 'registration'
+    ? `Осталось ${spotsLeft} мест`
+    : `${currentTournament?.participant_count ?? 0} / ${currentTournament?.max_participants ?? 0} участников`
 
   const primaryAction = (() => {
     if (!currentTournament) return null
@@ -441,9 +445,6 @@ export function TournamentDetailPage() {
               >
                 {currentTournament.title}
               </h1>
-              <div className="mt-1">
-                <Badge variant={sb.variant}>{sb.label}</Badge>
-              </div>
             </div>
             <button
               onClick={() => setActionsOpen((prev) => !prev)}
@@ -453,21 +454,26 @@ export function TournamentDetailPage() {
               <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
             </button>
           </div>
-          <p className="text-tg-muted text-sm mb-1">
+
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <Badge variant={sb.variant}>{sb.label}</Badge>
+            <span className="text-xs font-semibold text-tg-muted">{capacityText}</span>
+          </div>
+
+          <p className="text-tg-muted text-sm leading-tight mb-0.5">
             {formatMetaDate(currentTournament.date)} • {currentTournament.start_time.slice(0, 5)} • {FORMAT_LABELS[currentTournament.format]}
           </p>
-          <p className="text-tg-muted text-sm mb-1">
-            Уровни: {currentTournament.min_level} - {currentTournament.max_level}
-          </p>
-          <p className="text-tg-muted text-sm mb-1">
-            Цена участия: {formatParticipationPrice(currentTournament.format_settings)}
-          </p>
+
           {currentTournament.venue_name && (
-            <p className="text-tg-muted text-sm mb-3 inline-flex items-center gap-1.5">
+            <p className="text-tg-muted text-sm leading-tight mb-0.5 inline-flex items-center gap-1.5">
               <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
               {currentTournament.venue_name}
             </p>
           )}
+
+          <p className="text-tg-muted text-sm leading-tight mb-2">
+            {currentTournament.min_level} - {currentTournament.max_level} • {formatParticipationPrice(currentTournament.format_settings)}
+          </p>
         </div>
 
         <div className="flex border-b border-tg-border px-4 mb-3">
