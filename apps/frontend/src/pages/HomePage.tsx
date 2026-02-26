@@ -134,11 +134,11 @@ export function HomePage() {
               </div>
               <p className="text-tg-text font-extrabold text-base leading-tight">{myNextTournament.title}</p>
               {myNextTournament.venue_name && (
-                <p className="text-xs text-tg-muted w-full">
+                <p className="text-[16px] leading-snug text-tg-muted w-full">
                   <span className="truncate">{myNextTournament.venue_name}</span>
                 </p>
               )}
-              <div className="text-xs text-tg-muted inline-flex items-center">
+              <div className="text-[16px] leading-snug text-tg-text inline-flex items-center">
                 <span>{FORMAT_LABELS[myNextTournament.format] ?? myNextTournament.format}</span>
                 <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
                 <span>{myNextTournament.min_level}/{myNextTournament.max_level}</span>

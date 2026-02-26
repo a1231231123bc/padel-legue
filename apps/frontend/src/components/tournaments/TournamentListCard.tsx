@@ -165,7 +165,7 @@ export function TournamentListCard(
       >
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-tg-accent">{formatMetaDateTime(t.date, t.start_time)}</p>
+            <p className="text-[16px] leading-snug text-tg-text">{formatMetaDateTime(t.date, t.start_time)}</p>
             {t.status === 'active' ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-400/20 dark:text-yellow-300 dark:border-yellow-300/30">
                 Активен
@@ -175,7 +175,7 @@ export function TournamentListCard(
                 Завершен
               </span>
             ) : t.status !== 'draft' && (
-              <p className={cn('text-xs font-semibold', spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400')}>
+              <p className={cn('text-[13px] font-semibold', spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400')}>
                 {spotsLeft > 0 ? `Осталось ${spotsLeft} мест` : 'Мест нет'}
               </p>
             )}
@@ -184,12 +184,12 @@ export function TournamentListCard(
           <p className="text-tg-text font-extrabold text-base leading-tight">{t.title}</p>
 
           {t.venue_name && (
-            <p className="text-xs text-tg-muted w-full">
+            <p className="text-[16px] leading-snug text-tg-muted w-full">
               <span className="truncate">{t.venue_name}</span>
             </p>
           )}
 
-          <div className="text-xs text-tg-muted inline-flex items-center">
+          <div className="text-[16px] leading-snug text-tg-text inline-flex items-center">
             <span>{FORMAT_LABELS[t.format] ?? t.format}</span>
             <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
             <span>{t.min_level}/{t.max_level}</span>
@@ -197,7 +197,7 @@ export function TournamentListCard(
 
           {priceLabel && (
             <div className="flex items-end justify-between gap-3">
-              <p className="text-sm font-extrabold text-tg-text">{priceLabel}</p>
+              <p className="text-[16px] leading-snug font-semibold text-tg-text">{priceLabel}</p>
             </div>
           )}
         </div>
