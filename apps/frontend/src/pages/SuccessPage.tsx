@@ -33,7 +33,7 @@ export function SuccessPage() {
 
         {/* Code */}
         <div className="text-center mb-4">
-          <p className="text-tg-muted text-xs uppercase tracking-widest mb-1">Код бронирования</p>
+          <p className="ui-labelst mb-1">Код бронирования</p>
           <p className="text-tg-accent font-extrabold text-3xl tracking-widest">{booking.code}</p>
         </div>
 

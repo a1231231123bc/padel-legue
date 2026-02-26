@@ -76,14 +76,14 @@ export function CourtDetailPage() {
         {/* Price + hours */}
         <div className="bg-tg-card rounded-tg p-4 flex items-center justify-between">
           <div>
-            <p className="text-tg-muted text-xs mb-0.5">Стоимость</p>
+            <p className="ui-text-secondary mb-0.5">Стоимость</p>
             <p>
               <span className="text-tg-accent font-extrabold text-2xl">{court.price_per_hour}</span>
               <span className="text-tg-muted text-sm"> {court.currency}/час</span>
             </p>
           </div>
           <div className="text-right">
-            <p className="text-tg-muted text-xs mb-0.5">Часы работы</p>
+            <p className="ui-text-secondary mb-0.5">Часы работы</p>
             <p className="text-tg-text font-bold text-sm">
               {court.open_time.slice(0, 5)} – {court.close_time.slice(0, 5)}
             </p>
@@ -93,7 +93,7 @@ export function CourtDetailPage() {
         {/* Description */}
         {court.description && (
           <div>
-            <p className="text-tg-muted text-xs font-semibold mb-1.5 uppercase tracking-wide">О корте</p>
+            <p className="ui-text-secondary font-semibold mb-1.5 uppercase tracking-wide">О корте</p>
             <p className="text-tg-text text-sm leading-relaxed">{court.description}</p>
           </div>
         )}
@@ -101,7 +101,7 @@ export function CourtDetailPage() {
         {/* Amenities */}
         {court.amenities.length > 0 && (
           <div>
-            <p className="text-tg-muted text-xs font-semibold mb-2 uppercase tracking-wide">Удобства</p>
+            <p className="ui-text-secondary font-semibold mb-2 uppercase tracking-wide">Удобства</p>
             <div className="flex flex-wrap gap-2">
               {court.amenities.map((a) => (
                 <span

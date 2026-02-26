@@ -72,7 +72,7 @@ export function AdminAccessPage() {
 
       <div className="px-4">
         <div className="bg-tg-card rounded-tg p-4 mb-3">
-          <p className="text-tg-muted text-xs uppercase tracking-wide mb-2">Telegram ID</p>
+          <p className="ui-label mb-2">Telegram ID</p>
           <input
             type="text"
             inputMode="numeric"
@@ -84,7 +84,7 @@ export function AdminAccessPage() {
         </div>
 
         <div className="bg-tg-card rounded-tg p-4 mb-3">
-          <p className="text-tg-muted text-xs uppercase tracking-wide mb-2">Роль</p>
+          <p className="ui-label mb-2">Роль</p>
           <div className="flex gap-2 mb-3">
             {(['organizer', 'admin'] as GrantRole[]).map((r) => (
               <button
@@ -125,9 +125,9 @@ export function AdminAccessPage() {
         )}
 
         <div className="bg-tg-card rounded-tg p-4 mt-4">
-          <p className="text-tg-text text-sm font-bold mb-3">Добавить корт</p>
+          <p className="ui-body-strong mb-3">Добавить корт</p>
 
-          <p className="text-tg-muted text-xs uppercase tracking-wide mb-2">Название</p>
+          <p className="ui-label mb-2">Название</p>
           <input
             type="text"
             value={courtName}
@@ -136,7 +136,7 @@ export function AdminAccessPage() {
             className="w-full bg-white/5 border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 mb-3"
           />
 
-          <p className="text-tg-muted text-xs uppercase tracking-wide mb-2">Ссылка на карты</p>
+          <p className="ui-label mb-2">Ссылка на карты</p>
           <input
             type="url"
             value={courtMapsUrl}

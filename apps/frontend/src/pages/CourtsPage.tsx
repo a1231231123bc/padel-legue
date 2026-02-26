@@ -51,11 +51,11 @@ function CourtRow({ court }: { court: Court }) {
           <p className="text-tg-text font-extrabold text-base">{court.name}</p>
           <div className="text-right">
             <span className="text-tg-accent font-extrabold">{court.price_per_hour}</span>
-            <span className="text-tg-muted text-xs"> {court.currency}/ч</span>
+            <span className="ui-text-secondary"> {court.currency}/ч</span>
           </div>
         </div>
 
-        <p className="text-tg-muted text-xs mb-3">
+        <p className="ui-text-secondary mb-3">
           {court.surface} · до {court.capacity} чел. · {court.open_time.slice(0, 5)}–{court.close_time.slice(0, 5)}
         </p>
 

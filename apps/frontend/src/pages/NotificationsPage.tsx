@@ -75,7 +75,7 @@ export function NotificationsPage() {
         <button
           onClick={() => markAllRead()}
           disabled={isMarkingAll}
-          className="self-end bg-tg-card text-tg-muted text-xs font-semibold px-3 py-1.5 rounded-full disabled:opacity-60"
+          className="self-end bg-tg-card ui-text-secondary font-semibold px-3 py-1.5 rounded-full disabled:opacity-60"
         >
           {isMarkingAll ? '...' : 'Прочитать все'}
         </button>
@@ -97,11 +97,11 @@ export function NotificationsPage() {
                 {!item.is_read && <span className="mt-1 w-2 h-2 rounded-full bg-tg-accent flex-shrink-0" />}
                 {item.is_read && <span className="mt-1 w-2 h-2 rounded-full bg-transparent flex-shrink-0" />}
                 <div className="flex-1">
-                  <p className="text-tg-text text-sm font-bold">{item.title}</p>
-                  {item.body && <p className="text-tg-muted text-xs mt-1 whitespace-pre-line">{item.body}</p>}
+                  <p className="ui-body-strong">{item.title}</p>
+                  {item.body && <p className="ui-text-secondary mt-1 whitespace-pre-line">{item.body}</p>}
                   <p className="text-tg-muted text-[11px] mt-2">{formatDateTime(item.created_at)}</p>
                 </div>
-                {item.link_url && <span className="text-tg-muted text-xs">→</span>}
+                {item.link_url && <span className="ui-text-secondary">→</span>}
               </div>
             </button>
           ))

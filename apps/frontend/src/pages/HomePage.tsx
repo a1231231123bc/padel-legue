@@ -72,7 +72,7 @@ export function HomePage() {
     <div className="flex flex-col min-h-full">
       <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">
         <div className="min-w-0">
-          <p className="text-tg-muted text-xs">Добро пожаловать</p>
+          <p className="ui-text-secondary">Добро пожаловать</p>
           <div className="mt-1 flex items-center gap-2 min-w-0">
             <p className="text-tg-text font-extrabold text-2xl leading-none truncate">{displayName}</p>
             <span className="inline-flex shrink-0 items-center rounded-full border border-tg-accent/40 bg-tg-accent/10 px-2 py-0.5 text-[11px] font-bold text-tg-accent">
@@ -90,9 +90,9 @@ export function HomePage() {
           onClick={() => navigate(`/tournaments/${myNextTournament.id}`)}
           className="mx-4 mb-4 rounded-tg bg-tg-card border border-tg-border p-4 text-left active:opacity-80"
         >
-          <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-1">Мой следующий турнир</p>
+          <p className="ui-label mb-1">Мой следующий турнир</p>
           <p className="text-tg-text font-extrabold text-lg leading-tight mb-1">{myNextTournament.title}</p>
-          <p className="text-tg-muted text-xs inline-flex items-center gap-1.5 mb-1">
+          <p className="ui-text-secondary inline-flex items-center gap-1.5 mb-1">
             <CalendarDays className="h-3.5 w-3.5" strokeWidth={2} />
             {formatDate(myNextTournament.date)}
             <span className="opacity-50">•</span>
@@ -100,7 +100,7 @@ export function HomePage() {
             {myNextTournament.start_time.slice(0, 5)}
           </p>
           {myNextTournament.venue_name && (
-            <p className="text-tg-muted text-xs inline-flex items-center gap-1.5">
+            <p className="ui-text-secondary inline-flex items-center gap-1.5">
               <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
               {myNextTournament.venue_name}
             </p>
@@ -109,7 +109,7 @@ export function HomePage() {
       ) : (
         <div className="mx-4 mb-4 rounded-tg bg-tg-card border border-tg-border p-4 relative overflow-hidden">
           <Trophy className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 opacity-20 text-tg-text" strokeWidth={1.75} />
-          <p className="text-tg-muted text-xs font-semibold mb-1">Турнирная платформа</p>
+          <p className="ui-text-secondary font-semibold mb-1">Турнирная платформа</p>
           <p className="text-tg-text font-extrabold text-lg leading-tight max-w-[80%]">
             Играй турниры — создавай и присоединяйся
           </p>
@@ -135,7 +135,7 @@ export function HomePage() {
                       Регистрация
                     </span>
                   </div>
-                  <p className="text-tg-muted text-xs mb-1 inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="ui-text-secondary mb-1 inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span>{FORMAT_LABELS[tournament.format] ?? tournament.format}</span>
                     <span className="opacity-50">•</span>
                     <span className="inline-flex items-center gap-1">
@@ -149,7 +149,7 @@ export function HomePage() {
                     </span>
                   </p>
                   {tournament.venue_name && (
-                    <p className="text-tg-muted text-xs inline-flex items-center gap-1.5">
+                    <p className="ui-text-secondary inline-flex items-center gap-1.5">
                       <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
                       {tournament.venue_name}
                     </p>
@@ -161,7 +161,7 @@ export function HomePage() {
         ) : (
           <div className="bg-tg-card rounded-tg-sm p-4 text-center">
             <p className="text-tg-text font-bold text-sm mb-1">Пока нет открытой регистрации</p>
-            <p className="text-tg-muted text-xs">Следи за обновлениями в разделе турниров</p>
+            <p className="ui-text-secondary">Следи за обновлениями в разделе турниров</p>
           </div>
         )}
       </div>

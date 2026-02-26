@@ -102,7 +102,7 @@ function MatchCard(
   return (
     <div className="bg-tg-card rounded-tg-sm p-3">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-tg-muted text-xs">Матч #{match.match_number} · Раунд {match.round}</span>
+        <span className="ui-text-secondary">Матч #{match.match_number} · Раунд {match.round}</span>
         <span className={cn('text-xs font-semibold',
           match.status === 'completed' ? 'text-tg-accent' :
           match.status === 'pending_confirmation' ? 'text-yellow-400' : 'text-tg-muted'
@@ -112,7 +112,7 @@ function MatchCard(
       </div>
 
       {match.scheduled_time && (
-        <p className="text-tg-muted text-xs mb-2 inline-flex items-center gap-1.5">
+        <p className="ui-text-secondary mb-2 inline-flex items-center gap-1.5">
           <CalendarClock className="h-3.5 w-3.5" strokeWidth={2} />
           {match.scheduled_time.slice(0, 5)}
         </p>
@@ -620,11 +620,11 @@ export function TournamentDetailPage() {
                     size="md"
                   />
                   <div className="flex-1 min-w-0">
-                    <p className="text-tg-text text-sm font-bold">
+                    <p className="ui-body-strong">
                       {p.user.first_name} {p.user.last_name ?? ''}
                       {p.partner && <span className="text-tg-muted font-normal"> / {p.partner.first_name}</span>}
                     </p>
-                    {p.user.username && <p className="text-tg-muted text-xs">@{p.user.username}</p>}
+                    {p.user.username && <p className="ui-text-secondary">@{p.user.username}</p>}
                   </div>
                   <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-tg-secondary text-tg-accent border border-tg-border">
                     {p.user.level}
@@ -689,7 +689,7 @@ export function TournamentDetailPage() {
                       {entry.rank <= 3 ? <Medal className="h-4 w-4" strokeWidth={2} /> : entry.rank}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-tg-text text-sm font-bold truncate">
+                      <p className="ui-body-strong truncate">
                         {entry.user.first_name}
                         {entry.partner && ` / ${entry.partner.first_name}`}
                       </p>

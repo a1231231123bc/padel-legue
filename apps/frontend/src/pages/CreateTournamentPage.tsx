@@ -198,7 +198,7 @@ export function CreateTournamentPage() {
         {step === 'info' && (
           <>
             <div>
-              <label className="text-tg-muted text-xs font-semibold uppercase tracking-wide block mb-1.5">
+              <label className="ui-label block mb-1.5">
                 Название *
               </label>
               <input
@@ -211,7 +211,7 @@ export function CreateTournamentPage() {
             </div>
 
             <div>
-              <label className="text-tg-muted text-xs font-semibold uppercase tracking-wide block mb-1.5">
+              <label className="ui-label block mb-1.5">
                 Описание
               </label>
               <textarea
@@ -224,7 +224,7 @@ export function CreateTournamentPage() {
             </div>
 
             <div>
-              <label className="text-tg-muted text-xs font-semibold uppercase tracking-wide block mb-2">
+              <label className="ui-label block mb-2">
                 Формат *
               </label>
               <select
@@ -238,7 +238,7 @@ export function CreateTournamentPage() {
                   </option>
                 ))}
               </select>
-              <p className="text-tg-muted text-xs mt-2">
+              <p className="ui-text-secondary mt-2">
                 <span className="inline-flex items-center gap-1.5">
                   <FormatIcon format={format} />
                   {FORMAT_OPTIONS.find((opt) => opt.value === format)?.desc}
@@ -247,7 +247,7 @@ export function CreateTournamentPage() {
             </div>
 
             <div className="bg-tg-card rounded-tg-sm p-3">
-              <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">Уровни участников</p>
+              <p className="ui-label mb-2">Уровни участников</p>
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-tg-muted text-[11px] mb-1 block">От</label>
@@ -277,7 +277,7 @@ export function CreateTournamentPage() {
             </div>
 
             <div>
-              <label className="text-tg-muted text-xs font-semibold uppercase tracking-wide block mb-1.5">
+              <label className="ui-label block mb-1.5">
                 Цена участия (AED) *
               </label>
               <div className="relative">
@@ -290,7 +290,7 @@ export function CreateTournamentPage() {
                   placeholder="Например: 120"
                   className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 pr-14 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-tg-muted text-xs font-semibold">AED</span>
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 ui-text-secondary font-semibold">AED</span>
               </div>
               {!isPriceValid && participationPriceAed.trim().length > 0 && (
                 <p className="text-red-400 text-xs mt-1">Укажи цену больше 0 AED</p>
@@ -298,7 +298,7 @@ export function CreateTournamentPage() {
             </div>
 
             <div className="bg-tg-card rounded-tg-sm p-3">
-              <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">Настройки формата</p>
+              <p className="ui-label mb-2">Настройки формата</p>
 
               {format === 'americano' && (
                 <div className="grid grid-cols-1 gap-2">
@@ -353,7 +353,7 @@ export function CreateTournamentPage() {
           <>
             <div className="flex gap-3">
               <div className="flex-1">
-                <label className="text-tg-muted text-xs font-semibold uppercase tracking-wide block mb-1.5">
+                <label className="ui-label block mb-1.5">
                   Дата *
                 </label>
                 <input
@@ -365,7 +365,7 @@ export function CreateTournamentPage() {
                 />
               </div>
               <div className="w-28">
-                <label className="text-tg-muted text-xs font-semibold uppercase tracking-wide block mb-1.5">
+                <label className="ui-label block mb-1.5">
                   Время
                 </label>
                 <input
@@ -378,7 +378,7 @@ export function CreateTournamentPage() {
             </div>
 
             <div>
-              <label className="text-tg-muted text-xs font-semibold uppercase tracking-wide block mb-1.5">
+              <label className="ui-label block mb-1.5">
                 Место проведения *
               </label>
               <div className="flex gap-2 mb-2">
@@ -430,7 +430,7 @@ export function CreateTournamentPage() {
             </div>
 
             <div>
-              <label className="text-tg-muted text-xs font-semibold uppercase tracking-wide block mb-2">
+              <label className="ui-label block mb-2">
                 Количество кортов *
               </label>
               <div className="flex items-center gap-4">
@@ -448,14 +448,14 @@ export function CreateTournamentPage() {
                   +
                 </button>
                 <div className="ml-2">
-                  <p className="text-tg-text text-sm font-bold">до {maxParticipants} уч.</p>
-                  <p className="text-tg-muted text-xs">{courtsCount} × 4 игрока</p>
+                  <p className="ui-body-strong">до {maxParticipants} уч.</p>
+                  <p className="ui-text-secondary">{courtsCount} × 4 игрока</p>
                 </div>
               </div>
             </div>
 
             <div className="bg-tg-card rounded-tg-sm p-3">
-              <p className="text-tg-muted text-xs text-center">
+              <p className="ui-text-secondary text-center">
                 Вы сами договариваетесь с площадкой о кортах — в приложении просто указываем место и количество
               </p>
             </div>
@@ -492,7 +492,7 @@ export function CreateTournamentPage() {
         {step === 'confirm' && (
           <>
             <div className="bg-tg-card rounded-tg p-4 flex flex-col gap-3">
-              <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide">Сводка турнира</p>
+              <p className="ui-label">Сводка турнира</p>
               <Row label="Название" value={title} />
               <Row label="Формат" value={FORMAT_LABELS[format]} />
               <Row label="Уровни" value={`${minLevel} - ${maxLevel}`} />
@@ -507,7 +507,7 @@ export function CreateTournamentPage() {
             </div>
 
             <div className="bg-tg-card rounded-tg-sm p-3">
-              <p className="text-tg-muted text-xs text-center">
+              <p className="ui-text-secondary text-center">
                 После создания турнир будет в статусе <span className="text-tg-text font-bold">Черновик</span>.
                 Открой регистрацию и поделись кодом с участниками.
               </p>

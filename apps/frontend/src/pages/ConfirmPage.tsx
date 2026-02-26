@@ -62,7 +62,7 @@ export function ConfirmPage() {
       <div className="px-4 flex flex-col gap-4 pb-6">
         {/* Summary card */}
         <div className="bg-tg-card rounded-tg p-4">
-          <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-3">Детали брони</p>
+          <p className="ui-label mb-3">Детали брони</p>
 
           <div className="flex flex-col gap-2.5">
             <Row label="Корт" value={draft.court?.name ?? '—'} />
@@ -86,7 +86,7 @@ export function ConfirmPage() {
         {/* Players */}
         {draft.players.length > 0 && (
           <div className="bg-tg-card rounded-tg p-4">
-            <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-3">
+            <p className="ui-label mb-3">
               Игроки ({draft.players.length + 1})
             </p>
             <div className="flex gap-3 flex-wrap">
@@ -108,7 +108,7 @@ export function ConfirmPage() {
 
         {/* Payment method */}
         <div className="bg-tg-card rounded-tg p-4">
-          <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-3">Способ оплаты</p>
+          <p className="ui-label mb-3">Способ оплаты</p>
           <div className="flex flex-col gap-2">
             {PAYMENT_METHODS.map((m) => (
               <button

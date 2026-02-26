@@ -65,14 +65,14 @@ export function DateTimePage() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-tg-text font-bold text-sm truncate">{draft.court.name}</p>
-            <p className="text-tg-muted text-xs">{draft.court.price_per_hour} {draft.court.currency}/час</p>
+            <p className="ui-text-secondary">{draft.court.price_per_hour} {draft.court.currency}/час</p>
           </div>
         </div>
       )}
 
       {/* Date picker */}
       <div className="px-4 mb-4">
-        <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">Дата</p>
+        <p className="ui-label mb-2">Дата</p>
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none -mx-0">
           {calendarDays.map(({ dateStr, day, weekday }) => {
             const isSelected = dateStr === selectedDate
@@ -102,7 +102,7 @@ export function DateTimePage() {
 
       {/* Duration */}
       <div className="px-4 mb-4">
-        <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">Продолжительность</p>
+        <p className="ui-label mb-2">Продолжительность</p>
         <div className="flex gap-2">
           {DURATION_OPTIONS.map((d) => (
             <button
@@ -123,7 +123,7 @@ export function DateTimePage() {
 
       {/* Time slots */}
       <div className="px-4 mb-6">
-        <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">
+        <p className="ui-label mb-2">
           Время начала
           {isFetching && <Spinner className="inline ml-2 w-3 h-3" />}
         </p>
@@ -163,7 +163,7 @@ export function DateTimePage() {
         {canContinue && (
           <div className="bg-tg-card rounded-tg-sm p-3 mb-3 flex items-center justify-between">
             <div>
-              <p className="text-tg-muted text-xs">Итого</p>
+              <p className="ui-text-secondary">Итого</p>
               <p className="text-tg-text font-bold text-sm">
                 {selectedTime} · {duration}ч
               </p>
@@ -173,7 +173,7 @@ export function DateTimePage() {
                 <span className="text-tg-accent font-extrabold">
                   {draft.court.price_per_hour * duration}
                 </span>
-                <span className="text-tg-muted text-xs"> {draft.court.currency}</span>
+                <span className="ui-text-secondary"> {draft.court.currency}</span>
               </p>
             )}
           </div>

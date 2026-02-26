@@ -33,7 +33,7 @@ function BookingCard({ booking }: { booking: Booking }) {
       <div className="flex items-start justify-between mb-3">
         <div>
           <p className="text-tg-accent font-extrabold text-base tracking-wide">{booking.code}</p>
-          <p className="text-tg-muted text-xs mt-0.5">Корт #{booking.court_id}</p>
+          <p className="ui-text-secondary mt-0.5">Корт #{booking.court_id}</p>
         </div>
         <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full', status.className)}>
           {status.label}

@@ -157,7 +157,7 @@ export function ProfilePage() {
       </div>
 
       {/* Version */}
-      <p className="text-center text-tg-muted text-xs opacity-50">PadelBook v{APP_VERSION}</p>
+      <p className="text-center ui-text-secondary opacity-50">PadelBook v{APP_VERSION}</p>
     </div>
   )
 }

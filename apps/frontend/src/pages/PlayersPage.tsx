@@ -47,7 +47,7 @@ export function PlayersPage() {
 
       {/* Selected players */}
       <div className="px-4 mb-4">
-        <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">
+        <p className="ui-label mb-2">
           Выбрано ({draft.players.length}/{maxPlayers})
         </p>
         <div className="flex gap-3 flex-wrap">
@@ -96,7 +96,7 @@ export function PlayersPage() {
 
       {/* Partners list */}
       <div className="px-4 mb-2">
-        <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">
+        <p className="ui-label mb-2">
           {search ? 'Результаты поиска' : 'Частые партнёры'}
         </p>
         <div className="flex flex-col gap-2">
@@ -114,10 +114,10 @@ export function PlayersPage() {
               >
                 <Avatar firstName={user.first_name} lastName={user.last_name} size="md" />
                 <div className="flex-1 min-w-0 text-left">
-                  <p className="text-tg-text text-sm font-bold">
+                  <p className="ui-body-strong">
                     {user.first_name} {user.last_name ?? ''}
                   </p>
-                  <p className="text-tg-muted text-xs">
+                  <p className="ui-text-secondary">
                     {user.username ? `@${user.username}` : ''} · {user.games_count} игр ·
                     {' '}
                     <span className="inline-flex items-center gap-1">
@@ -148,8 +148,8 @@ export function PlayersPage() {
         >
           <Send className="h-5 w-5 text-tg-muted" strokeWidth={2} />
           <div className="flex-1 text-left">
-            <p className="text-tg-text text-sm font-bold">Пригласить из Telegram</p>
-            <p className="text-tg-muted text-xs">Поделиться ссылкой</p>
+            <p className="ui-body-strong">Пригласить из Telegram</p>
+            <p className="ui-text-secondary">Поделиться ссылкой</p>
           </div>
           <ChevronRight className="h-4 w-4 text-tg-muted" strokeWidth={2.25} />
         </a>

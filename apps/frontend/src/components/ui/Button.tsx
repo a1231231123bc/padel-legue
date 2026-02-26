@@ -13,16 +13,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         className={cn(
-          'inline-flex items-center justify-center gap-1.5 font-bold rounded-3xl border-none cursor-pointer transition-opacity active:opacity-70',
+          'inline-flex items-center justify-center gap-1.5 rounded-3xl border-none cursor-pointer transition-opacity active:opacity-70 ui-btn-text',
           {
             'bg-tg-accent text-tg-btn-text': variant === 'primary',
             'bg-transparent border border-tg-accent text-tg-accent': variant === 'outline',
             'bg-white/5 text-tg-text': variant === 'ghost',
           },
           {
-            'text-xs px-3 py-1.5': size === 'sm',
-            'text-sm px-4 py-2': size === 'md',
-            'text-[15px] px-5 py-3 font-extrabold': size === 'lg',
+            'px-3 py-1.5 text-[13px]': size === 'sm',
+            'px-4 py-2': size === 'md',
+            'px-5 py-3 text-[15px]': size === 'lg',
           },
           fullWidth && 'w-full justify-center',
           className,

@@ -536,7 +536,7 @@ export function TournamentsPage() {
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
                 <p className="text-tg-text text-base font-bold">Войти по коду турнира</p>
-                <p className="text-tg-muted text-xs mt-0.5">Введите 8 символов</p>
+                <p className="ui-text-secondary mt-0.5">Введите 8 символов</p>
               </div>
               <button
                 onClick={() => setShowJoin(false)}

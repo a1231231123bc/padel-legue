@@ -56,7 +56,7 @@ export function SubmitScorePage() {
       <div className="px-4 flex flex-col gap-5 pb-8">
         {/* Winner selection */}
         <div>
-          <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">Победитель *</p>
+          <p className="ui-label mb-2">Победитель *</p>
           <div className="flex gap-3">
             {([1, 2] as const).map(team => (
               <button
@@ -80,7 +80,7 @@ export function SubmitScorePage() {
 
         {/* Score */}
         <div>
-          <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">
+          <p className="ui-label mb-2">
             Счёт (например: 6-4, 7-5)
           </p>
           <div className="flex gap-3 items-center">
@@ -109,7 +109,7 @@ export function SubmitScorePage() {
         </div>
 
         <div className="bg-tg-card rounded-tg-sm p-3">
-          <p className="text-tg-muted text-xs text-center">
+          <p className="ui-text-secondary text-center">
             Результат фиксируется организатором турнира сразу после отправки.
           </p>
         </div>

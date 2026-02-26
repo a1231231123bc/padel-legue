@@ -7,6 +7,17 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.65',
+    date: '2026-02-26',
+    title: 'Global UI pass: spacing & typography unification',
+    changes: [
+      'Введена единая система spacing/typography/color hierarchy в `index.css` на базе Telegram theme variables.',
+      'Добавлены общие utility-классы для типографики (`ui-page-title`, `ui-section-title`, `ui-body`, `ui-text-secondary`, `ui-label`, `ui-btn-text`).',
+      'Унифицированы повторяющиеся текстовые и отступные паттерны на основных и вторичных экранах без изменения структуры и контента.',
+      'Обновлены базовые UI-компоненты (`PageHeader`, `Button`) для единого ритма интерфейса.',
+    ],
+  },
+  {
     version: '1.21.64',
     date: '2026-02-26',
     title: 'Карточки турниров: точная настройка разделителя',

@@ -25,6 +25,38 @@
   --tg-top-overlay: 0px;
   --tg-content-top-padding: calc(var(--tg-safe-top) + var(--tg-top-overlay));
 
+  /*
+   * Unified UI system (source of truth: Profile + Tournaments screens)
+   * Spacing scale: 4 / 8 / 12 / 16 / 24
+   * Typography:
+   * - Page title: 24 / 800 / 1.2
+   * - Section title: 16 / 800 / 1.25
+   * - Primary body: 14 / 600 / 1.4
+   * - Secondary/meta: 12 / 500 / 1.35
+   * - Button text: 14 / 700 / 1.2
+   * Color hierarchy (Telegram vars only):
+   * - Primary text: --tg-text
+   * - Secondary/meta: --tg-muted
+   * - Actions: --tg-accent + --tg-btn-text
+   */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+
+  --fs-page-title: 24px;
+  --fs-section-title: 16px;
+  --fs-body: 14px;
+  --fs-meta: 12px;
+  --fs-btn: 14px;
+
+  --lh-page-title: 1.2;
+  --lh-section-title: 1.25;
+  --lh-body: 1.4;
+  --lh-meta: 1.35;
+  --lh-btn: 1.2;
+
   /* Tournament status colors (light/default) */
   --status-draft-rgb: 142 142 147;
   --status-registration-rgb: 20 184 117;
@@ -81,14 +113,75 @@ body {
 }
 
 @layer components {
+  .ui-page-title {
+    font-size: var(--fs-page-title);
+    font-weight: 800;
+    line-height: var(--lh-page-title);
+    color: var(--tg-text);
+  }
+  .ui-section-title {
+    font-size: var(--fs-section-title);
+    font-weight: 800;
+    line-height: var(--lh-section-title);
+    color: var(--tg-text);
+  }
+  .ui-body {
+    font-size: var(--fs-body);
+    font-weight: 600;
+    line-height: var(--lh-body);
+    color: var(--tg-text);
+  }
+  .ui-body-strong {
+    font-size: var(--fs-body);
+    font-weight: 700;
+    line-height: var(--lh-body);
+    color: var(--tg-text);
+  }
+  .ui-text-secondary {
+    font-size: var(--fs-meta);
+    font-weight: 500;
+    line-height: var(--lh-meta);
+    color: var(--tg-muted);
+  }
+  .ui-label {
+    font-size: var(--fs-meta);
+    font-weight: 600;
+    line-height: var(--lh-meta);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--tg-muted);
+  }
+  .ui-btn-text {
+    font-size: var(--fs-btn);
+    font-weight: 700;
+    line-height: var(--lh-btn);
+  }
+  .ui-stack-2 > * + * {
+    margin-top: var(--space-2);
+  }
+  .ui-stack-3 > * + * {
+    margin-top: var(--space-3);
+  }
+  .ui-stack-4 > * + * {
+    margin-top: var(--space-4);
+  }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 bg-tg-accent text-tg-btn-text font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer border border-tg-border shadow-none;
+    @apply inline-flex items-center justify-center gap-1.5 bg-tg-accent text-tg-btn-text rounded-3xl px-4 py-2 cursor-pointer border border-tg-border shadow-none;
+    font-size: var(--fs-btn);
+    font-weight: 700;
+    line-height: var(--lh-btn);
   }
   .btn-outline {
-    @apply inline-flex items-center justify-center gap-1.5 bg-transparent border border-tg-accent text-tg-accent font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer shadow-none;
+    @apply inline-flex items-center justify-center gap-1.5 bg-transparent border border-tg-accent text-tg-accent rounded-3xl px-4 py-2 cursor-pointer shadow-none;
+    font-size: var(--fs-btn);
+    font-weight: 700;
+    line-height: var(--lh-btn);
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 bg-tg-secondary text-tg-text font-bold rounded-3xl px-4 py-2 text-sm cursor-pointer border border-tg-border shadow-none;
+    @apply inline-flex items-center justify-center gap-1.5 bg-tg-secondary text-tg-text rounded-3xl px-4 py-2 cursor-pointer border border-tg-border shadow-none;
+    font-size: var(--fs-btn);
+    font-weight: 700;
+    line-height: var(--lh-btn);
   }
   .card {
     @apply bg-tg-card border border-tg-border rounded-tg;

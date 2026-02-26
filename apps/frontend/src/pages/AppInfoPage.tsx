@@ -8,7 +8,7 @@ export function AppInfoPage() {
 
       <div className="px-4">
         <div className="bg-tg-card rounded-tg p-4 mb-4">
-          <p className="text-tg-muted text-xs uppercase tracking-wide mb-1">Версия</p>
+          <p className="ui-label mb-1">Версия</p>
           <p className="text-tg-text font-extrabold text-xl">PadelBook v{APP_VERSION}</p>
         </div>
 
@@ -18,12 +18,12 @@ export function AppInfoPage() {
             <div key={item.version} className="bg-tg-card rounded-tg p-3">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <p className="text-tg-text font-bold">v{item.version}</p>
-                <p className="text-tg-muted text-xs">{item.date}</p>
+                <p className="ui-text-secondary">{item.date}</p>
               </div>
               <p className="text-tg-accent text-sm font-semibold mb-2">{item.title}</p>
               <div className="flex flex-col gap-1">
                 {item.changes.map((line) => (
-                  <p key={line} className="text-tg-muted text-xs leading-relaxed">
+                  <p key={line} className="ui-text-secondary leading-relaxed">
                     • {line}
                   </p>
                 ))}
