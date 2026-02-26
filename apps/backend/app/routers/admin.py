@@ -3,9 +3,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import require_admin
-from app.schemas.court import AdminCourtCreateRequest, CourtCreate, CourtOut
 from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
+from app.schemas.court import AdminCourtCreateRequest, CourtCreate, CourtOut
 from app.schemas.user import AdminUserGrantRequest, UserCreate, UserOut
 from app.services.court import CourtService
 

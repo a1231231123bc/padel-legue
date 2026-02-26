@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.63',
+    date: '2026-02-26',
+    title: 'CI: фикс сортировки импортов backend',
+    changes: [
+      'Исправлен порядок импортов в `app/routers/admin.py` для прохождения `ruff check` (I001).',
+      'Пайплайн деплоя больше не падает на этапе Python lint.',
+    ],
+  },
+  {
     version: '1.21.62',
     date: '2026-02-26',
     title: 'Детали турнира: переход в карты по клику на корт',
