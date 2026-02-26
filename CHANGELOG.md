@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.74 - 2026-02-26
+
+### Changed
+- Unified vertical spacing rhythm on core screens to the shared 4/8/12/16/24 scale.
+- Normalized oversized gaps/paddings in create tournament, submit score, profile stats, and tournament details info sections.
+- Verified frontend production build (`pnpm run build`) after spacing normalization.
+
 ## 1.21.73 - 2026-02-26
 
 ### Fixed

@@ -272,7 +272,7 @@ export function CreateTournamentPage() {
         ))}
       </div>
 
-      <div className="px-4 flex flex-col gap-5 flex-1 pb-8">
+      <div className="px-4 flex flex-col gap-4 flex-1 pb-6">
 
         {/* ── Step 1: Info ── */}
         {step === 'info' && (

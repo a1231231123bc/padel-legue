@@ -601,7 +601,7 @@ export function TournamentDetailPage() {
           </div>
 
           <div
-            className="relative overflow-hidden rounded-[14px] p-4 mt-5"
+            className="relative overflow-hidden rounded-[14px] p-4 mt-4"
             style={{
               backgroundColor: infoCardBg,
             }}

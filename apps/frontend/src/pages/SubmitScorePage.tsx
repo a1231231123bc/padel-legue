@@ -53,7 +53,7 @@ export function SubmitScorePage() {
     <div className="flex flex-col">
       <PageHeader title="Результат матча" backTo={`/tournaments/${tournamentId}`} />
 
-      <div className="px-4 flex flex-col gap-5 pb-8">
+      <div className="px-4 flex flex-col gap-4 pb-6">
         {/* Winner selection */}
         <div>
           <p className="ui-label mb-2">Победитель *</p>
