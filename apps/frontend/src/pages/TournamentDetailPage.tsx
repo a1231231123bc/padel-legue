@@ -507,7 +507,7 @@ export function TournamentDetailPage() {
         <PageHeader title="" backTo="/tournaments" className="pt-0 pb-0" />
 
         <div className="px-4 pb-2">
-          <div className="mb-5">
+          <div>
             <div className="flex items-start gap-3">
               <div className="flex-1 min-w-0">
                 <h1
@@ -545,7 +545,7 @@ export function TournamentDetailPage() {
           </div>
 
           <div
-            className="relative overflow-hidden rounded-[14px] p-4"
+            className="relative overflow-hidden rounded-[14px] p-4 mt-5 mb-5"
             style={{
               backgroundColor: infoCardBg,
             }}
