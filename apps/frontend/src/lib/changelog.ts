@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.52',
+    date: '2026-02-26',
+    title: 'Меню действий турниров: рабочее и видимое',
+    changes: [
+      'Исправлено меню `...` в списке турниров: оно больше не закрывается на легком скролле.',
+      'Dropdown меню сделано видимым (убрано обрезание контейнером).',
+    ],
+  },
+  {
     version: '1.21.51',
     date: '2026-02-26',
     title: 'Табы sticky-шапки: контраст в light theme',
