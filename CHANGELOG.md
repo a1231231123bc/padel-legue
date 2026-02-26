@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.79 - 2026-02-26
+
+### Changed
+- Tournament list rows now use explicit page background color (`--tg-bg`) instead of transparent fill for consistent theme rendering.
+
 ## 1.21.78 - 2026-02-26
 
 ### Changed

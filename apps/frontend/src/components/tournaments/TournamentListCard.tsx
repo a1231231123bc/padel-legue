@@ -161,7 +161,7 @@ export function TournamentListCard(
         )}
         style={{
           transform: `translateX(${canDelete ? translateX : 0}px)`,
-          backgroundColor: chatList ? 'transparent' : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
+          backgroundColor: chatList ? 'var(--tg-bg)' : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
           borderColor: chatList ? 'transparent' : 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
         }}
         onClick={handleCardClick}
