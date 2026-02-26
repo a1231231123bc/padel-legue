@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, Link2, ListChecks, LogOut, Medal, Play, Rocket, Trash2, Users, UserPlus, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, ListChecks, LogOut, Medal, Play, Rocket, Share2, Trash2, Users, UserPlus, Volleyball } from 'lucide-react'
 import { tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -482,7 +482,7 @@ export function TournamentDetailPage() {
               onClick={handleShareTournament}
               className="w-full font-bold text-sm py-2.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-2 bg-white/7 border border-tg-border text-tg-text mb-3"
             >
-              <Link2 className="h-4 w-4" strokeWidth={2} />
+              <Share2 className="h-4 w-4" strokeWidth={2} />
               Поделиться турниром
             </button>
           )}

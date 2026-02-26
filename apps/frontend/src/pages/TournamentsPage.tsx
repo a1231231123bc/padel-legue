@@ -208,8 +208,10 @@ function TournamentCard(
           </p>
         )}
 
-        <div className="mb-4 text-xs text-tg-muted">
-          {FORMAT_LABELS[t.format] ?? t.format} · {t.min_level}/{t.max_level}
+        <div className="mb-4 text-xs text-tg-muted inline-flex items-center gap-1.5">
+          <span>{FORMAT_LABELS[t.format] ?? t.format}</span>
+          <span className="text-[14px] leading-none opacity-80">•</span>
+          <span>{t.min_level}/{t.max_level}</span>
         </div>
 
         {priceLabel && (
@@ -328,8 +330,8 @@ export function TournamentsPage() {
     if (canSeeMyTab) {
       items.push({ key: 'my', label: 'Мои' })
     }
-    items.push({ key: 'participating', label: 'Я участвую' })
     items.push({ key: 'open', label: 'Открыта запись' })
+    items.push({ key: 'participating', label: 'Я участвую' })
     return items
   }, [canSeeMyTab])
 
