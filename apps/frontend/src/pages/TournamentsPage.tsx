@@ -399,7 +399,7 @@ export function TournamentsPage() {
       >
         <div className="px-4 pt-4 pb-2">
           <div
-            className="relative overflow-hidden origin-top transition-[opacity,transform,max-height,margin] duration-200 ease-out"
+            className="relative overflow-visible origin-top transition-[opacity,transform,max-height,margin] duration-200 ease-out"
             style={{
               opacity: 1 - headerCollapseProgress,
               transform: `translateY(-${headerCollapseProgress * 20}px)`,
