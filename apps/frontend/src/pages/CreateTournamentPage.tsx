@@ -253,23 +253,32 @@ export function CreateTournamentPage() {
     <div className="flex flex-col min-h-full">
       <PageHeader title={isEditMode ? 'Редактирование турнира' : 'Новый турнир'} backTo={isEditMode ? `/tournaments/${editTournamentId}` : '/tournaments'} />
 
-      {/* Step progress */}
-      <div className="flex items-center px-4 mb-6 gap-0">
-        {steps.map((s, i) => (
-          <div key={s.key} className="flex items-center flex-1">
-            <div className={cn(
-              'w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold flex-shrink-0 transition-colors',
-              i < stepIdx ? 'bg-tg-accent text-tg-btn-text' :
-              i === stepIdx ? 'bg-tg-accent text-tg-btn-text ring-4 ring-tg-accent/20' :
-              'bg-tg-card text-tg-muted',
-            )}>
-              {i < stepIdx ? '✓' : i + 1}
-            </div>
-            {i < steps.length - 1 && (
-              <div className={cn('flex-1 h-0.5 mx-1', i < stepIdx ? 'bg-tg-accent' : 'bg-tg-border')} />
-            )}
-          </div>
-        ))}
+      <div className="px-4 pb-4">
+        <p className="ui-text-secondary">Заполни шаги по порядку: информация, место, подтверждение</p>
+      </div>
+
+      {/* Step tabs */}
+      <div className="px-4 mb-4">
+        <div className="flex items-center gap-5">
+          {steps.map((s, i) => (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => {
+                if (i <= stepIdx) setStep(s.key)
+              }}
+              className={cn(
+                'text-base font-semibold pb-1 border-b-2 transition-colors',
+                i === stepIdx
+                  ? 'text-tg-accent border-tg-accent'
+                  : 'text-tg-text/70 border-transparent',
+                i > stepIdx && 'opacity-60 cursor-not-allowed',
+              )}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="px-4 flex flex-col gap-4 flex-1 pb-6">
@@ -277,139 +286,143 @@ export function CreateTournamentPage() {
         {/* ── Step 1: Info ── */}
         {step === 'info' && (
           <>
-            <div>
-              <label className="ui-label block mb-1.5">
-                Название *
-              </label>
-              <input
-                type="text"
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-                placeholder="Летний кубок по падел"
-                className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
-              />
-            </div>
-
-            <div>
-              <label className="ui-label block mb-1.5">
-                Описание
-              </label>
-              <textarea
-                value={description}
-                onChange={e => setDescription(e.target.value)}
-                placeholder="Правила, призы, дресс-код..."
-                rows={3}
-                className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors resize-none"
-              />
-            </div>
-
-            <div>
-              <label className="ui-label block mb-2">
-                Формат *
-              </label>
-              <select
-                value={format}
-                onChange={(e) => setFormat(e.target.value as TournamentFormat)}
-                className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
-              >
-                {FORMAT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <p className="ui-text-secondary mt-2">
-                <span className="inline-flex items-center gap-1.5">
-                  <FormatIcon format={format} />
-                  {FORMAT_OPTIONS.find((opt) => opt.value === format)?.desc}
-                </span>
-              </p>
-            </div>
-
-            <div className="bg-tg-card rounded-tg-sm p-3">
-              <p className="ui-label mb-2">Уровни участников</p>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-tg-muted text-[11px] mb-1 block">От</label>
-                  <select
-                    value={minLevel}
-                    onChange={(e) => handleMinLevelChange(e.target.value as PlayerLevel)}
-                    className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
-                  >
-                    {LEVEL_OPTIONS.map((level) => (
-                      <option key={level} value={level}>{level}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-tg-muted text-[11px] mb-1 block">До</label>
-                  <select
-                    value={maxLevel}
-                    onChange={(e) => handleMaxLevelChange(e.target.value as PlayerLevel)}
-                    className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
-                  >
-                    {LEVEL_OPTIONS.map((level) => (
-                      <option key={level} value={level}>{level}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label className="ui-label block mb-1.5">
-                Цена участия (AED) *
-              </label>
-              <div className="relative">
+            <div className="bg-tg-card border border-tg-border rounded-tg p-4 ui-stack-4">
+              <div>
+                <label className="ui-label block mb-1.5">
+                  Название *
+                </label>
                 <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={participationPriceAed}
-                  onChange={(e) => setParticipationPriceAed(e.target.value)}
-                  placeholder="Например: 120"
-                  className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 pr-14 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
+                  type="text"
+                  value={title}
+                  onChange={e => setTitle(e.target.value)}
+                  placeholder="Летний кубок по падел"
+                  className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 ui-text-secondary font-semibold">AED</span>
               </div>
-              {!isPriceValid && participationPriceAed.trim().length > 0 && (
-                <p className="text-red-400 text-xs mt-1">Укажи цену больше 0 AED</p>
-              )}
+
+              <div>
+                <label className="ui-label block mb-1.5">
+                  Описание
+                </label>
+                <textarea
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  placeholder="Правила, призы, дресс-код..."
+                  rows={3}
+                  className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="ui-label block mb-2">
+                  Формат *
+                </label>
+                <select
+                  value={format}
+                  onChange={(e) => setFormat(e.target.value as TournamentFormat)}
+                  className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                >
+                  {FORMAT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="ui-text-secondary mt-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    <FormatIcon format={format} />
+                    {FORMAT_OPTIONS.find((opt) => opt.value === format)?.desc}
+                  </span>
+                </p>
+              </div>
             </div>
 
-            <div className="bg-tg-card rounded-tg-sm p-3">
-              <p className="ui-label mb-2">Настройки формата</p>
-
-              {format === 'americano' && (
-                <div className="grid grid-cols-1 gap-2">
-                  <SettingField label="Очков за матч" value={currentSettings.points_per_match} min={8} max={40} onChange={(v) => updateSetting('points_per_match', v)} />
-                  <SettingField label="Раундов" value={currentSettings.rounds} min={1} max={20} onChange={(v) => updateSetting('rounds', v)} />
-                  <SettingField label="Длительность матча (мин)" value={currentSettings.match_duration_minutes} min={10} max={60} onChange={(v) => updateSetting('match_duration_minutes', v)} />
+            <div className="bg-tg-card border border-tg-border rounded-tg p-4 ui-stack-4">
+              <div>
+                <p className="ui-label mb-2">Уровни участников</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-tg-muted text-[11px] mb-1 block">От</label>
+                    <select
+                      value={minLevel}
+                      onChange={(e) => handleMinLevelChange(e.target.value as PlayerLevel)}
+                      className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                    >
+                      {LEVEL_OPTIONS.map((level) => (
+                        <option key={level} value={level}>{level}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-tg-muted text-[11px] mb-1 block">До</label>
+                    <select
+                      value={maxLevel}
+                      onChange={(e) => handleMaxLevelChange(e.target.value as PlayerLevel)}
+                      className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                    >
+                      {LEVEL_OPTIONS.map((level) => (
+                        <option key={level} value={level}>{level}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              )}
+              </div>
 
-              {format === 'mexicano' && (
-                <div className="grid grid-cols-1 gap-2">
-                  <SettingField label="Раундов" value={currentSettings.rounds} min={2} max={30} onChange={(v) => updateSetting('rounds', v)} />
-                  <SettingField label="Длительность раунда (мин)" value={currentSettings.round_duration_minutes} min={5} max={45} onChange={(v) => updateSetting('round_duration_minutes', v)} />
-                  <SettingField label="Пауза между раундами (мин)" value={currentSettings.rest_between_rounds_minutes} min={0} max={20} onChange={(v) => updateSetting('rest_between_rounds_minutes', v)} />
+              <div>
+                <label className="ui-label block mb-1.5">
+                  Цена участия (AED) *
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={participationPriceAed}
+                    onChange={(e) => setParticipationPriceAed(e.target.value)}
+                    placeholder="Например: 120"
+                    className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 pr-14 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 ui-text-secondary font-semibold">AED</span>
                 </div>
-              )}
+                {!isPriceValid && participationPriceAed.trim().length > 0 && (
+                  <p className="text-red-400 text-xs mt-1">Укажи цену больше 0 AED</p>
+                )}
+              </div>
 
-              {format === 'king_of_court' && (
-                <div className="grid grid-cols-1 gap-2">
-                  <SettingField label="Раундов" value={currentSettings.rounds} min={3} max={40} onChange={(v) => updateSetting('rounds', v)} />
-                  <SettingField label="Длительность раунда (мин)" value={currentSettings.round_duration_minutes} min={5} max={30} onChange={(v) => updateSetting('round_duration_minutes', v)} />
-                  <SettingField label="Очки до победы в раунде" value={currentSettings.points_to_win_round} min={1} max={21} onChange={(v) => updateSetting('points_to_win_round', v)} />
-                </div>
-              )}
+              <div className="border-t border-[rgba(142,142,147,0.3)] pt-3">
+                <p className="ui-label mb-2">Настройки формата</p>
 
-              {format === 'doubles_matches' && (
-                <div className="grid grid-cols-1 gap-2">
-                  <SettingField label="Длительность матча (мин)" value={currentSettings.match_duration_minutes} min={20} max={180} onChange={(v) => updateSetting('match_duration_minutes', v)} />
-                  <SettingField label="Сетов до победы" value={currentSettings.sets_to_win} min={1} max={3} onChange={(v) => updateSetting('sets_to_win', v)} />
-                </div>
-              )}
+                {format === 'americano' && (
+                  <div className="grid grid-cols-1 gap-2">
+                    <SettingField label="Очков за матч" value={currentSettings.points_per_match} min={8} max={40} onChange={(v) => updateSetting('points_per_match', v)} />
+                    <SettingField label="Раундов" value={currentSettings.rounds} min={1} max={20} onChange={(v) => updateSetting('rounds', v)} />
+                    <SettingField label="Длительность матча (мин)" value={currentSettings.match_duration_minutes} min={10} max={60} onChange={(v) => updateSetting('match_duration_minutes', v)} />
+                  </div>
+                )}
+
+                {format === 'mexicano' && (
+                  <div className="grid grid-cols-1 gap-2">
+                    <SettingField label="Раундов" value={currentSettings.rounds} min={2} max={30} onChange={(v) => updateSetting('rounds', v)} />
+                    <SettingField label="Длительность раунда (мин)" value={currentSettings.round_duration_minutes} min={5} max={45} onChange={(v) => updateSetting('round_duration_minutes', v)} />
+                    <SettingField label="Пауза между раундами (мин)" value={currentSettings.rest_between_rounds_minutes} min={0} max={20} onChange={(v) => updateSetting('rest_between_rounds_minutes', v)} />
+                  </div>
+                )}
+
+                {format === 'king_of_court' && (
+                  <div className="grid grid-cols-1 gap-2">
+                    <SettingField label="Раундов" value={currentSettings.rounds} min={3} max={40} onChange={(v) => updateSetting('rounds', v)} />
+                    <SettingField label="Длительность раунда (мин)" value={currentSettings.round_duration_minutes} min={5} max={30} onChange={(v) => updateSetting('round_duration_minutes', v)} />
+                    <SettingField label="Очки до победы в раунде" value={currentSettings.points_to_win_round} min={1} max={21} onChange={(v) => updateSetting('points_to_win_round', v)} />
+                  </div>
+                )}
+
+                {format === 'doubles_matches' && (
+                  <div className="grid grid-cols-1 gap-2">
+                    <SettingField label="Длительность матча (мин)" value={currentSettings.match_duration_minutes} min={20} max={180} onChange={(v) => updateSetting('match_duration_minutes', v)} />
+                    <SettingField label="Сетов до победы" value={currentSettings.sets_to_win} min={1} max={3} onChange={(v) => updateSetting('sets_to_win', v)} />
+                  </div>
+                )}
+              </div>
             </div>
 
             <button
@@ -431,113 +444,119 @@ export function CreateTournamentPage() {
         {/* ── Step 2: Venue & Courts ── */}
         {step === 'venue' && (
           <>
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <label className="ui-label block mb-1.5">
-                  Дата *
-                </label>
-                <input
-                  type="date"
-                  value={date}
-                  onChange={e => setDate(e.target.value)}
-                  min={todayLocalISO}
-                  className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
-                />
-              </div>
-              <div className="w-28">
-                <label className="ui-label block mb-1.5">
-                  Время
-                </label>
-                <input
-                  type="time"
-                  value={startTime}
-                  onChange={e => setStartTime(e.target.value)}
-                  className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="ui-label block mb-1.5">
-                Место проведения *
-              </label>
-              <div className="flex gap-2 mb-2">
-                <button
-                  type="button"
-                  onClick={() => setVenueSource('court')}
-                  className={cn(
-                    'flex-1 rounded-full py-1.5 text-xs font-bold',
-                    venueSource === 'court' ? 'bg-tg-accent text-tg-btn-text' : 'bg-tg-card text-tg-muted'
-                  )}
-                >
-                  Из наших кортов
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setVenueSource('custom')}
-                  className={cn(
-                    'flex-1 rounded-full py-1.5 text-xs font-bold',
-                    venueSource === 'custom' ? 'bg-tg-accent text-tg-btn-text' : 'bg-tg-card text-tg-muted'
-                  )}
-                >
-                  Свой вариант
-                </button>
-              </div>
-
-              {venueSource === 'court' ? (
-                <select
-                  value={selectedCourtId}
-                  onChange={(e) => setSelectedCourtId(e.target.value)}
-                  disabled={isCourtsLoading}
-                  className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
-                >
-                  <option value="">{isCourtsLoading ? 'Загрузка кортов...' : 'Выбери корт'}</option>
-                  {availableCourts?.map((court) => (
-                    <option key={court.id} value={court.id}>
-                      {court.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  value={customVenueName}
-                  onChange={e => setCustomVenueName(e.target.value)}
-                  placeholder="Например: Padel Club JBR"
-                  className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
-                />
-              )}
-            </div>
-
-            <div>
-              <label className="ui-label block mb-2">
-                Количество кортов *
-              </label>
-              <div className="flex items-center gap-4">
-                <button
-                  onClick={() => setCourtsCount(c => Math.max(1, c - 1))}
-                  className="w-10 h-10 rounded-full bg-tg-card text-tg-text font-extrabold text-xl active:opacity-70 flex items-center justify-center"
-                >
-                  −
-                </button>
-                <span className="text-tg-accent font-extrabold text-3xl w-12 text-center">{courtsCount}</span>
-                <button
-                  onClick={() => setCourtsCount(c => Math.min(12, c + 1))}
-                  className="w-10 h-10 rounded-full bg-tg-card text-tg-text font-extrabold text-xl active:opacity-70 flex items-center justify-center"
-                >
-                  +
-                </button>
-                <div className="ml-2">
-                  <p className="ui-body-strong">до {maxParticipants} уч.</p>
-                  <p className="ui-text-secondary">{courtsCount} × 4 игрока</p>
+            <div className="bg-tg-card border border-tg-border rounded-tg p-4 ui-stack-4">
+              <div className="flex gap-3">
+                <div className="flex-1">
+                  <label className="ui-label block mb-1.5">
+                    Дата *
+                  </label>
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={e => setDate(e.target.value)}
+                    min={todayLocalISO}
+                    className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                  />
+                </div>
+                <div className="w-28">
+                  <label className="ui-label block mb-1.5">
+                    Время
+                  </label>
+                  <input
+                    type="time"
+                    value={startTime}
+                    onChange={e => setStartTime(e.target.value)}
+                    className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                  />
                 </div>
               </div>
-            </div>
 
-            <div className="bg-tg-card rounded-tg-sm p-3">
-              <p className="ui-text-secondary text-center">
-                Вы сами договариваетесь с площадкой о кортах — в приложении просто указываем место и количество
-              </p>
+              <div>
+                <label className="ui-label block mb-1.5">
+                  Место проведения *
+                </label>
+                <div className="flex items-center gap-5 mb-2">
+                  <button
+                    type="button"
+                    onClick={() => setVenueSource('court')}
+                    className={cn(
+                      'text-sm font-semibold pb-1 border-b-2 transition-colors',
+                      venueSource === 'court'
+                        ? 'text-tg-accent border-tg-accent'
+                        : 'text-tg-text/70 border-transparent',
+                    )}
+                  >
+                    Из наших кортов
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVenueSource('custom')}
+                    className={cn(
+                      'text-sm font-semibold pb-1 border-b-2 transition-colors',
+                      venueSource === 'custom'
+                        ? 'text-tg-accent border-tg-accent'
+                        : 'text-tg-text/70 border-transparent',
+                    )}
+                  >
+                    Свой вариант
+                  </button>
+                </div>
+
+                {venueSource === 'court' ? (
+                  <select
+                    value={selectedCourtId}
+                    onChange={(e) => setSelectedCourtId(e.target.value)}
+                    disabled={isCourtsLoading}
+                    className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                  >
+                    <option value="">{isCourtsLoading ? 'Загрузка кортов...' : 'Выбери корт'}</option>
+                    {availableCourts?.map((court) => (
+                      <option key={court.id} value={court.id}>
+                        {court.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={customVenueName}
+                    onChange={e => setCustomVenueName(e.target.value)}
+                    placeholder="Например: Padel Club JBR"
+                    className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
+                  />
+                )}
+              </div>
+
+              <div>
+                <label className="ui-label block mb-2">
+                  Количество кортов *
+                </label>
+                <div className="flex items-center gap-4">
+                  <button
+                    onClick={() => setCourtsCount(c => Math.max(1, c - 1))}
+                    className="w-10 h-10 rounded-full bg-tg-secondary border border-tg-border text-tg-text font-extrabold text-xl active:opacity-70 flex items-center justify-center"
+                  >
+                    −
+                  </button>
+                  <span className="text-tg-accent font-extrabold text-3xl w-12 text-center">{courtsCount}</span>
+                  <button
+                    onClick={() => setCourtsCount(c => Math.min(12, c + 1))}
+                    className="w-10 h-10 rounded-full bg-tg-secondary border border-tg-border text-tg-text font-extrabold text-xl active:opacity-70 flex items-center justify-center"
+                  >
+                    +
+                  </button>
+                  <div className="ml-2">
+                    <p className="ui-body-strong">до {maxParticipants} уч.</p>
+                    <p className="ui-text-secondary">{courtsCount} × 4 игрока</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-tg-secondary rounded-tg-sm p-3 border border-tg-border">
+                <p className="ui-text-secondary text-center">
+                  Вы сами договариваетесь с площадкой о кортах — в приложении просто указываем место и количество
+                </p>
+              </div>
             </div>
 
             {isPastDate && (
@@ -571,7 +590,7 @@ export function CreateTournamentPage() {
         {/* ── Step 3: Confirm ── */}
         {step === 'confirm' && (
           <>
-            <div className="bg-tg-card rounded-tg p-4 flex flex-col gap-3">
+            <div className="bg-tg-card border border-tg-border rounded-tg p-4 flex flex-col gap-3">
               <p className="ui-label">Сводка турнира</p>
               <Row label="Название" value={title} />
               <Row label="Формат" value={FORMAT_LABELS[format]} />
@@ -586,7 +605,7 @@ export function CreateTournamentPage() {
               </div>
             </div>
 
-            <div className="bg-tg-card rounded-tg-sm p-3">
+            <div className="bg-tg-card border border-tg-border rounded-tg-sm p-3">
               <p className="ui-text-secondary text-center">
                 После создания турнир будет в статусе <span className="text-tg-text font-bold">Черновик</span>.
                 Открой регистрацию и поделись кодом с участниками.

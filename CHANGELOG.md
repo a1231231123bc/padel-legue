@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.86 - 2026-02-26
+
+### Changed
+- Redesigned and restructured tournament creation screens using the same UI language as Home/Profile/Tournaments/Details:
+  - step navigation switched to text tabs with active underline,
+  - form content grouped into clearer section cards with consistent spacing rhythm,
+  - venue source switch restyled to text-tab pattern,
+  - controls and summary blocks aligned to shared border/surface rules.
+
 ## 1.21.85 - 2026-02-26
 
 ### Changed
