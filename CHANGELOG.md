@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.75 - 2026-02-26
+
+### Changed
+- Tournament list card: format/levels row typography is now aligned with venue row style for consistent visual hierarchy.
+
 ## 1.21.74 - 2026-02-26
 
 ### Changed
