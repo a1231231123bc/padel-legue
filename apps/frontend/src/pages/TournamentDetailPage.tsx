@@ -693,57 +693,55 @@ export function TournamentDetailPage() {
         {tab === 'info' && (
           <div className="flex flex-col gap-2">
             {currentTournament.participants && currentTournament.participants.length > 0 ? (
-              currentTournament.participants.map(p => (
-                <div
-                  key={p.id}
-                  className="flex items-center gap-3 rounded-tg-sm px-3 py-2.5 border"
-                  style={{
-                    backgroundColor: 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
-                    borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
-                  }}
-                >
-                  <div className="relative">
-                    <Avatar
-                      firstName={p.user.first_name}
-                      lastName={p.user.last_name}
-                      photoUrl={p.user.photo_url}
-                      size="md"
-                    />
-                    <span className="absolute -right-1 -bottom-1 h-4 min-w-4 px-1 rounded-full bg-tg-accent text-tg-btn-text text-[9px] font-bold leading-none inline-flex items-center justify-center border border-tg-bg">
-                      {p.user.level}
-                    </span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="ui-body-strong truncate whitespace-nowrap">
-                      {p.user.first_name} {p.user.last_name ?? ''}
-                    </p>
-                    {p.user.username && <p className="ui-text-secondary">@{p.user.username}</p>}
-                  </div>
-                  {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
-                    <div className="inline-flex items-center gap-2">
-                      {isOrganizer && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenParticipantChat(p.user.username)}
-                          disabled={!p.user.username}
-                          className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
-                          aria-label="Открыть чат в Telegram"
-                        >
-                          <MessageCircle className="h-4 w-4" strokeWidth={2} />
-                        </button>
-                      )}
-                      {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
-                        <button
-                          onClick={() => void handleReplaceParticipant(p.user.id, p.user.first_name)}
-                          disabled={isReplacingParticipant}
-                          className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
-                          aria-label="Заменить участника"
-                          title="Заменить участника"
-                        >
-                          <RefreshCw className="h-4 w-4" strokeWidth={2} />
-                        </button>
-                      )}
+              currentTournament.participants.map((p, index) => (
+                <div key={p.id}>
+                  <div className="flex items-center gap-3 py-2.5">
+                    <div className="relative">
+                      <Avatar
+                        firstName={p.user.first_name}
+                        lastName={p.user.last_name}
+                        photoUrl={p.user.photo_url}
+                        size="md"
+                      />
+                      <span className="absolute -right-1 -bottom-1 h-4 min-w-4 px-1 rounded-full bg-tg-accent text-tg-btn-text text-[9px] font-bold leading-none inline-flex items-center justify-center border border-tg-bg">
+                        {p.user.level}
+                      </span>
                     </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="ui-body-strong truncate whitespace-nowrap">
+                        {p.user.first_name} {p.user.last_name ?? ''}
+                      </p>
+                      {p.user.username && <p className="ui-text-secondary">@{p.user.username}</p>}
+                    </div>
+                    {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
+                      <div className="inline-flex items-center gap-2">
+                        {isOrganizer && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenParticipantChat(p.user.username)}
+                            disabled={!p.user.username}
+                            className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
+                            aria-label="Открыть чат в Telegram"
+                          >
+                            <MessageCircle className="h-4 w-4" strokeWidth={2} />
+                          </button>
+                        )}
+                        {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
+                          <button
+                            onClick={() => void handleReplaceParticipant(p.user.id, p.user.first_name)}
+                            disabled={isReplacingParticipant}
+                            className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
+                            aria-label="Заменить участника"
+                            title="Заменить участника"
+                          >
+                            <RefreshCw className="h-4 w-4" strokeWidth={2} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {index < currentTournament.participants.length - 1 && (
+                    <div className="ml-12 border-t border-[rgba(142,142,147,0.3)]" />
                   )}
                 </div>
               ))
