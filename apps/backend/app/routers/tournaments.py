@@ -30,6 +30,7 @@ router = APIRouter()
 
 def _to_response(t, leaderboard=None) -> dict:
     """Convert ORM Tournament → dict for serialisation."""
+    participants_sorted = sorted(t.participants, key=lambda participant: participant.id)
     base = {
         'id': t.id,
         'title': t.title,
@@ -47,8 +48,8 @@ def _to_response(t, leaderboard=None) -> dict:
         'entry_code': t.entry_code,
         'created_at': t.created_at,
         'organizer': t.organizer,
-        'participant_count': len(t.participants),
-        'participants': t.participants,
+        'participant_count': len(participants_sorted),
+        'participants': participants_sorted,
     }
     if leaderboard is not None:
         base['matches'] = t.matches
