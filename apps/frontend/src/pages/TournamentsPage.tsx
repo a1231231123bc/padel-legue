@@ -399,7 +399,10 @@ export function TournamentsPage() {
       >
         <div className="px-4 pt-4 pb-2">
           <div
-            className="relative overflow-visible origin-top transition-[opacity,transform,max-height,margin] duration-200 ease-out"
+            className={cn(
+              'relative overflow-visible origin-top transition-[opacity,transform,max-height,margin] duration-200 ease-out',
+              actionsOpen ? 'z-[140]' : 'z-0',
+            )}
             style={{
               opacity: 1 - headerCollapseProgress,
               transform: `translateY(-${headerCollapseProgress * 20}px)`,
@@ -425,10 +428,10 @@ export function TournamentsPage() {
               <>
                 <button
                   aria-label="Закрыть меню действий"
-                  className="fixed inset-0 z-20"
+                  className="fixed inset-0 z-[130]"
                   onClick={() => setActionsOpen(false)}
                 />
-                <div className="absolute right-0 top-10 z-30 w-56 bg-tg-card border border-tg-border rounded-tg-sm p-1.5">
+                <div className="absolute right-0 top-10 z-[150] w-56 bg-tg-card border border-tg-border rounded-tg-sm p-1.5">
                   {canCreateTournament && (
                     <button
                       onClick={() => {
