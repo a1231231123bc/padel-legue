@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.37 - 2026-02-26
+
+### Changed
+- Tournaments list tabs adapted for light theme with stronger, theme-aware borders.
+- Tournaments list sticky header (title + tabs) now uses theme-aware translucent background and border for better contrast.
+
 ## 1.21.36 - 2026-02-26
 
 ### Changed
