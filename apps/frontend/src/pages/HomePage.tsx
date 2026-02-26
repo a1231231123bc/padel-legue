@@ -116,7 +116,7 @@ export function HomePage() {
       {myNextTournament ? (
         <button
           onClick={() => navigate(`/tournaments/${myNextTournament.id}`)}
-          className="mx-4 mt-6 mb-8 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
+          className="mx-4 mt-1 mb-8 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
         >
           <div className="relative overflow-hidden rounded-[15px] p-4 bg-tg-bg">
             <Trophy

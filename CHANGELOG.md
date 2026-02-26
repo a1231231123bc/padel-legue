@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.92 - 2026-02-26
+
+### Changed
+- Tournaments list fixed header now respects top safe-area offset (`--tg-content-top-padding`).
+- Home `Мой следующий турнир` block top spacing adjusted to `4px`.
+
 ## 1.21.91 - 2026-02-26
 
 ### Changed

@@ -232,7 +232,7 @@ export function TournamentsPage() {
           isHeaderScrolled && 'shadow-[0_6px_20px_rgba(0,0,0,0.14)]',
         )}
         style={{
-          top: 0,
+          top: 'var(--tg-content-top-padding)',
           left: '50%',
           transform: 'translateX(-50%)',
           backgroundColor: isHeaderScrolled ? stickyHeaderBg : 'transparent',
