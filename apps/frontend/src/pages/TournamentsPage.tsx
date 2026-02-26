@@ -245,7 +245,7 @@ function sortByNearestFuture(tournaments: Tournament[]): Tournament[] {
 
 export function TournamentsPage() {
   const navigate = useNavigate()
-  const [tab, setTab] = useState<'my' | 'participating' | 'open'>('my')
+  const [tab, setTab] = useState<'my' | 'participating' | 'open'>('open')
   const [joinCode, setJoinCode] = useState('')
   const [showJoin, setShowJoin] = useState(false)
   const [actionsOpen, setActionsOpen] = useState(false)
@@ -321,6 +321,17 @@ export function TournamentsPage() {
   const canCreateTournament = me
     ? (me.role === 'admin' || me.role === 'superadmin' || (me.role === 'organizer' && me.organizer_approved))
     : false
+  const hasOwnTournaments = Boolean(me && tournaments?.some((t) => t.organizer.id === me.id))
+  const canSeeMyTab = canCreateTournament && hasOwnTournaments
+  const tabItems = useMemo(() => {
+    const items: Array<{ key: 'my' | 'participating' | 'open'; label: string }> = []
+    if (canSeeMyTab) {
+      items.push({ key: 'my', label: 'Мои' })
+    }
+    items.push({ key: 'participating', label: 'Я участвую' })
+    items.push({ key: 'open', label: 'Открыта запись' })
+    return items
+  }, [canSeeMyTab])
 
   function handleDeleteTournament(tournament: Tournament) {
     const ok = window.confirm(`Удалить турнир "${tournament.title}" навсегда?`)
@@ -380,6 +391,12 @@ export function TournamentsPage() {
       || '#000000'
     setActiveTabBg(withAlpha(tgText, 0.1))
   }, [])
+
+  useEffect(() => {
+    if (!tabItems.some((item) => item.key === tab)) {
+      setTab(tabItems[0]?.key ?? 'open')
+    }
+  }, [tabItems, tab])
 
   return (
     <div>
@@ -461,11 +478,7 @@ export function TournamentsPage() {
 
           {/* Filter */}
           <div className="mb-3 flex gap-1 rounded-full border border-[rgba(142,142,147,0.3)] bg-white/10 p-1 backdrop-blur-md">
-            {[
-              { key: 'my' as const, label: 'Мои' },
-              { key: 'participating' as const, label: 'Я участвую' },
-              { key: 'open' as const, label: 'Открыта запись' },
-            ].map((item) => (
+            {tabItems.map((item) => (
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
