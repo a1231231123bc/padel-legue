@@ -740,7 +740,7 @@ export function TournamentDetailPage() {
                       </div>
                     )}
                   </div>
-                  {index < currentTournament.participants.length - 1 && (
+                  {index < (currentTournament.participants?.length ?? 0) - 1 && (
                     <div className="ml-12 border-t border-[rgba(142,142,147,0.3)]" />
                   )}
                 </div>

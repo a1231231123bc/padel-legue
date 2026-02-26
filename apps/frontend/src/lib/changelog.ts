@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.73',
+    date: '2026-02-26',
+    title: 'Исправление падения сборки деталей турнира',
+    changes: [
+      'Исправлена ошибка TypeScript `TS18048` в `TournamentDetailPage`: добавлена безопасная проверка `participants` в условии отрисовки разделителя списка.',
+      'Сборка фронтенда снова проходит успешно в CI (`pnpm run build`).',
+    ],
+  },
+  {
     version: '1.21.72',
     date: '2026-02-26',
     title: 'Редактирование турниров и унификация карточек',

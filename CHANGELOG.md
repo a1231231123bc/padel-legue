@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.73 - 2026-02-26
+
+### Fixed
+- Fixed frontend build crash in `apps/frontend/src/pages/TournamentDetailPage.tsx`: guarded participants divider condition with optional chaining to avoid `TS18048` (`currentTournament.participants` possibly undefined).
+- Verified local frontend production build (`pnpm run build`) passes after the fix.
+
 ## 1.21.72 - 2026-02-26
 
 ### Changed
