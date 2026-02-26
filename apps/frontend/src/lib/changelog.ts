@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.48',
+    date: '2026-02-26',
+    title: 'Фикс sticky-детекции скролла',
+    changes: [
+      'Детекция sticky-состояния шапки турниров теперь учитывает скролл и `main`, и `window/document`.',
+      'Режим "в шапке остаются только табы" теперь срабатывает стабильно в Telegram WebView.',
+    ],
+  },
+  {
     version: '1.21.47',
     date: '2026-02-26',
     title: 'Sticky-шапка: только табы',

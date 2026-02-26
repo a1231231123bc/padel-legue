@@ -339,12 +339,22 @@ export function TournamentsPage() {
 
   useEffect(() => {
     const scrollRoot = stickyHeaderRef.current?.closest('main')
-    if (!scrollRoot) return
+    const onScroll = () => {
+      const mainScrollTop = scrollRoot?.scrollTop ?? 0
+      const windowScrollTop = window.scrollY
+        || document.documentElement.scrollTop
+        || document.body.scrollTop
+        || 0
+      setIsHeaderScrolled(Math.max(mainScrollTop, windowScrollTop) > 4)
+    }
 
-    const onScroll = () => setIsHeaderScrolled(scrollRoot.scrollTop > 0)
     onScroll()
-    scrollRoot.addEventListener('scroll', onScroll, { passive: true })
-    return () => scrollRoot.removeEventListener('scroll', onScroll)
+    scrollRoot?.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      scrollRoot?.removeEventListener('scroll', onScroll)
+      window.removeEventListener('scroll', onScroll)
+    }
   }, [])
 
   useEffect(() => {

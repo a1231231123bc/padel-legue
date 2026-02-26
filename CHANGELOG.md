@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.48 - 2026-02-26
+
+### Fixed
+- Sticky header state detection on tournaments list is now robust across Telegram clients: scroll is tracked from both `main` container and `window/document`.
+- Tabs-only sticky mode now activates reliably when scrolling starts.
+
 ## 1.21.47 - 2026-02-26
 
 ### Changed
