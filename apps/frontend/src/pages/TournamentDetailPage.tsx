@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, ListChecks, LogOut, Medal, MessageCircle, Play, Rocket, Share2, Trash2, Trophy, Users, UserPlus, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, ListChecks, LogOut, Medal, MessageCircle, Play, RefreshCw, Rocket, Share2, Trash2, Trophy, Users, UserPlus, Volleyball } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -662,7 +662,7 @@ export function TournamentDetailPage() {
                     size="md"
                   />
                   <div className="flex-1 min-w-0">
-                    <p className="ui-body-strong">
+                    <p className="ui-body-strong truncate whitespace-nowrap">
                       {p.user.first_name} {p.user.last_name ?? ''}
                       {p.partner && <span className="text-tg-muted font-normal"> / {p.partner.first_name}</span>}
                     </p>
@@ -686,9 +686,11 @@ export function TournamentDetailPage() {
                     <button
                       onClick={() => void handleReplaceParticipant(p.user.id, p.user.first_name)}
                       disabled={isReplacingParticipant}
-                      className="text-[10px] font-bold px-2 py-1 rounded-full bg-white/10 text-tg-text disabled:opacity-50"
+                      className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
+                      aria-label="Заменить участника"
+                      title="Заменить участника"
                     >
-                      Заменить
+                      <RefreshCw className="h-4 w-4" strokeWidth={2} />
                     </button>
                   )}
                 </div>
