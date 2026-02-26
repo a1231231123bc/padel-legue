@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.40 - 2026-02-26
+
+### Changed
+- Tournaments list header (title + tabs) upgraded to strict sticky mode (`top: -1px`, `z-index: 100`).
+- Sticky header now uses explicit Telegram theme background (`var(--tg-theme-bg-color, #000000)`) to prevent content bleed-through.
+- Added `IntersectionObserver`-based pinned-state handling: header gets `.is-pinned` visual separation (light bottom border/shadow) when attached.
+
 ## 1.21.39 - 2026-02-26
 
 ### Changed

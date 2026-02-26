@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.40',
+    date: '2026-02-26',
+    title: 'Sticky-шапка турниров с pin-state',
+    changes: [
+      'Шапка списка турниров переведена в строгий sticky-режим (`top: -1px`, `z-index: 100`).',
+      'Добавлен явный фон шапки из Telegram theme, чтобы контент не просвечивал при скролле.',
+      'Реализован IntersectionObserver: при прилипании добавляется `.is-pinned` с нижней линией/легкой тенью.',
+    ],
+  },
+  {
     version: '1.21.39',
     date: '2026-02-26',
     title: 'Обязательная цена турнира в AED',

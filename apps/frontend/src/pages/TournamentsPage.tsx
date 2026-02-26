@@ -1,4 +1,4 @@
-import { useMemo, useState, type TouchEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { EllipsisVertical, KeyRound, MapPin, Plus, Trash2, Trophy, X } from 'lucide-react'
@@ -200,6 +200,9 @@ export function TournamentsPage() {
   const [showJoin, setShowJoin] = useState(false)
   const [actionsOpen, setActionsOpen] = useState(false)
   const [deletingTournamentId, setDeletingTournamentId] = useState<number | null>(null)
+  const [isPinned, setIsPinned] = useState(false)
+  const stickySentinelRef = useRef<HTMLDivElement | null>(null)
+  const stickyHeaderRef = useRef<HTMLDivElement | null>(null)
   const queryClient = useQueryClient()
   const { data: me } = useQuery({
     queryKey: ['me'],
@@ -271,9 +274,31 @@ export function TournamentsPage() {
     deleteTournament(tournament.id)
   }
 
+  useEffect(() => {
+    const sentinel = stickySentinelRef.current
+    if (!sentinel) return
+
+    const scrollRoot = stickyHeaderRef.current?.closest('main') ?? null
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsPinned(!entry.isIntersecting),
+      { root: scrollRoot, threshold: 0 },
+    )
+
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <div>
-      <div className="sticky top-0 z-20 border-b border-white/10 bg-tg-bg/65 backdrop-blur-md">
+      <div ref={stickySentinelRef} className="h-px -mt-px" />
+      <div
+        ref={stickyHeaderRef}
+        className={cn(
+          'sticky top-[-1px] z-[100] backdrop-blur-md',
+          isPinned && 'is-pinned border-b border-[rgba(142,142,147,0.3)] shadow-[0_1px_0_rgba(0,0,0,0.12)]',
+        )}
+        style={{ backgroundColor: 'var(--tg-theme-bg-color, #000000)' }}
+      >
         <div className="px-4 pt-4 pb-2">
           <div className="relative mb-4">
             <div className="flex items-center justify-between">
@@ -325,7 +350,7 @@ export function TournamentsPage() {
           </div>
 
           {/* Filter */}
-          <div className="mb-3 flex gap-1 rounded-full border border-white/20 bg-white/10 p-1 backdrop-blur-md">
+          <div className="mb-3 flex gap-1 rounded-full border border-[rgba(142,142,147,0.3)] bg-white/10 p-1 backdrop-blur-md">
             {[
               { key: 'my' as const, label: 'Мои' },
               { key: 'participating' as const, label: 'Я участвую' },
@@ -335,10 +360,10 @@ export function TournamentsPage() {
                 key={item.key}
                 onClick={() => setTab(item.key)}
                 className={cn(
-                  'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors text-tg-text',
+                  'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full border border-[rgba(142,142,147,0.3)] transition-colors text-tg-text',
                   tab === item.key
-                    ? 'bg-tg-secondary/75 border border-tg-border'
-                    : 'border border-transparent opacity-75',
+                    ? 'bg-tg-secondary/75'
+                    : 'bg-transparent opacity-75',
                 )}
               >
                 {item.label}
