@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.38 - 2026-02-26
+
+### Changed
+- Tournament cards in list redesigned to stronger top-down reading hierarchy:
+  - top row now emphasizes date/time on the left and status badge on the right;
+  - tournament title is the main visual anchor;
+  - location moved under title with one-line truncation and map pin icon.
+- Replaced plain meta text with compact chips for format, level range (`D- / C+` style), and participation price.
+- Card footer switched to occupancy indicator: progress bar + `X / Y занято`, removing avatars and extra participant text noise.
+
 ## 1.21.37 - 2026-02-26
 
 ### Changed

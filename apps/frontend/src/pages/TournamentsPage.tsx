@@ -1,12 +1,11 @@
 import { useMemo, useState, type TouchEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, Circle, EllipsisVertical, KeyRound, MapPin, Plus, Trash2, Trophy, Volleyball, X } from 'lucide-react'
+import { EllipsisVertical, KeyRound, MapPin, Plus, Trash2, Trophy, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
-import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { cn, formatDate } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 
 const FORMAT_LABELS: Record<string, string> = {
   round_robin: 'Круговой',
@@ -29,14 +28,31 @@ const MAX_SWIPE_REVEAL = 92
 const SWIPE_OPEN_THRESHOLD = 56
 const SWIPE_DRAG_THRESHOLD = 12
 
+function formatMetaDateTime(dateStr: string, startTime: string): string {
+  const date = new Date(`${dateStr}T00:00:00`)
+  const day = date.getDate()
+  const month = new Intl.DateTimeFormat('ru-RU', { month: 'short' }).format(date).replace('.', '')
+  const weekdayRaw = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date).replace('.', '')
+  const weekday = weekdayRaw.charAt(0).toUpperCase() + weekdayRaw.slice(1)
+  const time = startTime?.slice(0, 5) ?? '00:00'
+  return `${day} ${month}, ${weekday} • ${time}`
+}
+
+function formatParticipationPrice(t: Tournament): string {
+  const settings = t.format_settings ?? {}
+  const rawPrice = settings.participation_price ?? settings.entry_fee ?? settings.price_per_player ?? settings.price
+  if (typeof rawPrice === 'number' && Number.isFinite(rawPrice)) return `${rawPrice} AED`
+  if (typeof rawPrice === 'string' && rawPrice.trim()) return rawPrice.trim()
+  return 'Цена не указана'
+}
+
 function TournamentCard(
   { t, canDelete, deleting, onDelete }:
   { t: Tournament; canDelete: boolean; deleting: boolean; onDelete: (t: Tournament) => void }
 ) {
   const navigate = useNavigate()
   const sb = STATUS_BADGE[t.status] ?? STATUS_BADGE.draft
-  const spotsLeft = t.max_participants - t.participant_count
-  const isFull = spotsLeft <= 0
+  const progress = Math.max(0, Math.min(100, Math.round((t.participant_count / Math.max(1, t.max_participants)) * 100)))
   const [translateX, setTranslateX] = useState(0)
   const [startX, setStartX] = useState<number | null>(null)
   const [startOffset, setStartOffset] = useState(0)
@@ -114,64 +130,42 @@ function TournamentCard(
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
       >
-        <div className="flex items-start justify-between gap-2 mb-1">
-          <p className="text-tg-text font-extrabold text-base leading-tight flex-1">{t.title}</p>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-tg-accent">{formatMetaDateTime(t.date, t.start_time)}</p>
           <Badge variant={sb.variant}>{sb.label}</Badge>
         </div>
+
+        <p className="text-tg-text font-extrabold text-base leading-tight mb-1">{t.title}</p>
+
         {t.venue_name && (
-          <p className="text-xs text-tg-muted mb-2 inline-flex items-center gap-1.5">
+          <p className="text-xs text-tg-muted mb-3 inline-flex items-center gap-1.5 w-full">
             <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
-            {t.venue_name}
+            <span className="truncate">{t.venue_name}</span>
           </p>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-        <span className="text-xs bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
-          {FORMAT_LABELS[t.format] ?? t.format}
-        </span>
-        <span className="text-xs text-tg-muted">
-          Уровень: {t.min_level} - {t.max_level}
-        </span>
-        <span className="text-xs text-tg-muted inline-flex items-center gap-1">
-          <CalendarDays className="h-3.5 w-3.5" strokeWidth={2} />
-          {formatDate(t.date)}
-        </span>
-          <Circle className="h-1.5 w-1.5 text-tg-muted/60 fill-current" />
-          <span className="text-xs text-tg-muted inline-flex items-center gap-1">
-            <Volleyball className="h-3.5 w-3.5" strokeWidth={2} />
-            {t.courts_count} {t.courts_count === 1 ? 'корт' : 'корта'}
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs bg-tg-secondary/80 border border-tg-border text-tg-muted rounded-full px-2.5 py-0.5">
+            {FORMAT_LABELS[t.format] ?? t.format}
+          </span>
+          <span className="text-xs bg-tg-secondary/80 border border-tg-border text-tg-muted rounded-full px-2.5 py-0.5">
+            {t.min_level} / {t.max_level}
+          </span>
+          <span className="text-xs bg-tg-secondary/80 border border-tg-border text-tg-muted rounded-full px-2.5 py-0.5">
+            {formatParticipationPrice(t)}
           </span>
         </div>
 
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <div className="flex -space-x-1">
-              {t.participants && t.participants.length > 0 ? (
-                t.participants.slice(0, 5).map((participant) => (
-                  <Avatar
-                    key={participant.id}
-                    firstName={participant.user.first_name}
-                    lastName={participant.user.last_name}
-                    photoUrl={participant.user.photo_url}
-                    size="sm"
-                    className="border border-tg-secondary"
-                  />
-                ))
-              ) : (
-                Array.from({ length: Math.min(t.participant_count, 5) }).map((_, i) => (
-                  <div key={i} className="w-5 h-5 rounded-full bg-tg-accent2/60 border border-tg-secondary" />
-                ))
-              )}
-            </div>
-            <span className="text-tg-muted text-xs">
-              {t.participant_count}/{t.max_participants} игроков
-            </span>
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="text-xs text-tg-muted">{t.participant_count} / {t.max_participants} занято</span>
           </div>
-          {t.status === 'registration' && (
-            <span className={cn('text-xs font-bold', isFull ? 'text-red-400' : 'text-tg-accent')}>
-              {isFull ? 'Мест нет' : `${spotsLeft} мест`}
-            </span>
-          )}
+          <div className="h-1.5 w-full rounded-full bg-tg-secondary overflow-hidden">
+            <div
+              className="h-full rounded-full bg-tg-accent transition-[width] duration-300"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
         </div>
       </div>
     </div>
