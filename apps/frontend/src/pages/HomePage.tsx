@@ -114,7 +114,7 @@ export function HomePage() {
       {myNextTournament ? (
         <button
           onClick={() => navigate(`/tournaments/${myNextTournament.id}`)}
-          className="mx-4 mb-4 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
+          className="mx-4 mb-8 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
         >
           <div className="relative overflow-hidden rounded-[15px] p-4 bg-tg-bg">
             <Trophy
@@ -145,7 +145,7 @@ export function HomePage() {
           </div>
         </button>
       ) : (
-        <div className="mx-4 mb-4 rounded-tg bg-tg-card border border-tg-border p-4 relative overflow-hidden">
+        <div className="mx-4 mb-8 rounded-tg bg-tg-card border border-tg-border p-4 relative overflow-hidden">
           <Trophy className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 opacity-20 text-tg-text" strokeWidth={1.75} />
           <p className="ui-text-secondary font-semibold mb-1">Турнирная платформа</p>
           <p className="text-tg-text font-extrabold text-lg leading-tight max-w-[80%]">

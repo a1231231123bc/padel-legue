@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.85 - 2026-02-26
+
+### Changed
+- Added short entry skeleton on tournaments tab open to hide initial list reflow when navigating from other tabs.
+- Increased spacing after "Мой следующий турнир" / hero card on Home to `32px` for cleaner vertical rhythm.
+- Tournaments page title size was aligned with tournament title typography on details page.
+
 ## 1.21.84 - 2026-02-26
 
 ### Fixed

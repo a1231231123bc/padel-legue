@@ -77,6 +77,7 @@ export function TournamentsPage() {
   const [isHeaderScrolled, setIsHeaderScrolled] = useState(false)
   const [headerScrollTop, setHeaderScrollTop] = useState(0)
   const [stickyHeaderBg, setStickyHeaderBg] = useState('rgba(26, 29, 36, 0.78)')
+  const [isEntrySkeletonVisible, setIsEntrySkeletonVisible] = useState(true)
   const queryClient = useQueryClient()
   const headerCollapseProgress = Math.min(headerScrollTop / 72, 1)
   const { data: me } = useQuery({
@@ -201,6 +202,11 @@ export function TournamentsPage() {
   }, [headerCollapseProgress, actionsOpen])
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setIsEntrySkeletonVisible(false), 220)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
     const styles = getComputedStyle(document.documentElement)
     const tgSecondary = styles.getPropertyValue('--tg-theme-secondary-bg-color').trim()
       || styles.getPropertyValue('--tg-secondary').trim()
@@ -214,6 +220,8 @@ export function TournamentsPage() {
       setTab(tabItems[0]?.key ?? 'open')
     }
   }, [tabItems, tab])
+
+  const shouldShowSkeleton = isLoading || isEntrySkeletonVisible
 
   return (
     <div>
@@ -246,7 +254,7 @@ export function TournamentsPage() {
             }}
           >
             <div className="flex items-center justify-between">
-              <p className="text-tg-text font-extrabold text-lg inline-flex items-center gap-2">
+              <p className="text-tg-text font-semibold text-[35px] leading-[1.14] inline-flex items-center gap-2">
                 Турниры <Trophy className="h-5 w-5" strokeWidth={2.2} />
               </p>
               <button
@@ -314,7 +322,7 @@ export function TournamentsPage() {
       </div>
       <div style={{ height: stickyHeaderHeight }} />
 
-      {isLoading ? (
+      {shouldShowSkeleton ? (
         <div className="px-4 pb-4 flex flex-col">
           {Array.from({ length: 4 }).map((_, index) => (
             <div key={index}>
