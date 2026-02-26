@@ -257,6 +257,7 @@ export function TournamentsPage() {
   const [stickyHeaderBg, setStickyHeaderBg] = useState('rgba(26, 29, 36, 0.78)')
   const [activeTabBg, setActiveTabBg] = useState('rgba(0, 0, 0, 0.08)')
   const queryClient = useQueryClient()
+  const headerCollapseProgress = Math.min(headerScrollTop / 72, 1)
   const { data: me } = useQuery({
     queryKey: ['me'],
     queryFn: usersApi.me,
@@ -362,10 +363,10 @@ export function TournamentsPage() {
   }, [])
 
   useEffect(() => {
-    if (headerScrollTop > 12 && actionsOpen) {
+    if (headerCollapseProgress > 0.98 && actionsOpen) {
       setActionsOpen(false)
     }
-  }, [headerScrollTop, actionsOpen])
+  }, [headerCollapseProgress, actionsOpen])
 
   useEffect(() => {
     const styles = getComputedStyle(document.documentElement)
@@ -379,8 +380,6 @@ export function TournamentsPage() {
       || '#000000'
     setActiveTabBg(withAlpha(tgText, 0.1))
   }, [])
-
-  const headerCollapseProgress = Math.min(headerScrollTop / 72, 1)
 
   return (
     <div>
