@@ -118,12 +118,20 @@ export function HomePage() {
           onClick={() => navigate(`/tournaments/${myNextTournament.id}`)}
           className="mx-4 mb-4 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
         >
-          <div className="rounded-[15px] p-4 bg-tg-bg">
-            <p className="ui-label mb-2">Мой следующий турнир</p>
-            <div className="flex flex-col gap-2">
-              <p className="text-xs font-semibold text-tg-accent">
-                через {nextTournamentCountdown}
-              </p>
+          <div className="relative overflow-hidden rounded-[15px] p-4 bg-tg-bg">
+            <Trophy
+              className="absolute z-0 pointer-events-none right-[-20px] top-1/2 -translate-y-1/2 h-[120%] w-auto text-[var(--brand-accent-primary)]"
+              style={{ opacity: 0.08 }}
+              strokeWidth={1.6}
+              aria-hidden
+            />
+            <div className="relative z-10 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="ui-label">Мой следующий турнир</p>
+                <p className="text-sm font-extrabold text-tg-accent whitespace-nowrap">
+                  через {nextTournamentCountdown}
+                </p>
+              </div>
               <p className="text-tg-text font-extrabold text-base leading-tight">{myNextTournament.title}</p>
               {myNextTournament.venue_name && (
                 <p className="text-xs text-tg-muted w-full">
