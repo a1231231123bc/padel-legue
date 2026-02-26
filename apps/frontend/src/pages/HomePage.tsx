@@ -131,7 +131,7 @@ export function HomePage() {
       )}
 
       <div className="px-4 pb-4">
-        <p className="text-tg-text font-extrabold text-sm mb-3">Ближайшие турниры</p>
+        <p className="text-[18px] font-semibold text-tg-text mb-3">Ближайшие турниры</p>
         {isLoading ? (
           <div className="flex flex-col gap-2">
             {Array.from({ length: 3 }).map((_, index) => (
@@ -150,6 +150,13 @@ export function HomePage() {
             <p className="ui-text-secondary">Следи за обновлениями в разделе турниров</p>
           </div>
         )}
+        <button
+          type="button"
+          onClick={() => navigate('/tournaments')}
+          className="mt-3 text-sm font-semibold text-tg-accent active:opacity-70"
+        >
+          Все турниры
+        </button>
       </div>
     </div>
   )

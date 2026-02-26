@@ -1,6 +1,6 @@
 import { useState, type TouchEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MapPin, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { type Tournament } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -167,17 +167,11 @@ export function TournamentListCard(
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-tg-accent">{formatMetaDateTime(t.date, t.start_time)}</p>
             {t.status === 'active' ? (
-              <span
-                className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-yellow-400/20"
-                style={{ color: 'var(--tg-theme-text-color, #111)' }}
-              >
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-400/20 dark:text-yellow-300 dark:border-yellow-300/30">
                 Активен
               </span>
             ) : t.status === 'completed' ? (
-              <span
-                className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10"
-                style={{ color: 'var(--tg-theme-text-color, #111)' }}
-              >
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-slate-200 text-slate-700 border-slate-300 dark:bg-white/10 dark:text-slate-300 dark:border-white/15">
                 Завершен
               </span>
             ) : t.status !== 'draft' && (
@@ -190,8 +184,7 @@ export function TournamentListCard(
           <p className="text-tg-text font-extrabold text-base leading-tight">{t.title}</p>
 
           {t.venue_name && (
-            <p className="text-xs text-tg-muted inline-flex items-center gap-1.5 w-full">
-              <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+            <p className="text-xs text-tg-muted w-full">
               <span className="truncate">{t.venue_name}</span>
             </p>
           )}
