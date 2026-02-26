@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { EllipsisVertical, KeyRound, Plus, Trophy, X } from 'lucide-react'
+import { EllipsisVertical, KeyRound, Plus, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tournaments/TournamentListCard'
 import { cn } from '@/lib/utils'
@@ -38,7 +38,7 @@ function withAlpha(color: string, alpha: number): string {
 function EmptyState({ title }: { title: string }) {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-      <Trophy className="h-12 w-12 mb-4 opacity-40 text-tg-muted" strokeWidth={1.75} />
+      <div className="h-12 w-12 mb-4 rounded-full border border-tg-border/60 opacity-60" />
       <p className="text-tg-text font-bold mb-1">{title}</p>
     </div>
   )
@@ -255,7 +255,7 @@ export function TournamentsPage() {
           >
             <div className="flex items-baseline justify-between">
               <p className="text-tg-text font-semibold text-[35px] leading-[1.14] inline-flex items-baseline gap-2">
-                Турниры <Trophy className="h-8 w-8" strokeWidth={2.1} />
+                Турниры
               </p>
               <button
                 onClick={() => setActionsOpen((prev) => !prev)}
@@ -305,7 +305,7 @@ export function TournamentsPage() {
           <div
             className={cn(
               'flex items-center gap-5 transition-[padding,margin] duration-200',
-              headerCollapseProgress > 0.98 ? 'pt-2 pb-2 mb-2' : 'mb-3',
+              headerCollapseProgress > 0.98 ? 'py-3 mb-2' : 'mb-3',
             )}
           >
             {tabItems.map((item) => (

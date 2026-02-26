@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.91 - 2026-02-26
+
+### Changed
+- Removed trophy icon from `Турниры` page header title.
+- Refined sticky tabs vertical padding in tournaments list header so tabs no longer stick to the top edge.
+
 ## 1.21.90 - 2026-02-26
 
 ### Changed
