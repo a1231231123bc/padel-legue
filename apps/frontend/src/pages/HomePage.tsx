@@ -4,18 +4,9 @@ import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, Clock3, MapPin, Trophy } from 'lucide-react'
 import { tournamentsApi, usersApi } from '@/lib/api'
 import { getTgUser } from '@/lib/telegram'
+import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tournaments/TournamentListCard'
 import { Avatar } from '@/components/ui/Avatar'
-import { PageSpinner } from '@/components/ui/Spinner'
 import { formatDate } from '@/lib/utils'
-
-const FORMAT_LABELS: Record<string, string> = {
-  round_robin: 'Круговой',
-  single_elimination: 'Олимпийка',
-  americano: 'Американо',
-  mexicano: 'Мексикано',
-  king_of_court: 'Король корта',
-  doubles_matches: 'Парные матчи',
-}
 
 function tournamentTimestamp(date: string, startTime: string): number {
   const normalizedTime = startTime?.length >= 5 ? startTime.slice(0, 5) : '00:00'
@@ -119,44 +110,16 @@ export function HomePage() {
       <div className="px-4 pb-4">
         <p className="text-tg-text font-extrabold text-sm mb-3">Ближайшие турниры</p>
         {isLoading ? (
-          <PageSpinner />
+          <div className="flex flex-col gap-2">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <TournamentListCardSkeleton key={index} />
+            ))}
+          </div>
         ) : nearestOpenTournaments.length > 0 ? (
           <div className="flex flex-col gap-2">
-            {nearestOpenTournaments.slice(0, 5).map((tournament) => {
-              return (
-                <button
-                  key={tournament.id}
-                  onClick={() => navigate(`/tournaments/${tournament.id}`)}
-                  className="w-full text-left bg-tg-card rounded-tg-sm p-3 active:opacity-80"
-                >
-                  <div className="flex items-start justify-between gap-2 mb-1">
-                    <p className="text-tg-text font-extrabold text-sm leading-tight">{tournament.title}</p>
-                    <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border border-tg-accent/35 text-tg-accent">
-                      Регистрация
-                    </span>
-                  </div>
-                  <p className="ui-text-secondary mb-1 inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span>{FORMAT_LABELS[tournament.format] ?? tournament.format}</span>
-                    <span className="opacity-50">•</span>
-                    <span className="inline-flex items-center gap-1">
-                      <CalendarDays className="h-3.5 w-3.5" strokeWidth={2} />
-                      {formatDate(tournament.date)}
-                    </span>
-                    <span className="opacity-50">•</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock3 className="h-3.5 w-3.5" strokeWidth={2} />
-                      {tournament.start_time.slice(0, 5)}
-                    </span>
-                  </p>
-                  {tournament.venue_name && (
-                    <p className="ui-text-secondary inline-flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
-                      {tournament.venue_name}
-                    </p>
-                  )}
-                </button>
-              )
-            })}
+            {nearestOpenTournaments.slice(0, 5).map((tournament) => (
+              <TournamentListCard key={tournament.id} t={tournament} />
+            ))}
           </div>
         ) : (
           <div className="bg-tg-card rounded-tg-sm p-4 text-center">
