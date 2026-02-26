@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Share2, Trash2, Users, UserPlus, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, ListChecks, LogOut, MapPin, Medal, Play, Rocket, Share2, Trash2, Trophy, Users, UserPlus, Volleyball } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -36,7 +36,6 @@ const MATCH_STATUS: Record<string, string> = {
   pending_confirmation: 'Ожидает подтверждения',
   completed: 'Завершён',
 }
-const INFO_CARD_TENNIS_BG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Ccircle cx='60' cy='60' r='46' fill='%2314b875' fill-opacity='0.08'/%3E%3Cpath d='M19 50c14-16 27-24 41-27' stroke='%230e98ba' stroke-width='5' stroke-linecap='round' stroke-opacity='0.22' fill='none'/%3E%3Cpath d='M101 70c-14 16-27 24-41 27' stroke='%230e98ba' stroke-width='5' stroke-linecap='round' stroke-opacity='0.22' fill='none'/%3E%3C/svg%3E")`
 
 type Tab = 'info' | 'matches' | 'leaderboard'
 
@@ -158,6 +157,7 @@ export function TournamentDetailPage() {
   const [tab, setTab] = useState<Tab>('info')
   const [actionsOpen, setActionsOpen] = useState(false)
   const [infoCardBg, setInfoCardBg] = useState('rgba(26, 29, 36, 0.65)')
+  const [watermarkBlendMode, setWatermarkBlendMode] = useState<'screen' | 'multiply'>('screen')
 
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', id],
@@ -437,6 +437,11 @@ export function TournamentDetailPage() {
       || styles.getPropertyValue('--tg-secondary').trim()
       || '#1A1D24'
     setInfoCardBg(withAlpha(tgSecondary, 0.65))
+
+    const tgScheme = tg()?.colorScheme
+    const prefersDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
+    const isDark = tgScheme ? tgScheme === 'dark' : prefersDark
+    setWatermarkBlendMode(isDark ? 'screen' : 'multiply')
   }, [])
 
   useEffect(() => {
@@ -529,39 +534,44 @@ export function TournamentDetailPage() {
           </div>
 
           <div
-            className="rounded-[14px] p-4"
+            className="relative overflow-hidden rounded-[14px] p-4"
             style={{
               backgroundColor: infoCardBg,
-              backgroundImage: INFO_CARD_TENNIS_BG,
-              backgroundRepeat: 'no-repeat',
-              backgroundPosition: 'right -8px bottom -8px',
-              backgroundSize: '110px 110px',
             }}
           >
-            <p className="text-[16px] text-tg-text leading-snug">
-              {formatMetaDate(currentTournament.date)} · {currentTournament.start_time.slice(0, 5)}
-            </p>
-            <p className="text-[16px] text-tg-text leading-snug mt-2">
-              {FORMAT_LABELS[currentTournament.format]} · {currentTournament.min_level} / {currentTournament.max_level}
-            </p>
-            <p className="text-[16px] text-tg-text font-semibold leading-snug mt-2">
-              {formatParticipationPrice(currentTournament.format_settings)}
-            </p>
-            {venueMapsUrl ? (
-              <button
-                type="button"
-                onClick={handleOpenVenueMap}
-                className="text-[16px] text-tg-muted leading-snug mt-2 text-left active:opacity-70 underline underline-offset-2 decoration-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]/40 inline-flex items-center gap-1.5"
-              >
-                <MapPin className="h-4 w-4 shrink-0" strokeWidth={2} />
-                {currentTournament.venue_name || 'Локация не указана'}
-              </button>
-            ) : (
-              <p className="text-[16px] text-tg-muted leading-snug mt-2 inline-flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 shrink-0" strokeWidth={2} />
-                {currentTournament.venue_name || 'Локация не указана'}
+            <Trophy
+              className="absolute z-0 pointer-events-none right-[-24px] top-1/2 -translate-y-1/2 h-[120%] w-auto text-[var(--brand-accent-primary)]"
+              style={{ opacity: 0.08, mixBlendMode: watermarkBlendMode }}
+              strokeWidth={1.6}
+              aria-hidden
+            />
+
+            <div className="relative z-10">
+              <p className="text-[16px] text-tg-text leading-snug">
+                {formatMetaDate(currentTournament.date)} · {currentTournament.start_time.slice(0, 5)}
               </p>
-            )}
+              <p className="text-[16px] text-tg-text leading-snug mt-2">
+                {FORMAT_LABELS[currentTournament.format]} · {currentTournament.min_level} / {currentTournament.max_level}
+              </p>
+              <p className="text-[16px] text-tg-text font-semibold leading-snug mt-2">
+                {formatParticipationPrice(currentTournament.format_settings)}
+              </p>
+              {venueMapsUrl ? (
+                <button
+                  type="button"
+                  onClick={handleOpenVenueMap}
+                  className="text-[16px] text-tg-muted leading-snug mt-2 text-left active:opacity-70 underline underline-offset-2 decoration-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]/40 inline-flex items-center gap-1.5"
+                >
+                  <MapPin className="h-4 w-4 shrink-0" strokeWidth={2} />
+                  {currentTournament.venue_name || 'Локация не указана'}
+                </button>
+              ) : (
+                <p className="text-[16px] text-tg-muted leading-snug mt-2 inline-flex items-center gap-1.5">
+                  <MapPin className="h-4 w-4 shrink-0" strokeWidth={2} />
+                  {currentTournament.venue_name || 'Локация не указана'}
+                </p>
+              )}
+            </div>
           </div>
 
           {currentTournament.status !== 'cancelled' && (

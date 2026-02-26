@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.67',
+    date: '2026-02-26',
+    title: 'Info Card: декоративный кубок по слоям',
+    changes: [
+      'Декоративный фон Info Card переведён на абсолютную иконку Trophy из текущего набора проекта.',
+      'Настроены слои и поведение: `position: absolute`, `z-index: 0`, `pointer-events: none`, обрезка краем карточки.',
+      'Добавлен адаптивный blend-mode для тем: `screen` в dark и `multiply` в light.',
+    ],
+  },
+  {
     version: '1.21.66',
     date: '2026-02-26',
     title: 'Детали турнира: гео-иконка и мягкий branded watermark',
