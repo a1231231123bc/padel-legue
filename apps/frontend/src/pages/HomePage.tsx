@@ -185,7 +185,7 @@ export function HomePage() {
         <button
           type="button"
           onClick={() => navigate('/tournaments')}
-          className="mt-3 w-full rounded-tg-sm border border-tg-border bg-transparent px-4 py-2.5 text-sm font-semibold text-tg-accent active:opacity-70"
+          className="mt-3 w-full rounded-tg-sm bg-transparent px-4 py-2.5 text-sm font-semibold text-tg-accent active:opacity-70"
         >
           Все турниры
         </button>

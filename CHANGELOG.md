@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.89 - 2026-02-26
+
+### Changed
+- Added top spacing for sticky-only tabs state on tournaments list header.
+- Removed border from Home page `Все турниры` button while keeping other styles unchanged.
+
 ## 1.21.88 - 2026-02-26
 
 ### Changed

@@ -253,13 +253,13 @@ export function TournamentsPage() {
               pointerEvents: headerCollapseProgress > 0.98 ? 'none' : 'auto',
             }}
           >
-            <div className="flex items-center justify-between">
-              <p className="text-tg-text font-semibold text-[35px] leading-[1.14] inline-flex items-center gap-2">
-                Турниры <Trophy className="h-5 w-5" strokeWidth={2.2} />
+            <div className="flex items-start justify-between">
+              <p className="text-tg-text font-semibold text-[35px] leading-[1.14] inline-flex items-baseline gap-2">
+                Турниры <Trophy className="relative top-px h-5 w-5" strokeWidth={2.2} />
               </p>
               <button
                 onClick={() => setActionsOpen((prev) => !prev)}
-                className="w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+                className="mt-1 w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
                 aria-label="Действия"
               >
                 <EllipsisVertical className="h-4 w-4" strokeWidth={2} />
@@ -302,7 +302,12 @@ export function TournamentsPage() {
           </div>
 
           {/* Filter */}
-          <div className="mb-3 flex items-center gap-5">
+          <div
+            className={cn(
+              'mb-3 flex items-center gap-5',
+              headerCollapseProgress > 0.98 && 'pt-2',
+            )}
+          >
             {tabItems.map((item) => (
               <button
                 key={item.key}
