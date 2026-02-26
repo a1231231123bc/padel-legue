@@ -39,6 +39,35 @@ const MATCH_STATUS: Record<string, string> = {
 
 type Tab = 'info' | 'matches' | 'leaderboard'
 
+function withAlpha(color: string, alpha: number): string {
+  const value = color.trim()
+
+  if (value.startsWith('#')) {
+    const hex = value.slice(1)
+    const normalized = hex.length === 3
+      ? hex.split('').map((ch) => ch + ch).join('')
+      : hex
+    if (normalized.length === 6) {
+      const r = parseInt(normalized.slice(0, 2), 16)
+      const g = parseInt(normalized.slice(2, 4), 16)
+      const b = parseInt(normalized.slice(4, 6), 16)
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`
+    }
+  }
+
+  if (value.startsWith('rgb(')) {
+    const inner = value.slice(4, -1)
+    return `rgba(${inner}, ${alpha})`
+  }
+
+  if (value.startsWith('rgba(')) {
+    const inner = value.slice(5, -1).split(',').slice(0, 3).join(',')
+    return `rgba(${inner}, ${alpha})`
+  }
+
+  return `rgba(26, 29, 36, ${alpha})`
+}
+
 function formatMetaDate(dateStr: string): string {
   const date = new Date(`${dateStr}T00:00:00`)
   const weekdays = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
@@ -127,6 +156,7 @@ export function TournamentDetailPage() {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('info')
   const [actionsOpen, setActionsOpen] = useState(false)
+  const [infoCardBg, setInfoCardBg] = useState('rgba(26, 29, 36, 0.65)')
 
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', id],
@@ -376,6 +406,14 @@ export function TournamentDetailPage() {
   }
 
   useEffect(() => {
+    const styles = getComputedStyle(document.documentElement)
+    const tgSecondary = styles.getPropertyValue('--tg-theme-secondary-bg-color').trim()
+      || styles.getPropertyValue('--tg-secondary').trim()
+      || '#1A1D24'
+    setInfoCardBg(withAlpha(tgSecondary, 0.65))
+  }, [])
+
+  useEffect(() => {
     if (!hasStarted && tab !== 'info') {
       setTab('info')
     }
@@ -466,18 +504,18 @@ export function TournamentDetailPage() {
 
           <div
             className="rounded-[14px] p-4"
-            style={{ backgroundColor: 'var(--tg-theme-secondary-bg-color, var(--tg-secondary, #1A1D24))' }}
+            style={{ backgroundColor: infoCardBg }}
           >
-            <p className="text-[16px] text-tg-muted leading-snug">
+            <p className="text-[16px] text-tg-text leading-snug">
               {formatMetaDate(currentTournament.date)} · {currentTournament.start_time.slice(0, 5)}
             </p>
-            <p className="text-[16px] text-tg-muted leading-snug mt-1.5">
+            <p className="text-[16px] text-tg-text leading-snug mt-2">
               {FORMAT_LABELS[currentTournament.format]} · {currentTournament.min_level} / {currentTournament.max_level}
             </p>
-            <p className="text-[16px] text-tg-muted leading-snug mt-1.5">
+            <p className="text-[16px] text-tg-text font-semibold leading-snug mt-2">
               {formatParticipationPrice(currentTournament.format_settings)}
             </p>
-            <p className="text-[16px] text-tg-muted leading-snug mt-1.5">
+            <p className="text-[16px] text-tg-muted leading-snug mt-2">
               {currentTournament.venue_name || 'Локация не указана'}
             </p>
           </div>

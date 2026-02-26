@@ -7,6 +7,17 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.60',
+    date: '2026-02-26',
+    title: 'Info Card: цвета и ритм строк',
+    changes: [
+      'В Info Card деталей турнира строки даты и формата переведены в основной цвет текста.',
+      'Цена усилена до semibold в основном цвете; локация оставлена в hint-color.',
+      'Фон Info Card переведён на secondary-bg с прозрачностью 0.65.',
+      'Интервал между строками внутри блока установлен на 8px.',
+    ],
+  },
+  {
     version: '1.21.59',
     date: '2026-02-26',
     title: 'Tournament Details: Hero + Info Card',
