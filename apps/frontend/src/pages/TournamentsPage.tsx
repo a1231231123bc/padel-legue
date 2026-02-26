@@ -202,6 +202,7 @@ export function TournamentsPage() {
   const [deletingTournamentId, setDeletingTournamentId] = useState<number | null>(null)
   const stickyHeaderRef = useRef<HTMLDivElement | null>(null)
   const [stickyHeaderHeight, setStickyHeaderHeight] = useState(0)
+  const [isHeaderScrolled, setIsHeaderScrolled] = useState(false)
   const queryClient = useQueryClient()
   const { data: me } = useQuery({
     queryKey: ['me'],
@@ -285,13 +286,26 @@ export function TournamentsPage() {
     return () => observer.disconnect()
   }, [])
 
+  useEffect(() => {
+    const scrollRoot = stickyHeaderRef.current?.closest('main')
+    if (!scrollRoot) return
+
+    const onScroll = () => setIsHeaderScrolled(scrollRoot.scrollTop > 0)
+    onScroll()
+    scrollRoot.addEventListener('scroll', onScroll, { passive: true })
+    return () => scrollRoot.removeEventListener('scroll', onScroll)
+  }, [])
+
   return (
     <div>
       <div
         ref={stickyHeaderRef}
-        className="is-pinned fixed z-[100] w-full max-w-md border-b border-[rgba(142,142,147,0.3)] shadow-[0_1px_0_rgba(0,0,0,0.12)] backdrop-blur-md"
+        className={cn(
+          'fixed z-[100] w-full max-w-md backdrop-blur-md',
+          isHeaderScrolled && 'shadow-[0_6px_20px_rgba(0,0,0,0.14)]',
+        )}
         style={{
-          top: 'calc(var(--tg-content-top-padding) - 1px)',
+          top: 0,
           left: '50%',
           transform: 'translateX(-50%)',
           backgroundColor: 'var(--tg-theme-bg-color, #000000)',
@@ -358,7 +372,7 @@ export function TournamentsPage() {
                 key={item.key}
                 onClick={() => setTab(item.key)}
                 className={cn(
-                  'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full border border-[rgba(142,142,147,0.3)] transition-colors text-tg-text',
+                  'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors text-tg-text',
                   tab === item.key
                     ? 'bg-tg-secondary/75'
                     : 'bg-transparent opacity-75',

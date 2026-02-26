@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.41 - 2026-02-26
+
+### Changed
+- Tournaments list header fixed-state visuals refined: removed top offset gap, removed static bottom border, added light shadow only after scroll start.
+- Tournaments list tabs refined: inactive tabs no longer have outline; active tab now highlights only with background fill.
+
 ## 1.21.40 - 2026-02-26
 
 ### Changed
