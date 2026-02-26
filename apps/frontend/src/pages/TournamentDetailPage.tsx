@@ -156,6 +156,7 @@ export function TournamentDetailPage() {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('info')
   const [actionsOpen, setActionsOpen] = useState(false)
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
   const [infoCardBg, setInfoCardBg] = useState('rgba(26, 29, 36, 0.65)')
   const [watermarkBlendMode, setWatermarkBlendMode] = useState<'screen' | 'multiply'>('screen')
 
@@ -245,6 +246,7 @@ export function TournamentDetailPage() {
     const court = courts.find((item) => item.name.trim().toLowerCase() === venue)
     return court?.maps_url ?? null
   }, [currentTournament?.venue_name, courts])
+  const hasLongDescription = (currentTournament?.description?.trim().length ?? 0) > 220
 
   const primaryAction = (() => {
     if (!currentTournament) return null
@@ -528,7 +530,7 @@ export function TournamentDetailPage() {
             <div className="flex items-start gap-3">
               <div className="flex-1 min-w-0">
                 <h1
-                  className="text-tg-text font-semibold text-[35px] leading-[1.08] overflow-hidden [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
+                  className="text-tg-text font-semibold text-[35px] leading-[1.14] pb-1 overflow-hidden [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
                 >
                   {currentTournament.title}
                 </h1>
@@ -562,7 +564,7 @@ export function TournamentDetailPage() {
           </div>
 
           <div
-            className="relative overflow-hidden rounded-[14px] p-4 mt-5 mb-5"
+            className="relative overflow-hidden rounded-[14px] p-4 mt-5"
             style={{
               backgroundColor: infoCardBg,
             }}
@@ -600,10 +602,32 @@ export function TournamentDetailPage() {
             </div>
           </div>
 
+          {currentTournament.description && (
+            <div className="mt-4">
+              <p
+                className={cn(
+                  'text-tg-text text-sm leading-relaxed',
+                  !isDescriptionExpanded && hasLongDescription && 'overflow-hidden [display:-webkit-box] [-webkit-line-clamp:4] [-webkit-box-orient:vertical]',
+                )}
+              >
+                {currentTournament.description}
+              </p>
+              {hasLongDescription && (
+                <button
+                  type="button"
+                  onClick={() => setIsDescriptionExpanded((prev) => !prev)}
+                  className="mt-2 text-sm font-semibold text-tg-accent active:opacity-70"
+                >
+                  {isDescriptionExpanded ? 'Свернуть' : 'Читать далее...'}
+                </button>
+              )}
+            </div>
+          )}
+
         </div>
 
         {availableTabs.length > 1 ? (
-          <div className="px-4 mb-3">
+          <div className="px-4 mt-6 mb-3">
             <div className="flex gap-1 rounded-full border border-[rgba(142,142,147,0.3)] bg-white/10 p-1 backdrop-blur-md">
             {availableTabs.map(t => (
               <button
@@ -635,17 +659,10 @@ export function TournamentDetailPage() {
             </div>
           </div>
         ) : (
-          <div className="px-4 mb-3">
+          <div className="px-4 mt-6 mb-3">
             <h2 className="text-[18px] font-semibold text-tg-text">Участники</h2>
           </div>
         )}
-      </div>
-
-      <div className="px-4 pb-2">
-        {currentTournament.description && (
-          <p className="text-tg-text text-sm leading-relaxed mb-3">{currentTournament.description}</p>
-        )}
-
       </div>
 
       {/* Tab content */}
