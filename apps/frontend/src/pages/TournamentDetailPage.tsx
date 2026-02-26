@@ -681,34 +681,36 @@ export function TournamentDetailPage() {
                   <div className="flex-1 min-w-0">
                     <p className="ui-body-strong truncate whitespace-nowrap">
                       {p.user.first_name} {p.user.last_name ?? ''}
+                      <span className="text-tg-muted font-normal"> · {p.user.level}</span>
                       {p.partner && <span className="text-tg-muted font-normal"> / {p.partner.first_name}</span>}
                     </p>
                     {p.user.username && <p className="ui-text-secondary">@{p.user.username}</p>}
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-tg-secondary text-tg-accent border border-tg-border">
-                    {p.user.level}
-                  </span>
-                  {isOrganizer && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenParticipantChat(p.user.username)}
-                      disabled={!p.user.username}
-                      className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
-                      aria-label="Открыть чат в Telegram"
-                    >
-                      <MessageCircle className="h-4 w-4" strokeWidth={2} />
-                    </button>
-                  )}
-                  {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
-                    <button
-                      onClick={() => void handleReplaceParticipant(p.user.id, p.user.first_name)}
-                      disabled={isReplacingParticipant}
-                      className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
-                      aria-label="Заменить участника"
-                      title="Заменить участника"
-                    >
-                      <RefreshCw className="h-4 w-4" strokeWidth={2} />
-                    </button>
+                  {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
+                    <div className="inline-flex items-center gap-2">
+                      {isOrganizer && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenParticipantChat(p.user.username)}
+                          disabled={!p.user.username}
+                          className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
+                          aria-label="Открыть чат в Telegram"
+                        >
+                          <MessageCircle className="h-4 w-4" strokeWidth={2} />
+                        </button>
+                      )}
+                      {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
+                        <button
+                          onClick={() => void handleReplaceParticipant(p.user.id, p.user.first_name)}
+                          disabled={isReplacingParticipant}
+                          className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
+                          aria-label="Заменить участника"
+                          title="Заменить участника"
+                        >
+                          <RefreshCw className="h-4 w-4" strokeWidth={2} />
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               ))
