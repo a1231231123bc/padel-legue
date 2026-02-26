@@ -640,7 +640,7 @@ export function TournamentDetailPage() {
         </div>
 
         {availableTabs.length > 1 ? (
-          <div className="px-4 mt-6 mb-3">
+          <div className="px-4 mt-4 mb-3">
             <div className="flex gap-1 rounded-full border border-[rgba(142,142,147,0.3)] bg-white/10 p-1 backdrop-blur-md">
             {availableTabs.map(t => (
               <button
@@ -672,7 +672,7 @@ export function TournamentDetailPage() {
             </div>
           </div>
         ) : (
-          <div className="px-4 mt-6 mb-3">
+          <div className="px-4 mt-4 mb-3">
             <h2 className="text-[18px] font-semibold text-tg-text">Участники</h2>
           </div>
         )}
@@ -685,16 +685,20 @@ export function TournamentDetailPage() {
             {currentTournament.participants && currentTournament.participants.length > 0 ? (
               currentTournament.participants.map(p => (
                 <div key={p.id} className="flex items-center gap-3 bg-tg-card rounded-tg-sm px-3 py-2.5">
-                  <Avatar
-                    firstName={p.user.first_name}
-                    lastName={p.user.last_name}
-                    photoUrl={p.user.photo_url}
-                    size="md"
-                  />
+                  <div className="relative">
+                    <Avatar
+                      firstName={p.user.first_name}
+                      lastName={p.user.last_name}
+                      photoUrl={p.user.photo_url}
+                      size="md"
+                    />
+                    <span className="absolute -right-1 -bottom-1 h-4 min-w-4 px-1 rounded-full bg-tg-accent text-tg-btn-text text-[9px] font-bold leading-none inline-flex items-center justify-center border border-tg-bg">
+                      {p.user.level}
+                    </span>
+                  </div>
                   <div className="flex-1 min-w-0">
                     <p className="ui-body-strong truncate whitespace-nowrap">
                       {p.user.first_name} {p.user.last_name ?? ''}
-                      <span className="text-tg-muted font-normal"> · {p.user.level}</span>
                       {p.partner && <span className="text-tg-muted font-normal"> / {p.partner.first_name}</span>}
                     </p>
                     {p.user.username && <p className="ui-text-secondary">@{p.user.username}</p>}
