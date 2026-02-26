@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.78 - 2026-02-26
+
+### Changed
+- Tournaments list separators are now symmetrical (`4px` vertical and equal horizontal insets on both sides).
+- Tournament card meta line now renders price inline after levels with dot separator (`Формат • Уровни • Цена`).
+
 ## 1.21.77 - 2026-02-26
 
 ### Changed

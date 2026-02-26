@@ -325,7 +325,7 @@ export function TournamentsPage() {
           {Array.from({ length: 4 }).map((_, index) => (
             <div key={index}>
               <TournamentListCardSkeleton chatList />
-              {index < 3 && <div className="ml-[52px] border-t border-[rgba(142,142,147,0.3)]" />}
+              {index < 3 && <div className="mx-1 my-1 border-t border-[rgba(142,142,147,0.3)]" />}
             </div>
           ))}
         </div>
@@ -340,7 +340,7 @@ export function TournamentsPage() {
                 deleting={deletingTournamentId === t.id}
                 onDelete={handleDeleteTournament}
               />
-              {index < visibleTournaments.length - 1 && <div className="ml-[52px] border-t border-[rgba(142,142,147,0.3)]" />}
+              {index < visibleTournaments.length - 1 && <div className="mx-1 my-1 border-t border-[rgba(142,142,147,0.3)]" />}
             </div>
           ))}
         </div>
