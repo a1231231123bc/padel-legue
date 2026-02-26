@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.82 - 2026-02-26
+
+### Changed
+- Tournament details tabs were restyled to match tournaments list tabs: text-only mode, active brand text, and 2px active underline.
+
 ## 1.21.81 - 2026-02-26
 
 ### Changed

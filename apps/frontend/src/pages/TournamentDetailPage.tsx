@@ -158,7 +158,6 @@ export function TournamentDetailPage() {
   const [actionsOpen, setActionsOpen] = useState(false)
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
   const [infoCardBg, setInfoCardBg] = useState('rgba(26, 29, 36, 0.65)')
-  const [activeTabBg, setActiveTabBg] = useState('rgba(0, 0, 0, 0.08)')
   const [watermarkBlendMode, setWatermarkBlendMode] = useState<'screen' | 'multiply'>('screen')
 
   const { data: tournament, isLoading } = useQuery({
@@ -459,11 +458,6 @@ export function TournamentDetailPage() {
       || '#1A1D24'
     setInfoCardBg(withAlpha(tgSecondary, 0.65))
 
-    const tgText = styles.getPropertyValue('--tg-theme-text-color').trim()
-      || styles.getPropertyValue('--tg-text').trim()
-      || '#000000'
-    setActiveTabBg(withAlpha(tgText, 0.1))
-
     const tgScheme = tg()?.colorScheme
     const prefersDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
     const isDark = tgScheme ? tgScheme === 'dark' : prefersDark
@@ -665,15 +659,16 @@ export function TournamentDetailPage() {
 
         {availableTabs.length > 1 ? (
           <div className="px-4 mt-4 mb-3">
-            <div className="flex gap-1 rounded-full border border-[rgba(142,142,147,0.3)] bg-white/10 p-1 backdrop-blur-md">
+            <div className="flex items-center gap-5">
             {availableTabs.map(t => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
-                style={tab === t ? { backgroundColor: activeTabBg } : undefined}
                 className={cn(
-                  'flex-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-colors text-tg-text',
-                  tab === t ? '' : 'bg-transparent opacity-75',
+                  'text-base font-semibold pb-1 border-b-2 transition-colors',
+                  tab === t
+                    ? 'text-tg-accent border-tg-accent'
+                    : 'text-tg-text/75 border-transparent',
                 )}
               >
                 {t === 'info' ? 'Участники' : t === 'matches' ? 'Матчи' : 'Таблица'}
