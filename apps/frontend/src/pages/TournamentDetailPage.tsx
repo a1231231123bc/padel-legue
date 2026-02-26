@@ -468,6 +468,24 @@ export function TournamentDetailPage() {
     const prefersDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
     const isDark = tgScheme ? tgScheme === 'dark' : prefersDark
     setWatermarkBlendMode(isDark ? 'screen' : 'multiply')
+
+    const tgBg = styles.getPropertyValue('--tg-theme-bg-color').trim()
+      || styles.getPropertyValue('--tg-bg').trim()
+      || '#000000'
+    const webapp = tg()
+    try {
+      webapp?.setBottomBarColor?.(tgBg)
+    } catch {
+      // ignore client-specific Telegram API errors
+    }
+
+    return () => {
+      try {
+        webapp?.setBottomBarColor?.(tgSecondary)
+      } catch {
+        // ignore client-specific Telegram API errors
+      }
+    }
   }, [])
 
   useEffect(() => {

@@ -20,6 +20,7 @@ declare global {
         expand: () => void
         openTelegramLink?: (url: string) => void
         openLink?: (url: string) => void
+        setBottomBarColor?: (color: string) => void
         MainButton: {
           text: string
           show: () => void
