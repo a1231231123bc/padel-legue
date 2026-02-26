@@ -74,22 +74,32 @@ function slotsTone(spotsLeft: number): string {
 function TournamentCardSkeleton() {
   return (
     <div
-      className="rounded-tg p-4 border animate-pulse"
+      className="rounded-tg p-4 border animate-pulse min-h-[148px]"
       style={{
         backgroundColor: 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
         borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
       }}
     >
-      <div className="flex items-center justify-between mb-3">
-        <div className="h-4 w-44 rounded bg-white/10" />
-        <div className="h-4 w-28 rounded bg-white/10" />
-      </div>
-      <div className="h-6 w-3/4 rounded bg-white/10 mb-3" />
-      <div className="h-4 w-2/3 rounded bg-white/10 mb-2" />
-      <div className="h-4 w-1/2 rounded bg-white/10 mb-4" />
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="h-4 w-32 rounded bg-white/10" />
+          <div className="h-4 w-24 rounded bg-white/10" />
+        </div>
+
+        <div className="h-5 w-[72%] rounded bg-white/10" />
+
+        <div className="inline-flex items-center gap-1.5 w-full">
+          <div className="h-3.5 w-3.5 rounded-full bg-white/10" />
+          <div className="h-4 w-[68%] rounded bg-white/10" />
+        </div>
+
+        <div className="inline-flex items-center">
+          <div className="h-4 w-20 rounded bg-white/10" />
+          <div className="h-3 w-3 mx-1 rounded-full bg-white/10" />
+          <div className="h-4 w-14 rounded bg-white/10" />
+        </div>
+
         <div className="h-5 w-20 rounded bg-white/10" />
-        <div className="h-11 w-28 rounded-2xl bg-white/10" />
       </div>
     </div>
   )
@@ -178,7 +188,7 @@ function TournamentCard(
 
       <div
         className={cn(
-          'rounded-tg p-4 cursor-pointer active:opacity-80 transition-opacity border',
+          'rounded-tg p-4 min-h-[148px] cursor-pointer active:opacity-80 transition-opacity border',
           !isDragging && 'transition-transform duration-200',
         )}
         style={{
@@ -438,10 +448,10 @@ export function TournamentsPage() {
               </p>
               <button
                 onClick={() => setActionsOpen((prev) => !prev)}
-                className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+                className="w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
                 aria-label="Действия"
               >
-                <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
+                <EllipsisVertical className="h-4 w-4" strokeWidth={2} />
               </button>
             </div>
 

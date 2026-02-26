@@ -520,18 +520,18 @@ export function TournamentDetailPage() {
                 {currentTournament.status !== 'cancelled' && (
                   <button
                     onClick={handleShareTournament}
-                    className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+                    className="w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
                     aria-label="Поделиться турниром"
                   >
-                    <Share2 className="h-4.5 w-4.5" strokeWidth={2} />
+                    <Share2 className="h-4 w-4" strokeWidth={2} />
                   </button>
                 )}
                 <button
                   onClick={() => setActionsOpen((prev) => !prev)}
-                  className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+                  className="w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
                   aria-label="Действия турнира"
                 >
-                  <EllipsisVertical className="h-4.5 w-4.5" strokeWidth={2} />
+                  <EllipsisVertical className="h-4 w-4" strokeWidth={2} />
                 </button>
               </div>
             </div>
