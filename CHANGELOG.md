@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.81 - 2026-02-26
+
+### Changed
+- Increased vertical spacing around tournaments list separators by additional 4px (now 8px top/bottom).
+
 ## 1.21.80 - 2026-02-26
 
 ### Changed
