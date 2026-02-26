@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, ListChecks, LogOut, Medal, Play, Rocket, Share2, Trash2, Trophy, Users, UserPlus, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, ListChecks, LogOut, Medal, MessageCircle, Play, Rocket, Share2, Trash2, Trophy, Users, UserPlus, Volleyball } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -424,6 +424,23 @@ export function TournamentDetailPage() {
     }
   }
 
+  function handleOpenParticipantChat(username: string | null | undefined) {
+    const normalized = username?.replace(/^@/, '').trim()
+    if (!normalized) return
+
+    const url = `https://t.me/${normalized}`
+    const webapp = tg()
+    try {
+      if (webapp?.openTelegramLink) {
+        webapp.openTelegramLink(url)
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer')
+      }
+    } catch {
+      window.open(url, '_blank', 'noopener,noreferrer')
+    }
+  }
+
   function handleDeleteTournament() {
     if (!currentTournament) return
     const ok = window.confirm('Удалить турнир навсегда? Это действие нельзя отменить.')
@@ -654,6 +671,17 @@ export function TournamentDetailPage() {
                   <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-tg-secondary text-tg-accent border border-tg-border">
                     {p.user.level}
                   </span>
+                  {isOrganizer && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenParticipantChat(p.user.username)}
+                      disabled={!p.user.username}
+                      className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
+                      aria-label="Открыть чат в Telegram"
+                    >
+                      <MessageCircle className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                  )}
                   {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
                     <button
                       onClick={() => void handleReplaceParticipant(p.user.id, p.user.first_name)}
