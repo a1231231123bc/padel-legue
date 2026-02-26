@@ -208,9 +208,9 @@ function TournamentCard(
           </p>
         )}
 
-        <div className="mb-4 text-xs text-tg-muted inline-flex items-center gap-1.5">
+        <div className="mb-4 text-xs text-tg-muted inline-flex items-center">
           <span>{FORMAT_LABELS[t.format] ?? t.format}</span>
-          <span className="text-[14px] leading-none opacity-80">•</span>
+          <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
           <span>{t.min_level}/{t.max_level}</span>
         </div>
 
