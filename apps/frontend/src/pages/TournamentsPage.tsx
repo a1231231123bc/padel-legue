@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { EllipsisVertical, KeyRound, MapPin, Plus, Trash2, Trophy, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
-import { Badge } from '@/components/ui/Badge'
-import { PageSpinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -14,14 +12,6 @@ const FORMAT_LABELS: Record<string, string> = {
   mexicano: 'Мексикано',
   king_of_court: 'Король корта',
   doubles_matches: 'Парные матчи',
-}
-
-const STATUS_BADGE: Record<string, { label: string; variant: 'statusDraft' | 'statusRegistration' | 'statusActive' | 'statusCompleted' | 'statusCancelled' }> = {
-  draft: { label: 'Черновик', variant: 'statusDraft' },
-  registration: { label: 'Регистрация', variant: 'statusRegistration' },
-  active: { label: 'Идёт', variant: 'statusActive' },
-  completed: { label: 'Завершён', variant: 'statusCompleted' },
-  cancelled: { label: 'Отменён', variant: 'statusCancelled' },
 }
 
 const MAX_SWIPE_REVEAL = 92
@@ -43,7 +33,46 @@ function formatParticipationPrice(t: Tournament): string {
   const rawPrice = settings.participation_price_aed ?? settings.participation_price ?? settings.entry_fee ?? settings.price_per_player ?? settings.price
   if (typeof rawPrice === 'number' && Number.isFinite(rawPrice)) return `${rawPrice} AED`
   if (typeof rawPrice === 'string' && rawPrice.trim()) return rawPrice.trim()
-  return 'Цена не указана'
+  return 'Цена уточняется'
+}
+
+function slotsTone(spotsLeft: number): string {
+  if (spotsLeft <= 1) return 'text-red-400'
+  if (spotsLeft <= 4) return 'text-yellow-400'
+  return 'text-tg-accent'
+}
+
+function TournamentCardSkeleton() {
+  return (
+    <div className="bg-tg-card rounded-tg p-4 border border-tg-border animate-pulse">
+      <div className="flex items-center justify-between mb-3">
+        <div className="h-4 w-44 rounded bg-white/10" />
+        <div className="h-4 w-28 rounded bg-white/10" />
+      </div>
+      <div className="h-6 w-3/4 rounded bg-white/10 mb-3" />
+      <div className="h-4 w-2/3 rounded bg-white/10 mb-2" />
+      <div className="h-4 w-1/2 rounded bg-white/10 mb-4" />
+      <div className="flex items-center justify-between gap-3">
+        <div className="h-5 w-20 rounded bg-white/10" />
+        <div className="h-11 w-28 rounded-2xl bg-white/10" />
+      </div>
+    </div>
+  )
+}
+
+function resolveCtaState(t: Tournament, spotsLeft: number) {
+  if (t.status !== 'registration') return { label: 'Скоро', disabled: true }
+  if (spotsLeft <= 0) return { label: 'Мест нет', disabled: true }
+  return { label: 'Записаться', disabled: false }
+}
+
+function EmptyState({ title }: { title: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-16 text-center px-4">
+      <Trophy className="h-12 w-12 mb-4 opacity-40 text-tg-muted" strokeWidth={1.75} />
+      <p className="text-tg-text font-bold mb-1">{title}</p>
+    </div>
+  )
 }
 
 function TournamentCard(
@@ -51,8 +80,8 @@ function TournamentCard(
   { t: Tournament; canDelete: boolean; deleting: boolean; onDelete: (t: Tournament) => void }
 ) {
   const navigate = useNavigate()
-  const sb = STATUS_BADGE[t.status] ?? STATUS_BADGE.draft
-  const progress = Math.max(0, Math.min(100, Math.round((t.participant_count / Math.max(1, t.max_participants)) * 100)))
+  const spotsLeft = Math.max(0, t.max_participants - t.participant_count)
+  const cta = resolveCtaState(t, spotsLeft)
   const [translateX, setTranslateX] = useState(0)
   const [startX, setStartX] = useState<number | null>(null)
   const [startOffset, setStartOffset] = useState(0)
@@ -132,40 +161,42 @@ function TournamentCard(
       >
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-xs font-semibold text-tg-accent">{formatMetaDateTime(t.date, t.start_time)}</p>
-          <Badge variant={sb.variant}>{sb.label}</Badge>
+          <p className={cn('text-xs font-semibold', spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400')}>
+            {spotsLeft > 0 ? `Осталось ${spotsLeft} мест` : 'Мест нет'}
+          </p>
         </div>
 
         <p className="text-tg-text font-extrabold text-base leading-tight mb-1">{t.title}</p>
 
         {t.venue_name && (
-          <p className="text-xs text-tg-muted mb-3 inline-flex items-center gap-1.5 w-full">
+          <p className="text-xs text-tg-muted mb-2 inline-flex items-center gap-1.5 w-full">
             <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
             <span className="truncate">{t.venue_name}</span>
           </p>
         )}
 
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs bg-tg-secondary/80 border border-tg-border text-tg-muted rounded-full px-2.5 py-0.5">
-            {FORMAT_LABELS[t.format] ?? t.format}
-          </span>
-          <span className="text-xs bg-tg-secondary/80 border border-tg-border text-tg-muted rounded-full px-2.5 py-0.5">
-            {t.min_level} / {t.max_level}
-          </span>
-          <span className="text-xs bg-tg-secondary/80 border border-tg-border text-tg-muted rounded-full px-2.5 py-0.5">
-            {formatParticipationPrice(t)}
-          </span>
+        <div className="mb-4 text-xs text-tg-muted">
+          {FORMAT_LABELS[t.format] ?? t.format} · {t.min_level}/{t.max_level}
         </div>
 
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-xs text-tg-muted">{t.participant_count} / {t.max_participants} занято</span>
-          </div>
-          <div className="h-1.5 w-full rounded-full bg-tg-secondary overflow-hidden">
-            <div
-              className="h-full rounded-full bg-tg-accent transition-[width] duration-300"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
+        <div className="flex items-end justify-between gap-3">
+          <p className="text-sm font-extrabold text-tg-text">{formatParticipationPrice(t)}</p>
+          <button
+            type="button"
+            disabled={cta.disabled}
+            onClick={(event) => {
+              event.stopPropagation()
+              navigate(`/tournaments/${t.id}`)
+            }}
+            className={cn(
+              'min-h-[44px] px-4 rounded-2xl text-sm font-bold transition-colors',
+              cta.disabled
+                ? 'bg-tg-secondary text-tg-muted'
+                : 'bg-tg-accent text-tg-btn-text active:opacity-80',
+            )}
+          >
+            {cta.label}
+          </button>
         </div>
       </div>
     </div>
@@ -387,7 +418,11 @@ export function TournamentsPage() {
       <div style={{ height: stickyHeaderHeight }} />
 
       {isLoading ? (
-        <PageSpinner />
+        <div className="px-4 pb-4 flex flex-col gap-3">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <TournamentCardSkeleton key={index} />
+          ))}
+        </div>
       ) : visibleTournaments.length > 0 ? (
         <div className="px-4 pb-4 flex flex-col gap-3">
           {visibleTournaments.map(t => (
@@ -400,14 +435,10 @@ export function TournamentsPage() {
             />
           ))}
         </div>
+      ) : tab === 'open' ? (
+        <EmptyState title="Нет доступных турниров" />
       ) : (
-        <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-          <Trophy className="h-12 w-12 mb-4 opacity-40 text-tg-muted" strokeWidth={1.75} />
-          <p className="text-tg-text font-bold mb-1">Нет турниров</p>
-          <p className="text-tg-muted text-sm">
-            {canCreateTournament ? 'Создай первый или войди по коду' : 'Войди по коду турнира'}
-          </p>
-        </div>
+        <EmptyState title="Нет турниров" />
       )}
 
       {showJoin && (

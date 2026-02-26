@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.42 - 2026-02-26
+
+### Changed
+- Tournaments list cards redesigned into 4-zone structure: header (date/time + slots), title, meta (location + format/level), action (price + CTA).
+- CTA states updated: `Записаться`, `Мест нет` (disabled), `Скоро` (draft/not open); CTA moved to bottom-right with min height 44px.
+- Slots indicator switched to text-only (`Осталось N мест`) with color coding (green/yellow/red) and progress bar removed.
+- Chips removed from tournament cards; format and level now shown as inline text (`Американо · D-/C+`).
+- Price moved to action zone with fallback text `Цена уточняется`.
+- Loading state now uses skeleton cards; empty states split into `Нет турниров` and `Нет доступных турниров`.
+
 ## 1.21.41 - 2026-02-26
 
 ### Changed
