@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.90 - 2026-02-26
+
+### Changed
+- Tournament list skeleton layout was aligned with the actual list row structure to prevent loading-state jumps.
+- Tournaments header alignment was refined: trophy icon scaled to title and `...` button aligned to title baseline.
+- Create tournament step tab labels were renamed to more product language (`Параметры`, `Площадка`, `Публикация`).
+- Sticky tabs state on tournaments list now uses equal top/bottom vertical spacing.
+- Home screen: `Мой следующий турнир` top spacing set to `24px`; player level avatar badge was enlarged and overlaps avatar slightly more.
+
 ## 1.21.89 - 2026-02-26
 
 ### Changed

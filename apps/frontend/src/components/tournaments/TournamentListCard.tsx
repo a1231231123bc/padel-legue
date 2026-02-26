@@ -46,33 +46,30 @@ export function TournamentListCardSkeleton({ chatList = false }: { chatList?: bo
     <div
       className={cn(
         'animate-pulse',
-        chatList ? 'px-0 py-3 min-h-[116px]' : 'rounded-tg p-4 border min-h-[148px]',
+        chatList ? 'px-0 py-3 min-h-0' : 'rounded-tg p-4 border min-h-[148px]',
       )}
       style={{
-        backgroundColor: chatList ? 'transparent' : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
+        backgroundColor: chatList ? 'var(--tg-bg)' : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
         borderColor: chatList ? 'transparent' : 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
       }}
     >
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="h-4 w-32 rounded bg-white/10" />
-          <div className="h-4 w-24 rounded bg-white/10" />
+          <div className="h-5 w-36 rounded bg-white/10" />
+          <div className="h-5 w-28 rounded-full bg-white/10" />
         </div>
 
-        <div className="h-5 w-[72%] rounded bg-white/10" />
+        <div className="h-6 w-[70%] rounded bg-white/10" />
 
-        <div className="inline-flex items-center gap-1.5 w-full">
-          <div className="h-3.5 w-3.5 rounded-full bg-white/10" />
-          <div className="h-4 w-[68%] rounded bg-white/10" />
-        </div>
+        <div className="h-5 w-[64%] rounded bg-white/10" />
 
         <div className="inline-flex items-center">
-          <div className="h-4 w-20 rounded bg-white/10" />
-          <div className="h-3 w-3 mx-1 rounded-full bg-white/10" />
-          <div className="h-4 w-14 rounded bg-white/10" />
+          <div className="h-5 w-24 rounded bg-white/10" />
+          <div className="h-2.5 w-2.5 mx-1.5 rounded-full bg-white/10" />
+          <div className="h-5 w-16 rounded bg-white/10" />
+          <div className="h-2.5 w-2.5 mx-1.5 rounded-full bg-white/10" />
+          <div className="h-5 w-20 rounded bg-white/10" />
         </div>
-
-        <div className="h-5 w-20 rounded bg-white/10" />
       </div>
     </div>
   )

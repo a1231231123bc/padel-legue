@@ -106,7 +106,7 @@ export function HomePage() {
         <button onClick={() => navigate('/profile')} className="active:opacity-70 self-stretch">
           <div className="relative h-full min-h-[48px]">
             <Avatar firstName={firstName} lastName={lastName} photoUrl={photoUrl} size="md" className="w-12 h-12" />
-            <span className="absolute -right-1 -bottom-1 h-4 min-w-4 px-1 rounded-full bg-tg-accent text-tg-btn-text text-[9px] font-bold leading-none inline-flex items-center justify-center border border-tg-bg">
+            <span className="absolute -right-1.5 -bottom-1.5 h-5 min-w-5 px-1 rounded-full bg-tg-accent text-tg-btn-text text-[10px] font-bold leading-none inline-flex items-center justify-center border border-tg-bg">
               {playerLevel}
             </span>
           </div>
@@ -116,7 +116,7 @@ export function HomePage() {
       {myNextTournament ? (
         <button
           onClick={() => navigate(`/tournaments/${myNextTournament.id}`)}
-          className="mx-4 mt-8 mb-8 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
+          className="mx-4 mt-6 mb-8 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
         >
           <div className="relative overflow-hidden rounded-[15px] p-4 bg-tg-bg">
             <Trophy

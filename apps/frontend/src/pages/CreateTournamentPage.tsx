@@ -232,9 +232,9 @@ export function CreateTournamentPage() {
 
   // ── Step indicators ─────────────────────────────────────────────────────
   const steps: { key: Step; label: string }[] = [
-    { key: 'info', label: 'Инфо' },
-    { key: 'venue', label: 'Место' },
-    { key: 'confirm', label: 'Готово' },
+    { key: 'info', label: 'Параметры' },
+    { key: 'venue', label: 'Площадка' },
+    { key: 'confirm', label: 'Публикация' },
   ]
   const stepIdx = steps.findIndex(s => s.key === step)
 
