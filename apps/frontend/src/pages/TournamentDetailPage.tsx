@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, ListChecks, LogOut, Medal, Play, Rocket, Share2, Trash2, Users, UserPlus, Volleyball } from 'lucide-react'
-import { tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
+import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -171,6 +171,11 @@ export function TournamentDetailPage() {
     queryFn: usersApi.me,
     staleTime: 5 * 60_000,
   })
+  const { data: courts } = useQuery({
+    queryKey: ['courts', 'all-for-tournament-detail'],
+    queryFn: () => courtsApi.list(),
+    staleTime: 5 * 60_000,
+  })
 
   const { mutate: openReg, isPending: isOpening } = useMutation({
     mutationFn: () => tournamentsApi.open(Number(id)),
@@ -233,6 +238,12 @@ export function TournamentDetailPage() {
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
   const canDeleteTournament = !!currentTournament && isOrganizer && ['draft', 'cancelled'].includes(currentTournament.status)
   const availableTabs: Tab[] = hasStarted ? ['info', 'matches', 'leaderboard'] : ['info']
+  const venueMapsUrl = useMemo(() => {
+    if (!currentTournament?.venue_name || !courts?.length) return null
+    const venue = currentTournament.venue_name.trim().toLowerCase()
+    const court = courts.find((item) => item.name.trim().toLowerCase() === venue)
+    return court?.maps_url ?? null
+  }, [currentTournament?.venue_name, courts])
 
   const primaryAction = (() => {
     if (!currentTournament) return null
@@ -398,6 +409,20 @@ export function TournamentDetailPage() {
     }
   }
 
+  function handleOpenVenueMap() {
+    if (!venueMapsUrl) return
+    const webapp = tg()
+    try {
+      if (webapp?.openLink) {
+        webapp.openLink(venueMapsUrl)
+      } else {
+        window.open(venueMapsUrl, '_blank', 'noopener,noreferrer')
+      }
+    } catch {
+      window.open(venueMapsUrl, '_blank', 'noopener,noreferrer')
+    }
+  }
+
   function handleDeleteTournament() {
     if (!currentTournament) return
     const ok = window.confirm('Удалить турнир навсегда? Это действие нельзя отменить.')
@@ -515,9 +540,19 @@ export function TournamentDetailPage() {
             <p className="text-[16px] text-tg-text font-semibold leading-snug mt-2">
               {formatParticipationPrice(currentTournament.format_settings)}
             </p>
-            <p className="text-[16px] text-tg-muted leading-snug mt-2">
-              {currentTournament.venue_name || 'Локация не указана'}
-            </p>
+            {venueMapsUrl ? (
+              <button
+                type="button"
+                onClick={handleOpenVenueMap}
+                className="text-[16px] text-tg-muted leading-snug mt-2 text-left active:opacity-70 underline underline-offset-2 decoration-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]/40"
+              >
+                {currentTournament.venue_name || 'Локация не указана'}
+              </button>
+            ) : (
+              <p className="text-[16px] text-tg-muted leading-snug mt-2">
+                {currentTournament.venue_name || 'Локация не указана'}
+              </p>
+            )}
           </div>
 
           {currentTournament.status !== 'cancelled' && (

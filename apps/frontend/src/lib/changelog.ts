@@ -7,6 +7,16 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.62',
+    date: '2026-02-26',
+    title: 'Детали турнира: переход в карты по клику на корт',
+    changes: [
+      'На экране деталей турнира название корта стало кликабельным при наличии `maps_url` у корта.',
+      'По клику открывается ссылка на карты через Telegram WebApp `openLink` (с fallback на browser open).',
+      'В Telegram SDK-типах добавлена поддержка `openLink`.',
+    ],
+  },
+  {
     version: '1.21.61',
     date: '2026-02-26',
     title: 'Админка: добавление кортов',

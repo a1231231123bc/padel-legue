@@ -19,6 +19,7 @@ declare global {
         close: () => void
         expand: () => void
         openTelegramLink?: (url: string) => void
+        openLink?: (url: string) => void
         MainButton: {
           text: string
           show: () => void
