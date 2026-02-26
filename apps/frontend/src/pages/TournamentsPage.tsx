@@ -231,7 +231,7 @@ export function TournamentsPage() {
           borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
         }}
       >
-        <div className="px-4 pt-4 pb-2">
+        <div className="px-4 pt-0 pb-2">
           <div
             className={cn(
               'relative overflow-visible origin-top transition-[opacity,transform,max-height,margin] duration-200 ease-out',
@@ -300,7 +300,7 @@ export function TournamentsPage() {
                 key={item.key}
                 onClick={() => setTab(item.key)}
                 className={cn(
-                  'text-base font-semibold pb-1 border-b transition-colors',
+                  'text-base font-semibold pb-1 border-b-2 transition-colors',
                   tab === item.key
                     ? 'text-tg-accent border-tg-accent'
                     : 'text-tg-text/75 border-transparent',

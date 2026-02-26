@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.84 - 2026-02-26
+
+### Fixed
+- Removed extra top padding in tournaments list header to align title and action button positions with tournament details page and eliminate visual jump on navigation.
+
 ## 1.21.83 - 2026-02-26
 
 ### Changed
