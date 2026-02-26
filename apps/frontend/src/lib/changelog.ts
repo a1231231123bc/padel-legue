@@ -18,15 +18,6 @@ export const CHANGELOG: ChangelogItem[] = [
     ],
   },
   {
-    version: '1.21.37',
-    date: '2026-02-26',
-    title: 'Табы турниров: light-theme borders',
-    changes: [
-      'Табы списка турниров адаптированы под белую тему: усилены и унифицированы border-границы.',
-      'Шапка списка турниров (заголовок + табы) использует theme-aware полупрозрачный фон и border.',
-    ],
-  },
-  {
     version: '1.21.36',
     date: '2026-02-26',
     title: 'Home screen redesign',

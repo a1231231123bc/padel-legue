@@ -11,13 +11,6 @@ All notable changes to this project are documented in this file.
   - location moved under title with one-line truncation and map pin icon.
 - Replaced plain meta text with compact chips for format, level range (`D- / C+` style), and participation price.
 - Card footer switched to occupancy indicator: progress bar + `X / Y занято`, removing avatars and extra participant text noise.
-
-## 1.21.37 - 2026-02-26
-
-### Changed
-- Tournaments list tabs adapted for light theme with stronger, theme-aware borders.
-- Tournaments list sticky header (title + tabs) now uses theme-aware translucent background and border for better contrast.
-
 ## 1.21.36 - 2026-02-26
 
 ### Changed
