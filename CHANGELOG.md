@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.77 - 2026-02-26
+
+### Changed
+- Tournaments screen list refactored to Telegram chat-list style: transparent rows without card backgrounds/borders.
+- Added thin inset separators between tournament rows (matching profile menu divider style).
+- Tournament list skeletons were aligned to the same list-row pattern to avoid layout jumps on loading.
+
 ## 1.21.76 - 2026-02-26
 
 ### Changed

@@ -321,21 +321,27 @@ export function TournamentsPage() {
       <div style={{ height: stickyHeaderHeight }} />
 
       {isLoading ? (
-        <div className="px-4 pb-4 flex flex-col gap-3">
+        <div className="px-4 pb-4 flex flex-col">
           {Array.from({ length: 4 }).map((_, index) => (
-            <TournamentListCardSkeleton key={index} />
+            <div key={index}>
+              <TournamentListCardSkeleton chatList />
+              {index < 3 && <div className="ml-[52px] border-t border-[rgba(142,142,147,0.3)]" />}
+            </div>
           ))}
         </div>
       ) : visibleTournaments.length > 0 ? (
-        <div className="px-4 pb-4 flex flex-col gap-3">
-          {visibleTournaments.map(t => (
-            <TournamentListCard
-              key={t.id}
-              t={t}
-              canDelete={Boolean(me && t.organizer.id === me.id && ['draft', 'cancelled'].includes(t.status))}
-              deleting={deletingTournamentId === t.id}
-              onDelete={handleDeleteTournament}
-            />
+        <div className="px-4 pb-4 flex flex-col">
+          {visibleTournaments.map((t, index) => (
+            <div key={t.id}>
+              <TournamentListCard
+                t={t}
+                chatList
+                canDelete={Boolean(me && t.organizer.id === me.id && ['draft', 'cancelled'].includes(t.status))}
+                deleting={deletingTournamentId === t.id}
+                onDelete={handleDeleteTournament}
+              />
+              {index < visibleTournaments.length - 1 && <div className="ml-[52px] border-t border-[rgba(142,142,147,0.3)]" />}
+            </div>
           ))}
         </div>
       ) : tab === 'open' ? (

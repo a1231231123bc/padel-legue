@@ -41,13 +41,16 @@ function slotsTone(spotsLeft: number): string {
   return 'text-tg-accent'
 }
 
-export function TournamentListCardSkeleton() {
+export function TournamentListCardSkeleton({ chatList = false }: { chatList?: boolean }) {
   return (
     <div
-      className="rounded-tg p-4 border animate-pulse min-h-[148px]"
+      className={cn(
+        'animate-pulse',
+        chatList ? 'px-0 py-3 min-h-[116px]' : 'rounded-tg p-4 border min-h-[148px]',
+      )}
       style={{
-        backgroundColor: 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
-        borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
+        backgroundColor: chatList ? 'transparent' : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
+        borderColor: chatList ? 'transparent' : 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
       }}
     >
       <div className="flex flex-col gap-2">
@@ -76,8 +79,8 @@ export function TournamentListCardSkeleton() {
 }
 
 export function TournamentListCard(
-  { t, canDelete = false, deleting = false, onDelete }:
-  { t: Tournament; canDelete?: boolean; deleting?: boolean; onDelete?: (t: Tournament) => void }
+  { t, canDelete = false, deleting = false, onDelete, chatList = false }:
+  { t: Tournament; canDelete?: boolean; deleting?: boolean; onDelete?: (t: Tournament) => void; chatList?: boolean }
 ) {
   const navigate = useNavigate()
   const spotsLeft = Math.max(0, t.max_participants - t.participant_count)
@@ -129,9 +132,12 @@ export function TournamentListCard(
   }
 
   return (
-    <div className="relative rounded-tg overflow-hidden">
+    <div className={cn('relative overflow-hidden', !chatList && 'rounded-tg')}>
       {canDelete && (
-        <div className="absolute inset-y-0 right-0 w-[92px] rounded-tg bg-red-500/15 border border-red-500/35 flex items-center justify-center">
+        <div className={cn(
+          'absolute inset-y-0 right-0 w-[92px] bg-red-500/15 border border-red-500/35 flex items-center justify-center',
+          !chatList && 'rounded-tg',
+        )}>
           <button
             onClick={(event) => {
               event.stopPropagation()
@@ -149,13 +155,14 @@ export function TournamentListCard(
 
       <div
         className={cn(
-          'rounded-tg p-4 min-h-[148px] cursor-pointer active:opacity-80 transition-opacity border',
+          'cursor-pointer active:opacity-80 transition-opacity',
+          chatList ? 'px-0 py-3 min-h-0 border-0 rounded-none' : 'rounded-tg p-4 min-h-[148px] border',
           !isDragging && 'transition-transform duration-200',
         )}
         style={{
           transform: `translateX(${canDelete ? translateX : 0}px)`,
-          backgroundColor: 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
-          borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
+          backgroundColor: chatList ? 'transparent' : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
+          borderColor: chatList ? 'transparent' : 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
         }}
         onClick={handleCardClick}
         onTouchStart={handleTouchStart}
