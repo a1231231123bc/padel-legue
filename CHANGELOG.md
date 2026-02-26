@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.72 - 2026-02-26
+
+### Changed
+- Added tournament edit flow for organizers: `PATCH /tournaments/{id}` + UI action `Редактировать` in `...` menu.
+- Tournament create form is now reusable for edit mode (`/tournaments/:id/edit`) with prefilled values.
+- Participants in tournament responses are now returned in registration order (FIFO).
+- Tournament details participants list redesigned to Telegram-like chat rows (no card background, inset separators).
+- Participant row actions updated: replace action switched to icon; added organizer quick-action to open participant Telegram chat.
+- Home screen `Мой следующий турнир` block updated: inline countdown (`через ...`), trophy watermark, and list-card meta structure.
+- Home `Ближайшие турниры` now reuses the same tournament cards and skeletons as `/tournaments`.
+- Tournament list card refined: status labels (`Активен` / `Завершен`) and inline price with format/levels row.
+- Tournament details tabs aligned with list tab behavior for better light-theme active-state contrast.
+- Telegram MainButton bottom bar on tournament details now matches page background color.
+- Unified circular action button sizing and icon weight in tournament headers and participant actions.
+
 ## 1.21.51 - 2026-02-26
 
 ### Fixed
