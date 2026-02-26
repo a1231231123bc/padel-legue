@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.83 - 2026-02-26
+
+### Changed
+- Home screen `Ближайшие турниры` section now matches tournaments list presentation exactly: chat-list rows, same separators, and matching skeleton layout.
+
 ## 1.21.82 - 2026-02-26
 
 ### Changed
