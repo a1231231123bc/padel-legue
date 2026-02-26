@@ -40,7 +40,7 @@ function formatMetaDateTime(dateStr: string, startTime: string): string {
 
 function formatParticipationPrice(t: Tournament): string {
   const settings = t.format_settings ?? {}
-  const rawPrice = settings.participation_price ?? settings.entry_fee ?? settings.price_per_player ?? settings.price
+  const rawPrice = settings.participation_price_aed ?? settings.participation_price ?? settings.entry_fee ?? settings.price_per_player ?? settings.price
   if (typeof rawPrice === 'number' && Number.isFinite(rawPrice)) return `${rawPrice} AED`
   if (typeof rawPrice === 'string' && rawPrice.trim()) return rawPrice.trim()
   return 'Цена не указана'
@@ -328,7 +328,7 @@ export function TournamentsPage() {
           <div className="mb-3 flex gap-1 rounded-full border border-white/20 bg-white/10 p-1 backdrop-blur-md">
             {[
               { key: 'my' as const, label: 'Мои' },
-              { key: 'participating' as const, label: 'Я учавствую' },
+              { key: 'participating' as const, label: 'Я участвую' },
               { key: 'open' as const, label: 'Открыта запись' },
             ].map((item) => (
               <button

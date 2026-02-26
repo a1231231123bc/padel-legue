@@ -75,6 +75,7 @@ export function CreateTournamentPage() {
   const [format, setFormat] = useState<TournamentFormat>('americano')
   const [minLevel, setMinLevel] = useState<PlayerLevel>('D-')
   const [maxLevel, setMaxLevel] = useState<PlayerLevel>('C+')
+  const [participationPriceAed, setParticipationPriceAed] = useState('')
   const [formatSettings, setFormatSettings] = useState<Record<TournamentFormat, NumericSettings>>(
     DEFAULT_FORMAT_SETTINGS,
   )
@@ -107,6 +108,8 @@ export function CreateTournamentPage() {
   const canProceedFromVenue = !!date && !!finalVenueName && !isPastDate
 
   const currentSettings = formatSettings[format]
+  const normalizedPriceAed = Number(participationPriceAed)
+  const isPriceValid = Number.isInteger(normalizedPriceAed) && normalizedPriceAed > 0
 
   const { mutate: create, isPending, isError, error } = useMutation({
     mutationFn: () =>
@@ -114,7 +117,10 @@ export function CreateTournamentPage() {
         title,
         description: description || undefined,
         format,
-        format_settings: currentSettings,
+        format_settings: {
+          ...currentSettings,
+          participation_price_aed: normalizedPriceAed,
+        },
         date,
         start_time: startTime,
         venue_name: finalVenueName,
@@ -270,6 +276,27 @@ export function CreateTournamentPage() {
               </div>
             </div>
 
+            <div>
+              <label className="text-tg-muted text-xs font-semibold uppercase tracking-wide block mb-1.5">
+                Цена участия (AED) *
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={participationPriceAed}
+                  onChange={(e) => setParticipationPriceAed(e.target.value)}
+                  placeholder="Например: 120"
+                  className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 pr-14 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-tg-muted text-xs font-semibold">AED</span>
+              </div>
+              {!isPriceValid && participationPriceAed.trim().length > 0 && (
+                <p className="text-red-400 text-xs mt-1">Укажи цену больше 0 AED</p>
+              )}
+            </div>
+
             <div className="bg-tg-card rounded-tg-sm p-3">
               <p className="text-tg-muted text-xs font-semibold uppercase tracking-wide mb-2">Настройки формата</p>
 
@@ -307,10 +334,10 @@ export function CreateTournamentPage() {
 
             <button
               onClick={() => setStep('venue')}
-              disabled={!title.trim()}
+              disabled={!title.trim() || !isPriceValid}
               className={cn(
                 'w-full font-extrabold text-[15px] py-3.5 rounded-3xl mt-auto',
-                title.trim() ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
+                title.trim() && isPriceValid ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
               )}
             >
               <span className="inline-flex items-center gap-1.5">
@@ -469,6 +496,7 @@ export function CreateTournamentPage() {
               <Row label="Название" value={title} />
               <Row label="Формат" value={FORMAT_LABELS[format]} />
               <Row label="Уровни" value={`${minLevel} - ${maxLevel}`} />
+              <Row label="Цена участия" value={`${normalizedPriceAed} AED`} />
               <Row label="Дата" value={`${date} · ${startTime}`} />
               <Row label="Место" value={finalVenueName} />
               <Row label="Кортов" value={`${courtsCount} шт.`} />
@@ -501,7 +529,7 @@ export function CreateTournamentPage() {
                   if (isPastDate) return
                   create()
                 }}
-                disabled={isPending || isPastDate}
+                disabled={isPending || isPastDate || !isPriceValid}
                 className="flex-1 bg-tg-accent text-tg-btn-text font-extrabold text-sm py-3 rounded-3xl active:opacity-70 disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {isPending && <Spinner className="w-4 h-4" />}

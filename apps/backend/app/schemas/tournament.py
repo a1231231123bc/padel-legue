@@ -47,6 +47,19 @@ class TournamentCreate(BaseModel):
     def validate_format_settings(self):
         settings = self.format_settings or {}
 
+        def _require_required_int(key: str, minimum: int, maximum: int) -> int:
+            raw = settings.get(key)
+            if raw is None:
+                raise ValueError(f'{key} is required')
+            try:
+                value = int(raw)
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f'{key} must be a number') from exc
+            if value < minimum or value > maximum:
+                raise ValueError(f'{key} must be between {minimum} and {maximum}')
+            settings[key] = value
+            return value
+
         def _require_int(key: str, minimum: int, maximum: int, default: int) -> int:
             raw = settings.get(key)
             if raw is None:
@@ -60,6 +73,8 @@ class TournamentCreate(BaseModel):
             if value < minimum or value > maximum:
                 raise ValueError(f'{key} must be between {minimum} and {maximum}')
             return value
+
+        _require_required_int('participation_price_aed', 1, 100_000)
 
         if self.format == TournamentFormat.americano:
             _require_int('points_per_match', 8, 40, 24)

@@ -663,34 +663,42 @@ class TournamentRepository:
             except (TypeError, ValueError):
                 return default
 
+        participation_price_aed = _int('participation_price_aed', 0)
+
         if tournament_format == TournamentFormat.americano:
             return {
+                'participation_price_aed': participation_price_aed,
                 'points_per_match': _int('points_per_match', 24),
                 'rounds': _int('rounds', 6),
                 'match_duration_minutes': _int('match_duration_minutes', 20),
             }
         if tournament_format == TournamentFormat.mexicano:
             return {
+                'participation_price_aed': participation_price_aed,
                 'rounds': _int('rounds', 6),
                 'round_duration_minutes': _int('round_duration_minutes', 15),
                 'rest_between_rounds_minutes': _int('rest_between_rounds_minutes', 3),
             }
         if tournament_format == TournamentFormat.king_of_court:
             return {
+                'participation_price_aed': participation_price_aed,
                 'rounds': _int('rounds', 8),
                 'round_duration_minutes': _int('round_duration_minutes', 10),
                 'points_to_win_round': _int('points_to_win_round', 11),
             }
         if tournament_format == TournamentFormat.doubles_matches:
             return {
+                'participation_price_aed': participation_price_aed,
                 'match_duration_minutes': _int('match_duration_minutes', 90),
                 'sets_to_win': _int('sets_to_win', 2),
             }
         if tournament_format == TournamentFormat.round_robin:
             return {
+                'participation_price_aed': participation_price_aed,
                 'match_duration_minutes': _int('match_duration_minutes', 90),
                 'sets_to_win': _int('sets_to_win', 2),
             }
         return {
+            'participation_price_aed': participation_price_aed,
             'match_duration_minutes': _int('match_duration_minutes', 90),
         }

@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.39 - 2026-02-26
+
+### Changed
+- Tournament creation now requires a mandatory participation price in AED.
+- Frontend create form includes required `Цена участия (AED)` field with validation (`> 0`).
+- Backend create validation now enforces `format_settings.participation_price_aed` and returns 400 if missing/invalid.
+- Tournament format settings normalization now persistently includes `participation_price_aed`.
+
 ## 1.21.38 - 2026-02-26
 
 ### Changed
