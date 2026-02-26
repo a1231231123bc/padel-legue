@@ -167,6 +167,41 @@ async def create_tournament(
     return _to_response(tournament)
 
 
+@router.patch('/{tournament_id}', response_model=TournamentResponse)
+async def update_tournament(
+    tournament_id: int,
+    body: TournamentCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
+        raise HTTPException(status_code=400, detail='Only draft or registration tournament can be edited')
+
+    try:
+        updated = await repo.update(
+            tournament,
+            title=body.title,
+            description=body.description,
+            format=body.format,
+            booking_date=body.date,
+            start_time=body.start_time,
+            venue_name=body.venue_name,
+            courts_count=body.courts_count,
+            min_level=body.min_level,
+            max_level=body.max_level,
+            format_settings=body.format_settings or {},
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return _to_response(updated)
+
+
 # ── Get detail ────────────────────────────────────────────────────────────────
 
 @router.get('/by-code/{entry_code}', response_model=TournamentDetailResponse)

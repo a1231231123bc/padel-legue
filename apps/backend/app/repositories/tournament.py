@@ -93,6 +93,44 @@ class TournamentRepository:
         await self._db.commit()
         return await self.get(tournament.id)  # type: ignore[return-value]
 
+    async def update(
+        self,
+        tournament: Tournament,
+        *,
+        title: str,
+        description: str | None,
+        format: str,
+        booking_date: str,
+        start_time: str,
+        venue_name: str,
+        courts_count: int,
+        min_level: str,
+        max_level: str,
+        format_settings: dict,
+    ) -> Tournament:
+        if courts_count < 1:
+            raise ValueError('courts_count must be at least 1')
+        max_participants = courts_count * 4
+        if len(tournament.participants) > max_participants:
+            raise ValueError('Cannot reduce courts_count below already registered participants')
+
+        normalized_settings = self._normalize_format_settings(TournamentFormat(format), format_settings)
+
+        tournament.title = title
+        tournament.description = description
+        tournament.format = format
+        tournament.date = booking_date
+        tournament.start_time = start_time
+        tournament.venue_name = venue_name
+        tournament.courts_count = courts_count
+        tournament.min_level = min_level
+        tournament.max_level = max_level
+        tournament.format_settings = normalized_settings
+        tournament.max_participants = max_participants
+
+        await self._db.commit()
+        return await self.get(tournament.id)  # type: ignore[return-value]
+
     async def get(self, tournament_id: int) -> Tournament | None:
         result = await self._db.execute(
             select(Tournament)

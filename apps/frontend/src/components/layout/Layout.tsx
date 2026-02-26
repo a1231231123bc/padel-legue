@@ -5,8 +5,10 @@ export function Layout() {
   const location = useLocation()
   const tournamentDetailMatch = matchPath('/tournaments/:id', location.pathname)
   const isCreateTournamentPage = Boolean(matchPath('/tournaments/create', location.pathname))
+  const isEditTournamentPage = Boolean(matchPath('/tournaments/:id/edit', location.pathname))
   const hideBottomNav = Boolean(
     isCreateTournamentPage
+    || isEditTournamentPage
     || (tournamentDetailMatch && /^\d+$/.test(tournamentDetailMatch.params.id ?? ''))
   )
 

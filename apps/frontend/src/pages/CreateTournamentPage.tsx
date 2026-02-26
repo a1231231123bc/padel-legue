@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Crown, RefreshCcw, Swords, Trophy } from 'lucide-react'
 import { courtsApi, tournamentsApi, type TournamentFormat } from '@/lib/api'
@@ -66,6 +66,9 @@ const DEFAULT_FORMAT_SETTINGS: Record<TournamentFormat, NumericSettings> = {
 type Step = 'info' | 'venue' | 'confirm'
 
 export function CreateTournamentPage() {
+  const { id } = useParams<{ id?: string }>()
+  const editTournamentId = Number(id)
+  const isEditMode = Number.isFinite(editTournamentId) && editTournamentId > 0
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -89,6 +92,7 @@ export function CreateTournamentPage() {
   const [courtsCount, setCourtsCount] = useState(2)
 
   const [step, setStep] = useState<Step>('info')
+  const [isFormHydrated, setIsFormHydrated] = useState(false)
 
   const today = new Date()
   today.setHours(0, 0, 0, 0)
@@ -99,6 +103,12 @@ export function CreateTournamentPage() {
     queryKey: ['courts', 'all-for-tournament'],
     queryFn: () => courtsApi.list(),
     staleTime: 60_000,
+  })
+  const { data: editingTournament, isLoading: isLoadingEditingTournament } = useQuery({
+    queryKey: ['tournament', editTournamentId, 'edit-form'],
+    queryFn: () => tournamentsApi.get(editTournamentId),
+    enabled: isEditMode,
+    staleTime: 30_000,
   })
 
   const selectedCourt = availableCourts?.find((c) => String(c.id) === selectedCourtId)
@@ -111,31 +121,90 @@ export function CreateTournamentPage() {
   const normalizedPriceAed = Number(participationPriceAed)
   const isPriceValid = Number.isInteger(normalizedPriceAed) && normalizedPriceAed > 0
 
-  const { mutate: create, isPending, isError, error } = useMutation({
+  useEffect(() => {
+    if (!isEditMode || !editingTournament || !availableCourts || isFormHydrated) return
+
+    setTitle(editingTournament.title)
+    setDescription(editingTournament.description ?? '')
+    setFormat(editingTournament.format)
+    setMinLevel(editingTournament.min_level as PlayerLevel)
+    setMaxLevel(editingTournament.max_level as PlayerLevel)
+    const price = editingTournament.format_settings?.participation_price_aed
+    setParticipationPriceAed(typeof price === 'number' ? String(price) : '')
+
+    setFormatSettings((prev) => ({
+      ...prev,
+      [editingTournament.format]: {
+        ...prev[editingTournament.format],
+        ...Object.fromEntries(
+          Object.entries(editingTournament.format_settings ?? {}).map(([k, v]) => [k, Number(v)])
+            .filter(([, v]) => Number.isFinite(v)),
+        ),
+      },
+    }))
+
+    setDate(editingTournament.date)
+    setStartTime(editingTournament.start_time.slice(0, 5))
+    setCourtsCount(editingTournament.courts_count)
+
+    const matchedCourt = availableCourts.find(
+      (court) => court.name.trim().toLowerCase() === editingTournament.venue_name.trim().toLowerCase(),
+    )
+    if (matchedCourt) {
+      setVenueSource('court')
+      setSelectedCourtId(String(matchedCourt.id))
+      setCustomVenueName('')
+    } else {
+      setVenueSource('custom')
+      setCustomVenueName(editingTournament.venue_name)
+      setSelectedCourtId('')
+    }
+
+    setIsFormHydrated(true)
+  }, [isEditMode, editingTournament, availableCourts, isFormHydrated])
+
+  const { mutate: saveTournament, isPending, isError, error } = useMutation({
     mutationFn: () =>
-      tournamentsApi.create({
-        title,
-        description: description || undefined,
-        format,
-        format_settings: {
-          ...currentSettings,
-          participation_price_aed: normalizedPriceAed,
-        },
-        date,
-        start_time: startTime,
-        venue_name: finalVenueName,
-        courts_count: courtsCount,
-        min_level: minLevel,
-        max_level: maxLevel,
-      }),
+      (isEditMode
+        ? tournamentsApi.update(editTournamentId, {
+          title,
+          description: description || undefined,
+          format,
+          format_settings: {
+            ...currentSettings,
+            participation_price_aed: normalizedPriceAed,
+          },
+          date,
+          start_time: startTime,
+          venue_name: finalVenueName,
+          courts_count: courtsCount,
+          min_level: minLevel,
+          max_level: maxLevel,
+        })
+        : tournamentsApi.create({
+          title,
+          description: description || undefined,
+          format,
+          format_settings: {
+            ...currentSettings,
+            participation_price_aed: normalizedPriceAed,
+          },
+          date,
+          start_time: startTime,
+          venue_name: finalVenueName,
+          courts_count: courtsCount,
+          min_level: minLevel,
+          max_level: maxLevel,
+        })),
     onSuccess: (t) => {
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+      queryClient.invalidateQueries({ queryKey: ['tournament', t.id] })
       navigate(`/tournaments/${t.id}`)
     },
   })
 
   const maxParticipants = courtsCount * 4
-  const errorMsg = isError ? (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? 'Ошибка создания' : null
+  const errorMsg = isError ? (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? 'Ошибка сохранения' : null
 
   function updateSetting(key: string, value: number) {
     setFormatSettings((prev) => ({
@@ -169,9 +238,20 @@ export function CreateTournamentPage() {
   ]
   const stepIdx = steps.findIndex(s => s.key === step)
 
+  if (isEditMode && isLoadingEditingTournament) {
+    return (
+      <div className="flex flex-col min-h-full">
+        <PageHeader title="Редактирование турнира" backTo={`/tournaments/${editTournamentId}`} />
+        <div className="flex-1 flex items-center justify-center">
+          <Spinner className="w-6 h-6" />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col min-h-full">
-      <PageHeader title="Новый турнир" backTo="/tournaments" />
+      <PageHeader title={isEditMode ? 'Редактирование турнира' : 'Новый турнир'} backTo={isEditMode ? `/tournaments/${editTournamentId}` : '/tournaments'} />
 
       {/* Step progress */}
       <div className="flex items-center px-4 mb-6 gap-0">
@@ -527,14 +607,14 @@ export function CreateTournamentPage() {
               <button
                 onClick={() => {
                   if (isPastDate) return
-                  create()
+                  saveTournament()
                 }}
                 disabled={isPending || isPastDate || !isPriceValid}
                 className="flex-1 bg-tg-accent text-tg-btn-text font-extrabold text-sm py-3 rounded-3xl active:opacity-70 disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {isPending && <Spinner className="w-4 h-4" />}
                 <span className="inline-flex items-center gap-1.5">
-                  Создать
+                  {isEditMode ? 'Сохранить' : 'Создать'}
                   <Trophy className="h-4 w-4" strokeWidth={2} />
                 </span>
               </button>

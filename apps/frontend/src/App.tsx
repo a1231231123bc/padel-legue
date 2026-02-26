@@ -104,6 +104,7 @@ export default function App() {
         {/* Tournaments */}
         <Route path="/tournaments" element={<TournamentsPage />} />
         <Route path="/tournaments/create" element={<CreateTournamentPage />} />
+        <Route path="/tournaments/:id/edit" element={<CreateTournamentPage />} />
         <Route path="/tournaments/:id" element={<TournamentDetailPage />} />
         <Route path="/tournaments/:tournamentId/matches/:matchId/score" element={<SubmitScorePage />} />
       </Route>

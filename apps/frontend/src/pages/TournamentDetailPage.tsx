@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, ListChecks, LogOut, Medal, MessageCircle, Play, RefreshCw, Rocket, Share2, Trash2, Trophy, Users, UserPlus, Volleyball } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, ListChecks, LogOut, Medal, MessageCircle, Pencil, Play, RefreshCw, Rocket, Share2, Trash2, Trophy, Users, UserPlus, Volleyball } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -239,6 +239,7 @@ export function TournamentDetailPage() {
   const statusTextClass = STATUS_TEXT_CLASS[currentTournament?.status ?? 'draft'] ?? 'text-tg-muted'
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
   const canDeleteTournament = !!currentTournament && isOrganizer && ['draft', 'cancelled'].includes(currentTournament.status)
+  const canEditTournament = !!currentTournament && isOrganizer && ['draft', 'registration'].includes(currentTournament.status)
   const availableTabs: Tab[] = hasStarted ? ['info', 'matches', 'leaderboard'] : ['info']
   const venueMapsUrl = useMemo(() => {
     if (!currentTournament?.venue_name || !courts?.length) return null
@@ -492,6 +493,18 @@ export function TournamentDetailPage() {
               <span>Код: {currentTournament.entry_code}</span>
               <Copy className="h-3.5 w-3.5 text-tg-muted" strokeWidth={2} />
             </button>
+            {canEditTournament && (
+              <button
+                onClick={() => {
+                  setActionsOpen(false)
+                  navigate(`/tournaments/${currentTournament.id}/edit`)
+                }}
+                className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center gap-2"
+              >
+                <Pencil className="h-3.5 w-3.5 text-tg-muted" strokeWidth={2} />
+                Редактировать
+              </button>
+            )}
             {canCancel && (
               <button
                 onClick={() => {
