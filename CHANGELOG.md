@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.87 - 2026-02-26
+
+### Changed
+- Home header user block updated:
+  - player level is now displayed as avatar badge (same pattern as tournament participants list),
+  - avatar size increased to better fill header row height.
+
 ## 1.21.86 - 2026-02-26
 
 ### Changed

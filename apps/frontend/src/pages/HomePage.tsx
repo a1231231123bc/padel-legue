@@ -99,22 +99,24 @@ export function HomePage() {
       <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">
         <div className="min-w-0">
           <p className="ui-text-secondary">Добро пожаловать</p>
-          <div className="mt-1 flex items-center gap-2 min-w-0">
+          <div className="mt-1 flex items-center min-w-0">
             <p className="text-tg-text font-extrabold text-2xl leading-none truncate">{displayName}</p>
-            <span className="inline-flex shrink-0 items-center rounded-full border border-tg-accent/40 bg-tg-accent/10 px-2 py-0.5 text-[11px] font-bold text-tg-accent">
+          </div>
+        </div>
+        <button onClick={() => navigate('/profile')} className="active:opacity-70 self-stretch">
+          <div className="relative h-full min-h-[48px]">
+            <Avatar firstName={firstName} lastName={lastName} photoUrl={photoUrl} size="md" className="w-12 h-12" />
+            <span className="absolute -right-1 -bottom-1 h-4 min-w-4 px-1 rounded-full bg-tg-accent text-tg-btn-text text-[9px] font-bold leading-none inline-flex items-center justify-center border border-tg-bg">
               {playerLevel}
             </span>
           </div>
-        </div>
-        <button onClick={() => navigate('/profile')} className="active:opacity-70">
-          <Avatar firstName={firstName} lastName={lastName} photoUrl={photoUrl} size="md" />
         </button>
       </div>
 
       {myNextTournament ? (
         <button
           onClick={() => navigate(`/tournaments/${myNextTournament.id}`)}
-          className="mx-4 mb-8 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
+          className="mx-4 mt-8 mb-8 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
         >
           <div className="relative overflow-hidden rounded-[15px] p-4 bg-tg-bg">
             <Trophy
@@ -145,7 +147,7 @@ export function HomePage() {
           </div>
         </button>
       ) : (
-        <div className="mx-4 mb-8 rounded-tg bg-tg-card border border-tg-border p-4 relative overflow-hidden">
+        <div className="mx-4 mt-8 mb-8 rounded-tg bg-tg-card border border-tg-border p-4 relative overflow-hidden">
           <Trophy className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 opacity-20 text-tg-text" strokeWidth={1.75} />
           <p className="ui-text-secondary font-semibold mb-1">Турнирная платформа</p>
           <p className="text-tg-text font-extrabold text-lg leading-tight max-w-[80%]">
