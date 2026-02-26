@@ -18,6 +18,35 @@ const MAX_SWIPE_REVEAL = 92
 const SWIPE_OPEN_THRESHOLD = 56
 const SWIPE_DRAG_THRESHOLD = 12
 
+function withAlpha(color: string, alpha: number): string {
+  const value = color.trim()
+
+  if (value.startsWith('#')) {
+    const hex = value.slice(1)
+    const normalized = hex.length === 3
+      ? hex.split('').map((ch) => ch + ch).join('')
+      : hex
+    if (normalized.length === 6) {
+      const r = parseInt(normalized.slice(0, 2), 16)
+      const g = parseInt(normalized.slice(2, 4), 16)
+      const b = parseInt(normalized.slice(4, 6), 16)
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`
+    }
+  }
+
+  if (value.startsWith('rgb(')) {
+    const inner = value.slice(4, -1)
+    return `rgba(${inner}, ${alpha})`
+  }
+
+  if (value.startsWith('rgba(')) {
+    const inner = value.slice(5, -1).split(',').slice(0, 3).join(',')
+    return `rgba(${inner}, ${alpha})`
+  }
+
+  return `rgba(0, 0, 0, ${alpha})`
+}
+
 function formatMetaDateTime(dateStr: string, startTime: string): string {
   const date = new Date(`${dateStr}T00:00:00`)
   const day = date.getDate()
@@ -224,6 +253,7 @@ export function TournamentsPage() {
   const stickyHeaderRef = useRef<HTMLDivElement | null>(null)
   const [stickyHeaderHeight, setStickyHeaderHeight] = useState(0)
   const [isHeaderScrolled, setIsHeaderScrolled] = useState(false)
+  const [stickyHeaderBg, setStickyHeaderBg] = useState('rgba(26, 29, 36, 0.78)')
   const queryClient = useQueryClient()
   const { data: me } = useQuery({
     queryKey: ['me'],
@@ -317,6 +347,14 @@ export function TournamentsPage() {
     return () => scrollRoot.removeEventListener('scroll', onScroll)
   }, [])
 
+  useEffect(() => {
+    const styles = getComputedStyle(document.documentElement)
+    const tgSecondary = styles.getPropertyValue('--tg-theme-secondary-bg-color').trim()
+      || styles.getPropertyValue('--tg-secondary').trim()
+      || '#1a1d24'
+    setStickyHeaderBg(withAlpha(tgSecondary, 0.78))
+  }, [])
+
   return (
     <div>
       <div
@@ -329,7 +367,7 @@ export function TournamentsPage() {
           top: 0,
           left: '50%',
           transform: 'translateX(-50%)',
-          backgroundColor: 'var(--tg-theme-secondary-bg-color, #1a1d24)',
+          backgroundColor: isHeaderScrolled ? stickyHeaderBg : 'transparent',
           borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
         }}
       >

@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.46 - 2026-02-26
+
+### Changed
+- Tournaments list fixed header now keeps transparent background at top and switches to translucent blurred background only after scroll starts.
+- Top header and bottom navigation now use consistent semi-transparent blurred surfaces based on Telegram `secondary-bg` color for both themes.
+
 ## 1.21.45 - 2026-02-26
 
 ### Changed

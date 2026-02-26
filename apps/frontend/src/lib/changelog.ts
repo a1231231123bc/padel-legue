@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.46',
+    date: '2026-02-26',
+    title: 'Sticky surfaces: scroll-aware glass',
+    changes: [
+      'Фон фиксированной шапки турниров теперь появляется только после начала скролла.',
+      'Шапка и нижнее меню переведены на единый полупрозрачный blur-стиль на базе Telegram secondary-bg цвета.',
+    ],
+  },
+  {
     version: '1.21.45',
     date: '2026-02-26',
     title: 'Единый цвет фиксированных панелей',
