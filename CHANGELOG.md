@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.49 - 2026-02-26
+
+### Changed
+- Tournaments list header collapse animation is now smooth: title and `...` action fade/slide upward with scroll progress instead of abrupt hide.
+- Header now transitions to tabs-only mode progressively as the page scrolls.
+
 ## 1.21.48 - 2026-02-26
 
 ### Fixed

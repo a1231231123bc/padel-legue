@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.49',
+    date: '2026-02-26',
+    title: 'Плавное сворачивание шапки турниров',
+    changes: [
+      'Заголовок и кнопка `...` в шапке списка турниров теперь исчезают плавно по прогрессу скролла.',
+      'Переход к sticky-режиму "только табы" сделан через анимацию opacity/translate/height.',
+    ],
+  },
+  {
     version: '1.21.48',
     date: '2026-02-26',
     title: 'Фикс sticky-детекции скролла',
