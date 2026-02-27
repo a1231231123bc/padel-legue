@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.22.09 - 2026-02-27
+
+### Changed
+- Participant list: white filled icons (no bg), name · level, divider starts at name, simplified autoFocus for name edit.
+
 ## 1.22.08 - 2026-02-27
 
 ### Changed

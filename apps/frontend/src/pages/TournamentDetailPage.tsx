@@ -765,42 +765,39 @@ export function TournamentDetailPage() {
                       size="md"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-tg-text text-sm font-semibold truncate whitespace-nowrap">
-                        {p.user.first_name} {p.user.last_name ?? ''}
-                        <span className="text-tg-muted font-normal opacity-80 mx-1">
-                          • {p.user.level}
-                        </span>
+                      <p className="text-tg-text text-[15px] font-medium truncate whitespace-nowrap">
+                        {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-normal opacity-80"> · {p.user.level}</span>
                       </p>
                     </div>
                     {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex items-center gap-2">
                         {isOrganizer && (
                           <button
                             type="button"
                             onClick={() => handleOpenParticipantChat(p.user.username)}
                             disabled={!p.user.username}
-                            className="w-9 h-9 rounded-full bg-tg-accent text-tg-btn-text inline-flex items-center justify-center active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="text-white active:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
                             aria-label="Открыть чат в Telegram"
                           >
-                            <MessageCircle className="h-5 w-5" strokeWidth={2.5} />
+                            <MessageCircle className="h-6 w-6" fill="currentColor" strokeWidth={0} />
                           </button>
                         )}
                         {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
                           <button
                             onClick={() => handleKickParticipant(p.user.id, p.user.first_name)}
                             disabled={isKickingParticipant}
-                            className="w-9 h-9 rounded-full bg-tg-accent text-tg-btn-text inline-flex items-center justify-center active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="text-white active:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
                             aria-label="Удалить участника из турнира"
                             title="Удалить участника"
                           >
-                            <Trash2 className="h-5 w-5" strokeWidth={2.5} />
+                            <Trash2 className="h-6 w-6" fill="currentColor" strokeWidth={0} />
                           </button>
                         )}
                       </div>
                     )}
                   </div>
                   {idx < arr.length - 1 && (
-                    <div className="border-t border-[rgba(142,142,147,0.25)]" />
+                    <div className="ml-[60px] border-t border-[rgba(142,142,147,0.25)]" />
                   )}
                 </div>
               ))
