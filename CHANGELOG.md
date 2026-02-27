@@ -10,6 +10,12 @@ All notable changes to this project are documented in this file.
 - Home: `Мой следующий турнир` top spacing increased to `16px`.
 - Home: hidden `Все турниры` button when there are no open tournaments in the section.
 
+## 1.21.94 - 2026-02-26
+
+### Changed
+- Tournaments tabs bottom spacing fixed to `8px` (`mb-2`).
+- Extra visual gap was moved from tabs to the beginning of tournaments content (`pt-1` on skeleton/list/empty state containers).
+
 ## 1.21.92 - 2026-02-26
 
 ### Changed

@@ -305,7 +305,7 @@ export function TournamentsPage() {
           <div
             className={cn(
               'flex items-center gap-5 transition-[padding,margin] duration-200',
-              headerCollapseProgress > 0.98 ? 'py-3 mb-2' : 'mb-3',
+              headerCollapseProgress > 0.98 ? 'py-3 mb-2' : 'mb-2',
             )}
           >
             {tabItems.map((item) => (
@@ -328,7 +328,7 @@ export function TournamentsPage() {
       <div style={{ height: stickyHeaderHeight }} />
 
       {shouldShowSkeleton ? (
-        <div className="px-4 pb-4 flex flex-col">
+        <div className="px-4 pt-1 pb-4 flex flex-col">
           {Array.from({ length: 4 }).map((_, index) => (
             <div key={index}>
               <TournamentListCardSkeleton chatList />
@@ -337,7 +337,7 @@ export function TournamentsPage() {
           ))}
         </div>
       ) : visibleTournaments.length > 0 ? (
-        <div className="px-4 pb-4 flex flex-col">
+        <div className="px-4 pt-1 pb-4 flex flex-col">
           {visibleTournaments.map((t, index) => (
             <div key={t.id}>
               <TournamentListCard
@@ -352,9 +352,13 @@ export function TournamentsPage() {
           ))}
         </div>
       ) : tab === 'open' ? (
-        <EmptyState title="Нет доступных турниров" />
+        <div className="pt-1">
+          <EmptyState title="Нет доступных турниров" />
+        </div>
       ) : (
-        <EmptyState title="Нет турниров" />
+        <div className="pt-1">
+          <EmptyState title="Нет турниров" />
+        </div>
       )}
 
       {showJoin && (
