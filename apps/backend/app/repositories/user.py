@@ -35,17 +35,14 @@ class UserRepository:
         return user
 
     async def upsert(self, data: UserCreate) -> tuple[User, bool]:
-        """Get or create user by telegram_id. Returns (user, created)."""
+        """Get or create user by telegram_id. Returns (user, created).
+        Use Telegram name/photo only for first creation; existing users keep their edited name.
+        """
         user = await self.get_by_telegram_id(data.telegram_id)
         if user:
-            # Update mutable fields only when values actually changed.
+            # Sync username and photo from Telegram; do NOT overwrite first_name/last_name
+            # (user may have edited them in profile)
             changed = False
-            if user.first_name != data.first_name:
-                user.first_name = data.first_name
-                changed = True
-            if user.last_name != data.last_name:
-                user.last_name = data.last_name
-                changed = True
             if user.username != data.username:
                 user.username = data.username
                 changed = True

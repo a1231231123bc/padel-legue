@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.22.05 - 2026-02-27
+
+### Changed
+- Profile name edit: replaced inline edit with modal dialog; Save and Cancel buttons.
+- Backend: Telegram first_name/last_name used only on first user creation; existing users keep their edited name (username/photo still synced from Telegram).
+
 ## 1.22.04 - 2026-02-27
 
 ### Changed
