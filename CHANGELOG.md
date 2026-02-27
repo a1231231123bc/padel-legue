@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.22.10 - 2026-02-27
+
+### Changed
+- Participant list: numbers 90% row height, smaller gap, gray icons, red X instead of trash, bold level.
+- AGENTS.md: added rule to support both light and dark themes in UI.
+
 ## 1.22.09 - 2026-02-27
 
 ### Changed

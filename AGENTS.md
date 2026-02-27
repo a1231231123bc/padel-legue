@@ -104,6 +104,12 @@ Goal: do not break CI/CD, production deploy, or Telegram Mini App behavior.
 
 3. Modals that must stay fixed in Telegram WebView should use portal (`document.body`) when needed.
 
+4. Always support both light and dark themes:
+- Use Telegram CSS variables (`--tg-theme-*`) and Tailwind `tg-*` tokens for colors.
+- Never hardcode white/black text or backgrounds — use semantic tokens (`tg-text`, `tg-bg`, `tg-muted`, etc.).
+- When using raw hex/rgb (e.g. for decorative elements), verify readability in both themes.
+- Test or reason about both themes before committing any UI change.
+
 ## 9. Forbidden actions
 
 1. Do not "quick fix" deploy by disabling checks.

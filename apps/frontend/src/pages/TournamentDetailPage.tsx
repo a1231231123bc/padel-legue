@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, LogOut, Medal, MessageCircle, Pencil, Play, Rocket, Share2, Trash2, Trophy, UserPlus } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, LogOut, Medal, MessageCircle, Pencil, Play, Rocket, Share2, Trash2, Trophy, UserPlus, X } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -756,7 +756,7 @@ export function TournamentDetailPage() {
                 .sort((a, b) => (LEVEL_RANK[b.p.user.level] ?? 0) - (LEVEL_RANK[a.p.user.level] ?? 0))
                 .map(({ p, regNum }, idx, arr) => (
                 <div key={p.id}>
-                  <div className="flex items-center gap-4 py-3">
+                  <div className="flex items-center gap-2 py-2.5 min-h-[44px]">
                     <Avatar
                       firstName={p.user.first_name}
                       lastName={p.user.last_name}
@@ -766,7 +766,7 @@ export function TournamentDetailPage() {
                     />
                     <div className="flex-1 min-w-0">
                       <p className="text-tg-text text-[15px] font-medium truncate whitespace-nowrap">
-                        {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-normal opacity-80"> · {p.user.level}</span>
+                        {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-semibold opacity-90"> · {p.user.level}</span>
                       </p>
                     </div>
                     {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
@@ -776,28 +776,28 @@ export function TournamentDetailPage() {
                             type="button"
                             onClick={() => handleOpenParticipantChat(p.user.username)}
                             disabled={!p.user.username}
-                            className="text-white active:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
+                            className="text-tg-muted active:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
                             aria-label="Открыть чат в Telegram"
                           >
-                            <MessageCircle className="h-6 w-6" fill="currentColor" strokeWidth={0} />
+                            <MessageCircle className="h-6 w-6" strokeWidth={2} />
                           </button>
                         )}
                         {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
                           <button
                             onClick={() => handleKickParticipant(p.user.id, p.user.first_name)}
                             disabled={isKickingParticipant}
-                            className="text-white active:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
+                            className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
                             aria-label="Удалить участника из турнира"
                             title="Удалить участника"
                           >
-                            <Trash2 className="h-6 w-6" fill="currentColor" strokeWidth={0} />
+                            <X className="h-6 w-6" strokeWidth={2.5} />
                           </button>
                         )}
                       </div>
                     )}
                   </div>
                   {idx < arr.length - 1 && (
-                    <div className="ml-[60px] border-t border-[rgba(142,142,147,0.25)]" />
+                    <div className="ml-[48px] border-t border-[rgba(142,142,147,0.25)]" />
                   )}
                 </div>
               ))
