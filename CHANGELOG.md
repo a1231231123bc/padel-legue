@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.22.01 - 2026-02-26
+
+### Added
+- Added repository-level `/AGENTS.md` with strict deployment guardrails for AI agents:
+  - CI/CD topology and triggers,
+  - mandatory pre-push checks,
+  - post-push verification,
+  - rollback/failure protocol,
+  - Telegram Mini App safety rules.
+
 ## 1.22.00 - 2026-02-26
 
 ### Changed
