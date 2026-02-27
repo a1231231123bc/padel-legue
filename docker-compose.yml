@@ -87,6 +87,43 @@ services:
   #       condition: service_healthy
   #   restart: unless-stopped
 
+  # ─── Payments (Ziina) ────────────────────────────────────────
+  payments:
+    build:
+      context: ./apps/payments
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    env_file:
+      - ./apps/payments/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/padelbook
+    volumes:
+      - ./apps/payments:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ─── Payments Migrations (run once) ────────────────────────
+  migrate-payments:
+    build:
+      context: ./apps/payments
+      dockerfile: Dockerfile
+    command: alembic upgrade head
+    env_file:
+      - ./apps/payments/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/padelbook
+    volumes:
+      - ./apps/payments:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: no
+
   # ─── Telegram Bot (aiogram) ──────────────────────────────────
   bot:
     build:

@@ -55,6 +55,38 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # ─── Payments Migrations (run once) ───────────────────────────────
+  migrate-payments:
+    image: ghcr.io/a1231231123bc/padelbooking/payments:latest
+    command: alembic upgrade head
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: no
+
+  # ─── Payments (Ziina) ────────────────────────────────────────────
+  payments:
+    image: ghcr.io/a1231231123bc/padelbooking/payments:latest
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      ENVIRONMENT: production
+      ZIINA_API_KEY: ${ZIINA_API_KEY}
+      ZIINA_WEBHOOK_SECRET: ${ZIINA_WEBHOOK_SECRET}
+      ZIINA_TEST_MODE: ${ZIINA_TEST_MODE:-false}
+      BOT_TOKEN: ${BOT_TOKEN}
+      FRONTEND_URL: ${FRONTEND_URL:-https://padelbook.ae}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://padelbook.ae}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate-payments:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   # ─── Telegram Bot (aiogram) ────────────────────────────────────────
   bot:
     image: ghcr.io/a1231231123bc/padelbooking/bot:latest
