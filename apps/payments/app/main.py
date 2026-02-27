@@ -1,10 +1,15 @@
 import logging
 
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.config import settings
+from app.database import AsyncSessionFactory
 from app.routers import payments, wallet
+from app.services.ziina import ziina_client
 
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger(__name__)
@@ -43,8 +48,6 @@ async def health_ready() -> dict:
 
     # 1. Database
     try:
-        from app.database import AsyncSessionFactory
-        from sqlalchemy import text
         async with AsyncSessionFactory() as session:
             await session.execute(text("SELECT 1"))
         checks["database"] = "ok"
@@ -54,8 +57,6 @@ async def health_ready() -> dict:
 
     # 2. Ziina API (lightweight account check)
     try:
-        import httpx
-        from app.services.ziina import ziina_client
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(
                 f"{ziina_client.base_url}/account",
@@ -71,7 +72,6 @@ async def health_ready() -> dict:
         logger.error("Health check Ziina failed: %s", e)
 
     all_ok = all(v == "ok" for v in checks.values())
-    from fastapi.responses import JSONResponse
     return JSONResponse(
         status_code=200 if all_ok else 503,
         content={"status": "ok" if all_ok else "degraded", "checks": checks},

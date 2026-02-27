@@ -12,7 +12,18 @@ import pytest
 from httpx import AsyncClient, Response
 
 from app.config import settings
-from tests.conftest import MOCK_INTENT
+
+MOCK_INTENT = {
+    "id": "test-intent-001",
+    "account_id": "acc-001",
+    "amount": 15000,
+    "tip_amount": 0,
+    "currency_code": "AED",
+    "status": "requires_payment_instrument",
+    "redirect_url": "https://pay.ziina.com/payment_intent/test-intent-001",
+    "operation_id": "test-intent-001",
+    "created_at": "1772222933723",
+}
 
 
 # ── Helpers ──────────────────────────────────────────────────────
