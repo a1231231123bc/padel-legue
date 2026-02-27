@@ -164,8 +164,12 @@ export function TournamentDetailPage() {
     queryKey: ['tournament', id],
     queryFn: () => tournamentsApi.get(Number(id)),
     enabled: !!id,
-    staleTime: 15_000,
-    refetchInterval: (query) => query.state.data?.status === 'active' ? 15_000 : false,
+    staleTime: 10_000,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      return (status === 'registration' || status === 'active') ? 12_000 : false
+    },
+    refetchIntervalInBackground: false,
   })
 
   const { data: me } = useQuery({

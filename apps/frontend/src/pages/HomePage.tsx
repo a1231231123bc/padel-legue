@@ -49,7 +49,9 @@ export function HomePage() {
   const { data: tournaments, isLoading } = useQuery({
     queryKey: ['tournaments', 'home'],
     queryFn: () => tournamentsApi.list(true),
-    staleTime: 30_000,
+    staleTime: 12_000,
+    refetchInterval: 12_000,
+    refetchIntervalInBackground: false,
   })
 
   const firstName = user?.first_name || tgUser?.first_name || 'Игрок'

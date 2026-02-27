@@ -92,7 +92,9 @@ export function TournamentsPage() {
   const { data: tournaments, isLoading } = useQuery({
     queryKey: ['tournaments', 'all-for-tabs'],
     queryFn: () => tournamentsApi.list(true),
-    staleTime: 30_000,
+    staleTime: 12_000,
+    refetchInterval: 12_000,
+    refetchIntervalInBackground: false,
   })
 
   const todayYmd = useMemo(() => {
