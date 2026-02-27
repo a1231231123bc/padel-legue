@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.97 - 2026-02-26
+
+### Fixed
+- Tournament details header actions row alignment now matches tournaments list header (removed extra `mt-1` offset on right action buttons).
+
 ## 1.21.96 - 2026-02-26
 
 ### Changed

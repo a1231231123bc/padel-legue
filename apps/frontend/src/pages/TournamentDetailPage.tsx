@@ -566,7 +566,7 @@ export function TournamentDetailPage() {
                   {currentTournament.title}
                 </h1>
               </div>
-              <div className="inline-flex items-center gap-2 flex-shrink-0 mt-1">
+              <div className="inline-flex items-center gap-2 flex-shrink-0">
                 {currentTournament.status !== 'cancelled' && (
                   <button
                     onClick={handleShareTournament}
