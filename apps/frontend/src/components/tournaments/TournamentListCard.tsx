@@ -41,6 +41,15 @@ function slotsTone(spotsLeft: number): string {
   return 'text-tg-accent'
 }
 
+function spotsLabel(spotsLeft: number): string {
+  if (spotsLeft <= 0) return 'Лист ожидания'
+  const n = spotsLeft % 100
+  const n10 = n % 10
+  if (n10 === 1 && n !== 11) return `Осталось ${spotsLeft} место`
+  if (n10 >= 2 && n10 <= 4 && (n < 10 || n >= 20)) return `Осталось ${spotsLeft} места`
+  return `Осталось ${spotsLeft} мест`
+}
+
 export function TournamentListCardSkeleton({ chatList = false }: { chatList?: boolean }) {
   return (
     <div
@@ -180,7 +189,7 @@ export function TournamentListCard(
               </span>
             ) : t.status !== 'draft' && (
               <p className={cn('text-[13px] font-semibold', spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400')}>
-                {spotsLeft > 0 ? `Осталось ${spotsLeft} мест` : 'Лист ожидания'}
+                {spotsLabel(spotsLeft)}
               </p>
             )}
           </div>

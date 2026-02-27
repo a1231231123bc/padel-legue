@@ -191,11 +191,17 @@ export function TournamentDetailPage() {
 
   const { mutate: join, isPending: isJoining } = useMutation({
     mutationFn: () => tournamentsApi.join(tournament!.entry_code),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+    },
   })
   const { mutate: leave, isPending: isLeaving } = useMutation({
     mutationFn: () => tournamentsApi.leave(Number(id)),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+    },
   })
 
   const { mutate: cancelTournament, isPending: isCancelling } = useMutation({
@@ -215,12 +221,18 @@ export function TournamentDetailPage() {
   })
   const { mutate: kickParticipant, isPending: isKickingParticipant } = useMutation({
     mutationFn: (userId: number) => tournamentsApi.kickParticipant(Number(id), userId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+    },
   })
   const { mutateAsync: addManualParticipant, isPending: isAddingManualParticipant } = useMutation({
     mutationFn: (payload: { username?: string; name?: string }) =>
       tournamentsApi.addManualParticipant(Number(id), payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+    },
   })
 
   const currentTournament = tournament ?? null

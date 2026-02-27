@@ -101,6 +101,7 @@ export function TournamentConfirmInvitePage() {
     mutationFn: () => tournamentsApi.confirmWaitlist(Number(id)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
       navigate(`/tournaments/${id}`, { replace: true })
     },
   })
@@ -108,6 +109,7 @@ export function TournamentConfirmInvitePage() {
     mutationFn: () => tournamentsApi.declineWaitlist(Number(id)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
       navigate(`/tournaments/${id}`, { replace: true })
     },
   })
