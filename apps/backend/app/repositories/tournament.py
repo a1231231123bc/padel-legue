@@ -1,7 +1,7 @@
 import itertools
 import math
 import random
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -226,7 +226,7 @@ class TournamentRepository:
                 tournament_id=tournament.id,
                 user_id=user_id,
                 status=ParticipantStatus.waitlisted.value,
-                waitlisted_at=datetime.now(timezone.utc),
+                waitlisted_at=datetime.now(UTC),
             )
         else:
             participant = TournamentParticipant(
