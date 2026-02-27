@@ -102,6 +102,8 @@ async def db_engine():
         await conn.execute(text("DROP TABLE IF EXISTS bookings CASCADE"))
         await conn.execute(text("DROP TABLE IF EXISTS courts CASCADE"))
         await conn.execute(text("DROP TABLE IF EXISTS users CASCADE"))
+        await conn.execute(text("DROP TYPE IF EXISTS paymentstatus CASCADE"))
+        await conn.execute(text("DROP TYPE IF EXISTS transactiontype CASCADE"))
     await engine.dispose()
 
 

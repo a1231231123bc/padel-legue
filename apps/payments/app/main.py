@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import payments
+from app.routers import payments, wallet
 
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger(__name__)
@@ -25,6 +25,7 @@ app.add_middleware(
 )
 
 app.include_router(payments.router, prefix="/api/v1/payments", tags=["payments"])
+app.include_router(wallet.router, prefix="/api/v1/wallet", tags=["wallet"])
 
 
 @app.get("/health")

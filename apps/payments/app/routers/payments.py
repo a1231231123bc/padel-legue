@@ -11,6 +11,7 @@ from app.auth import get_telegram_user
 from app.config import settings
 from app.database import get_db
 from app.models.payment import Payment, PaymentStatus
+from app.models.wallet import TransactionType
 from app.schemas.payment import (
     CreatePaymentRequest,
     CreatePaymentResponse,
@@ -67,8 +68,8 @@ async def create_payment(
 ) -> CreatePaymentResponse:
     """
     Initiate payment for a booking.
-    Looks up the booking in the shared DB, creates a Ziina Payment Intent,
-    saves a Payment record and returns the redirect URL.
+    1. If user has enough wallet balance → pay instantly, no Ziina redirect.
+    2. Otherwise → create Ziina Payment Intent and return redirect URL.
     """
     from sqlalchemy import text
 
@@ -86,7 +87,6 @@ async def create_payment(
     if row["status"] not in ("pending",):
         raise HTTPException(status_code=400, detail=f"Booking status is '{row['status']}', expected 'pending'")
 
-    # Check caller is the booking organizer (by telegram_id → user.id)
     user_row = (await db.execute(
         text("SELECT id FROM users WHERE telegram_id = :tg_id"),
         {"tg_id": tg_user["id"]},
@@ -118,11 +118,55 @@ async def create_payment(
         )
 
     amount_fils = int(row["total_price"] * 100)
+    user_id = user_row["id"]
 
-    # Create Payment record first (to get ID for redirect URLs)
+    # ── Try wallet payment first ───────────────────────────────
+    from app.routers.wallet import debit_wallet, get_or_create_wallet
+    wallet = await get_or_create_wallet(db, user_id)
+
+    if wallet.balance >= amount_fils:
+        await debit_wallet(
+            db, user_id, amount_fils,
+            tx_type=TransactionType.booking_debit,
+            reference_type="booking",
+            reference_id=body.booking_id,
+            description=f"Payment for booking #{body.booking_id}",
+        )
+
+        payment = Payment(
+            booking_id=body.booking_id,
+            ziina_intent_id=f"wallet-{body.booking_id}",
+            amount=amount_fils,
+            currency=row["currency"],
+            status=PaymentStatus.completed,
+            paid_at=datetime.now(UTC),
+        )
+        db.add(payment)
+
+        await db.execute(
+            text(
+                "UPDATE bookings SET status = 'confirmed', "
+                "payment_method = 'wallet', payment_id = :pid, "
+                "updated_at = NOW() "
+                "WHERE id = :bid AND status = 'pending'"
+            ),
+            {"pid": f"wallet-{body.booking_id}", "bid": body.booking_id},
+        )
+        await db.flush()
+
+        logger.info("Booking %s paid from wallet (user %s)", body.booking_id, user_id)
+        return CreatePaymentResponse(
+            payment_id=payment.id,
+            ziina_intent_id=payment.ziina_intent_id,
+            redirect_url="",
+            amount=amount_fils,
+            currency=row["currency"],
+        )
+
+    # ── Not enough balance → Ziina payment ─────────────────────
     payment = Payment(
         booking_id=body.booking_id,
-        ziina_intent_id="pending",  # temporary, updated below
+        ziina_intent_id="pending",
         amount=amount_fils,
         currency=row["currency"],
         status=PaymentStatus.created,
@@ -316,15 +360,87 @@ async def get_payment_status(
     )
 
 
-# ── Refund ──────────────────────────────────────────────────────
+# ── Cancel booking → credit wallet ──────────────────────────────
+
+@router.post("/cancel")
+async def cancel_and_credit_wallet(
+    body: RefundRequest,
+    tg_user: dict = Depends(get_telegram_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """
+    Cancel a paid booking. Instead of refunding to the card via Ziina,
+    the payment amount is credited to the user's wallet balance for future use.
+    """
+    payment = (await db.execute(
+        select(Payment).where(Payment.id == body.payment_id)
+    )).scalar_one_or_none()
+
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+
+    if payment.status != PaymentStatus.completed:
+        raise HTTPException(status_code=400, detail=f"Cannot cancel payment in status '{payment.status.value}'")
+
+    from sqlalchemy import text
+
+    # Find the booking organizer
+    booking_row = (await db.execute(
+        text("SELECT organizer_id FROM bookings WHERE id = :bid"),
+        {"bid": payment.booking_id},
+    )).mappings().first()
+
+    if not booking_row:
+        raise HTTPException(status_code=404, detail="Booking not found")
+
+    credit_amount = body.amount if body.amount else payment.amount
+
+    # Credit wallet
+    from app.routers.wallet import credit_wallet
+    await credit_wallet(
+        db, booking_row["organizer_id"], credit_amount,
+        tx_type=TransactionType.cancellation_credit,
+        reference_type="booking",
+        reference_id=payment.booking_id,
+        description=f"Cancellation of booking #{payment.booking_id}",
+    )
+
+    payment.status = PaymentStatus.refunded
+    payment.refunded_at = datetime.now(UTC)
+
+    await db.execute(
+        text(
+            "UPDATE bookings SET status = 'cancelled', updated_at = NOW() "
+            "WHERE id = :bid"
+        ),
+        {"bid": payment.booking_id},
+    )
+
+    logger.info(
+        "Booking %s cancelled, %s fils credited to user %s wallet",
+        payment.booking_id, credit_amount, booking_row["organizer_id"],
+    )
+
+    return {
+        "status": "cancelled",
+        "credited_amount": credit_amount,
+        "payment_id": payment.id,
+        "booking_id": payment.booking_id,
+    }
+
+
+# ── Refund to card (admin-only, exceptional cases) ──────────────
 
 @router.post("/refund", response_model=RefundResponse)
-async def refund_payment(
+async def refund_to_card(
     body: RefundRequest,
     tg_user: dict = Depends(get_telegram_user),
     db: AsyncSession = Depends(get_db),
 ) -> RefundResponse:
-    """Issue a refund for a completed payment. Admin only (checked via booking organizer)."""
+    """
+    Refund to the original payment method (Ziina/card).
+    For exceptional cases only (admin). Normal cancellations go through /cancel.
+    """
     payment = (await db.execute(
         select(Payment).where(Payment.id == body.payment_id)
     )).scalar_one_or_none()
@@ -334,6 +450,9 @@ async def refund_payment(
 
     if payment.status != PaymentStatus.completed:
         raise HTTPException(status_code=400, detail=f"Cannot refund payment in status '{payment.status.value}'")
+
+    if payment.ziina_intent_id.startswith("wallet-"):
+        raise HTTPException(status_code=400, detail="Wallet payments cannot be refunded to card. Use /cancel instead.")
 
     refund_amount = body.amount if body.amount else payment.amount
 
