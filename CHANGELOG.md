@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.25.2 - 2026-02-27
+
+### Added
+- Organizer badge (иконка короны + «организатор») when organizer is in participant list; shown on second line under name.
+- "Участвую" label in tournament list when current user is registered.
+- Real-time participant list updates: poll every 12s on tournament detail and tournaments list (when tab visible).
+
+### Changed
+- Tournament list: "Лист ожидания" instead of "Мест нет" when full; correct plural "Осталось N место/места/мест" when spots available.
+- List refreshes on join/leave/kick/add/confirm/decline so spots count stays accurate.
+- Invite notification "Подтвердить" opens confirm-invite screen directly (in-app + Telegram deep link).
+- Participant numbers always 01, 02, 03, 04 in display order (sorted by level, numbers assigned after sort).
+
 ## 1.25.1 - 2026-02-27
 
 ### Changed
