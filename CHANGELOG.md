@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.25.0 - 2026-02-27
+
+### Added
+- Tournament waitlist: when a tournament is full, users can join a waitlist instead of being rejected.
+- When a confirmed participant leaves or is kicked, the first waitlisted user receives an invitation notification.
+- Invited user must confirm or decline participation in the app; on decline, the next waitlisted person is invited.
+- New endpoints: POST /tournaments/{id}/waitlist/confirm, POST /tournaments/{id}/waitlist/decline.
+- Frontend: "В лист ожидания" button when tournament is full; confirmation banner for invited users; waitlist section in participant list.
+- Migration 0013: adds `status` and `waitlisted_at` fields to `tournament_participants`.
+
 ## 1.24.1 - 2026-02-27
 
 ### Changed

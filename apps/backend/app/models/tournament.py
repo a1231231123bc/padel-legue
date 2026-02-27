@@ -90,6 +90,12 @@ class Tournament(Base):
 
 
 
+class ParticipantStatus(str, enum.Enum):
+    confirmed = 'confirmed'
+    waitlisted = 'waitlisted'
+    invited = 'invited'
+
+
 class TournamentParticipant(Base):
     __tablename__ = 'tournament_participants'
 
@@ -98,6 +104,8 @@ class TournamentParticipant(Base):
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey('users.id'), nullable=False)
     partner_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
     seed: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=ParticipantStatus.confirmed.value)
+    waitlisted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     tournament: Mapped['Tournament'] = relationship('Tournament', back_populates='participants')
     user: Mapped['User'] = relationship(

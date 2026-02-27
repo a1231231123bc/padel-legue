@@ -157,6 +157,7 @@ export interface TournamentParticipant {
   user: UserSnippet
   partner: UserSnippet | null
   seed: number | null
+  status: 'confirmed' | 'waitlisted' | 'invited'
 }
 
 export interface TournamentMatch {
@@ -204,6 +205,7 @@ export interface Tournament {
   entry_code: string
   organizer: UserSnippet
   participant_count: number
+  waitlist_count: number
   created_at: string
   participants?: TournamentParticipant[]
   matches?: TournamentMatch[]
@@ -285,6 +287,10 @@ export const tournamentsApi = {
     api.post<Tournament>(`/tournaments/${tournamentId}/participants/manual`, payload).then(r => r.data),
   complete: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/complete`).then(r => r.data),
+  confirmWaitlist: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/waitlist/confirm`).then(r => r.data),
+  declineWaitlist: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/waitlist/decline`).then(r => r.data),
   submitScore: (tournamentId: number, matchId: number, data: { score_team1: string; score_team2: string; winner_team: number }) =>
     api.post<TournamentMatch>(`/tournaments/${tournamentId}/matches/${matchId}/score`, data).then(r => r.data),
 }

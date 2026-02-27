@@ -119,6 +119,7 @@ class TournamentResponse(BaseModel):
     entry_code: str
     organizer: UserSnippet
     participant_count: int = 0
+    waitlist_count: int = 0
     participants: list['ParticipantResponse'] = []
     created_at: datetime
 
@@ -132,6 +133,7 @@ class ParticipantResponse(BaseModel):
     user: UserSnippet
     partner: UserSnippet | None = None
     seed: int | None = None
+    status: str = 'confirmed'
 
     model_config = {'from_attributes': True}
 

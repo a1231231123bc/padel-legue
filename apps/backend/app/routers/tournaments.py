@@ -7,7 +7,7 @@ from app.dependencies import (
     require_organizer_or_admin,
     require_tournament_creator,
 )
-from app.models.tournament import MatchStatus, TournamentStatus
+from app.models.tournament import MatchStatus, ParticipantStatus, TournamentStatus
 from app.models.user import User, UserRole
 from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
@@ -32,6 +32,14 @@ router = APIRouter()
 def _to_response(t, leaderboard=None) -> dict:
     """Convert ORM Tournament → dict for serialisation."""
     participants_sorted = sorted(t.participants, key=lambda participant: participant.id)
+    confirmed_count = sum(
+        1 for p in participants_sorted
+        if p.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
+    )
+    waitlist_count = sum(
+        1 for p in participants_sorted
+        if p.status == ParticipantStatus.waitlisted.value
+    )
     base = {
         'id': t.id,
         'title': t.title,
@@ -49,7 +57,8 @@ def _to_response(t, leaderboard=None) -> dict:
         'entry_code': t.entry_code,
         'created_at': t.created_at,
         'organizer': t.organizer,
-        'participant_count': len(participants_sorted),
+        'participant_count': confirmed_count,
+        'waitlist_count': waitlist_count,
         'participants': participants_sorted,
     }
     if leaderboard is not None:
@@ -280,7 +289,7 @@ async def join_tournament(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
-        await repo.join(tournament, current_user.id)
+        participant = await repo.join(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     tournament = await repo.get(tournament.id)  # type: ignore[arg-type]
@@ -289,29 +298,44 @@ async def join_tournament(
     participants_count = await repo.count_participants(tournament.id)
 
     deep_link = tournament_deep_link(tournament.entry_code)
-    if current_user.id != tournament.organizer.id:
+    is_waitlisted = participant.status == ParticipantStatus.waitlisted.value
+
+    if is_waitlisted:
         await _notify(
             db=db,
             background_tasks=background_tasks,
-            user_ids=[tournament.organizer.id],
-            chat_ids=[tournament.organizer.telegram_id],
-            type="tournament_participant_joined",
-            title=f"✅ Новый участник: {current_user.first_name}",
-            body=f"Турнир: {tournament.title}\n👥 {participants_count}/{tournament.max_participants}",
+            user_ids=[current_user.id],
+            chat_ids=[current_user.telegram_id],
+            type="tournament_waitlisted",
+            title=f"⏳ Вы в листе ожидания: {tournament.title}",
+            body=f"📅 {tournament.date} {tournament.start_time[:5]}\nМы уведомим, когда место освободится.",
             link_url=deep_link,
             button_text="Открыть турнир",
         )
-    await _notify(
-        db=db,
-        background_tasks=background_tasks,
-        user_ids=[current_user.id],
-        chat_ids=[current_user.telegram_id],
-        type="tournament_joined",
-        title=f"✅ Вы зарегистрированы: {tournament.title}",
-        body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
-        link_url=deep_link,
-        button_text="Открыть турнир",
-    )
+    else:
+        if current_user.id != tournament.organizer.id:
+            await _notify(
+                db=db,
+                background_tasks=background_tasks,
+                user_ids=[tournament.organizer.id],
+                chat_ids=[tournament.organizer.telegram_id],
+                type="tournament_participant_joined",
+                title=f"✅ Новый участник: {current_user.first_name}",
+                body=f"Турнир: {tournament.title}\n👥 {participants_count}/{tournament.max_participants}",
+                link_url=deep_link,
+                button_text="Открыть турнир",
+            )
+        await _notify(
+            db=db,
+            background_tasks=background_tasks,
+            user_ids=[current_user.id],
+            chat_ids=[current_user.telegram_id],
+            type="tournament_joined",
+            title=f"✅ Вы зарегистрированы: {tournament.title}",
+            body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+            link_url=deep_link,
+            button_text="Открыть турнир",
+        )
     return _to_response(tournament)
 
 
@@ -327,7 +351,7 @@ async def leave_tournament(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
-        await repo.leave(tournament, current_user.id)
+        promoted = await repo.leave(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     tournament = await repo.get(tournament_id)
@@ -346,6 +370,18 @@ async def leave_tournament(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
+    if promoted and promoted.user:
+        await _notify(
+            db=db,
+            background_tasks=background_tasks,
+            user_ids=[promoted.user.id],
+            chat_ids=[promoted.user.telegram_id] if promoted.user.telegram_id > 0 else [],
+            type="tournament_waitlist_invited",
+            title=f"🎉 Место освободилось: {tournament.title}",
+            body="Подтвердите участие в приложении!",
+            link_url=deep_link,
+            button_text="Подтвердить",
+        )
     return _to_response(tournament)
 
 
@@ -508,7 +544,7 @@ async def kick_participant(
     removed_user = participant.user
 
     try:
-        await repo.kick_participant(tournament, user_id)
+        promoted = await repo.kick_participant(tournament, user_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     tournament = await repo.get(tournament_id)
@@ -540,6 +576,18 @@ async def kick_participant(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
+    if promoted and promoted.user:
+        await _notify(
+            db=db,
+            background_tasks=background_tasks,
+            user_ids=[promoted.user.id],
+            chat_ids=[promoted.user.telegram_id] if promoted.user.telegram_id > 0 else [],
+            type="tournament_waitlist_invited",
+            title=f"🎉 Место освободилось: {tournament.title}",
+            body="Подтвердите участие в приложении!",
+            link_url=deep_link,
+            button_text="Подтвердить",
+        )
     return _to_response(tournament)
 
 
@@ -687,6 +735,88 @@ async def add_manual_participant(
             button_text="Открыть турнир",
         )
 
+    return _to_response(tournament)
+
+
+# ── Waitlist confirm / decline ────────────────────────────────────────────────
+
+@router.post('/{tournament_id}/waitlist/confirm', response_model=TournamentResponse)
+async def confirm_waitlist(
+    tournament_id: int,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    try:
+        await repo.confirm_waitlist(tournament, current_user.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+
+    deep_link = tournament_deep_link(tournament.entry_code)
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=[current_user.id],
+        chat_ids=[current_user.telegram_id],
+        type="tournament_joined",
+        title=f"✅ Вы зарегистрированы: {tournament.title}",
+        body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+        link_url=deep_link,
+        button_text="Открыть турнир",
+    )
+    return _to_response(tournament)
+
+
+@router.post('/{tournament_id}/waitlist/decline', response_model=TournamentResponse)
+async def decline_waitlist(
+    tournament_id: int,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    try:
+        promoted = await repo.decline_waitlist(tournament, current_user.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+
+    deep_link = tournament_deep_link(tournament.entry_code)
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=[current_user.id],
+        chat_ids=[current_user.telegram_id],
+        type="tournament_left",
+        title=f"↩️ Вы отклонили приглашение: {tournament.title}",
+        body=None,
+        link_url=deep_link,
+        button_text="Открыть турнир",
+    )
+    if promoted and promoted.user:
+        await _notify(
+            db=db,
+            background_tasks=background_tasks,
+            user_ids=[promoted.user.id],
+            chat_ids=[promoted.user.telegram_id] if promoted.user.telegram_id > 0 else [],
+            type="tournament_waitlist_invited",
+            title=f"🎉 Место освободилось: {tournament.title}",
+            body="Подтвердите участие в приложении!",
+            link_url=deep_link,
+            button_text="Подтвердить",
+        )
     return _to_response(tournament)
 
 

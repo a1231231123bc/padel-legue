@@ -1,6 +1,7 @@
 import itertools
 import math
 import random
+from datetime import datetime, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models.tournament import (
     MatchStatus,
+    ParticipantStatus,
     Tournament,
     TournamentFormat,
     TournamentMatch,
@@ -111,7 +113,7 @@ class TournamentRepository:
         if courts_count < 1:
             raise ValueError('courts_count must be at least 1')
         max_participants = courts_count * 4
-        if len(tournament.participants) > max_participants:
+        if self._confirmed_count(tournament) > max_participants:
             raise ValueError('Cannot reduce courts_count below already registered participants')
 
         normalized_settings = self._normalize_format_settings(TournamentFormat(format), format_settings)
@@ -148,9 +150,16 @@ class TournamentRepository:
         return result.scalar_one_or_none()
 
     async def count_participants(self, tournament_id: int) -> int:
+        """Count confirmed + invited participants (not waitlisted)."""
         result = await self._db.execute(
             select(func.count(TournamentParticipant.id))
-            .where(TournamentParticipant.tournament_id == tournament_id)
+            .where(
+                TournamentParticipant.tournament_id == tournament_id,
+                TournamentParticipant.status.in_([
+                    ParticipantStatus.confirmed.value,
+                    ParticipantStatus.invited.value,
+                ]),
+            )
         )
         return int(result.scalar_one())
 
@@ -197,36 +206,67 @@ class TournamentRepository:
 
     # ── Registration ─────────────────────────────────────────────────────────
 
+    def _confirmed_count(self, tournament: Tournament) -> int:
+        """Count participants with status confirmed or invited (they occupy a slot)."""
+        return sum(
+            1 for p in tournament.participants
+            if p.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
+        )
+
     async def join(self, tournament: Tournament, user_id: int) -> TournamentParticipant:
         if tournament.status != TournamentStatus.registration:
             raise ValueError('Tournament is not open for registration')
-        if len(tournament.participants) >= tournament.max_participants:
-            raise ValueError('Tournament is full')
-        # check already joined
         already = any(p.user_id == user_id for p in tournament.participants)
         if already:
             raise ValueError('Already registered')
 
-        participant = TournamentParticipant(tournament_id=tournament.id, user_id=user_id)
+        is_full = self._confirmed_count(tournament) >= tournament.max_participants
+        if is_full:
+            participant = TournamentParticipant(
+                tournament_id=tournament.id,
+                user_id=user_id,
+                status=ParticipantStatus.waitlisted.value,
+                waitlisted_at=datetime.now(timezone.utc),
+            )
+        else:
+            participant = TournamentParticipant(
+                tournament_id=tournament.id,
+                user_id=user_id,
+                status=ParticipantStatus.confirmed.value,
+            )
         self._db.add(participant)
         await self._db.commit()
         return participant
 
-    async def leave(self, tournament: Tournament, user_id: int) -> None:
+    async def leave(self, tournament: Tournament, user_id: int) -> TournamentParticipant | None:
+        """Remove participant. If they were confirmed, promote next waitlisted. Returns promoted participant or None."""
         if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
             raise ValueError('Leaving is allowed only before tournament start')
         participant = next((p for p in tournament.participants if p.user_id == user_id), None)
         if not participant:
             raise ValueError('You are not registered in this tournament')
+        was_confirmed = participant.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
         await self._db.delete(participant)
+        await self._db.flush()
+        promoted = None
+        if was_confirmed:
+            promoted = await self._promote_next_waitlisted(tournament)
         await self._db.commit()
+        return promoted
 
-    async def kick_participant(self, tournament: Tournament, user_id: int) -> None:
+    async def kick_participant(self, tournament: Tournament, user_id: int) -> TournamentParticipant | None:
+        """Kick participant. Returns promoted waitlisted participant or None."""
         participant = next((p for p in tournament.participants if p.user_id == user_id), None)
         if not participant:
             raise ValueError('Participant not found')
+        was_confirmed = participant.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
         await self._db.delete(participant)
+        await self._db.flush()
+        promoted = None
+        if was_confirmed:
+            promoted = await self._promote_next_waitlisted(tournament)
         await self._db.commit()
+        return promoted
 
     async def replace_participant(
         self,
@@ -248,15 +288,64 @@ class TournamentRepository:
     async def add_participant_manual(self, tournament: Tournament, user_id: int) -> TournamentParticipant:
         if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
             raise ValueError('Adding participants is allowed only before tournament start')
-        if len(tournament.participants) >= tournament.max_participants:
+        if self._confirmed_count(tournament) >= tournament.max_participants:
             raise ValueError('Tournament is full')
         if any(p.user_id == user_id for p in tournament.participants):
             raise ValueError('Participant is already in tournament')
 
-        participant = TournamentParticipant(tournament_id=tournament.id, user_id=user_id)
+        participant = TournamentParticipant(
+            tournament_id=tournament.id,
+            user_id=user_id,
+            status=ParticipantStatus.confirmed.value,
+        )
         self._db.add(participant)
         await self._db.commit()
         return participant
+
+    # ── Waitlist ──────────────────────────────────────────────────────────────
+
+    async def _promote_next_waitlisted(self, tournament: Tournament) -> TournamentParticipant | None:
+        """Find first waitlisted participant (by waitlisted_at) and set status to invited."""
+        result = await self._db.execute(
+            select(TournamentParticipant)
+            .options(selectinload(TournamentParticipant.user))
+            .where(
+                TournamentParticipant.tournament_id == tournament.id,
+                TournamentParticipant.status == ParticipantStatus.waitlisted.value,
+            )
+            .order_by(TournamentParticipant.waitlisted_at.asc())
+            .limit(1)
+        )
+        next_in_line = result.scalar_one_or_none()
+        if next_in_line:
+            next_in_line.status = ParticipantStatus.invited.value
+            await self._db.flush()
+        return next_in_line
+
+    async def confirm_waitlist(self, tournament: Tournament, user_id: int) -> TournamentParticipant:
+        """Confirm invitation from waitlist — move to confirmed."""
+        participant = next((p for p in tournament.participants if p.user_id == user_id), None)
+        if not participant:
+            raise ValueError('You are not in this tournament')
+        if participant.status != ParticipantStatus.invited.value:
+            raise ValueError('No pending invitation')
+        participant.status = ParticipantStatus.confirmed.value
+        participant.waitlisted_at = None
+        await self._db.commit()
+        return participant
+
+    async def decline_waitlist(self, tournament: Tournament, user_id: int) -> TournamentParticipant | None:
+        """Decline invitation — remove participant and promote next. Returns promoted or None."""
+        participant = next((p for p in tournament.participants if p.user_id == user_id), None)
+        if not participant:
+            raise ValueError('You are not in this tournament')
+        if participant.status != ParticipantStatus.invited.value:
+            raise ValueError('No pending invitation')
+        await self._db.delete(participant)
+        await self._db.flush()
+        promoted = await self._promote_next_waitlisted(tournament)
+        await self._db.commit()
+        return promoted
 
     # ── Start tournament ─────────────────────────────────────────────────────
 
@@ -264,7 +353,7 @@ class TournamentRepository:
         if tournament.status != TournamentStatus.registration:
             raise ValueError('Tournament must be in registration status to start')
 
-        participants = tournament.participants
+        participants = [p for p in tournament.participants if p.status == ParticipantStatus.confirmed.value]
         if len(participants) < 4:
             raise ValueError('Need at least 4 participants to start')
         if len(participants) % 2 != 0:

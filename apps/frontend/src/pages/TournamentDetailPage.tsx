@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, LogOut, Medal, MessageCircle, Pencil, Play, Rocket, Share2, Trash2, Trophy, UserPlus, X } from 'lucide-react'
+import { Ban, CalendarClock, Clock, Copy, EllipsisVertical, Flag, LogOut, Medal, MessageCircle, Pencil, Play, Rocket, Share2, Trash2, Trophy, UserCheck, UserPlus, X } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -222,6 +222,14 @@ export function TournamentDetailPage() {
       tournamentsApi.addManualParticipant(Number(id), payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
+  const { mutate: confirmWaitlist, isPending: isConfirming } = useMutation({
+    mutationFn: () => tournamentsApi.confirmWaitlist(Number(id)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
+  const { mutate: declineWaitlist, isPending: isDeclining } = useMutation({
+    mutationFn: () => tournamentsApi.declineWaitlist(Number(id)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
 
   const currentTournament = tournament ?? null
   const isOrganizer = currentTournament ? me?.id === currentTournament.organizer.id : false
@@ -232,7 +240,10 @@ export function TournamentDetailPage() {
   const canAddManualParticipant = canModerateParticipants
     && !!currentTournament
     && currentTournament.participant_count < currentTournament.max_participants
-  const isParticipant = currentTournament?.participants?.some(p => p.user.id === me?.id) ?? false
+  const myParticipant = currentTournament?.participants?.find(p => p.user.id === me?.id) ?? null
+  const isParticipant = !!myParticipant
+  const isWaitlisted = myParticipant?.status === 'waitlisted'
+  const isInvited = myParticipant?.status === 'invited'
   const isFull = currentTournament ? currentTournament.participant_count >= currentTournament.max_participants : false
   const hasStarted = !!currentTournament && (
     currentTournament.status === 'active'
@@ -279,6 +290,29 @@ export function TournamentDetailPage() {
       }
     }
 
+    if (isInvited && currentTournament.status === 'registration') {
+      return {
+        label: 'Подтвердить участие',
+        icon: UserCheck,
+        onClick: () => confirmWaitlist(),
+        disabled: isConfirming,
+        tone: 'accent' as const,
+      }
+    }
+
+    if (isWaitlisted && currentTournament.status === 'registration') {
+      return {
+        label: 'Выйти из листа ожидания',
+        icon: LogOut,
+        onClick: () => {
+          if (!window.confirm('Выйти из листа ожидания?')) return
+          leave()
+        },
+        disabled: isLeaving,
+        tone: 'secondary' as const,
+      }
+    }
+
     if (currentTournament.status === 'registration' && !isParticipant && !isFull) {
       return {
         label: 'Присоединиться',
@@ -289,7 +323,17 @@ export function TournamentDetailPage() {
       }
     }
 
-    if (isParticipant && currentTournament.status === 'registration') {
+    if (currentTournament.status === 'registration' && !isParticipant && isFull) {
+      return {
+        label: 'В лист ожидания',
+        icon: Clock,
+        onClick: () => join(),
+        disabled: isJoining,
+        tone: 'accent' as const,
+      }
+    }
+
+    if (isParticipant && !isWaitlisted && !isInvited && currentTournament.status === 'registration') {
       return {
         label: 'Выйти из турнира',
         icon: LogOut,
@@ -318,16 +362,20 @@ export function TournamentDetailPage() {
     isOrganizer,
     isFull,
     isParticipant,
+    isWaitlisted,
+    isInvited,
     isOpening,
     isStarting,
     isJoining,
     isLeaving,
+    isConfirming,
     isCompleting,
     allMatchesCompleted,
     openReg,
     start,
     join,
     leave,
+    confirmWaitlist,
     completeTournament,
   ])
 
@@ -632,6 +680,9 @@ export function TournamentDetailPage() {
             </p>
             <p className="text-[16px] text-tg-muted leading-tight mt-1">
               {currentTournament.participant_count} / {currentTournament.max_participants} участников
+              {currentTournament.waitlist_count > 0 && (
+                <span className="ml-2 text-tg-accent font-semibold">+{currentTournament.waitlist_count} в ожидании</span>
+              )}
             </p>
           </div>
 
@@ -748,64 +799,127 @@ export function TournamentDetailPage() {
 
       {/* Tab content */}
       <div className="px-4 pb-6">
-        {tab === 'info' && (
-          <div className="flex flex-col">
-            {currentTournament.participants && currentTournament.participants.length > 0 ? (
-              [...currentTournament.participants]
-                .map((p, i) => ({ p, regNum: i + 1 }))
-                .sort((a, b) => (LEVEL_RANK[b.p.user.level] ?? 0) - (LEVEL_RANK[a.p.user.level] ?? 0))
-                .map(({ p, regNum }, idx, arr) => (
-                <div key={p.id}>
-                  <div className="flex items-center gap-4 py-2.5 min-h-[44px]">
-                    <Avatar
-                      firstName={p.user.first_name}
-                      lastName={p.user.last_name}
-                      textOnly
-                      registrationNumber={regNum}
-                      size="md"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-tg-text text-[15px] font-medium truncate whitespace-nowrap">
-                        {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
-                      </p>
+        {tab === 'info' && (() => {
+          const allParticipants = currentTournament.participants ?? []
+          const confirmed = allParticipants.filter(p => p.status !== 'waitlisted')
+          const waitlisted = allParticipants.filter(p => p.status === 'waitlisted')
+
+          return (
+            <div className="flex flex-col">
+              {isInvited && (
+                <div className="mb-3 p-3 rounded-tg bg-tg-accent/10 border border-tg-accent/30 flex items-center justify-between gap-3">
+                  <p className="text-tg-text text-sm font-semibold">Место освободилось! Подтвердите участие.</p>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      onClick={() => confirmWaitlist()}
+                      disabled={isConfirming}
+                      className="text-sm font-bold text-tg-accent active:opacity-70 disabled:opacity-50"
+                    >
+                      {isConfirming ? '...' : 'Да'}
+                    </button>
+                    <button
+                      onClick={() => { if (window.confirm('Отказаться от места?')) declineWaitlist() }}
+                      disabled={isDeclining}
+                      className="text-sm font-medium text-red-500 active:opacity-70 disabled:opacity-50"
+                    >
+                      Нет
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {confirmed.length > 0 ? (
+                [...confirmed]
+                  .map((p, i) => ({ p, regNum: i + 1 }))
+                  .sort((a, b) => (LEVEL_RANK[b.p.user.level] ?? 0) - (LEVEL_RANK[a.p.user.level] ?? 0))
+                  .map(({ p, regNum }, idx, arr) => (
+                  <div key={p.id}>
+                    <div className="flex items-center gap-4 py-2.5 min-h-[44px]">
+                      <Avatar
+                        firstName={p.user.first_name}
+                        lastName={p.user.last_name}
+                        textOnly
+                        registrationNumber={regNum}
+                        size="md"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-tg-text text-[15px] font-medium truncate whitespace-nowrap">
+                          {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
+                          {p.status === 'invited' && <span className="text-tg-accent text-xs ml-1.5">приглашён</span>}
+                        </p>
+                      </div>
+                      {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
+                        <div className="inline-flex items-center gap-4">
+                          {isOrganizer && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenParticipantChat(p.user.username)}
+                              disabled={!p.user.username}
+                              className="text-tg-muted active:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
+                              aria-label="Открыть чат в Telegram"
+                            >
+                              <MessageCircle className="h-6 w-6" strokeWidth={2} />
+                            </button>
+                          )}
+                          {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
+                            <button
+                              onClick={() => handleKickParticipant(p.user.id, p.user.first_name)}
+                              disabled={isKickingParticipant}
+                              className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                              aria-label="Удалить участника из турнира"
+                              title="Удалить участника"
+                            >
+                              <X className="h-6 w-6" strokeWidth={2.5} />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
-                      <div className="inline-flex items-center gap-4">
-                        {isOrganizer && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenParticipantChat(p.user.username)}
-                            disabled={!p.user.username}
-                            className="text-tg-muted active:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
-                            aria-label="Открыть чат в Telegram"
-                          >
-                            <MessageCircle className="h-6 w-6" strokeWidth={2} />
-                          </button>
-                        )}
+                    {idx < arr.length - 1 && (
+                      <div className="ml-[56px] border-t border-[rgba(142,142,147,0.25)]" />
+                    )}
+                  </div>
+                ))
+              ) : (
+                <p className="text-tg-muted text-sm text-center py-4">Нет участников</p>
+              )}
+
+              {waitlisted.length > 0 && (
+                <>
+                  <div className="mt-4 mb-2 flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-tg-muted" strokeWidth={2} />
+                    <h3 className="text-tg-muted text-sm font-semibold">Лист ожидания</h3>
+                  </div>
+                  {waitlisted.map((p, idx) => (
+                    <div key={p.id}>
+                      <div className="flex items-center gap-4 py-2 min-h-[40px] opacity-60">
+                        <span className="w-[40px] text-center text-tg-muted text-sm font-mono">{idx + 1}</span>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-tg-text text-[14px] font-medium truncate whitespace-nowrap">
+                            {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
+                          </p>
+                        </div>
                         {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
                           <button
                             onClick={() => handleKickParticipant(p.user.id, p.user.first_name)}
                             disabled={isKickingParticipant}
                             className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
-                            aria-label="Удалить участника из турнира"
-                            title="Удалить участника"
+                            aria-label="Удалить из ожидания"
                           >
-                            <X className="h-6 w-6" strokeWidth={2.5} />
+                            <X className="h-5 w-5" strokeWidth={2.5} />
                           </button>
                         )}
                       </div>
-                    )}
-                  </div>
-                  {idx < arr.length - 1 && (
-                    <div className="ml-[56px] border-t border-[rgba(142,142,147,0.25)]" />
-                  )}
-                </div>
-              ))
-            ) : (
-              <p className="text-tg-muted text-sm text-center py-4">Нет участников</p>
-            )}
-          </div>
-        )}
+                      {idx < waitlisted.length - 1 && (
+                        <div className="ml-[56px] border-t border-[rgba(142,142,147,0.15)]" />
+                      )}
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          )
+        })()}
 
         {tab === 'matches' && (
           <div className="flex flex-col gap-2">
