@@ -78,3 +78,22 @@ jobs:
             systemctl restart padel-payments
 
             systemctl is-active padel-payments
+
+            # Post-deploy smoke test: wait for service startup, then deep health check
+            echo "Waiting for payments service to start..."
+            sleep 5
+
+            for i in 1 2 3; do
+              HEALTH=$(curl -sf http://localhost:8001/health/ready || true)
+              if echo "$HEALTH" | grep -q '"status":"ok"'; then
+                echo "Smoke test PASSED: $HEALTH"
+                exit 0
+              fi
+              echo "Attempt $i: $HEALTH"
+              sleep 3
+            done
+
+            echo "Smoke test FAILED — payments service is not healthy"
+            echo "Rolling back..."
+            systemctl stop padel-payments
+            exit 1

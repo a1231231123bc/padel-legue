@@ -30,3 +30,48 @@ app.include_router(payments.router, prefix="/api/v1/payments", tags=["payments"]
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok", "service": "padelbook-payments"}
+
+
+@app.get("/health/ready")
+async def health_ready() -> dict:
+    """
+    Deep health check: verifies DB connection + Ziina API key.
+    Returns 200 only if both are operational. Used by post-deploy smoke tests.
+    """
+    checks: dict[str, str] = {}
+
+    # 1. Database
+    try:
+        from sqlalchemy import text
+        from app.database import AsyncSessionFactory
+        async with AsyncSessionFactory() as session:
+            await session.execute(text("SELECT 1"))
+        checks["database"] = "ok"
+    except Exception as e:
+        checks["database"] = f"error: {e}"
+        logger.error("Health check DB failed: %s", e)
+
+    # 2. Ziina API (lightweight account check)
+    try:
+        from app.services.ziina import ziina_client
+        import httpx
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                f"{ziina_client.base_url}/account",
+                headers=ziina_client._headers(),
+            )
+        if resp.status_code < 400:
+            checks["ziina"] = "ok"
+        else:
+            checks["ziina"] = f"error: HTTP {resp.status_code}"
+            logger.error("Health check Ziina failed: %s", resp.status_code)
+    except Exception as e:
+        checks["ziina"] = f"error: {e}"
+        logger.error("Health check Ziina failed: %s", e)
+
+    all_ok = all(v == "ok" for v in checks.values())
+    from fastapi.responses import JSONResponse
+    return JSONResponse(
+        status_code=200 if all_ok else 503,
+        content={"status": "ok" if all_ok else "degraded", "checks": checks},
+    )

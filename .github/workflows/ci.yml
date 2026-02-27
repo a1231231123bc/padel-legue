@@ -41,11 +41,32 @@ jobs:
       - run: ruff check .
 
   payments:
-    name: Payments lint
+    name: Payments lint & test
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/payments
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: padelbook_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d padelbook_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:password@localhost:5432/padelbook_test
+      ZIINA_API_KEY: test-key
+      ZIINA_WEBHOOK_SECRET: test-webhook-secret
+      ZIINA_TEST_MODE: "true"
+      BOT_TOKEN: test-bot-token
+      ENVIRONMENT: development
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -53,6 +74,7 @@ jobs:
           python-version: '3.11'
       - run: pip install -e ".[dev]"
       - run: ruff check .
+      - run: pytest tests/ -v
 
   bot:
     name: Bot import check
