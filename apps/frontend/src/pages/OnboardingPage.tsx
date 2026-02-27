@@ -1,7 +1,33 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { usersApi } from '@/lib/api'
+import { tg } from '@/lib/telegram'
 import { cn } from '@/lib/utils'
+
+function useBackButton(onBack: () => void, show: boolean) {
+  useEffect(() => {
+    if (!show) return
+    const webapp = tg()
+    const backButton = webapp?.BackButton
+    if (!webapp || !backButton) return
+    const ok =
+      typeof backButton.onClick === 'function' &&
+      typeof backButton.offClick === 'function' &&
+      typeof backButton.show === 'function' &&
+      typeof backButton.hide === 'function'
+    if (!ok) return
+    backButton.onClick(onBack)
+    backButton.show()
+    return () => {
+      try {
+        backButton.offClick(onBack)
+        backButton.hide()
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [onBack, show])
+}
 
 type Level = 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
 type Step = 'welcome' | 'pick' | 'survey' | 'result'
@@ -28,6 +54,8 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
   const queryClient = useQueryClient()
   const [step, setStep] = useState<Step>('welcome')
   const [selected, setSelected] = useState<Level | null>(null)
+  const goWelcome = useCallback(() => setStep('welcome'), [])
+  const goSurvey = useCallback(() => setStep('survey'), [])
 
   const { mutate: saveLevel, isPending } = useMutation({
     mutationFn: (level: Level) => usersApi.updateMe({ level }),
@@ -48,7 +76,7 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
         <PickStep
           selected={selected}
           onSelect={setSelected}
-          onBack={() => setStep('welcome')}
+          onBack={goWelcome}
           onContinue={handleSave}
           isPending={isPending}
         />
@@ -57,13 +85,14 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
         <SurveyStep
           selected={selected}
           onSelect={setSelected}
-          onBack={() => setStep('welcome')}
+          onBack={goWelcome}
           onContinue={() => setStep('result')}
         />
       )}
       {step === 'result' && (
         <ResultStep
           level={selected!}
+          onBack={goSurvey}
           onContinue={handleSave}
           isPending={isPending}
         />
@@ -113,11 +142,9 @@ function PickStep({
   onContinue: () => void
   isPending: boolean
 }) {
+  useBackButton(onBack, true)
   return (
     <div className="flex-1 flex flex-col px-6 pt-8 pb-8">
-      <button onClick={onBack} className="text-tg-accent text-sm font-semibold mb-6 self-start active:opacity-70">
-        ← Назад
-      </button>
       <h1 className="text-tg-text font-extrabold text-2xl leading-tight mb-6">Выберите уровень</h1>
       <div className="flex flex-col flex-1">
         {LEVEL_OPTIONS.map((opt, idx) => (
@@ -175,11 +202,9 @@ function SurveyStep({
   onBack: () => void
   onContinue: () => void
 }) {
+  useBackButton(onBack, true)
   return (
     <div className="flex-1 flex flex-col px-6 pt-8 pb-8">
-      <button onClick={onBack} className="text-tg-accent text-sm font-semibold mb-6 self-start active:opacity-70">
-        ← Назад
-      </button>
       <h1 className="text-tg-text font-extrabold text-xl leading-tight mb-6">
         Выберите одно утверждение, которое лучше всего описывает вашу игру:
       </h1>
@@ -220,13 +245,16 @@ function SurveyStep({
 
 function ResultStep({
   level,
+  onBack,
   onContinue,
   isPending,
 }: {
   level: Level
+  onBack: () => void
   onContinue: () => void
   isPending: boolean
 }) {
+  useBackButton(onBack, true)
   const desc = LEVEL_OPTIONS.find((o) => o.level === level)?.short ?? ''
   return (
     <div className="flex-1 flex flex-col px-6 pt-16 pb-8">
@@ -237,13 +265,22 @@ function ResultStep({
         </div>
         <p className="text-tg-text text-center text-sm leading-relaxed max-w-[280px]">{desc}</p>
       </div>
-      <button
-        onClick={onContinue}
-        disabled={isPending}
-        className="w-full bg-tg-accent text-tg-btn-text font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50"
-      >
-        {isPending ? 'Сохранение...' : 'Продолжить'}
-      </button>
+      <div className="flex flex-col gap-3 mt-4">
+        <button
+          onClick={onContinue}
+          disabled={isPending}
+          className="w-full bg-tg-accent text-tg-btn-text font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50"
+        >
+          {isPending ? 'Сохранение...' : 'Продолжить'}
+        </button>
+        <button
+          onClick={onBack}
+          disabled={isPending}
+          className="w-full bg-transparent border border-tg-accent text-tg-accent font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50"
+        >
+          Пройти опрос заново
+        </button>
+      </div>
     </div>
   )
 }

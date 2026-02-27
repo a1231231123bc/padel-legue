@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.24.1 - 2026-02-27
+
+### Changed
+- Onboarding: Back button uses Telegram BackButton API (same as other screens).
+- Onboarding result step: added "Пройти опрос заново" button to retake survey if level is unsatisfactory.
+
 ## 1.24.0 - 2026-02-27
 
 ### Added
