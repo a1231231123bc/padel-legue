@@ -23,6 +23,7 @@ from app.schemas.tournament import (
 )
 from app.services.telegram_notifications import (
     broadcast_telegram_message,
+    tournament_confirm_invite_deep_link,
     tournament_deep_link,
 )
 
@@ -379,7 +380,7 @@ async def leave_tournament(
             type="tournament_waitlist_invited",
             title=f"🎉 Место освободилось: {tournament.title}",
             body="Подтвердите участие в приложении!",
-            link_url=deep_link,
+            link_url=tournament_confirm_invite_deep_link(tournament.entry_code),
             button_text="Подтвердить",
         )
     return _to_response(tournament)
@@ -585,7 +586,7 @@ async def kick_participant(
             type="tournament_waitlist_invited",
             title=f"🎉 Место освободилось: {tournament.title}",
             body="Подтвердите участие в приложении!",
-            link_url=deep_link,
+            link_url=tournament_confirm_invite_deep_link(tournament.entry_code),
             button_text="Подтвердить",
         )
     return _to_response(tournament)
@@ -814,7 +815,7 @@ async def decline_waitlist(
             type="tournament_waitlist_invited",
             title=f"🎉 Место освободилось: {tournament.title}",
             body="Подтвердите участие в приложении!",
-            link_url=deep_link,
+            link_url=tournament_confirm_invite_deep_link(tournament.entry_code),
             button_text="Подтвердить",
         )
     return _to_response(tournament)

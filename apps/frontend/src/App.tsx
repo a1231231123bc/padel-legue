@@ -61,7 +61,12 @@ export default function App() {
       return
     }
 
-    const entryCode = startParam.replace('tournament_', '').trim().toUpperCase()
+    const isConfirmInvite = startParam.startsWith('tournament_confirminvite_')
+    const entryCode = (
+      isConfirmInvite
+        ? startParam.replace('tournament_confirminvite_', '').trim().toUpperCase()
+        : startParam.replace('tournament_', '').trim().toUpperCase()
+    )
     if (!entryCode) {
       deepLinkHandledRef.current = true
       finishBoot()
@@ -71,7 +76,9 @@ export default function App() {
     deepLinkHandledRef.current = true
     void tournamentsApi.byCode(entryCode)
       .then((tournament) => {
-        const targetPath = `/tournaments/${tournament.id}`
+        const targetPath = isConfirmInvite
+          ? `/tournaments/${tournament.id}/confirm-invite`
+          : `/tournaments/${tournament.id}`
         if (location.pathname !== targetPath) {
           navigate(targetPath, { replace: true })
         }

@@ -14,18 +14,27 @@ function formatDateTime(value: string): string {
   })
 }
 
-async function openNotificationTarget(navigate: ReturnType<typeof useNavigate>, linkUrl: string | null) {
+async function openNotificationTarget(
+  navigate: ReturnType<typeof useNavigate>,
+  linkUrl: string | null,
+  notificationType?: string,
+) {
   if (!linkUrl) return
   try {
     const url = new URL(linkUrl)
     const startapp = url.searchParams.get('startapp')?.trim() ?? ''
-    if (startapp.startsWith('tournament_')) {
-      const code = startapp.replace('tournament_', '').trim().toUpperCase()
-      if (code) {
-        const tournament = await tournamentsApi.byCode(code)
-        navigate(`/tournaments/${tournament.id}`)
-        return
-      }
+    const hasConfirmInvitePrefix = startapp.startsWith('tournament_confirminvite_')
+    const code = hasConfirmInvitePrefix
+      ? startapp.replace('tournament_confirminvite_', '').trim().toUpperCase()
+      : startapp.replace('tournament_', '').trim().toUpperCase()
+    const goToConfirmInvite = hasConfirmInvitePrefix || notificationType === 'tournament_waitlist_invited'
+    if (startapp.startsWith('tournament_') && code) {
+      const tournament = await tournamentsApi.byCode(code)
+      const path = goToConfirmInvite
+        ? `/tournaments/${tournament.id}/confirm-invite`
+        : `/tournaments/${tournament.id}`
+      navigate(path)
+      return
     }
     window.open(linkUrl, '_blank', 'noopener,noreferrer')
   } catch {
@@ -74,7 +83,7 @@ export function NotificationsPage() {
     if (!item.is_read) {
       await markRead(item.id)
     }
-    await openNotificationTarget(navigate, item.link_url)
+    await openNotificationTarget(navigate, item.link_url, item.type)
   }
 
   if (isLoading) return <PageSpinner />

@@ -18,6 +18,16 @@ def tournament_deep_link(entry_code: str) -> str:
     return f"https://t.me/{bot_username}?startapp={start_param}"
 
 
+def tournament_confirm_invite_deep_link(entry_code: str) -> str:
+    """Deep link for waitlist invite — opens confirm-invite screen directly."""
+    bot_username = settings.telegram_bot_username.lstrip("@").strip()
+    app_short_name = settings.telegram_app_short_name.strip()
+    start_param = quote(f"tournament_confirminvite_{entry_code}")
+    if app_short_name:
+        return f"https://t.me/{bot_username}/{app_short_name}?startapp={start_param}"
+    return f"https://t.me/{bot_username}?startapp={start_param}"
+
+
 async def send_telegram_message(
     *,
     chat_id: int,
