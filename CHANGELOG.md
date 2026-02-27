@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.22.03 - 2026-02-27
+
+### Added
+- AGENTS.md: after updating changelog, agent must output a suggested commit message in the chat.
+
 ## 1.22.02 - 2026-02-27
 
 ### Changed

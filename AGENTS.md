@@ -34,6 +34,7 @@ Goal: do not break CI/CD, production deploy, or Telegram Mini App behavior.
 6. Always update changelog on every push:
 - `CHANGELOG.md`
 - `apps/frontend/src/lib/changelog.ts` (if user-facing frontend behavior changed)
+- After updating changelog, output a suggested commit message in the chat (scope + summary, e.g. `feat(ui): hide nicknames in tournament participants; add profile name edit`)
 
 ## 3. Required pre-push checks (by changed area)
 
