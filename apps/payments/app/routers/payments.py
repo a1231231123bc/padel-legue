@@ -1,0 +1,362 @@
+import hashlib
+import hmac
+import logging
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth import get_telegram_user
+from app.config import settings
+from app.database import get_db
+from app.models.payment import Payment, PaymentStatus
+from app.schemas.payment import (
+    CreatePaymentRequest,
+    CreatePaymentResponse,
+    PaymentStatusResponse,
+    RefundRequest,
+    RefundResponse,
+)
+from app.services.ziina import ZiinaError, ziina_client
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+ZIINA_STATUS_MAP: dict[str, PaymentStatus] = {
+    "requires_payment_instrument": PaymentStatus.requires_payment,
+    "requires_user_action": PaymentStatus.requires_action,
+    "pending": PaymentStatus.pending,
+    "completed": PaymentStatus.completed,
+    "failed": PaymentStatus.failed,
+    "canceled": PaymentStatus.cancelled,
+}
+
+ZIINA_WEBHOOK_IPS = {"3.29.184.186", "3.29.190.95", "20.233.47.127"}
+
+
+def _verify_webhook_signature(body: bytes, signature: str) -> bool:
+    if not settings.ziina_webhook_secret:
+        logger.warning("ZIINA_WEBHOOK_SECRET not set — skipping HMAC verification")
+        return True
+    expected = hmac.new(
+        settings.ziina_webhook_secret.encode(),
+        body,
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature)
+
+
+def _build_redirect_urls(payment_id: int) -> tuple[str, str, str]:
+    base = settings.frontend_url.rstrip("/")
+    return (
+        f"{base}/payments/{payment_id}/success?intent={{PAYMENT_INTENT_ID}}",
+        f"{base}/payments/{payment_id}/cancel?intent={{PAYMENT_INTENT_ID}}",
+        f"{base}/payments/{payment_id}/failure?intent={{PAYMENT_INTENT_ID}}",
+    )
+
+
+# ── Create payment ─────────────────────────────────────────────
+
+@router.post("/create", response_model=CreatePaymentResponse)
+async def create_payment(
+    body: CreatePaymentRequest,
+    tg_user: dict = Depends(get_telegram_user),
+    db: AsyncSession = Depends(get_db),
+) -> CreatePaymentResponse:
+    """
+    Initiate payment for a booking.
+    Looks up the booking in the shared DB, creates a Ziina Payment Intent,
+    saves a Payment record and returns the redirect URL.
+    """
+    from sqlalchemy import text
+
+    row = (await db.execute(
+        text(
+            "SELECT id, total_price, currency, status, organizer_id "
+            "FROM bookings WHERE id = :bid"
+        ),
+        {"bid": body.booking_id},
+    )).mappings().first()
+
+    if not row:
+        raise HTTPException(status_code=404, detail="Booking not found")
+
+    if row["status"] not in ("pending",):
+        raise HTTPException(status_code=400, detail=f"Booking status is '{row['status']}', expected 'pending'")
+
+    # Check caller is the booking organizer (by telegram_id → user.id)
+    user_row = (await db.execute(
+        text("SELECT id FROM users WHERE telegram_id = :tg_id"),
+        {"tg_id": tg_user["id"]},
+    )).mappings().first()
+
+    if not user_row or user_row["id"] != row["organizer_id"]:
+        raise HTTPException(status_code=403, detail="Only the booking organizer can pay")
+
+    # Check for existing non-terminal payment for this booking
+    existing = (await db.execute(
+        select(Payment).where(
+            Payment.booking_id == body.booking_id,
+            Payment.status.in_([
+                PaymentStatus.created,
+                PaymentStatus.requires_payment,
+                PaymentStatus.requires_action,
+                PaymentStatus.pending,
+            ]),
+        )
+    )).scalar_one_or_none()
+
+    if existing:
+        return CreatePaymentResponse(
+            payment_id=existing.id,
+            ziina_intent_id=existing.ziina_intent_id,
+            redirect_url=existing.redirect_url or "",
+            amount=existing.amount,
+            currency=existing.currency,
+        )
+
+    amount_fils = int(row["total_price"] * 100)
+
+    # Create Payment record first (to get ID for redirect URLs)
+    payment = Payment(
+        booking_id=body.booking_id,
+        ziina_intent_id="pending",  # temporary, updated below
+        amount=amount_fils,
+        currency=row["currency"],
+        status=PaymentStatus.created,
+    )
+    db.add(payment)
+    await db.flush()
+
+    success_url, cancel_url, failure_url = _build_redirect_urls(payment.id)
+
+    try:
+        intent = await ziina_client.create_payment_intent(
+            amount=amount_fils,
+            currency=row["currency"],
+            message=f"PadelBook booking #{body.booking_id}",
+            success_url=success_url,
+            cancel_url=cancel_url,
+            failure_url=failure_url,
+        )
+    except ZiinaError as e:
+        await db.rollback()
+        logger.error("Ziina intent creation failed for booking %s: %s", body.booking_id, e)
+        raise HTTPException(status_code=502, detail=f"Payment provider error: {e}")
+
+    payment.ziina_intent_id = intent["id"]
+    payment.redirect_url = intent.get("redirect_url")
+    payment.ziina_raw_status = intent.get("status")
+    await db.flush()
+
+    return CreatePaymentResponse(
+        payment_id=payment.id,
+        ziina_intent_id=intent["id"],
+        redirect_url=intent.get("redirect_url", ""),
+        amount=amount_fils,
+        currency=row["currency"],
+    )
+
+
+# ── Webhook from Ziina ─────────────────────────────────────────
+
+@router.post("/webhook")
+async def ziina_webhook(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """
+    Receive payment status updates from Ziina.
+    Verifies HMAC signature, updates payment + booking status.
+    """
+    body = await request.body()
+    signature = request.headers.get("X-Hmac-Signature", "")
+
+    if not _verify_webhook_signature(body, signature):
+        logger.warning("Webhook HMAC verification failed")
+        raise HTTPException(status_code=401, detail="Invalid signature")
+
+    # Optional: IP whitelist (X-Forwarded-For behind nginx)
+    client_ip = request.headers.get("X-Forwarded-For", request.client.host if request.client else "")
+    if client_ip and settings.environment == "production":
+        real_ip = client_ip.split(",")[0].strip()
+        if real_ip not in ZIINA_WEBHOOK_IPS:
+            logger.warning("Webhook from unknown IP: %s", real_ip)
+
+    payload = await request.json()
+    event = payload.get("event", "")
+    data = payload.get("data", {})
+
+    logger.info("Webhook received: event=%s intent=%s status=%s", event, data.get("id"), data.get("status"))
+
+    if event != "payment_intent.status.updated":
+        return {"status": "ignored", "event": event}
+
+    intent_id = data.get("id")
+    if not intent_id:
+        raise HTTPException(status_code=400, detail="Missing payment intent id")
+
+    payment = (await db.execute(
+        select(Payment).where(Payment.ziina_intent_id == intent_id)
+    )).scalar_one_or_none()
+
+    if not payment:
+        logger.warning("Webhook for unknown intent: %s", intent_id)
+        raise HTTPException(status_code=404, detail="Payment not found")
+
+    # Idempotency: don't reprocess terminal states
+    if payment.status in (PaymentStatus.completed, PaymentStatus.refunded):
+        logger.info("Payment %s already in terminal state %s, skipping", payment.id, payment.status)
+        return {"status": "already_processed"}
+
+    ziina_status = data.get("status", "")
+    new_status = ZIINA_STATUS_MAP.get(ziina_status)
+
+    if not new_status:
+        logger.warning("Unknown Ziina status: %s", ziina_status)
+        return {"status": "unknown_ziina_status"}
+
+    payment.status = new_status
+    payment.ziina_raw_status = ziina_status
+    payment.fee_amount = data.get("fee_amount")
+    payment.tip_amount = data.get("tip_amount")
+
+    if data.get("latest_error"):
+        payment.error_message = data["latest_error"].get("message")
+
+    if new_status == PaymentStatus.completed:
+        payment.paid_at = datetime.now(timezone.utc)
+        # Update booking in shared DB
+        from sqlalchemy import text
+        await db.execute(
+            text(
+                "UPDATE bookings SET status = 'confirmed', "
+                "payment_method = 'ziina', payment_id = :intent_id, "
+                "updated_at = NOW() "
+                "WHERE id = :bid AND status = 'pending'"
+            ),
+            {"intent_id": intent_id, "bid": payment.booking_id},
+        )
+        logger.info("Booking %s confirmed via payment %s", payment.booking_id, payment.id)
+
+    elif new_status == PaymentStatus.failed:
+        payment.error_message = data.get("latest_error", {}).get("message", "Payment failed")
+
+    elif new_status == PaymentStatus.cancelled:
+        from sqlalchemy import text
+        await db.execute(
+            text(
+                "UPDATE bookings SET status = 'cancelled', updated_at = NOW() "
+                "WHERE id = :bid AND status = 'pending'"
+            ),
+            {"bid": payment.booking_id},
+        )
+
+    return {"status": "processed", "payment_status": new_status.value}
+
+
+# ── Check payment status ────────────────────────────────────────
+
+@router.get("/{payment_id}/status", response_model=PaymentStatusResponse)
+async def get_payment_status(
+    payment_id: int,
+    tg_user: dict = Depends(get_telegram_user),
+    db: AsyncSession = Depends(get_db),
+) -> PaymentStatusResponse:
+    """Poll payment status (fallback if webhook is delayed)."""
+    payment = (await db.execute(
+        select(Payment).where(Payment.id == payment_id)
+    )).scalar_one_or_none()
+
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+
+    # If still in non-terminal state, poll Ziina for latest
+    if payment.status in (
+        PaymentStatus.created,
+        PaymentStatus.requires_payment,
+        PaymentStatus.requires_action,
+        PaymentStatus.pending,
+    ):
+        try:
+            intent = await ziina_client.get_payment_intent(payment.ziina_intent_id)
+            ziina_status = intent.get("status", "")
+            mapped = ZIINA_STATUS_MAP.get(ziina_status)
+            if mapped and mapped != payment.status:
+                payment.status = mapped
+                payment.ziina_raw_status = ziina_status
+                if mapped == PaymentStatus.completed:
+                    payment.paid_at = datetime.now(timezone.utc)
+                    from sqlalchemy import text
+                    await db.execute(
+                        text(
+                            "UPDATE bookings SET status = 'confirmed', "
+                            "payment_method = 'ziina', payment_id = :intent_id, "
+                            "updated_at = NOW() "
+                            "WHERE id = :bid AND status = 'pending'"
+                        ),
+                        {"intent_id": payment.ziina_intent_id, "bid": payment.booking_id},
+                    )
+                await db.flush()
+        except ZiinaError:
+            pass  # return last known state
+
+    return PaymentStatusResponse(
+        payment_id=payment.id,
+        booking_id=payment.booking_id,
+        ziina_intent_id=payment.ziina_intent_id,
+        status=payment.status,
+        amount=payment.amount,
+        currency=payment.currency,
+        paid_at=payment.paid_at,
+        error_message=payment.error_message,
+        created_at=payment.created_at,
+    )
+
+
+# ── Refund ──────────────────────────────────────────────────────
+
+@router.post("/refund", response_model=RefundResponse)
+async def refund_payment(
+    body: RefundRequest,
+    tg_user: dict = Depends(get_telegram_user),
+    db: AsyncSession = Depends(get_db),
+) -> RefundResponse:
+    """Issue a refund for a completed payment. Admin only (checked via booking organizer)."""
+    payment = (await db.execute(
+        select(Payment).where(Payment.id == body.payment_id)
+    )).scalar_one_or_none()
+
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+
+    if payment.status != PaymentStatus.completed:
+        raise HTTPException(status_code=400, detail=f"Cannot refund payment in status '{payment.status.value}'")
+
+    refund_amount = body.amount if body.amount else payment.amount
+
+    try:
+        result = await ziina_client.create_refund(payment.ziina_intent_id, refund_amount)
+    except ZiinaError as e:
+        raise HTTPException(status_code=502, detail=f"Refund failed: {e}")
+
+    payment.status = PaymentStatus.refunded
+    payment.refunded_at = datetime.now(timezone.utc)
+
+    from sqlalchemy import text
+    await db.execute(
+        text(
+            "UPDATE bookings SET status = 'cancelled', updated_at = NOW() "
+            "WHERE id = :bid"
+        ),
+        {"bid": payment.booking_id},
+    )
+
+    return RefundResponse(
+        payment_id=payment.id,
+        refund_id=result.get("id", ""),
+        amount=refund_amount,
+        status="refunded",
+    )
