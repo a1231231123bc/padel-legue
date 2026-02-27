@@ -839,13 +839,13 @@ export function TournamentDetailPage() {
                         <p className="text-tg-text text-[15px] font-medium truncate whitespace-nowrap">
                           {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
                           {p.status === 'invited' && <span className="text-tg-accent text-xs ml-1.5">приглашён</span>}
-                          {p.user.id === currentTournament.organizer.id && (
-                            <span className="inline-flex items-center gap-0.5 text-tg-muted text-xs ml-1.5" title="Организатор">
-                              <Crown className="h-3.5 w-3.5" strokeWidth={2} />
-                              организатор
-                            </span>
-                          )}
                         </p>
+                        {p.user.id === currentTournament.organizer.id && (
+                          <p className="text-tg-muted text-[11px] mt-0.5 inline-flex items-center gap-0.5" title="Организатор">
+                            <Crown className="h-3 w-3" strokeWidth={2} />
+                            организатор
+                          </p>
+                        )}
                       </div>
                       {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
                         <div className="inline-flex items-center gap-4">
@@ -896,13 +896,13 @@ export function TournamentDetailPage() {
                         <div className="flex-1 min-w-0">
                           <p className="text-tg-text text-[14px] font-medium truncate whitespace-nowrap">
                             {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
-                            {p.user.id === currentTournament.organizer.id && (
-                              <span className="inline-flex items-center gap-0.5 text-tg-muted text-[11px] ml-1" title="Организатор">
-                                <Crown className="h-3 w-3" strokeWidth={2} />
-                                организатор
-                              </span>
-                            )}
                           </p>
+                          {p.user.id === currentTournament.organizer.id && (
+                            <p className="text-tg-muted text-[10px] mt-0.5 inline-flex items-center gap-0.5 opacity-80" title="Организатор">
+                              <Crown className="h-2.5 w-2.5" strokeWidth={2} />
+                              организатор
+                            </p>
+                          )}
                         </div>
                         {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
                           <button
