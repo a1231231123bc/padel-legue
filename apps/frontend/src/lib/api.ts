@@ -117,6 +117,7 @@ export const usersApi = {
   me: () => api.get<User>('/users/me').then(r => r.data),
   updateMe: (data: Partial<Pick<User, 'first_name' | 'last_name' | 'username' | 'photo_url' | 'level'>>) =>
     api.patch<User>('/users/me', data).then(r => r.data),
+  deleteMe: () => api.delete('/users/me'),
 }
 
 export const bookingsApi = {

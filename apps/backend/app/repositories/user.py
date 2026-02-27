@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User, UserRole
@@ -102,3 +102,33 @@ class UserRepository:
         await self._session.flush()
         await self._session.refresh(user)
         return user, True
+
+    async def delete(self, user_id: int) -> None:
+        """Delete user and all dependent records (FK cleanup)."""
+        await self._session.execute(
+            text("""
+                UPDATE tournament_matches SET
+                    team1_player1_id = NULLIF(team1_player1_id, :uid),
+                    team1_player2_id = NULLIF(team1_player2_id, :uid),
+                    team2_player1_id = NULLIF(team2_player1_id, :uid),
+                    team2_player2_id = NULLIF(team2_player2_id, :uid),
+                    submitted_by_id = NULLIF(submitted_by_id, :uid)
+                WHERE team1_player1_id = :uid OR team1_player2_id = :uid
+                   OR team2_player1_id = :uid OR team2_player2_id = :uid
+                   OR submitted_by_id = :uid
+            """),
+            {"uid": user_id},
+        )
+        await self._session.execute(
+            text("UPDATE tournament_participants SET partner_id = NULL WHERE partner_id = :uid"),
+            {"uid": user_id},
+        )
+        await self._session.execute(
+            text("DELETE FROM tournament_participants WHERE user_id = :uid"),
+            {"uid": user_id},
+        )
+        await self._session.execute(text("DELETE FROM notifications WHERE user_id = :uid"), {"uid": user_id})
+        await self._session.execute(text("DELETE FROM booking_players WHERE user_id = :uid"), {"uid": user_id})
+        await self._session.execute(text("DELETE FROM bookings WHERE organizer_id = :uid"), {"uid": user_id})
+        await self._session.execute(text("DELETE FROM tournaments WHERE organizer_id = :uid"), {"uid": user_id})
+        await self._session.execute(text("DELETE FROM users WHERE id = :uid"), {"uid": user_id})

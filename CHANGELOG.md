@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.24.0 - 2026-02-27
+
+### Added
+- Profile: "Удалить аккаунт" menu item with confirmation dialog.
+- DELETE /users/me endpoint: removes user and all associated data (bookings, tournament participations, notifications, etc.).
+
+### Changed
+- After account deletion, app clears localStorage and reloads; user can re-register on next open (sees onboarding if games_count=0).
+
 ## 1.22.11 - 2026-02-27
 
 ### Changed

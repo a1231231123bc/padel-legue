@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Bell, Check, ChevronRight, CircleHelp, Info, Pencil, PencilLine, Shield, X } from 'lucide-react'
+import { Bell, Check, ChevronRight, CircleHelp, Info, Pencil, PencilLine, Shield, Trash2, X } from 'lucide-react'
 import { notificationsApi, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser } from '@/lib/telegram'
@@ -10,10 +10,11 @@ import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 
 type MenuItem = {
-  icon: 'bell' | 'info' | 'support' | 'shield'
+  icon: 'bell' | 'info' | 'support' | 'shield' | 'trash'
   label: string
   to?: string
   href?: string
+  action?: () => void
 }
 
 const BASE_MENU_ITEMS: MenuItem[] = [
@@ -49,7 +50,15 @@ export function ProfilePage() {
       setShowEditNameDialog(false)
     },
   })
+  const { mutate: deleteAccount, isPending: isDeleting } = useMutation({
+    mutationFn: () => usersApi.deleteMe(),
+    onSuccess: () => {
+      localStorage.clear()
+      window.location.reload()
+    },
+  })
   const [showEditNameDialog, setShowEditNameDialog] = useState(false)
+  const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false)
   const [editNameValue, setEditNameValue] = useState('')
 
   if (isLoading) return <PageSpinner />
@@ -85,9 +94,11 @@ export function ProfilePage() {
         }]
       : []),
   ]
-  const menuItems = isAdmin
-    ? [{ icon: 'shield', label: 'Админка', to: '/admin/access' } as MenuItem, ...BASE_MENU_ITEMS]
-    : BASE_MENU_ITEMS
+  const menuItems: MenuItem[] = [
+    ...(isAdmin ? [{ icon: 'shield', label: 'Админка', to: '/admin/access' } as MenuItem] : []),
+    ...BASE_MENU_ITEMS,
+    { icon: 'trash', label: 'Удалить аккаунт', action: () => setShowDeleteConfirmDialog(true) },
+  ]
 
   return (
     <div className="flex flex-col pb-6">
@@ -140,23 +151,38 @@ export function ProfilePage() {
       <div className="mx-4 bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg overflow-hidden mb-4">
         {menuItems.map((item, i) => {
           const isLast = i === menuItems.length - 1
+          const isDestructive = !!item.action
           const inner = (
             <div className="flex items-center gap-3 px-4 py-3.5">
-              <span className="text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))] w-6 h-6 flex items-center justify-center">
+              <span className={`w-6 h-6 flex items-center justify-center ${isDestructive ? 'text-red-500' : 'text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]'}`}>
                 <MenuIcon type={item.icon} />
               </span>
-              <span className="flex-1 text-tg-text text-sm font-semibold">{item.label}</span>
+              <span className={`flex-1 text-sm font-semibold ${isDestructive ? 'text-red-500' : 'text-tg-text'}`}>
+                {item.label}
+              </span>
               {item.to === '/notifications' && (unread?.count ?? 0) > 0 && (
                 <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-tg-accent text-tg-btn-text text-[11px] leading-none font-extrabold text-center">
                   {unread?.count}
                 </span>
               )}
-              <span className="text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]">
-                <ChevronRightIcon />
-              </span>
+              {!item.action && (
+                <span className="text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]">
+                  <ChevronRightIcon />
+                </span>
+              )}
             </div>
           )
 
+          if (item.action) {
+            return (
+              <div key={item.label}>
+                <button onClick={item.action} className="w-full text-left active:opacity-70">
+                  {inner}
+                </button>
+                {!isLast && <div className="ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]" />}
+              </div>
+            )
+          }
           if (item.to) {
             return (
               <div key={item.label}>
@@ -180,6 +206,47 @@ export function ProfilePage() {
 
       {/* Version */}
       <p className="text-center ui-text-secondary opacity-50">PadelBook v{APP_VERSION}</p>
+
+      {showDeleteConfirmDialog && createPortal(
+        <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-4">
+          <button
+            aria-label="Закрыть"
+            className="absolute inset-0 bg-black/60"
+            onClick={() => !isDeleting && setShowDeleteConfirmDialog(false)}
+          />
+          <div className="relative w-full max-w-md bg-tg-card border border-tg-border rounded-tg p-4">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <p className="text-tg-text text-base font-bold">Удалить аккаунт?</p>
+              <button
+                onClick={() => !isDeleting && setShowDeleteConfirmDialog(false)}
+                className="text-tg-muted active:opacity-70"
+                aria-label="Закрыть"
+              >
+                <X className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </div>
+            <p className="text-tg-muted text-sm mb-4">
+              Все ваши данные будут удалены из приложения. При следующем входе будет создан новый аккаунт.
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={() => deleteAccount()}
+                disabled={isDeleting}
+                className="w-full py-3 rounded-tg-sm bg-red-600 text-white font-bold text-base active:opacity-80 disabled:opacity-50"
+              >
+                {isDeleting ? 'Удаление...' : 'Удалить аккаунт'}
+              </button>
+              <button
+                onClick={() => !isDeleting && setShowDeleteConfirmDialog(false)}
+                className="w-full py-2.5 rounded-tg-sm border border-tg-border text-tg-muted font-medium active:opacity-70"
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
 
       {showEditNameDialog && createPortal(
         <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-4">
@@ -285,14 +352,9 @@ function ChevronRightIcon() {
 }
 
 function MenuIcon({ type }: { type: MenuItem['icon'] }) {
-  if (type === 'bell') {
-    return <Bell className="w-4 h-4" strokeWidth={2} />
-  }
-  if (type === 'info') {
-    return <Info className="w-4 h-4" strokeWidth={2} />
-  }
-  if (type === 'shield') {
-    return <Shield className="w-4 h-4" strokeWidth={2} />
-  }
+  if (type === 'bell') return <Bell className="w-4 h-4" strokeWidth={2} />
+  if (type === 'info') return <Info className="w-4 h-4" strokeWidth={2} />
+  if (type === 'shield') return <Shield className="w-4 h-4" strokeWidth={2} />
+  if (type === 'trash') return <Trash2 className="w-4 h-4" strokeWidth={2} />
   return <CircleHelp className="w-4 h-4" strokeWidth={2} />
 }

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -8,6 +8,17 @@ from app.schemas.user import UserOut, UserUpdate
 from app.services.user import UserService
 
 router = APIRouter()
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_me(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> None:
+    """Delete current user and all associated data from the application."""
+    service = UserService(session)
+    await service.delete(current_user.id)
+    await session.commit()
 
 
 @router.get("/me", response_model=UserOut)

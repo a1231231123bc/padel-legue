@@ -30,3 +30,6 @@ class UserService:
         user = await self.get_by_id(user_id)
         updated = await self._repo.update(user, data)
         return UserOut.model_validate(updated)
+
+    async def delete(self, user_id: int) -> None:
+        await self._repo.delete(user_id)
