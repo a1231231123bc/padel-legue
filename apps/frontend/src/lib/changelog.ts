@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.21.96',
+    date: '2026-02-26',
+    title: 'Плавный sticky-переход шапки турниров',
+    changes: [
+      'Для фиксированной шапки списка турниров добавлен плавный переход `top`: от `--tg-content-top-padding` к `0` в зависимости от прогресса скролла.',
+      'Убран резкий скачок положения шапки при переходе в pinned-состояние табов.',
+    ],
+  },
+  {
     version: '1.21.95',
     date: '2026-02-26',
     title: 'Sticky-табы: уменьшен нижний отступ',

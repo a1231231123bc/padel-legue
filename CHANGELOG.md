@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.96 - 2026-02-26
+
+### Changed
+- Tournaments sticky header top now transitions smoothly with scroll from `var(--tg-content-top-padding)` to `0` (no jump between normal and pinned tabs states).
+
 ## 1.21.95 - 2026-02-26
 
 ### Changed

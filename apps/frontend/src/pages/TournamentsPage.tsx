@@ -77,9 +77,11 @@ export function TournamentsPage() {
   const [isHeaderScrolled, setIsHeaderScrolled] = useState(false)
   const [headerScrollTop, setHeaderScrollTop] = useState(0)
   const [stickyHeaderBg, setStickyHeaderBg] = useState('rgba(26, 29, 36, 0.78)')
+  const [contentTopPaddingPx, setContentTopPaddingPx] = useState(0)
   const [isEntrySkeletonVisible, setIsEntrySkeletonVisible] = useState(true)
   const queryClient = useQueryClient()
   const headerCollapseProgress = Math.min(headerScrollTop / 72, 1)
+  const stickyTopPx = Math.max(0, contentTopPaddingPx * (1 - headerCollapseProgress))
   const { data: me } = useQuery({
     queryKey: ['me'],
     queryFn: usersApi.me,
@@ -212,6 +214,9 @@ export function TournamentsPage() {
       || styles.getPropertyValue('--tg-secondary').trim()
       || '#1a1d24'
     setStickyHeaderBg(withAlpha(tgSecondary, 0.78))
+    const topPaddingRaw = styles.getPropertyValue('--tg-content-top-padding').trim()
+    const parsedTopPadding = Number.parseFloat(topPaddingRaw)
+    setContentTopPaddingPx(Number.isFinite(parsedTopPadding) ? parsedTopPadding : 0)
 
   }, [])
 
@@ -232,7 +237,7 @@ export function TournamentsPage() {
           isHeaderScrolled && 'shadow-[0_6px_20px_rgba(0,0,0,0.14)]',
         )}
         style={{
-          top: 0,
+          top: `${stickyTopPx}px`,
           left: '50%',
           transform: 'translateX(-50%)',
           backgroundColor: isHeaderScrolled ? stickyHeaderBg : 'transparent',
