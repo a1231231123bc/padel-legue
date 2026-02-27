@@ -85,8 +85,8 @@ export function TournamentListCardSkeleton({ chatList = false }: { chatList?: bo
 }
 
 export function TournamentListCard(
-  { t, canDelete = false, deleting = false, onDelete, chatList = false }:
-  { t: Tournament; canDelete?: boolean; deleting?: boolean; onDelete?: (t: Tournament) => void; chatList?: boolean }
+  { t, canDelete = false, deleting = false, onDelete, chatList = false, isParticipating = false }:
+  { t: Tournament; canDelete?: boolean; deleting?: boolean; onDelete?: (t: Tournament) => void; chatList?: boolean; isParticipating?: boolean }
 ) {
   const navigate = useNavigate()
   const spotsLeft = Math.max(0, t.max_participants - t.participant_count)
@@ -188,8 +188,11 @@ export function TournamentListCard(
                 Завершен
               </span>
             ) : t.status !== 'draft' && (
-              <p className={cn('text-[13px] font-semibold', spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400')}>
-                {spotsLabel(spotsLeft)}
+              <p className={cn(
+                'text-[13px] font-semibold',
+                isParticipating ? 'text-tg-accent' : spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400',
+              )}>
+                {isParticipating ? 'Участвую' : spotsLabel(spotsLeft)}
               </p>
             )}
           </div>

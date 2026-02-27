@@ -171,7 +171,11 @@ export function HomePage() {
           <div className="flex flex-col">
             {nearestOpenTournaments.slice(0, 5).map((tournament, index, list) => (
               <div key={tournament.id}>
-                <TournamentListCard t={tournament} chatList />
+                <TournamentListCard
+                t={tournament}
+                chatList
+                isParticipating={!!user && (tournament.participants?.some((p) => p.user.id === user.id && p.status !== 'waitlisted') ?? false)}
+              />
                 {index < list.length - 1 && <div className="mx-1 my-2 border-t border-[rgba(142,142,147,0.3)]" />}
               </div>
             ))}

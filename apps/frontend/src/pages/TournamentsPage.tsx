@@ -357,6 +357,7 @@ export function TournamentsPage() {
                 canDelete={Boolean(me && t.organizer.id === me.id && ['draft', 'cancelled'].includes(t.status))}
                 deleting={deletingTournamentId === t.id}
                 onDelete={handleDeleteTournament}
+                isParticipating={!!me && (t.participants?.some((p) => p.user.id === me.id && p.status !== 'waitlisted') ?? false)}
               />
               {index < visibleTournaments.length - 1 && <div className="mx-1 my-2 border-t border-[rgba(142,142,147,0.3)]" />}
             </div>
