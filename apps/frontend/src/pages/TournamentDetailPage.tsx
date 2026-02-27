@@ -823,8 +823,8 @@ export function TournamentDetailPage() {
 
               {confirmed.length > 0 ? (
                 [...confirmed]
-                  .map((p, i) => ({ p, regNum: i + 1 }))
-                  .sort((a, b) => (LEVEL_RANK[b.p.user.level] ?? 0) - (LEVEL_RANK[a.p.user.level] ?? 0))
+                  .sort((a, b) => (LEVEL_RANK[b.user.level] ?? 0) - (LEVEL_RANK[a.user.level] ?? 0))
+                  .map((p, idx) => ({ p, regNum: idx + 1 }))
                   .map(({ p, regNum }, idx, arr) => (
                   <div key={p.id}>
                     <div className="flex items-center gap-4 py-2.5 min-h-[44px]">
