@@ -6,7 +6,7 @@ Mocks all Ziina HTTP calls.
 
 import asyncio
 from collections.abc import AsyncGenerator, Generator
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_asyncio

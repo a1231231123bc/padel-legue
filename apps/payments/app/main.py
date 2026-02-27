@@ -43,8 +43,8 @@ async def health_ready() -> dict:
 
     # 1. Database
     try:
-        from sqlalchemy import text
         from app.database import AsyncSessionFactory
+        from sqlalchemy import text
         async with AsyncSessionFactory() as session:
             await session.execute(text("SELECT 1"))
         checks["database"] = "ok"
@@ -54,8 +54,8 @@ async def health_ready() -> dict:
 
     # 2. Ziina API (lightweight account check)
     try:
-        from app.services.ziina import ziina_client
         import httpx
+        from app.services.ziina import ziina_client
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(
                 f"{ziina_client.base_url}/account",
