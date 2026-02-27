@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, Check, ChevronRight, CircleHelp, Info, PencilLine, Shield } from 'lucide-react'
+import { useState } from 'react'
+import { Bell, Check, ChevronRight, CircleHelp, Info, Pencil, PencilLine, Shield } from 'lucide-react'
 import { notificationsApi, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser } from '@/lib/telegram'
@@ -40,6 +41,15 @@ export function ProfilePage() {
     mutationFn: (level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+') => usersApi.updateMe({ level }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
   })
+  const { mutate: updateName, isPending: isUpdatingName } = useMutation({
+    mutationFn: (data: { first_name: string; last_name?: string | null }) => usersApi.updateMe(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+      setIsEditingName(false)
+    },
+  })
+  const [isEditingName, setIsEditingName] = useState(false)
+  const [editNameValue, setEditNameValue] = useState('')
 
   if (isLoading) return <PageSpinner />
 
@@ -90,8 +100,54 @@ export function ProfilePage() {
           className="mb-3"
         />
         <div className="flex items-center gap-2">
-          <p className="text-tg-text font-extrabold text-xl">{displayName}</p>
-          {isOrganizerVerified && (
+          {isEditingName ? (
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={editNameValue}
+                onChange={(e) => setEditNameValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const parts = editNameValue.trim().split(/\s+/)
+                    const newFirst = parts[0] || firstName
+                    const newLast = parts.slice(1).join(' ').trim()
+                    if (newFirst) updateName({ first_name: newFirst, last_name: newLast || null })
+                  }
+                  if (e.key === 'Escape') setIsEditingName(false)
+                }}
+                onBlur={() => {
+                  const parts = editNameValue.trim().split(/\s+/)
+                  const newFirst = parts[0] || firstName
+                  const newLast = parts.slice(1).join(' ').trim()
+                  if (newFirst && (newFirst !== firstName || newLast !== (lastName ?? ''))) {
+                    updateName({ first_name: newFirst, last_name: newLast || null })
+                  } else {
+                    setIsEditingName(false)
+                  }
+                }}
+                autoFocus
+                disabled={isUpdatingName}
+                className="bg-tg-card border border-tg-border rounded-tg-sm px-2 py-1 text-tg-text font-extrabold text-xl min-w-[120px] outline-none focus:border-tg-accent/50"
+                placeholder="Имя"
+              />
+            </div>
+          ) : (
+            <>
+              <p className="text-tg-text font-extrabold text-xl">{displayName}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditNameValue(displayName)
+                  setIsEditingName(true)
+                }}
+                className="p-1 rounded-full text-tg-muted hover:text-tg-text active:opacity-70 transition-colors"
+                aria-label="Редактировать имя"
+              >
+                <Pencil className="w-4 h-4" strokeWidth={2} />
+              </button>
+            </>
+          )}
+          {!isEditingName && isOrganizerVerified && (
             <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-tg-accent text-tg-btn-text">
               <Check className="w-3 h-3" strokeWidth={3} />
             </span>

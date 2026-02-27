@@ -769,7 +769,6 @@ export function TournamentDetailPage() {
                       <p className="ui-body-strong truncate whitespace-nowrap">
                         {p.user.first_name} {p.user.last_name ?? ''}
                       </p>
-                      {p.user.username && <p className="ui-text-secondary">@{p.user.username}</p>}
                     </div>
                     {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
                       <div className="inline-flex items-center gap-2">

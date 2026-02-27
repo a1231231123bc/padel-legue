@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.22.02 - 2026-02-27
+
+### Changed
+- Tournament participants list no longer displays nicknames (@username).
+- Profile: added ability to edit display name with a pencil icon next to the name; inline edit on click.
+
 ## 1.22.01 - 2026-02-26
 
 ### Added
