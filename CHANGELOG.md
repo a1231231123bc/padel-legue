@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.98 - 2026-02-26
+
+### Fixed
+- Tournaments list cards no longer reduce opacity on tap, so swipe-delete background does not bleed through while opening a tournament.
+- Create tournament `Дата`/`Время` row was rebuilt with a stable grid layout to prevent iOS date input overflow into the right screen edge.
+- Tournament details `MainButton` no longer flickers when opening `...` menu (primary action is memoized and not recreated on each menu toggle).
+- Join-by-code modal on tournaments page is rendered via portal to `document.body` and no longer shifts/flies away in Telegram WebView.
+- Notifications screen back navigation is forced to return to profile (including browser/system back fallback).
+
 ## 1.21.97 - 2026-02-26
 
 ### Fixed

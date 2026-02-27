@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { createPortal } from 'react-dom'
 import { EllipsisVertical, KeyRound, Plus, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tournaments/TournamentListCard'
@@ -371,8 +372,8 @@ export function TournamentsPage() {
         </div>
       )}
 
-      {showJoin && (
-        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center p-4">
+      {showJoin && createPortal(
+        <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-4">
           <button
             aria-label="Закрыть диалог входа по коду"
             className="absolute inset-0 bg-black/60"
@@ -396,7 +397,6 @@ export function TournamentsPage() {
 
             <div className="flex gap-2">
               <input
-                autoFocus
                 type="text"
                 value={joinCode}
                 onChange={e => setJoinCode(e.target.value.toUpperCase())}
@@ -413,7 +413,8 @@ export function TournamentsPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

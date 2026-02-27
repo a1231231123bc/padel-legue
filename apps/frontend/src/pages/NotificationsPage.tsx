@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { notificationsApi, tournamentsApi, type AppNotification } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -35,6 +36,17 @@ async function openNotificationTarget(navigate: ReturnType<typeof useNavigate>, 
 export function NotificationsPage() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    const handlePopState = () => {
+      navigate('/profile', { replace: true })
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => {
+      window.removeEventListener('popstate', handlePopState)
+    }
+  }, [navigate])
 
   const { data: notifications, isLoading } = useQuery({
     queryKey: ['notifications'],

@@ -249,8 +249,9 @@ export function TournamentDetailPage() {
   }, [currentTournament?.venue_name, courts])
   const hasLongDescription = (currentTournament?.description?.trim().length ?? 0) > 220
 
-  const primaryAction = (() => {
+  const primaryAction = useMemo(() => {
     if (!currentTournament) return null
+
     if (isOrganizer && currentTournament.status === 'draft') {
       return {
         label: 'Открыть регистрацию',
@@ -260,6 +261,7 @@ export function TournamentDetailPage() {
         tone: 'accent' as const,
       }
     }
+
     if (isOrganizer && currentTournament.status === 'registration' && isFull) {
       return {
         label: 'Запустить турнир',
@@ -269,6 +271,7 @@ export function TournamentDetailPage() {
         tone: 'accent' as const,
       }
     }
+
     if (currentTournament.status === 'registration' && !isParticipant && !isFull) {
       return {
         label: 'Присоединиться',
@@ -278,15 +281,20 @@ export function TournamentDetailPage() {
         tone: 'accent' as const,
       }
     }
+
     if (isParticipant && currentTournament.status === 'registration') {
       return {
         label: 'Выйти из турнира',
         icon: LogOut,
-        onClick: handleLeaveTournament,
+        onClick: () => {
+          if (!window.confirm('Точно выйти из турнира?')) return
+          leave()
+        },
         disabled: isLeaving,
         tone: 'secondary' as const,
       }
     }
+
     if (isOrganizer && currentTournament.status === 'active' && allMatchesCompleted) {
       return {
         label: 'Завершить турнир',
@@ -296,8 +304,25 @@ export function TournamentDetailPage() {
         tone: 'accent' as const,
       }
     }
+
     return null
-  })()
+  }, [
+    currentTournament,
+    isOrganizer,
+    isFull,
+    isParticipant,
+    isOpening,
+    isStarting,
+    isJoining,
+    isLeaving,
+    isCompleting,
+    allMatchesCompleted,
+    openReg,
+    start,
+    join,
+    leave,
+    completeTournament,
+  ])
 
   useEffect(() => {
     let mainButton: NonNullable<ReturnType<typeof tg>>['MainButton'] | undefined
@@ -395,11 +420,6 @@ export function TournamentDetailPage() {
       : { new_username: value.replace(/^@/, '') }
 
     await replaceParticipant({ userId, payload })
-  }
-
-  function handleLeaveTournament() {
-    if (!window.confirm('Точно выйти из турнира?')) return
-    leave()
   }
 
   async function handleCopyCode() {

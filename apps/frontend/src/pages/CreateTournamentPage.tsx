@@ -445,8 +445,8 @@ export function CreateTournamentPage() {
         {step === 'venue' && (
           <>
             <div className="ui-stack-4">
-              <div className="flex gap-3 items-end">
-                <div className="flex-1 min-w-0">
+              <div className="grid w-full grid-cols-[minmax(0,1fr)_96px] gap-3 items-end">
+                <div className="min-w-0">
                   <label className="ui-label block mb-1.5">
                     Дата *
                   </label>
@@ -455,10 +455,10 @@ export function CreateTournamentPage() {
                     value={date}
                     onChange={e => setDate(e.target.value)}
                     min={todayLocalISO}
-                    className="w-full min-w-0 bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                    className="block w-full min-w-0 max-w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
                   />
                 </div>
-                <div className="w-24 flex-shrink-0">
+                <div className="min-w-0">
                   <label className="ui-label block mb-1.5">
                     Время
                   </label>
@@ -466,7 +466,7 @@ export function CreateTournamentPage() {
                     type="time"
                     value={startTime}
                     onChange={e => setStartTime(e.target.value)}
-                    className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                    className="block w-full min-w-0 max-w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
                   />
                 </div>
               </div>

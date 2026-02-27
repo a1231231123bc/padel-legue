@@ -152,7 +152,7 @@ export function TournamentListCard(
 
       <div
         className={cn(
-          'cursor-pointer active:opacity-80 transition-opacity',
+          'cursor-pointer',
           chatList ? 'px-0 py-3 min-h-0 border-0 rounded-none' : 'rounded-tg p-4 min-h-[148px] border',
           !isDragging && 'transition-transform duration-200',
         )}
