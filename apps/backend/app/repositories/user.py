@@ -151,10 +151,6 @@ class UserRepository:
                 {"ids": owned_ids},
             )
             await self._session.execute(
-                text("DELETE FROM tournament_booking_links WHERE tournament_id = ANY(:ids)"),
-                {"ids": owned_ids},
-            )
-            await self._session.execute(
                 text("DELETE FROM tournaments WHERE id = ANY(:ids)"),
                 {"ids": owned_ids},
             )
