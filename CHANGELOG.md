@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.22.00 - 2026-02-26
+
+### Changed
+- Tournament participants moderation simplified: removed "Replace participant" action in UI and switched to direct "Remove from tournament" action with confirmation.
+
 ## 1.21.99 - 2026-02-26
 
 ### Added

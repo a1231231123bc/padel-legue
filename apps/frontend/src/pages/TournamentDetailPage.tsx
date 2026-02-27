@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, LogOut, Medal, MessageCircle, Pencil, Play, RefreshCw, Rocket, Share2, Trash2, Trophy, UserPlus } from 'lucide-react'
+import { Ban, CalendarClock, Copy, EllipsisVertical, Flag, LogOut, Medal, MessageCircle, Pencil, Play, Rocket, Share2, Trash2, Trophy, UserPlus } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -213,9 +213,8 @@ export function TournamentDetailPage() {
       navigate('/tournaments', { replace: true })
     },
   })
-  const { mutateAsync: replaceParticipant, isPending: isReplacingParticipant } = useMutation({
-    mutationFn: ({ userId, payload }: { userId: number; payload: { new_user_id?: number; new_username?: string } }) =>
-      tournamentsApi.replaceParticipant(Number(id), userId, payload),
+  const { mutate: kickParticipant, isPending: isKickingParticipant } = useMutation({
+    mutationFn: (userId: number) => tournamentsApi.kickParticipant(Number(id), userId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
   const { mutateAsync: addManualParticipant, isPending: isAddingManualParticipant } = useMutation({
@@ -417,17 +416,10 @@ export function TournamentDetailPage() {
     }
   }
 
-  async function handleReplaceParticipant(userId: number, firstName: string) {
-    const raw = window.prompt(`Кем заменить ${firstName}? Введи @username или user id`)
-    if (!raw) return
-    const value = raw.trim()
-    if (!value) return
-
-    const payload = /^\d+$/.test(value)
-      ? { new_user_id: Number(value) }
-      : { new_username: value.replace(/^@/, '') }
-
-    await replaceParticipant({ userId, payload })
+  function handleKickParticipant(userId: number, firstName: string) {
+    const ok = window.confirm(`Удалить ${firstName} из турнира?`)
+    if (!ok) return
+    kickParticipant(userId)
   }
 
   async function handleAddManualParticipant() {
@@ -707,27 +699,49 @@ export function TournamentDetailPage() {
         </div>
 
         {availableTabs.length > 1 ? (
-          <div className="px-4 mt-4 mb-3">
-            <div className="flex items-center gap-5">
-            {availableTabs.map(t => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={cn(
-                  'text-base font-semibold pb-1 border-b-2 transition-colors',
-                  tab === t
-                    ? 'text-tg-accent border-tg-accent'
-                    : 'text-tg-text/75 border-transparent',
-                )}
-              >
-                {t === 'info' ? 'Участники' : t === 'matches' ? 'Матчи' : 'Таблица'}
-              </button>
-            ))}
+          <div className="px-4 mt-4 mb-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-5 min-w-0">
+              {availableTabs.map(t => (
+                <button
+                  key={t}
+                  onClick={() => setTab(t)}
+                  className={cn(
+                    'text-base font-semibold pb-1 border-b-2 transition-colors',
+                    tab === t
+                      ? 'text-tg-accent border-tg-accent'
+                      : 'text-tg-text/75 border-transparent',
+                  )}
+                >
+                  {t === 'info' ? 'Участники' : t === 'matches' ? 'Матчи' : 'Таблица'}
+                </button>
+              ))}
             </div>
+            {canAddManualParticipant && tab === 'info' && (
+              <button
+                type="button"
+                onClick={() => void handleAddManualParticipant()}
+                disabled={isAddingManualParticipant}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-tg-accent whitespace-nowrap active:opacity-70 disabled:opacity-50"
+              >
+                <UserPlus className="h-4 w-4" strokeWidth={2} />
+                {isAddingManualParticipant ? 'Добавление...' : 'Добавить'}
+              </button>
+            )}
           </div>
         ) : (
-          <div className="px-4 mt-4 mb-3">
+          <div className="px-4 mt-4 mb-3 flex items-center justify-between gap-3">
             <h2 className="text-[18px] font-semibold text-tg-text">Участники</h2>
+            {canAddManualParticipant && (
+              <button
+                type="button"
+                onClick={() => void handleAddManualParticipant()}
+                disabled={isAddingManualParticipant}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-tg-accent whitespace-nowrap active:opacity-70 disabled:opacity-50"
+              >
+                <UserPlus className="h-4 w-4" strokeWidth={2} />
+                {isAddingManualParticipant ? 'Добавление...' : 'Добавить'}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -736,19 +750,6 @@ export function TournamentDetailPage() {
       <div className="px-4 pb-6">
         {tab === 'info' && (
           <div className="flex flex-col gap-2">
-            {canAddManualParticipant && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => void handleAddManualParticipant()}
-                  disabled={isAddingManualParticipant}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-tg-accent active:opacity-70 disabled:opacity-50"
-                >
-                  <UserPlus className="h-4 w-4" strokeWidth={2} />
-                  {isAddingManualParticipant ? 'Добавление...' : 'Добавить участника'}
-                </button>
-              </div>
-            )}
             {currentTournament.participants && currentTournament.participants.length > 0 ? (
               currentTournament.participants.map((p, index) => (
                 <div key={p.id}>
@@ -785,13 +786,13 @@ export function TournamentDetailPage() {
                         )}
                         {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
                           <button
-                            onClick={() => void handleReplaceParticipant(p.user.id, p.user.first_name)}
-                            disabled={isReplacingParticipant}
+                            onClick={() => handleKickParticipant(p.user.id, p.user.first_name)}
+                            disabled={isKickingParticipant}
                             className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
-                            aria-label="Заменить участника"
-                            title="Заменить участника"
+                            aria-label="Удалить участника из турнира"
+                            title="Удалить участника"
                           >
-                            <RefreshCw className="h-4 w-4" strokeWidth={2} />
+                            <Trash2 className="h-4 w-4" strokeWidth={2} />
                           </button>
                         )}
                       </div>
