@@ -13,6 +13,7 @@ from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.repositories.user import UserRepository
 from app.schemas.tournament import (
+    ManualParticipantAddRequest,
     MatchResponse,
     ReplaceParticipantRequest,
     SubmitScoreRequest,
@@ -59,10 +60,10 @@ def _to_response(t, leaderboard=None) -> dict:
 
 def _participant_telegram_ids(tournament) -> list[int]:
     ids: set[int] = set()
-    if tournament.organizer and tournament.organizer.telegram_id:
+    if tournament.organizer and tournament.organizer.telegram_id and tournament.organizer.telegram_id > 0:
         ids.add(tournament.organizer.telegram_id)
     for participant in tournament.participants:
-        if participant.user and participant.user.telegram_id:
+        if participant.user and participant.user.telegram_id and participant.user.telegram_id > 0:
             ids.add(participant.user.telegram_id)
     return list(ids)
 
@@ -624,6 +625,68 @@ async def replace_participant(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
+    return _to_response(tournament)
+
+
+@router.post('/{tournament_id}/participants/manual', response_model=TournamentResponse)
+async def add_manual_participant(
+    tournament_id: int,
+    payload: ManualParticipantAddRequest,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    repo = TournamentRepository(db)
+    user_repo = UserRepository(db)
+
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+
+    manual_user, _ = await user_repo.get_or_create_manual_participant(
+        username=payload.username,
+        name=payload.name,
+    )
+    if not manual_user.is_active:
+        raise HTTPException(status_code=400, detail='User is disabled')
+
+    try:
+        await repo.add_participant_manual(tournament, manual_user.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+
+    deep_link = tournament_deep_link(tournament.entry_code)
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=_participant_user_ids(tournament),
+        chat_ids=_participant_telegram_ids(tournament),
+        type="tournament_participant_added_manual",
+        title="🛡️ Состав турнира изменен",
+        body=f"Добавлен участник: {manual_user.first_name}",
+        link_url=deep_link,
+        button_text="Открыть турнир",
+    )
+
+    if manual_user.telegram_id > 0:
+        await _notify(
+            db=db,
+            background_tasks=background_tasks,
+            user_ids=[manual_user.id],
+            chat_ids=[manual_user.telegram_id],
+            type="tournament_joined",
+            title=f"✅ Вы добавлены в турнир: {tournament.title}",
+            body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+            link_url=deep_link,
+            button_text="Открыть турнир",
+        )
+
     return _to_response(tournament)
 
 

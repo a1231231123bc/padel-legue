@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.99 - 2026-02-26
+
+### Added
+- Organizer/admin can manually add participants to own tournaments before start (`draft`/`registration`) using Telegram username or free-form name.
+- New backend endpoint: `POST /api/v1/tournaments/{id}/participants/manual`.
+- If username does not exist in DB, a manual placeholder user is auto-created and added to participants list.
+
+### Fixed
+- Telegram notifications are now sent only to real Telegram accounts (`telegram_id > 0`), so manual placeholder users do not break bot delivery.
+
 ## 1.21.98 - 2026-02-26
 
 ### Fixed

@@ -1,7 +1,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.user import UserCreate, UserUpdate
 
 
@@ -64,3 +64,44 @@ class UserRepository:
         await self._session.flush()
         await self._session.refresh(user)
         return user
+
+    async def _next_manual_telegram_id(self) -> int:
+        result = await self._session.execute(
+            select(func.min(User.telegram_id)).where(User.telegram_id < 0)
+        )
+        min_existing = result.scalar_one_or_none()
+        if min_existing is None:
+            return -1
+        return int(min_existing) - 1
+
+    async def get_or_create_manual_participant(
+        self,
+        *,
+        username: str | None,
+        name: str | None,
+    ) -> tuple[User, bool]:
+        normalized_username = username.strip().lstrip("@").lower() if username else None
+        if normalized_username:
+            existing = await self.get_by_username(normalized_username)
+            if existing:
+                return existing, False
+
+        display_name = (name or "").strip()
+        if not display_name:
+            display_name = f"@{normalized_username}" if normalized_username else "Участник"
+
+        telegram_id = await self._next_manual_telegram_id()
+        user = User(
+            telegram_id=telegram_id,
+            username=normalized_username,
+            first_name=display_name,
+            last_name=None,
+            photo_url=None,
+            role=UserRole.user.value,
+            organizer_approved=False,
+            is_active=True,
+        )
+        self._session.add(user)
+        await self._session.flush()
+        await self._session.refresh(user)
+        return user, True

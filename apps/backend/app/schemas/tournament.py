@@ -182,6 +182,33 @@ class ReplaceParticipantRequest(BaseModel):
         return v or None
 
 
+class ManualParticipantAddRequest(BaseModel):
+    username: str | None = None
+    name: str | None = None
+
+    @field_validator('username')
+    @classmethod
+    def normalize_username(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip().lstrip('@').lower()
+        return normalized or None
+
+    @field_validator('name')
+    @classmethod
+    def normalize_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
+
+    @model_validator(mode='after')
+    def validate_payload(self):
+        if not self.username and not self.name:
+            raise ValueError('Provide username or name')
+        return self
+
+
 # ── Leaderboard ──────────────────────────────────────────────────────────────
 
 class LeaderboardEntry(BaseModel):

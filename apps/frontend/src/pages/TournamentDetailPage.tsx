@@ -218,6 +218,11 @@ export function TournamentDetailPage() {
       tournamentsApi.replaceParticipant(Number(id), userId, payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
+  const { mutateAsync: addManualParticipant, isPending: isAddingManualParticipant } = useMutation({
+    mutationFn: (payload: { username?: string; name?: string }) =>
+      tournamentsApi.addManualParticipant(Number(id), payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
 
   const currentTournament = tournament ?? null
   const isOrganizer = currentTournament ? me?.id === currentTournament.organizer.id : false
@@ -225,6 +230,9 @@ export function TournamentDetailPage() {
   const canModerateParticipants = !!currentTournament
     && (isOrganizer || isAdmin)
     && (currentTournament.status === 'draft' || currentTournament.status === 'registration')
+  const canAddManualParticipant = canModerateParticipants
+    && !!currentTournament
+    && currentTournament.participant_count < currentTournament.max_participants
   const isParticipant = currentTournament?.participants?.some(p => p.user.id === me?.id) ?? false
   const isFull = currentTournament ? currentTournament.participant_count >= currentTournament.max_participants : false
   const hasStarted = !!currentTournament && (
@@ -420,6 +428,27 @@ export function TournamentDetailPage() {
       : { new_username: value.replace(/^@/, '') }
 
     await replaceParticipant({ userId, payload })
+  }
+
+  async function handleAddManualParticipant() {
+    if (!currentTournament || !canAddManualParticipant) return
+
+    const raw = window.prompt('Введи @username (или username) либо имя участника')
+    if (!raw) return
+
+    const value = raw.trim()
+    if (!value) return
+
+    const normalized = value.replace(/^@/, '')
+    const isUsername = /^[a-zA-Z0-9_]{5,32}$/.test(normalized)
+    const payload = isUsername ? { username: normalized } : { name: value }
+
+    try {
+      await addManualParticipant(payload)
+    } catch (error) {
+      const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      alert(detail || 'Не удалось добавить участника')
+    }
   }
 
   async function handleCopyCode() {
@@ -707,6 +736,19 @@ export function TournamentDetailPage() {
       <div className="px-4 pb-6">
         {tab === 'info' && (
           <div className="flex flex-col gap-2">
+            {canAddManualParticipant && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => void handleAddManualParticipant()}
+                  disabled={isAddingManualParticipant}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-tg-accent active:opacity-70 disabled:opacity-50"
+                >
+                  <UserPlus className="h-4 w-4" strokeWidth={2} />
+                  {isAddingManualParticipant ? 'Добавление...' : 'Добавить участника'}
+                </button>
+              </div>
+            )}
             {currentTournament.participants && currentTournament.participants.length > 0 ? (
               currentTournament.participants.map((p, index) => (
                 <div key={p.id}>

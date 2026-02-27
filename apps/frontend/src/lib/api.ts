@@ -237,6 +237,11 @@ export interface ReplaceParticipantPayload {
   new_username?: string
 }
 
+export interface AddManualParticipantPayload {
+  username?: string
+  name?: string
+}
+
 export interface AdminGrantAccessPayload {
   telegram_id: number
   role: 'user' | 'organizer' | 'admin' | 'superadmin'
@@ -275,6 +280,8 @@ export const tournamentsApi = {
     api.post<Tournament>(`/tournaments/${tournamentId}/participants/${userId}/kick`).then(r => r.data),
   replaceParticipant: (tournamentId: number, userId: number, payload: ReplaceParticipantPayload) =>
     api.post<Tournament>(`/tournaments/${tournamentId}/participants/${userId}/replace`, payload).then(r => r.data),
+  addManualParticipant: (tournamentId: number, payload: AddManualParticipantPayload) =>
+    api.post<Tournament>(`/tournaments/${tournamentId}/participants/manual`, payload).then(r => r.data),
   complete: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/complete`).then(r => r.data),
   submitScore: (tournamentId: number, matchId: number, data: { score_team1: string; score_team2: string; winner_team: number }) =>

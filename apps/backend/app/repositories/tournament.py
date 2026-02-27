@@ -245,6 +245,19 @@ class TournamentRepository:
         participant.seed = None
         await self._db.commit()
 
+    async def add_participant_manual(self, tournament: Tournament, user_id: int) -> TournamentParticipant:
+        if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
+            raise ValueError('Adding participants is allowed only before tournament start')
+        if len(tournament.participants) >= tournament.max_participants:
+            raise ValueError('Tournament is full')
+        if any(p.user_id == user_id for p in tournament.participants):
+            raise ValueError('Participant is already in tournament')
+
+        participant = TournamentParticipant(tournament_id=tournament.id, user_id=user_id)
+        self._db.add(participant)
+        await self._db.commit()
+        return participant
+
     # ── Start tournament ─────────────────────────────────────────────────────
 
     async def start(self, tournament: Tournament) -> Tournament:
