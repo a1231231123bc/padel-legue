@@ -75,9 +75,8 @@ export function Avatar({
       className={cn(
         'flex items-center justify-center flex-shrink-0',
         !flatNumberStyle && 'rounded-full font-extrabold text-white',
-        flatNumberStyle ? 'font-mono text-[22px] font-semibold text-tg-muted opacity-70 tabular-nums' : bgClass,
+        flatNumberStyle ? 'w-11 min-w-[44px] font-mono text-[28px] font-semibold text-tg-muted opacity-70 tabular-nums leading-none' : bgClass,
         !flatNumberStyle && sizeClass,
-        flatNumberStyle && 'w-12 min-w-[48px]',
         className,
       )}
     >

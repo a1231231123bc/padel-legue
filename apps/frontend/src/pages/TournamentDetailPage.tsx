@@ -765,8 +765,11 @@ export function TournamentDetailPage() {
                       size="md"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-tg-text font-semibold truncate whitespace-nowrap">
+                      <p className="text-tg-text text-sm font-semibold truncate whitespace-nowrap">
                         {p.user.first_name} {p.user.last_name ?? ''}
+                        <span className="text-tg-muted font-normal opacity-80 mx-1">
+                          • {p.user.level}
+                        </span>
                       </p>
                     </div>
                     {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
@@ -776,21 +779,21 @@ export function TournamentDetailPage() {
                             type="button"
                             onClick={() => handleOpenParticipantChat(p.user.username)}
                             disabled={!p.user.username}
-                            className="w-9 h-9 rounded-full bg-transparent inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="w-9 h-9 rounded-full bg-tg-accent text-tg-btn-text inline-flex items-center justify-center active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
                             aria-label="Открыть чат в Telegram"
                           >
-                            <MessageCircle className="h-5 w-5" strokeWidth={2} />
+                            <MessageCircle className="h-5 w-5" strokeWidth={2.5} />
                           </button>
                         )}
                         {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
                           <button
                             onClick={() => handleKickParticipant(p.user.id, p.user.first_name)}
                             disabled={isKickingParticipant}
-                            className="w-9 h-9 rounded-full bg-transparent inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="w-9 h-9 rounded-full bg-tg-accent text-tg-btn-text inline-flex items-center justify-center active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
                             aria-label="Удалить участника из турнира"
                             title="Удалить участника"
                           >
-                            <Trash2 className="h-4 w-4" strokeWidth={2} />
+                            <Trash2 className="h-5 w-5" strokeWidth={2.5} />
                           </button>
                         )}
                       </div>
