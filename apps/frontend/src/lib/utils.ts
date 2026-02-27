@@ -24,9 +24,10 @@ export function formatTime(timeStr: string): string {
 }
 
 export function initials(firstName: string, lastName?: string | null): string {
-  const f = firstName[0] ?? ''
+  const f = firstName?.[0] ?? ''
   const l = lastName?.[0] ?? ''
-  return (f + l).toUpperCase()
+  const result = (f + l).toUpperCase()
+  return result || '?'
 }
 
 export const AMENITY_LABELS: Record<string, string> = {

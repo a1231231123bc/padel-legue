@@ -758,7 +758,7 @@ export function TournamentDetailPage() {
                       <Avatar
                         firstName={p.user.first_name}
                         lastName={p.user.last_name}
-                        photoUrl={p.user.photo_url}
+                        textOnly
                         size="md"
                       />
                       <span className="absolute -right-1 -bottom-1 h-4 min-w-4 px-1 rounded-full bg-tg-accent text-tg-btn-text text-[9px] font-bold leading-none inline-flex items-center justify-center border border-tg-bg">

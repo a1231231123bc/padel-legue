@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.22.04 - 2026-02-27
+
+### Changed
+- Tournament participants list: removed photos, use text avatars (1–2 initials) with varied muted colors (8 shades); color derived from first letter of initials; white text; works in both themes.
+
 ## 1.22.03 - 2026-02-27
 
 ### Added
