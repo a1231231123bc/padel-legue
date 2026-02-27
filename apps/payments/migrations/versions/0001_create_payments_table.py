@@ -16,9 +16,11 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE TYPE paymentstatus AS ENUM ("
+    op.execute("DO $$ BEGIN "
+               "CREATE TYPE paymentstatus AS ENUM ("
                "'created','requires_payment','requires_action',"
-               "'pending','completed','failed','cancelled','refunded')")
+               "'pending','completed','failed','cancelled','refunded'); "
+               "EXCEPTION WHEN duplicate_object THEN NULL; END $$")
 
     op.create_table(
         "payments",

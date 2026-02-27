@@ -17,8 +17,10 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.execute(
+        "DO $$ BEGIN "
         "CREATE TYPE transactiontype AS ENUM ("
-        "'cancellation_credit','booking_debit','manual_credit','manual_debit')"
+        "'cancellation_credit','booking_debit','manual_credit','manual_debit'); "
+        "EXCEPTION WHEN duplicate_object THEN NULL; END $$"
     )
 
     op.create_table(
