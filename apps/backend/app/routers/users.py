@@ -16,8 +16,10 @@ async def delete_me(
     session: AsyncSession = Depends(get_db),
 ) -> None:
     """Delete current user and all associated data from the application."""
+    user_id = current_user.id
+    session.expunge(current_user)
     service = UserService(session)
-    await service.delete(current_user.id)
+    await service.delete(user_id)
     await session.commit()
 
 

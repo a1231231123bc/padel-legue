@@ -50,11 +50,16 @@ export function ProfilePage() {
       setShowEditNameDialog(false)
     },
   })
+  const [deleteError, setDeleteError] = useState('')
   const { mutate: deleteAccount, isPending: isDeleting } = useMutation({
     mutationFn: () => usersApi.deleteMe(),
     onSuccess: () => {
       localStorage.clear()
       window.location.reload()
+    },
+    onError: (err) => {
+      const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      setDeleteError(msg || 'Ошибка при удалении аккаунта')
     },
   })
   const [showEditNameDialog, setShowEditNameDialog] = useState(false)
@@ -228,6 +233,9 @@ export function ProfilePage() {
             <p className="text-tg-muted text-sm mb-4">
               Все ваши данные будут удалены из приложения. При следующем входе будет создан новый аккаунт.
             </p>
+            {deleteError && (
+              <p className="text-red-500 text-sm mb-3">{deleteError}</p>
+            )}
             <div className="flex flex-col gap-2">
               <button
                 onClick={() => deleteAccount()}
