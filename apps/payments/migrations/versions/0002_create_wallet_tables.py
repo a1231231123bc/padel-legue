@@ -8,6 +8,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "pay_0002"
 down_revision: str | None = "pay_0001"
@@ -42,7 +43,7 @@ def upgrade() -> None:
         sa.Column("amount", sa.Integer(), nullable=False),
         sa.Column(
             "type",
-            sa.Enum(
+            postgresql.ENUM(
                 "cancellation_credit", "booking_debit", "manual_credit", "manual_debit",
                 name="transactiontype", create_type=False,
             ),
