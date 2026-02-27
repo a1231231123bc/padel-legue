@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Clock, Copy, EllipsisVertical, Flag, LogOut, Medal, MessageCircle, Pencil, Play, Rocket, Share2, Trash2, Trophy, UserCheck, UserPlus, X } from 'lucide-react'
+import { Ban, CalendarClock, Clock, Copy, Crown, EllipsisVertical, Flag, LogOut, Medal, MessageCircle, Pencil, Play, Rocket, Share2, Trash2, Trophy, UserCheck, UserPlus, X } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -839,6 +839,12 @@ export function TournamentDetailPage() {
                         <p className="text-tg-text text-[15px] font-medium truncate whitespace-nowrap">
                           {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
                           {p.status === 'invited' && <span className="text-tg-accent text-xs ml-1.5">приглашён</span>}
+                          {p.user.id === currentTournament.organizer.id && (
+                            <span className="inline-flex items-center gap-0.5 text-tg-muted text-xs ml-1.5" title="Организатор">
+                              <Crown className="h-3.5 w-3.5" strokeWidth={2} />
+                              организатор
+                            </span>
+                          )}
                         </p>
                       </div>
                       {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
@@ -890,6 +896,12 @@ export function TournamentDetailPage() {
                         <div className="flex-1 min-w-0">
                           <p className="text-tg-text text-[14px] font-medium truncate whitespace-nowrap">
                             {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
+                            {p.user.id === currentTournament.organizer.id && (
+                              <span className="inline-flex items-center gap-0.5 text-tg-muted text-[11px] ml-1" title="Организатор">
+                                <Crown className="h-3 w-3" strokeWidth={2} />
+                                организатор
+                              </span>
+                            )}
                           </p>
                         </div>
                         {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
