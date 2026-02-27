@@ -180,7 +180,7 @@ export function TournamentListCard(
               </span>
             ) : t.status !== 'draft' && (
               <p className={cn('text-[13px] font-semibold', spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400')}>
-                {spotsLeft > 0 ? `Осталось ${spotsLeft} мест` : 'Мест нет'}
+                {spotsLeft > 0 ? `Осталось ${spotsLeft} мест` : 'Лист ожидания'}
               </p>
             )}
           </div>
