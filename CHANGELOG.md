@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.22.06 - 2026-02-27
+
+### Changed
+- Tournament participants: replaced text avatars with registration numbers (01, 02, 03); monospace font, semi-transparent.
+- Tournament participants: sorted by level (strongest first: C+ → D-).
+- Profile name edit modal: Save button made prominent (full-width, primary); added hint "Нажмите «Сохранить»...".
+
 ## 1.22.05 - 2026-02-27
 
 ### Changed

@@ -6,7 +6,7 @@ import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { cn, formatDate } from '@/lib/utils'
+import { cn, formatDate, LEVEL_RANK } from '@/lib/utils'
 import { haptic, shareTournamentInvite, tg } from '@/lib/telegram'
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -751,7 +751,10 @@ export function TournamentDetailPage() {
         {tab === 'info' && (
           <div className="flex flex-col gap-2">
             {currentTournament.participants && currentTournament.participants.length > 0 ? (
-              currentTournament.participants.map((p, index) => (
+              [...currentTournament.participants]
+                .map((p, i) => ({ p, regNum: i + 1 }))
+                .sort((a, b) => (LEVEL_RANK[b.p.user.level] ?? 0) - (LEVEL_RANK[a.p.user.level] ?? 0))
+                .map(({ p, regNum }, idx, arr) => (
                 <div key={p.id}>
                   <div className="flex items-center gap-3 py-2.5">
                     <div className="relative">
@@ -759,6 +762,7 @@ export function TournamentDetailPage() {
                         firstName={p.user.first_name}
                         lastName={p.user.last_name}
                         textOnly
+                        registrationNumber={regNum}
                         size="md"
                       />
                       <span className="absolute -right-1 -bottom-1 h-4 min-w-4 px-1 rounded-full bg-tg-accent text-tg-btn-text text-[9px] font-bold leading-none inline-flex items-center justify-center border border-tg-bg">
@@ -797,7 +801,7 @@ export function TournamentDetailPage() {
                       </div>
                     )}
                   </div>
-                  {index < (currentTournament.participants?.length ?? 0) - 1 && (
+                  {idx < arr.length - 1 && (
                     <div className="ml-12 border-t border-[rgba(142,142,147,0.3)]" />
                   )}
                 </div>

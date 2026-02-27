@@ -43,6 +43,11 @@ export const COURT_TYPE_LABELS: Record<string, string> = {
   outdoor: 'Открытый',
 }
 
+/** Level rank for sorting: higher = stronger. C+ > C > C- > D+ > D > D- */
+export const LEVEL_RANK: Record<string, number> = {
+  'D-': 0, D: 1, 'D+': 2, 'C-': 3, C: 4, 'C+': 5,
+}
+
 export const STATUS_LABELS: Record<string, { label: string; className: string }> = {
   confirmed: { label: 'Подтверждено', className: 'bg-tg-accent/10 text-tg-accent' },
   pending: { label: 'Ожидание', className: 'bg-yellow-500/10 text-yellow-400' },

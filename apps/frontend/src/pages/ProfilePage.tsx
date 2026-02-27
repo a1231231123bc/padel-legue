@@ -204,15 +204,10 @@ export function ProfilePage() {
               value={editNameValue}
               onChange={(e) => setEditNameValue(e.target.value)}
               placeholder="Имя и фамилия"
-              className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-base placeholder:text-tg-muted outline-none focus:border-tg-accent/50 mb-4"
+              className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-base placeholder:text-tg-muted outline-none focus:border-tg-accent/50 mb-3"
             />
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowEditNameDialog(false)}
-                className="flex-1 py-2.5 rounded-tg-sm border border-tg-border text-tg-text font-semibold active:opacity-70"
-              >
-                Отмена
-              </button>
+            <p className="text-tg-muted text-sm mb-3">Нажмите «Сохранить», чтобы применить изменения</p>
+            <div className="flex flex-col gap-2">
               <button
                 onClick={() => {
                   const parts = editNameValue.trim().split(/\s+/)
@@ -221,9 +216,15 @@ export function ProfilePage() {
                   if (newFirst) updateName({ first_name: newFirst, last_name: newLast || null })
                 }}
                 disabled={!editNameValue.trim().split(/\s+/)[0] || isUpdatingName}
-                className="flex-1 py-2.5 rounded-tg-sm bg-tg-accent text-tg-btn-text font-semibold active:opacity-70 disabled:opacity-50"
+                className="w-full py-3 rounded-tg-sm bg-tg-accent text-tg-btn-text font-bold text-base active:opacity-80 disabled:opacity-50"
               >
-                {isUpdatingName ? '...' : 'Сохранить'}
+                {isUpdatingName ? 'Сохранение...' : 'Сохранить'}
+              </button>
+              <button
+                onClick={() => setShowEditNameDialog(false)}
+                className="w-full py-2.5 rounded-tg-sm border border-tg-border text-tg-muted font-medium active:opacity-70"
+              >
+                Отмена
               </button>
             </div>
           </div>

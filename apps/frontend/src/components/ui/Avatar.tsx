@@ -24,11 +24,21 @@ interface AvatarProps {
   photoUrl?: string | null
   size?: 'sm' | 'md' | 'lg'
   className?: string
-  /** Force text-only avatar (no photo); color derived from first char of initials */
+  /** Force text-only avatar (no photo) */
   textOnly?: boolean
+  /** Show registration number (01, 02, …) instead of initials; 1-based index */
+  registrationNumber?: number
 }
 
-export function Avatar({ firstName, lastName, photoUrl, size = 'md', className, textOnly = false }: AvatarProps) {
+export function Avatar({
+  firstName,
+  lastName,
+  photoUrl,
+  size = 'md',
+  className,
+  textOnly = false,
+  registrationNumber,
+}: AvatarProps) {
   const sizeClass = {
     sm: 'w-6 h-6 text-[10px]',
     md: 'w-9 h-9 text-sm',
@@ -37,8 +47,15 @@ export function Avatar({ firstName, lastName, photoUrl, size = 'md', className, 
 
   const init = initials(firstName, lastName)
   const showText = textOnly || !photoUrl
+  const displayText = registrationNumber != null
+    ? String(registrationNumber).padStart(2, '0')
+    : init
   const bgClass = textOnly
-    ? TEXT_AVATAR_COLORS[colorIndexFromChar(init[0] || '?')]
+    ? TEXT_AVATAR_COLORS[
+        registrationNumber != null
+          ? (registrationNumber - 1) % TEXT_AVATAR_COLORS.length
+          : colorIndexFromChar(init[0] || '?')
+      ]
     : 'bg-gradient-to-br from-tg-accent2 to-tg-accent'
 
   if (!showText && photoUrl) {
@@ -51,16 +68,18 @@ export function Avatar({ firstName, lastName, photoUrl, size = 'md', className, 
     )
   }
 
+  const isNumber = registrationNumber != null
   return (
     <div
       className={cn(
         'rounded-full flex items-center justify-center font-extrabold text-white flex-shrink-0',
         bgClass,
         sizeClass,
+        isNumber && 'font-mono opacity-80',
         className,
       )}
     >
-      {init}
+      {displayText}
     </div>
   )
 }
