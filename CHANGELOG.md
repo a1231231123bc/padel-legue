@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.21.95 - 2026-02-26
+
+### Changed
+- Reduced sticky tabs bottom padding on tournaments screen by tightening sticky-state vertical paddings (`py-1`, `mb-0`) and removing outer sticky container bottom padding in pinned state.
+
 ## 1.21.93 - 2026-02-26
 
 ### Changed

@@ -239,7 +239,12 @@ export function TournamentsPage() {
           borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
         }}
       >
-        <div className="px-4 pt-0 pb-2">
+        <div
+          className={cn(
+            'px-4 pt-0 transition-[padding] duration-200',
+            headerCollapseProgress > 0.98 ? 'pb-0' : 'pb-2',
+          )}
+        >
           <div
             className={cn(
               'relative overflow-visible origin-top transition-[opacity,transform,max-height,margin] duration-200 ease-out',
@@ -305,7 +310,7 @@ export function TournamentsPage() {
           <div
             className={cn(
               'flex items-center gap-5 transition-[padding,margin] duration-200',
-              headerCollapseProgress > 0.98 ? 'py-3 mb-2' : 'mb-2',
+              headerCollapseProgress > 0.98 ? 'py-1 mb-0' : 'mb-2',
             )}
           >
             {tabItems.map((item) => (
