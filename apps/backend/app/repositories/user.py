@@ -105,6 +105,7 @@ class UserRepository:
 
     async def delete(self, user_id: int) -> None:
         """Delete user and all dependent records (FK cleanup)."""
+        # Nullify player refs in all tournament matches (no CASCADE on these FKs)
         await self._session.execute(
             text("""
                 UPDATE tournament_matches SET
@@ -130,5 +131,32 @@ class UserRepository:
         await self._session.execute(text("DELETE FROM notifications WHERE user_id = :uid"), {"uid": user_id})
         await self._session.execute(text("DELETE FROM booking_players WHERE user_id = :uid"), {"uid": user_id})
         await self._session.execute(text("DELETE FROM bookings WHERE organizer_id = :uid"), {"uid": user_id})
-        await self._session.execute(text("DELETE FROM tournaments WHERE organizer_id = :uid"), {"uid": user_id})
+
+        # For tournaments owned by this user: delete children first (no CASCADE on FK)
+        owned = await self._session.execute(
+            text("SELECT id FROM tournaments WHERE organizer_id = :uid"), {"uid": user_id}
+        )
+        owned_ids = [row[0] for row in owned.fetchall()]
+        if owned_ids:
+            await self._session.execute(
+                text("DELETE FROM tournament_matches WHERE tournament_id = ANY(:ids)"),
+                {"ids": owned_ids},
+            )
+            await self._session.execute(
+                text("UPDATE tournament_participants SET partner_id = NULL WHERE tournament_id = ANY(:ids)"),
+                {"ids": owned_ids},
+            )
+            await self._session.execute(
+                text("DELETE FROM tournament_participants WHERE tournament_id = ANY(:ids)"),
+                {"ids": owned_ids},
+            )
+            await self._session.execute(
+                text("DELETE FROM tournament_booking_links WHERE tournament_id = ANY(:ids)"),
+                {"ids": owned_ids},
+            )
+            await self._session.execute(
+                text("DELETE FROM tournaments WHERE id = ANY(:ids)"),
+                {"ids": owned_ids},
+            )
+
         await self._session.execute(text("DELETE FROM users WHERE id = :uid"), {"uid": user_id})
