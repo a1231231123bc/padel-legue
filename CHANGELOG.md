@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.22.11 - 2026-02-27
+
+### Changed
+- Participant list: numbers 2× paler (opacity-35), larger gap right of number, level font-extrabold, more space between icon buttons.
+
 ## 1.23.0 - 2026-02-27
 
 ### Added

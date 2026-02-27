@@ -756,7 +756,7 @@ export function TournamentDetailPage() {
                 .sort((a, b) => (LEVEL_RANK[b.p.user.level] ?? 0) - (LEVEL_RANK[a.p.user.level] ?? 0))
                 .map(({ p, regNum }, idx, arr) => (
                 <div key={p.id}>
-                  <div className="flex items-center gap-2 py-2.5 min-h-[44px]">
+                  <div className="flex items-center gap-4 py-2.5 min-h-[44px]">
                     <Avatar
                       firstName={p.user.first_name}
                       lastName={p.user.last_name}
@@ -766,11 +766,11 @@ export function TournamentDetailPage() {
                     />
                     <div className="flex-1 min-w-0">
                       <p className="text-tg-text text-[15px] font-medium truncate whitespace-nowrap">
-                        {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-semibold opacity-90"> · {p.user.level}</span>
+                        {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
                       </p>
                     </div>
                     {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
-                      <div className="inline-flex items-center gap-2">
+                      <div className="inline-flex items-center gap-4">
                         {isOrganizer && (
                           <button
                             type="button"
@@ -797,7 +797,7 @@ export function TournamentDetailPage() {
                     )}
                   </div>
                   {idx < arr.length - 1 && (
-                    <div className="ml-[48px] border-t border-[rgba(142,142,147,0.25)]" />
+                    <div className="ml-[56px] border-t border-[rgba(142,142,147,0.25)]" />
                   )}
                 </div>
               ))
