@@ -14,6 +14,7 @@ import { ProfilePage } from '@/pages/ProfilePage'
 import { TournamentsPage } from '@/pages/TournamentsPage'
 import { CreateTournamentPage } from '@/pages/CreateTournamentPage'
 import { TournamentDetailPage } from '@/pages/TournamentDetailPage'
+import { TournamentConfirmInvitePage } from '@/pages/TournamentConfirmInvitePage'
 import { SubmitScorePage } from '@/pages/SubmitScorePage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { AppInfoPage } from '@/pages/AppInfoPage'
@@ -134,6 +135,7 @@ export default function App() {
         <Route path="/tournaments" element={<TournamentsPage />} />
         <Route path="/tournaments/create" element={<CreateTournamentPage />} />
         <Route path="/tournaments/:id/edit" element={<CreateTournamentPage />} />
+        <Route path="/tournaments/:id/confirm-invite" element={<TournamentConfirmInvitePage />} />
         <Route path="/tournaments/:id" element={<TournamentDetailPage />} />
         <Route path="/tournaments/:tournamentId/matches/:matchId/score" element={<SubmitScorePage />} />
       </Route>

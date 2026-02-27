@@ -10,7 +10,13 @@ from sqlalchemy import select, text
 from app.database import AsyncSessionFactory
 from app.models import Booking, BookingPlayer, Court, User
 from app.models.booking import BookingStatus
-from app.models.tournament import Tournament, TournamentFormat, TournamentStatus
+from app.models.tournament import (
+    ParticipantStatus,
+    Tournament,
+    TournamentFormat,
+    TournamentParticipant,
+    TournamentStatus,
+)
 
 COURTS = [
     {
@@ -290,12 +296,66 @@ async def seed() -> None:
             )
             session.add(tournament)
 
+        # Wait list test tournament: mkurmacheva как организатор, полный список участников
+        waitlist_title = "Wait List Test — Dubai Padel"
+        existing_wl = await session.execute(
+            select(Tournament).where(Tournament.title == waitlist_title)
+        )
+        if not existing_wl.scalar_one_or_none():
+            org_result = await session.execute(select(User).where(User.username == "mkurmacheva"))
+            organizer = org_result.scalar_one_or_none()
+            if not organizer:
+                organizer = User(
+                    telegram_id=99999,
+                    username="mkurmacheva",
+                    first_name="Maria",
+                    last_name="Kurmaceva",
+                )
+                session.add(organizer)
+                await session.flush()
+            wl_tournament = Tournament(
+                title=waitlist_title,
+                description="Турнир для тестирования wait list. Регистрация полная — новые заявки попадут в лист ожидания.",
+                format=TournamentFormat.round_robin,
+                status=TournamentStatus.registration,
+                date=(today + timedelta(days=10)).isoformat(),
+                start_time="10:00:00",
+                venue_name="Padel Club JBR",
+                courts_count=1,
+                max_participants=4,
+                organizer_id=organizer.id,
+            )
+            session.add(wl_tournament)
+            await session.flush()
+            participants_pool = [u for u in users if u.id != organizer.id][:3]
+            participants_pool.insert(0, organizer)
+            while len(participants_pool) < 4:
+                n = len(participants_pool) + 1
+                extra = User(
+                    telegram_id=99000 + n,
+                    username=f"waitlist_dev_{n}",
+                    first_name=f"Participant{n}",
+                    last_name="Dev",
+                )
+                session.add(extra)
+                await session.flush()
+                participants_pool.append(extra)
+            for u in participants_pool[:4]:
+                session.add(
+                    TournamentParticipant(
+                        tournament_id=wl_tournament.id,
+                        user_id=u.id,
+                        status=ParticipantStatus.confirmed.value,
+                    )
+                )
+
         await session.commit()
         print("✅ Seed complete!")
         print(f"   Courts: {len(courts)}")
         print(f"   Users:  {len(users)}")
         print("   Bookings: 3 (2 upcoming, 1 completed)")
-        print(f"   Tournaments: {len(mock_tournaments)}")
+        print(f"   Tournaments: {len(mock_tournaments)} + Wait List Test (если создан)")
+        print("   Wait List Test: организатор mkurmacheva, 4/4 участников — для проверки листа ожидания")
 
 
 if __name__ == "__main__":

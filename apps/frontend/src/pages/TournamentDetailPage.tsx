@@ -222,14 +222,6 @@ export function TournamentDetailPage() {
       tournamentsApi.addManualParticipant(Number(id), payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
-  const { mutate: confirmWaitlist, isPending: isConfirming } = useMutation({
-    mutationFn: () => tournamentsApi.confirmWaitlist(Number(id)),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
-  })
-  const { mutate: declineWaitlist, isPending: isDeclining } = useMutation({
-    mutationFn: () => tournamentsApi.declineWaitlist(Number(id)),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
-  })
 
   const currentTournament = tournament ?? null
   const isOrganizer = currentTournament ? me?.id === currentTournament.organizer.id : false
@@ -294,8 +286,8 @@ export function TournamentDetailPage() {
       return {
         label: 'Подтвердить участие',
         icon: UserCheck,
-        onClick: () => confirmWaitlist(),
-        disabled: isConfirming,
+        onClick: () => navigate(`/tournaments/${id}/confirm-invite`),
+        disabled: false,
         tone: 'accent' as const,
       }
     }
@@ -358,6 +350,7 @@ export function TournamentDetailPage() {
 
     return null
   }, [
+    id,
     currentTournament,
     isOrganizer,
     isFull,
@@ -368,14 +361,13 @@ export function TournamentDetailPage() {
     isStarting,
     isJoining,
     isLeaving,
-    isConfirming,
     isCompleting,
     allMatchesCompleted,
+    navigate,
     openReg,
     start,
     join,
     leave,
-    confirmWaitlist,
     completeTournament,
   ])
 
@@ -807,24 +799,9 @@ export function TournamentDetailPage() {
           return (
             <div className="flex flex-col">
               {isInvited && (
-                <div className="mb-3 p-3 rounded-tg bg-tg-accent/10 border border-tg-accent/30 flex items-center justify-between gap-3">
-                  <p className="text-tg-text text-sm font-semibold">Место освободилось! Подтвердите участие.</p>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <button
-                      onClick={() => confirmWaitlist()}
-                      disabled={isConfirming}
-                      className="text-sm font-bold text-tg-accent active:opacity-70 disabled:opacity-50"
-                    >
-                      {isConfirming ? '...' : 'Да'}
-                    </button>
-                    <button
-                      onClick={() => { if (window.confirm('Отказаться от места?')) declineWaitlist() }}
-                      disabled={isDeclining}
-                      className="text-sm font-medium text-red-500 active:opacity-70 disabled:opacity-50"
-                    >
-                      Нет
-                    </button>
-                  </div>
+                <div className="mb-3 p-3 rounded-tg bg-tg-accent/10 border border-tg-accent/30">
+                  <p className="text-tg-text text-sm font-semibold">Место освободилось! Вы приглашены.</p>
+                  <p className="text-tg-muted text-xs mt-1">Нажмите кнопку внизу экрана, чтобы подтвердить участие.</p>
                 </div>
               )}
 

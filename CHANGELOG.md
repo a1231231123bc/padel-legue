@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.25.1 - 2026-02-27
+
+### Changed
+- Invite confirmation moved to separate screen: `/tournaments/:id/confirm-invite` with dedicated "Да, участвую" / "Нет, отказываюсь" buttons.
+
 ## 1.25.0 - 2026-02-27
 
 ### Added
