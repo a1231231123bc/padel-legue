@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.22.07 - 2026-02-27
+
+### Changed
+- Participant list: flat style matching reference (large gray numbers, no colored circles, thin separators, white names, chat icon).
+- Profile name edit: input focuses and shows keyboard on open; removed hint text.
+
 ## 1.22.06 - 2026-02-27
 
 ### Changed

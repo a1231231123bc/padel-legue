@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bell, Check, ChevronRight, CircleHelp, Info, Pencil, PencilLine, Shield, X } from 'lucide-react'
 import { notificationsApi, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
@@ -51,6 +51,14 @@ export function ProfilePage() {
   })
   const [showEditNameDialog, setShowEditNameDialog] = useState(false)
   const [editNameValue, setEditNameValue] = useState('')
+  const editNameInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (showEditNameDialog) {
+      const t = setTimeout(() => editNameInputRef.current?.focus(), 50)
+      return () => clearTimeout(t)
+    }
+  }, [showEditNameDialog])
 
   if (isLoading) return <PageSpinner />
 
@@ -200,13 +208,15 @@ export function ProfilePage() {
               </button>
             </div>
             <input
+              ref={editNameInputRef}
               type="text"
+              inputMode="text"
+              autoComplete="name"
               value={editNameValue}
               onChange={(e) => setEditNameValue(e.target.value)}
               placeholder="Имя и фамилия"
-              className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-base placeholder:text-tg-muted outline-none focus:border-tg-accent/50 mb-3"
+              className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-base placeholder:text-tg-muted outline-none focus:border-tg-accent/50 mb-4"
             />
-            <p className="text-tg-muted text-sm mb-3">Нажмите «Сохранить», чтобы применить изменения</p>
             <div className="flex flex-col gap-2">
               <button
                 onClick={() => {

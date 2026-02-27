@@ -749,49 +749,44 @@ export function TournamentDetailPage() {
       {/* Tab content */}
       <div className="px-4 pb-6">
         {tab === 'info' && (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col">
             {currentTournament.participants && currentTournament.participants.length > 0 ? (
               [...currentTournament.participants]
                 .map((p, i) => ({ p, regNum: i + 1 }))
                 .sort((a, b) => (LEVEL_RANK[b.p.user.level] ?? 0) - (LEVEL_RANK[a.p.user.level] ?? 0))
                 .map(({ p, regNum }, idx, arr) => (
                 <div key={p.id}>
-                  <div className="flex items-center gap-3 py-2.5">
-                    <div className="relative">
-                      <Avatar
-                        firstName={p.user.first_name}
-                        lastName={p.user.last_name}
-                        textOnly
-                        registrationNumber={regNum}
-                        size="md"
-                      />
-                      <span className="absolute -right-1 -bottom-1 h-4 min-w-4 px-1 rounded-full bg-tg-accent text-tg-btn-text text-[9px] font-bold leading-none inline-flex items-center justify-center border border-tg-bg">
-                        {p.user.level}
-                      </span>
-                    </div>
+                  <div className="flex items-center gap-4 py-3">
+                    <Avatar
+                      firstName={p.user.first_name}
+                      lastName={p.user.last_name}
+                      textOnly
+                      registrationNumber={regNum}
+                      size="md"
+                    />
                     <div className="flex-1 min-w-0">
-                      <p className="ui-body-strong truncate whitespace-nowrap">
+                      <p className="text-tg-text font-semibold truncate whitespace-nowrap">
                         {p.user.first_name} {p.user.last_name ?? ''}
                       </p>
                     </div>
                     {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
-                      <div className="inline-flex items-center gap-2">
+                      <div className="inline-flex items-center gap-1">
                         {isOrganizer && (
                           <button
                             type="button"
                             onClick={() => handleOpenParticipantChat(p.user.username)}
                             disabled={!p.user.username}
-                            className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="w-9 h-9 rounded-full bg-transparent inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
                             aria-label="Открыть чат в Telegram"
                           >
-                            <MessageCircle className="h-4 w-4" strokeWidth={2} />
+                            <MessageCircle className="h-5 w-5" strokeWidth={2} />
                           </button>
                         )}
                         {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
                           <button
                             onClick={() => handleKickParticipant(p.user.id, p.user.first_name)}
                             disabled={isKickingParticipant}
-                            className="w-8 h-8 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="w-9 h-9 rounded-full bg-transparent inline-flex items-center justify-center text-tg-muted active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
                             aria-label="Удалить участника из турнира"
                             title="Удалить участника"
                           >
@@ -802,7 +797,7 @@ export function TournamentDetailPage() {
                     )}
                   </div>
                   {idx < arr.length - 1 && (
-                    <div className="ml-12 border-t border-[rgba(142,142,147,0.3)]" />
+                    <div className="border-t border-[rgba(142,142,147,0.25)]" />
                   )}
                 </div>
               ))

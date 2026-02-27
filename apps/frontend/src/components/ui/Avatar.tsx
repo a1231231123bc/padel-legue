@@ -68,14 +68,16 @@ export function Avatar({
     )
   }
 
-  const isNumber = registrationNumber != null
+  const isRegNumber = registrationNumber != null
+  const flatNumberStyle = isRegNumber && textOnly
   return (
     <div
       className={cn(
-        'rounded-full flex items-center justify-center font-extrabold text-white flex-shrink-0',
-        bgClass,
-        sizeClass,
-        isNumber && 'font-mono opacity-80',
+        'flex items-center justify-center flex-shrink-0',
+        !flatNumberStyle && 'rounded-full font-extrabold text-white',
+        flatNumberStyle ? 'font-mono text-[22px] font-semibold text-tg-muted opacity-70 tabular-nums' : bgClass,
+        !flatNumberStyle && sizeClass,
+        flatNumberStyle && 'w-12 min-w-[48px]',
         className,
       )}
     >
