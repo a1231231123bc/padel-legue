@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Layout } from '@/components/layout/Layout'
 import { HomePage } from '@/pages/HomePage'
 import { CourtsPage } from '@/pages/CourtsPage'
@@ -17,14 +18,25 @@ import { SubmitScorePage } from '@/pages/SubmitScorePage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { AppInfoPage } from '@/pages/AppInfoPage'
 import { AdminAccessPage } from '@/pages/AdminAccessPage'
+import { OnboardingPage } from '@/pages/OnboardingPage'
 import { getTgStartParam, initTelegram } from '@/lib/telegram'
-import { tournamentsApi } from '@/lib/api'
+import { tournamentsApi, usersApi } from '@/lib/api'
+
+const ONBOARDED_KEY = 'padelbook_onboarded'
 
 export default function App() {
   const navigate = useNavigate()
   const location = useLocation()
   const deepLinkHandledRef = useRef(false)
   const [isBootstrapping, setIsBootstrapping] = useState(true)
+  const [showOnboarding, setShowOnboarding] = useState(false)
+
+  const { data: me } = useQuery({
+    queryKey: ['me'],
+    queryFn: usersApi.me,
+    staleTime: 5 * 60_000,
+    enabled: !isBootstrapping,
+  })
 
   useEffect(() => {
     initTelegram()
@@ -71,6 +83,12 @@ export default function App() {
       })
   }, [location.pathname, navigate])
 
+  useEffect(() => {
+    if (!isBootstrapping && me && !localStorage.getItem(ONBOARDED_KEY) && me.games_count === 0) {
+      setShowOnboarding(true)
+    }
+  }, [isBootstrapping, me])
+
   if (isBootstrapping) {
     return (
       <div className="min-h-screen bg-tg-bg max-w-md mx-auto flex items-center justify-center px-6">
@@ -82,6 +100,17 @@ export default function App() {
           <p className="text-tg-muted text-sm font-semibold">Загружаем PadelBook...</p>
         </div>
       </div>
+    )
+  }
+
+  if (showOnboarding) {
+    return (
+      <OnboardingPage
+        onComplete={() => {
+          localStorage.setItem(ONBOARDED_KEY, '1')
+          setShowOnboarding(false)
+        }}
+      />
     )
   }
 

@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.23.0 - 2026-02-27
+
+### Added
+- Level onboarding: new users see a full-screen flow to set their padel level on first launch.
+- Two paths: "Знаю свой уровень" (direct picker) or "Помогите определить" (single-question survey with auto-result).
+- Level saved via existing PATCH /users/me; onboarding state persisted in localStorage.
+
 ## 1.22.10 - 2026-02-27
 
 ### Changed

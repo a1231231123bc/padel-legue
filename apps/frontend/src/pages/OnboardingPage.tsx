@@ -1,0 +1,249 @@
+import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { usersApi } from '@/lib/api'
+import { cn } from '@/lib/utils'
+
+type Level = 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
+type Step = 'welcome' | 'pick' | 'survey' | 'result'
+
+const LEVEL_OPTIONS: { level: Level; short: string }[] = [
+  { level: 'D-', short: 'Никогда не играл' },
+  { level: 'D', short: 'Знаю правила, держу мяч в игре' },
+  { level: 'D+', short: 'Уверенно бью справа/слева, играю от стекла' },
+  { level: 'C-', short: 'Перехожу к атаке, играю с лёта' },
+  { level: 'C', short: 'Меняю темп, бью бахаду от стекла' },
+  { level: 'C+', short: 'Дропшот, вибора, контроль вращения' },
+]
+
+const SURVEY_OPTIONS: { level: Level; text: string }[] = [
+  { level: 'D-', text: 'Никогда не играл' },
+  { level: 'D', text: 'Знаю правила игры. Могу держать мяч в игре. Он не всегда летит туда, куда я хочу' },
+  { level: 'D+', text: 'Уверенно бью справа/слева. Иногда выхожу к сетке. Играю от стекла.' },
+  { level: 'C-', text: 'Перехожу от обороны к атаке. Играю мячи с лета. Бью бандеху.' },
+  { level: 'C', text: 'Меняю темп игры. Бью бахаду от стекла, уверенная игра с лёта. Порой играю на деньги.' },
+  { level: 'C+', text: 'Могу сделать дропшот у сетки. Вибора — любимый атакующий удар. Контролирую вращение мяча. Перестал играть на деньги.' },
+]
+
+export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
+  const queryClient = useQueryClient()
+  const [step, setStep] = useState<Step>('welcome')
+  const [selected, setSelected] = useState<Level | null>(null)
+
+  const { mutate: saveLevel, isPending } = useMutation({
+    mutationFn: (level: Level) => usersApi.updateMe({ level }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+      onComplete()
+    },
+  })
+
+  function handleSave() {
+    if (selected) saveLevel(selected)
+  }
+
+  return (
+    <div className="min-h-screen bg-tg-bg max-w-md mx-auto flex flex-col" style={{ paddingTop: 'var(--tg-content-top-padding)' }}>
+      {step === 'welcome' && <WelcomeStep onKnow={() => setStep('pick')} onHelp={() => setStep('survey')} />}
+      {step === 'pick' && (
+        <PickStep
+          selected={selected}
+          onSelect={setSelected}
+          onBack={() => setStep('welcome')}
+          onContinue={handleSave}
+          isPending={isPending}
+        />
+      )}
+      {step === 'survey' && (
+        <SurveyStep
+          selected={selected}
+          onSelect={setSelected}
+          onBack={() => setStep('welcome')}
+          onContinue={() => setStep('result')}
+        />
+      )}
+      {step === 'result' && (
+        <ResultStep
+          level={selected!}
+          onContinue={handleSave}
+          isPending={isPending}
+        />
+      )}
+    </div>
+  )
+}
+
+function WelcomeStep({ onKnow, onHelp }: { onKnow: () => void; onHelp: () => void }) {
+  return (
+    <div className="flex-1 flex flex-col px-6 pt-16 pb-8">
+      <div className="flex-1 flex flex-col justify-center">
+        <p className="text-tg-muted text-sm font-semibold mb-2">Добро пожаловать в PadelBook</p>
+        <h1 className="text-tg-text font-extrabold text-[28px] leading-tight mb-3">Какой у вас уровень игры?</h1>
+        <p className="text-tg-muted text-sm leading-relaxed">
+          Уровень нужен для подбора турниров и партнёров. Вы сможете изменить его позже в профиле.
+        </p>
+      </div>
+      <div className="flex flex-col gap-3 mt-8">
+        <button
+          onClick={onKnow}
+          className="w-full bg-tg-accent text-tg-btn-text font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70"
+        >
+          Знаю свой уровень
+        </button>
+        <button
+          onClick={onHelp}
+          className="w-full bg-transparent border border-tg-accent text-tg-accent font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70"
+        >
+          Помогите определить
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function PickStep({
+  selected,
+  onSelect,
+  onBack,
+  onContinue,
+  isPending,
+}: {
+  selected: Level | null
+  onSelect: (l: Level) => void
+  onBack: () => void
+  onContinue: () => void
+  isPending: boolean
+}) {
+  return (
+    <div className="flex-1 flex flex-col px-6 pt-8 pb-8">
+      <button onClick={onBack} className="text-tg-accent text-sm font-semibold mb-6 self-start active:opacity-70">
+        ← Назад
+      </button>
+      <h1 className="text-tg-text font-extrabold text-2xl leading-tight mb-6">Выберите уровень</h1>
+      <div className="flex flex-col flex-1">
+        {LEVEL_OPTIONS.map((opt, idx) => (
+          <div key={opt.level}>
+            <button
+              onClick={() => onSelect(opt.level)}
+              className={cn(
+                'w-full flex items-start gap-3 py-3.5 text-left transition-colors',
+              )}
+            >
+              <div className={cn(
+                'w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center mt-0.5',
+                selected === opt.level ? 'border-tg-accent' : 'border-tg-muted/50',
+              )}>
+                {selected === opt.level && <div className="w-2.5 h-2.5 rounded-full bg-tg-accent" />}
+              </div>
+              <div className="flex-1 min-w-0">
+                <span className={cn(
+                  'font-bold text-[15px]',
+                  selected === opt.level ? 'text-tg-text' : 'text-tg-muted',
+                )}>
+                  {opt.level}
+                </span>
+                <span className={cn(
+                  'text-sm ml-2',
+                  selected === opt.level ? 'text-tg-text' : 'text-tg-muted',
+                )}>
+                  {opt.short}
+                </span>
+              </div>
+            </button>
+            {idx < LEVEL_OPTIONS.length - 1 && <div className="border-t border-[rgba(142,142,147,0.2)]" />}
+          </div>
+        ))}
+      </div>
+      <button
+        onClick={onContinue}
+        disabled={!selected || isPending}
+        className="w-full bg-tg-accent text-tg-btn-text font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mt-4"
+      >
+        {isPending ? 'Сохранение...' : 'Продолжить'}
+      </button>
+    </div>
+  )
+}
+
+function SurveyStep({
+  selected,
+  onSelect,
+  onBack,
+  onContinue,
+}: {
+  selected: Level | null
+  onSelect: (l: Level) => void
+  onBack: () => void
+  onContinue: () => void
+}) {
+  return (
+    <div className="flex-1 flex flex-col px-6 pt-8 pb-8">
+      <button onClick={onBack} className="text-tg-accent text-sm font-semibold mb-6 self-start active:opacity-70">
+        ← Назад
+      </button>
+      <h1 className="text-tg-text font-extrabold text-xl leading-tight mb-6">
+        Выберите одно утверждение, которое лучше всего описывает вашу игру:
+      </h1>
+      <div className="flex flex-col flex-1 overflow-y-auto">
+        {SURVEY_OPTIONS.map((opt, idx) => (
+          <div key={opt.level}>
+            <button
+              onClick={() => onSelect(opt.level)}
+              className="w-full flex items-start gap-3 py-4 text-left transition-colors"
+            >
+              <div className={cn(
+                'w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center mt-0.5',
+                selected === opt.level ? 'border-tg-accent' : 'border-tg-muted/50',
+              )}>
+                {selected === opt.level && <div className="w-2.5 h-2.5 rounded-full bg-tg-accent" />}
+              </div>
+              <span className={cn(
+                'text-sm leading-relaxed',
+                selected === opt.level ? 'text-tg-text font-medium' : 'text-tg-muted',
+              )}>
+                {opt.text}
+              </span>
+            </button>
+            {idx < SURVEY_OPTIONS.length - 1 && <div className="border-t border-[rgba(142,142,147,0.2)]" />}
+          </div>
+        ))}
+      </div>
+      <button
+        onClick={onContinue}
+        disabled={!selected}
+        className="w-full bg-tg-accent text-tg-btn-text font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mt-4"
+      >
+        Далее
+      </button>
+    </div>
+  )
+}
+
+function ResultStep({
+  level,
+  onContinue,
+  isPending,
+}: {
+  level: Level
+  onContinue: () => void
+  isPending: boolean
+}) {
+  const desc = LEVEL_OPTIONS.find((o) => o.level === level)?.short ?? ''
+  return (
+    <div className="flex-1 flex flex-col px-6 pt-16 pb-8">
+      <div className="flex-1 flex flex-col items-center justify-center">
+        <p className="text-tg-muted text-sm font-semibold mb-4">Ваш уровень</p>
+        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-tg-accent2 to-tg-accent flex items-center justify-center mb-4">
+          <span className="text-tg-btn-text font-extrabold text-3xl">{level}</span>
+        </div>
+        <p className="text-tg-text text-center text-sm leading-relaxed max-w-[280px]">{desc}</p>
+      </div>
+      <button
+        onClick={onContinue}
+        disabled={isPending}
+        className="w-full bg-tg-accent text-tg-btn-text font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50"
+      >
+        {isPending ? 'Сохранение...' : 'Продолжить'}
+      </button>
+    </div>
+  )
+}
