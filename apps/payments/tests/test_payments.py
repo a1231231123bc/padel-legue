@@ -6,7 +6,7 @@ All Ziina HTTP calls are mocked — tests verify our logic, not Ziina's API.
 import hashlib
 import hmac
 import json
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from httpx import AsyncClient, Response

@@ -128,9 +128,9 @@ async def test_pay_from_wallet(client: AsyncClient, mock_ziina):
     )
 
     # 3. Create a new booking (need to insert another pending booking)
-    from sqlalchemy import text
     from app.database import get_db
     from app.main import app
+    from sqlalchemy import text
 
     # Get a DB session through the override
     async for db in app.dependency_overrides[get_db]():
