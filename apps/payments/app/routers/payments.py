@@ -1,7 +1,7 @@
 import hashlib
 import hmac
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select, update
@@ -227,7 +227,7 @@ async def ziina_webhook(
         payment.error_message = data["latest_error"].get("message")
 
     if new_status == PaymentStatus.completed:
-        payment.paid_at = datetime.now(timezone.utc)
+        payment.paid_at = datetime.now(UTC)
         # Update booking in shared DB
         from sqlalchemy import text
         await db.execute(
@@ -288,7 +288,7 @@ async def get_payment_status(
                 payment.status = mapped
                 payment.ziina_raw_status = ziina_status
                 if mapped == PaymentStatus.completed:
-                    payment.paid_at = datetime.now(timezone.utc)
+                    payment.paid_at = datetime.now(UTC)
                     from sqlalchemy import text
                     await db.execute(
                         text(
@@ -343,7 +343,7 @@ async def refund_payment(
         raise HTTPException(status_code=502, detail=f"Refund failed: {e}")
 
     payment.status = PaymentStatus.refunded
-    payment.refunded_at = datetime.now(timezone.utc)
+    payment.refunded_at = datetime.now(UTC)
 
     from sqlalchemy import text
     await db.execute(
