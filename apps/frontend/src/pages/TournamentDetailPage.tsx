@@ -841,7 +841,7 @@ export function TournamentDetailPage() {
                           {p.status === 'invited' && <span className="text-tg-accent text-xs ml-1.5">приглашён</span>}
                         </p>
                         {p.user.id === currentTournament.organizer.id && (
-                          <p className="text-tg-muted text-[11px] mt-0.5 inline-flex items-center gap-0.5" title="Организатор">
+                          <p className="text-tg-muted text-[11px] mt-px inline-flex items-center gap-0.5" title="Организатор">
                             <Crown className="h-3 w-3" strokeWidth={2} />
                             организатор
                           </p>
@@ -898,7 +898,7 @@ export function TournamentDetailPage() {
                             {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
                           </p>
                           {p.user.id === currentTournament.organizer.id && (
-                            <p className="text-tg-muted text-[10px] mt-0.5 inline-flex items-center gap-0.5 opacity-80" title="Организатор">
+                            <p className="text-tg-muted text-[10px] mt-px inline-flex items-center gap-0.5 opacity-80" title="Организатор">
                               <Crown className="h-2.5 w-2.5" strokeWidth={2} />
                               организатор
                             </p>
