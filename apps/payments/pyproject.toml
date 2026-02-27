@@ -45,4 +45,4 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "tests"]
+known-first-party = ["app"]
