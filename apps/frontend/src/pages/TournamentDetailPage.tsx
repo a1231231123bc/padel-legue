@@ -215,7 +215,7 @@ export function TournamentDetailPage() {
     if (!tournament) return
     setIsRedirectingToPayment(true)
     try {
-      const amountFils = (tournamentPrice ?? 0) * 100
+      const amountFils = Number(tournamentPrice ?? 0) * 100
       const result = await paymentsApiClient.tournamentCheckout({
         tournament_id: tournament.id,
         amount: amountFils,
