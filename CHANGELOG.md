@@ -8,6 +8,9 @@ All notable changes to this project are documented in this file.
 - Payment error handler now shows HTTP status code and server detail for faster debugging.
 - Tournament join is now non-blocking: if join call fails after payment, payment still proceeds.
 - Separated payment and join error handling to avoid masking the real error source.
+- Fixed `ziina_intent_id="pending"` unique constraint violation — now uses UUID placeholder.
+- Stale pending payment records are auto-cleaned on retry.
+- Tournament checkout/refund handlers now return detailed exception info on 500.
 
 ## 1.26.0 - 2026-02-28
 

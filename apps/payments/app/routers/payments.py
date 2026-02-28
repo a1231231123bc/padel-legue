@@ -1,7 +1,9 @@
 import hashlib
 import hmac
 import logging
+import traceback
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -502,6 +504,23 @@ async def tournament_checkout(
     Create payment for tournament participation.
     Saves a Payment record so we can refund to wallet if user leaves.
     """
+    try:
+        return await _tournament_checkout_impl(body, tg_user, db)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("tournament-checkout crashed")
+        raise HTTPException(
+            status_code=500,
+            detail=f"{type(e).__name__}: {e}",
+        )
+
+
+async def _tournament_checkout_impl(
+    body: TournamentCheckoutBody,
+    tg_user: dict,
+    db: AsyncSession,
+) -> dict:
     from sqlalchemy import text
 
     user_row = (await db.execute(
@@ -515,8 +534,7 @@ async def tournament_checkout(
     user_id = user_row["id"]
     amount_fils = body.amount
 
-    # Check for existing active payment for this tournament+user
-    existing = (await db.execute(
+    existing_rows = (await db.execute(
         select(Payment).where(
             Payment.tournament_id == body.tournament_id,
             Payment.user_id == user_id,
@@ -528,23 +546,27 @@ async def tournament_checkout(
                 PaymentStatus.completed,
             ]),
         )
-    )).scalar_one_or_none()
+    )).scalars().all()
 
-    if existing and existing.status == PaymentStatus.completed:
-        return {
-            "status": "already_paid",
-            "payment_id": existing.id,
-            "redirect_url": "",
-        }
+    for existing in existing_rows:
+        if existing.status == PaymentStatus.completed:
+            return {
+                "status": "already_paid",
+                "payment_id": existing.id,
+                "redirect_url": "",
+            }
 
-    if existing and existing.redirect_url:
-        return {
-            "status": "ok",
-            "payment_id": existing.id,
-            "redirect_url": existing.redirect_url,
-        }
+        if existing.redirect_url:
+            return {
+                "status": "ok",
+                "payment_id": existing.id,
+                "redirect_url": existing.redirect_url,
+            }
 
-    # Try wallet payment first
+        if existing.ziina_intent_id.startswith("pending-"):
+            await db.delete(existing)
+            await db.flush()
+
     from app.routers.wallet import debit_wallet, get_or_create_wallet
     wallet = await get_or_create_wallet(db, user_id)
 
@@ -576,11 +598,11 @@ async def tournament_checkout(
             "redirect_url": "",
         }
 
-    # Not enough wallet balance → Ziina payment
+    temp_intent_id = f"pending-{uuid4()}"
     payment = Payment(
         tournament_id=body.tournament_id,
         user_id=user_id,
-        ziina_intent_id="pending",
+        ziina_intent_id=temp_intent_id,
         amount=amount_fils,
         currency=body.currency,
         status=PaymentStatus.created,
@@ -632,6 +654,23 @@ async def tournament_refund_to_wallet(
     """
     When user leaves a paid tournament, credit the payment amount to their wallet.
     """
+    try:
+        return await _tournament_refund_impl(body, tg_user, db)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("tournament-refund crashed")
+        raise HTTPException(
+            status_code=500,
+            detail=f"{type(e).__name__}: {e}",
+        )
+
+
+async def _tournament_refund_impl(
+    body: TournamentRefundBody,
+    tg_user: dict,
+    db: AsyncSession,
+) -> dict:
     from sqlalchemy import text
 
     user_row = (await db.execute(
