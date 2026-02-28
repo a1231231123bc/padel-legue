@@ -1,15 +1,11 @@
 import logging
 
-import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
 
 from app.config import settings
-from app.database import AsyncSessionFactory
 from app.routers import payments, wallet
-from app.services.ziina import ziina_client
 
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger(__name__)
@@ -44,9 +40,14 @@ async def health_ready() -> dict:
     Deep health check: verifies DB connection + Ziina API key.
     Returns 200 only if both are operational. Used by post-deploy smoke tests.
     """
+    import httpx
+    from sqlalchemy import text
+
+    from app.database import AsyncSessionFactory
+    from app.services.ziina import ziina_client
+
     checks: dict[str, str] = {}
 
-    # 1. Database
     try:
         async with AsyncSessionFactory() as session:
             await session.execute(text("SELECT 1"))
@@ -55,7 +56,6 @@ async def health_ready() -> dict:
         checks["database"] = f"error: {e}"
         logger.error("Health check DB failed: %s", e)
 
-    # 2. Ziina API (lightweight account check)
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(
