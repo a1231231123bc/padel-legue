@@ -217,7 +217,7 @@ export function TournamentDetailPage() {
   const handlePayNow = async () => {
     setIsRedirectingToPayment(true)
     try {
-      const result = await paymentsApiClient.testCheckout()
+      const result = await paymentsApiClient.testCheckout(tournament?.entry_code)
       if (result.redirect_url) {
         const webapp = tg()
         if (webapp?.openLink) {

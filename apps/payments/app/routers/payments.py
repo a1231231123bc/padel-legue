@@ -4,6 +4,7 @@ import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -483,8 +484,12 @@ async def refund_to_card(
 
 # ── Test checkout (only in test mode) ────────────────────────
 
+class TestCheckoutBody(BaseModel):
+    tournament_code: str = ""
+
+
 @router.post("/test-checkout")
-async def test_checkout(db: AsyncSession = Depends(get_db)) -> dict:
+async def test_checkout(body: TestCheckoutBody) -> dict:
     """
     Create a test payment intent directly via Ziina (test mode only).
     No auth required. Returns redirect URL to Ziina hosted payment page.
@@ -493,14 +498,17 @@ async def test_checkout(db: AsyncSession = Depends(get_db)) -> dict:
     if not settings.ziina_test_mode:
         raise HTTPException(status_code=403, detail="Test checkout only available in test mode")
 
+    base = settings.frontend_url.rstrip("/")
+    qs_extra = f"&tournament={body.tournament_code}" if body.tournament_code else ""
+
     try:
         result = await ziina_client.create_payment_intent(
             amount=500,
             currency="AED",
             message="PadelBook test payment (5 AED)",
-            success_url=f"{settings.frontend_url}/payments/test/success?intent={{PAYMENT_INTENT_ID}}",
-            cancel_url=f"{settings.frontend_url}/payments/test/cancel?intent={{PAYMENT_INTENT_ID}}",
-            failure_url=f"{settings.frontend_url}/payments/test/failure?intent={{PAYMENT_INTENT_ID}}",
+            success_url=f"{base}/payments/test/success?intent={{PAYMENT_INTENT_ID}}{qs_extra}",
+            cancel_url=f"{base}/payments/test/cancel?intent={{PAYMENT_INTENT_ID}}{qs_extra}",
+            failure_url=f"{base}/payments/test/failure?intent={{PAYMENT_INTENT_ID}}{qs_extra}",
         )
     except ZiinaError as e:
         raise HTTPException(status_code=502, detail=f"Ziina error: {e}")

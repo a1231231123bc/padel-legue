@@ -1,12 +1,26 @@
+import { useSearchParams } from 'react-router-dom'
 import { XCircle } from 'lucide-react'
 
-const BOT_USERNAME = import.meta.env.VITE_TG_BOT_USERNAME ?? 'PadelBooking66_bot'
-const MINI_APP_URL = `https://t.me/${BOT_USERNAME}/app`
+function buildMiniAppUrl(tournamentCode?: string | null): string {
+  const botUsername = (import.meta.env.VITE_TG_BOT_USERNAME ?? 'PadelBooking66_bot').replace('@', '')
+  const appShortName = (import.meta.env.VITE_TELEGRAM_APP_SHORT_NAME ?? '').trim()
+
+  if (tournamentCode) {
+    const startParam = encodeURIComponent(`tournament_${tournamentCode}`)
+    return appShortName
+      ? `https://t.me/${botUsername}/${appShortName}?startapp=${startParam}`
+      : `https://t.me/${botUsername}?startapp=${startParam}`
+  }
+
+  return appShortName
+    ? `https://t.me/${botUsername}/${appShortName}`
+    : `https://t.me/${botUsername}`
+}
 
 export function PaymentCancelPage() {
-  const handleReturn = () => {
-    window.location.href = MINI_APP_URL
-  }
+  const [params] = useSearchParams()
+  const tournamentCode = params.get('tournament')
+  const miniAppUrl = buildMiniAppUrl(tournamentCode)
 
   return (
     <div className="flex flex-col items-center px-4 pt-12 pb-6 min-h-full">
@@ -19,12 +33,12 @@ export function PaymentCancelPage() {
         Вы отменили оплату. Можете попробовать снова из приложения.
       </p>
 
-      <button
-        onClick={handleReturn}
-        className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3"
+      <a
+        href={miniAppUrl}
+        className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3 text-center block"
       >
         Вернуться в приложение
-      </button>
+      </a>
     </div>
   )
 }

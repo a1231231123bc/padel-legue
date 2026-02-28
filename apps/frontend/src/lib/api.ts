@@ -346,8 +346,11 @@ export interface WalletInfo {
 export const paymentsApiClient = {
   createPayment: (bookingId: number) =>
     paymentsApi.post<PaymentCreateResponse>('/payments/create', { booking_id: bookingId }).then(r => r.data),
-  testCheckout: () =>
-    paymentsApi.post<{ status: string; intent_id: string; redirect_url: string }>('/payments/test-checkout').then(r => r.data),
+  testCheckout: (tournamentCode?: string) =>
+    paymentsApi.post<{ status: string; intent_id: string; redirect_url: string }>(
+      '/payments/test-checkout',
+      { tournament_code: tournamentCode ?? '' },
+    ).then(r => r.data),
   getWallet: () =>
     paymentsApi.get<WalletInfo>('/wallet').then(r => r.data),
 }
