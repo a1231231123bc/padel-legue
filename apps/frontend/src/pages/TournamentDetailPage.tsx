@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, CalendarClock, Clock, Copy, Crown, EllipsisVertical, Flag, LogOut, Medal, MessageCircle, Pencil, Play, Rocket, Share2, Trash2, Trophy, UserCheck, UserPlus, X } from 'lucide-react'
 import { CreditCard } from 'lucide-react'
-import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentMatch } from '@/lib/api'
+import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentMatch, type TournamentCheckoutResponse } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -216,15 +216,27 @@ export function TournamentDetailPage() {
     setIsRedirectingToPayment(true)
     try {
       const amountFils = Number(tournamentPrice ?? 0) * 100
-      const result = await paymentsApiClient.tournamentCheckout({
-        tournament_id: tournament.id,
-        amount: amountFils,
-        currency: 'AED',
-        tournament_code: tournament.entry_code,
-      })
 
-      // Join tournament after payment intent is created (or paid from wallet)
-      await tournamentsApi.join(tournament.entry_code)
+      let result: TournamentCheckoutResponse
+      try {
+        result = await paymentsApiClient.tournamentCheckout({
+          tournament_id: tournament.id,
+          amount: amountFils,
+          currency: 'AED',
+          tournament_code: tournament.entry_code,
+        })
+      } catch (payErr: unknown) {
+        const axErr = payErr as { response?: { status?: number; data?: { detail?: string } }; message?: string }
+        const code = axErr?.response?.status ?? '?'
+        const detail = axErr?.response?.data?.detail ?? axErr?.message ?? 'Unknown'
+        throw new Error(`Payments ${code}: ${detail}`)
+      }
+
+      try {
+        await tournamentsApi.join(tournament.entry_code)
+      } catch {
+        // join may fail if already registered — not critical
+      }
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
 
@@ -244,9 +256,9 @@ export function TournamentDetailPage() {
           window.location.href = result.redirect_url
         }
       }
-    } catch {
+    } catch (err: unknown) {
       setIsRedirectingToPayment(false)
-      alert('Не удалось создать платёж. Попробуйте позже.')
+      alert(`Ошибка: ${err instanceof Error ? err.message : 'Попробуйте позже'}`)
     }
   }
   const { mutate: leave, isPending: isLeaving } = useMutation({

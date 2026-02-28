@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.26.1 - 2026-02-28
+
+### Fixed
+- Payment error handler now shows HTTP status code and server detail for faster debugging.
+- Tournament join is now non-blocking: if join call fails after payment, payment still proceeds.
+- Separated payment and join error handling to avoid masking the real error source.
+
 ## 1.26.0 - 2026-02-28
 
 ### Added
