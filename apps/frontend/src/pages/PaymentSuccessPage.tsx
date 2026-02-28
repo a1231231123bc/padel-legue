@@ -1,10 +1,25 @@
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, ArrowLeft, Volleyball } from 'lucide-react'
+import { useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { CheckCircle2, Volleyball } from 'lucide-react'
+
+const BOT_USERNAME = import.meta.env.VITE_TG_BOT_USERNAME ?? 'PadelBooking66_bot'
+const MINI_APP_URL = `https://t.me/${BOT_USERNAME}/app`
+const AUTO_REDIRECT_MS = 4000
 
 export function PaymentSuccessPage() {
-  const navigate = useNavigate()
   const [params] = useSearchParams()
   const intentId = params.get('intent')
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      window.location.href = MINI_APP_URL
+    }, AUTO_REDIRECT_MS)
+    return () => clearTimeout(timer)
+  }, [])
+
+  const handleReturn = () => {
+    window.location.href = MINI_APP_URL
+  }
 
   return (
     <div className="flex flex-col items-center px-4 pt-12 pb-6 min-h-full">
@@ -41,18 +56,15 @@ export function PaymentSuccessPage() {
       </div>
 
       <button
-        onClick={() => navigate('/tournaments')}
+        onClick={handleReturn}
         className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3"
       >
-        К турнирам
+        Вернуться в приложение
       </button>
-      <button
-        onClick={() => navigate('/home')}
-        className="w-full bg-tg-card text-tg-text font-bold text-sm py-3 rounded-3xl active:opacity-70 flex items-center justify-center gap-2"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        На главную
-      </button>
+
+      <p className="text-tg-muted text-xs text-center">
+        Автоматический возврат через несколько секунд…
+      </p>
     </div>
   )
 }

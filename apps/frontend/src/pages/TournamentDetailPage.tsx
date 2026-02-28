@@ -219,7 +219,14 @@ export function TournamentDetailPage() {
     try {
       const result = await paymentsApiClient.testCheckout()
       if (result.redirect_url) {
-        window.location.href = result.redirect_url
+        const webapp = tg()
+        if (webapp?.openLink) {
+          webapp.openLink(result.redirect_url)
+          setShowPaymentModal(false)
+          setIsRedirectingToPayment(false)
+        } else {
+          window.location.href = result.redirect_url
+        }
       }
     } catch {
       setIsRedirectingToPayment(false)
