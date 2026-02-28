@@ -479,3 +479,36 @@ async def refund_to_card(
         amount=refund_amount,
         status="refunded",
     )
+
+
+# ── Test checkout (only in test mode) ────────────────────────
+
+@router.post("/test-checkout")
+async def test_checkout(db: AsyncSession = Depends(get_db)) -> dict:
+    """
+    Create a test payment intent directly via Ziina (test mode only).
+    No auth required. Returns redirect URL to Ziina hosted payment page.
+    Use test card: 4242 4242 4242 4242, any future expiry, any CVV.
+    """
+    if not settings.ziina_test_mode:
+        raise HTTPException(status_code=403, detail="Test checkout only available in test mode")
+
+    try:
+        result = await ziina_client.create_payment_intent(
+            amount=500,
+            currency="AED",
+            message="PadelBook test payment (5 AED)",
+            success_url=f"{settings.frontend_url}/payments/test/success?intent={{PAYMENT_INTENT_ID}}",
+            cancel_url=f"{settings.frontend_url}/payments/test/cancel?intent={{PAYMENT_INTENT_ID}}",
+            failure_url=f"{settings.frontend_url}/payments/test/failure?intent={{PAYMENT_INTENT_ID}}",
+        )
+    except ZiinaError as e:
+        raise HTTPException(status_code=502, detail=f"Ziina error: {e}")
+
+    return {
+        "status": "ok",
+        "intent_id": result.get("id"),
+        "redirect_url": result.get("redirect_url"),
+        "amount": "5.00 AED (test)",
+        "test_card": "4242 4242 4242 4242",
+    }
