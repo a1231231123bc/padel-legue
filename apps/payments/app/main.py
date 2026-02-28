@@ -59,11 +59,14 @@ async def health_ready() -> dict:
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(
-                f"{ziina_client.base_url}/account",
+                f"{ziina_client.base_url}/payment_intent/healthcheck-probe",
                 headers=ziina_client._headers(),
             )
-        if resp.status_code < 400:
+        if resp.status_code in (200, 404):
             checks["ziina"] = "ok"
+        elif resp.status_code in (401, 403):
+            checks["ziina"] = "error: invalid API key"
+            logger.error("Health check Ziina: invalid API key")
         else:
             checks["ziina"] = f"error: HTTP {resp.status_code}"
             logger.error("Health check Ziina failed: %s", resp.status_code)
