@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.26.0 - 2026-02-28
+
+### Added
+- Ziina payment integration — pay for tournament participation via hosted payment page.
+- Payment modal after joining a paid tournament (shows price, redirects to Ziina).
+- Payment result pages: success, cancel, failure with navigation back.
+- Payments API client (`VITE_PAYMENTS_URL`) for communication with payments microservice.
+
 ## 1.25.2 - 2026-02-27
 
 ### Added

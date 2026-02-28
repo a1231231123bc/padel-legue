@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, CalendarClock, Clock, Copy, Crown, EllipsisVertical, Flag, LogOut, Medal, MessageCircle, Pencil, Play, Rocket, Share2, Trash2, Trophy, UserCheck, UserPlus, X } from 'lucide-react'
-import { courtsApi, tournamentsApi, usersApi, type TournamentMatch } from '@/lib/api'
+import { CreditCard } from 'lucide-react'
+import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentMatch } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -157,6 +158,8 @@ export function TournamentDetailPage() {
   const [tab, setTab] = useState<Tab>('info')
   const [actionsOpen, setActionsOpen] = useState(false)
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [isRedirectingToPayment, setIsRedirectingToPayment] = useState(false)
   const [infoCardBg, setInfoCardBg] = useState('rgba(26, 29, 36, 0.65)')
   const [watermarkBlendMode, setWatermarkBlendMode] = useState<'screen' | 'multiply'>('screen')
 
@@ -193,13 +196,36 @@ export function TournamentDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
 
+  const tournamentPrice = tournament?.format_settings?.participation_price_aed
+    ?? tournament?.format_settings?.participation_price
+    ?? tournament?.format_settings?.entry_fee
+    ?? tournament?.format_settings?.price_per_player
+    ?? tournament?.format_settings?.price
+  const hasTournamentPrice = typeof tournamentPrice === 'number' && tournamentPrice > 0
+
   const { mutate: join, isPending: isJoining } = useMutation({
     mutationFn: () => tournamentsApi.join(tournament!.entry_code),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+      if (hasTournamentPrice) {
+        setShowPaymentModal(true)
+      }
     },
   })
+
+  const handlePayNow = async () => {
+    setIsRedirectingToPayment(true)
+    try {
+      const result = await paymentsApiClient.testCheckout()
+      if (result.redirect_url) {
+        window.location.href = result.redirect_url
+      }
+    } catch {
+      setIsRedirectingToPayment(false)
+      alert('Не удалось создать платёж. Попробуйте позже.')
+    }
+  }
   const { mutate: leave, isPending: isLeaving } = useMutation({
     mutationFn: () => tournamentsApi.leave(Number(id)),
     onSuccess: () => {
@@ -989,6 +1015,64 @@ export function TournamentDetailPage() {
           </div>
         )}
       </div>
+
+      {/* Payment Modal */}
+      {showPaymentModal && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={() => setShowPaymentModal(false)}>
+          <div
+            className="w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-12 h-12 rounded-full bg-tg-accent/20 flex items-center justify-center">
+                <CreditCard className="h-6 w-6 text-tg-accent" />
+              </div>
+              <div>
+                <h3 className="text-tg-text font-extrabold text-lg">Оплата участия</h3>
+                <p className="text-tg-muted text-sm">Турнир: {tournament?.title}</p>
+              </div>
+            </div>
+
+            <div className="bg-tg-card rounded-tg p-4 mb-5">
+              <div className="flex justify-between items-center">
+                <span className="text-tg-muted text-sm">Стоимость участия</span>
+                <span className="text-tg-text font-extrabold text-xl">{tournamentPrice} AED</span>
+              </div>
+            </div>
+
+            <p className="text-tg-muted text-xs text-center mb-5">
+              Вы будете перенаправлены на страницу безопасной оплаты Ziina
+            </p>
+
+            <button
+              onClick={handlePayNow}
+              disabled={isRedirectingToPayment}
+              className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2"
+            >
+              {isRedirectingToPayment ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-tg-btn-text/30 border-t-tg-btn-text rounded-full animate-spin" />
+                  Перенаправление...
+                </>
+              ) : (
+                <>
+                  <CreditCard className="h-5 w-5" />
+                  Оплатить {tournamentPrice} AED
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={() => setShowPaymentModal(false)}
+              className="w-full bg-tg-card text-tg-text font-bold text-sm py-3 rounded-3xl active:opacity-70"
+            >
+              Оплатить позже
+            </button>
+          </div>
+        </div>
+      )}
 
     </div>
   )
