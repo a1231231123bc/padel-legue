@@ -2,8 +2,8 @@ import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Bell, Check, ChevronRight, CircleHelp, Info, Pencil, PencilLine, Shield, Trash2, X } from 'lucide-react'
-import { notificationsApi, usersApi } from '@/lib/api'
+import { Bell, Check, ChevronRight, CircleHelp, Info, Pencil, PencilLine, Shield, Trash2, Wallet, X } from 'lucide-react'
+import { notificationsApi, paymentsApiClient, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
@@ -38,6 +38,11 @@ export function ProfilePage() {
     queryKey: ['notifications', 'unread-count'],
     queryFn: notificationsApi.unreadCount,
     staleTime: 15_000,
+  })
+  const { data: wallet } = useQuery({
+    queryKey: ['wallet'],
+    queryFn: paymentsApiClient.getWallet,
+    staleTime: 30_000,
   })
   const { mutate: updateLevel, isPending: isUpdatingLevel } = useMutation({
     mutationFn: (level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+') => usersApi.updateMe({ level }),
@@ -151,6 +156,21 @@ export function ProfilePage() {
           ))}
         </div>
       </div>
+
+      {/* Wallet */}
+      {wallet && wallet.balance > 0 && (
+        <div className="mx-4 mb-4 bg-tg-card border border-tg-border rounded-tg p-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-tg-accent/15 flex items-center justify-center">
+              <Wallet className="h-5 w-5 text-tg-accent" strokeWidth={2} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-tg-muted text-xs font-semibold">Баланс</p>
+              <p className="text-tg-text font-extrabold text-lg leading-tight">{wallet.balance_display}</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Menu */}
       <div className="mx-4 bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg overflow-hidden mb-4">
