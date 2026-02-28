@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, MessageCircle } from 'lucide-react'
+import { AlertTriangle, ArrowLeft } from 'lucide-react'
 
 export function PaymentFailurePage() {
   const navigate = useNavigate()
