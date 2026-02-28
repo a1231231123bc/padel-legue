@@ -343,9 +343,25 @@ export interface WalletInfo {
   currency: string
 }
 
+export interface TournamentCheckoutResponse {
+  status: string
+  payment_id: number
+  redirect_url: string
+}
+
+export interface TournamentRefundResponse {
+  status: string
+  credited: number
+  currency?: string
+}
+
 export const paymentsApiClient = {
   createPayment: (bookingId: number) =>
     paymentsApi.post<PaymentCreateResponse>('/payments/create', { booking_id: bookingId }).then(r => r.data),
+  tournamentCheckout: (params: { tournament_id: number; amount: number; currency?: string; tournament_code?: string }) =>
+    paymentsApi.post<TournamentCheckoutResponse>('/payments/tournament-checkout', params).then(r => r.data),
+  tournamentRefund: (tournamentId: number) =>
+    paymentsApi.post<TournamentRefundResponse>('/payments/tournament-refund', { tournament_id: tournamentId }).then(r => r.data),
   testCheckout: (tournamentCode?: string) =>
     paymentsApi.post<{ status: string; intent_id: string; redirect_url: string }>(
       '/payments/test-checkout',

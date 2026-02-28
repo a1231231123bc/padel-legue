@@ -482,6 +482,204 @@ async def refund_to_card(
     )
 
 
+# ── Tournament checkout ───────────────────────────────────────
+
+
+class TournamentCheckoutBody(BaseModel):
+    tournament_id: int
+    amount: int
+    currency: str = "AED"
+    tournament_code: str = ""
+
+
+@router.post("/tournament-checkout")
+async def tournament_checkout(
+    body: TournamentCheckoutBody,
+    tg_user: dict = Depends(get_telegram_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """
+    Create payment for tournament participation.
+    Saves a Payment record so we can refund to wallet if user leaves.
+    """
+    from sqlalchemy import text
+
+    user_row = (await db.execute(
+        text("SELECT id FROM users WHERE telegram_id = :tg_id"),
+        {"tg_id": tg_user["id"]},
+    )).mappings().first()
+
+    if not user_row:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user_id = user_row["id"]
+    amount_fils = body.amount
+
+    # Check for existing active payment for this tournament+user
+    existing = (await db.execute(
+        select(Payment).where(
+            Payment.tournament_id == body.tournament_id,
+            Payment.user_id == user_id,
+            Payment.status.in_([
+                PaymentStatus.created,
+                PaymentStatus.requires_payment,
+                PaymentStatus.requires_action,
+                PaymentStatus.pending,
+                PaymentStatus.completed,
+            ]),
+        )
+    )).scalar_one_or_none()
+
+    if existing and existing.status == PaymentStatus.completed:
+        return {
+            "status": "already_paid",
+            "payment_id": existing.id,
+            "redirect_url": "",
+        }
+
+    if existing and existing.redirect_url:
+        return {
+            "status": "ok",
+            "payment_id": existing.id,
+            "redirect_url": existing.redirect_url,
+        }
+
+    # Try wallet payment first
+    from app.routers.wallet import debit_wallet, get_or_create_wallet
+    wallet = await get_or_create_wallet(db, user_id)
+
+    if wallet.balance >= amount_fils:
+        await debit_wallet(
+            db, user_id, amount_fils,
+            tx_type=TransactionType.tournament_debit,
+            reference_type="tournament",
+            reference_id=body.tournament_id,
+            description=f"Payment for tournament #{body.tournament_id}",
+        )
+
+        payment = Payment(
+            tournament_id=body.tournament_id,
+            user_id=user_id,
+            ziina_intent_id=f"wallet-tournament-{body.tournament_id}-{user_id}",
+            amount=amount_fils,
+            currency=body.currency,
+            status=PaymentStatus.completed,
+            paid_at=datetime.now(UTC),
+        )
+        db.add(payment)
+        await db.flush()
+
+        logger.info("Tournament %s paid from wallet (user %s)", body.tournament_id, user_id)
+        return {
+            "status": "paid_from_wallet",
+            "payment_id": payment.id,
+            "redirect_url": "",
+        }
+
+    # Not enough wallet balance → Ziina payment
+    payment = Payment(
+        tournament_id=body.tournament_id,
+        user_id=user_id,
+        ziina_intent_id="pending",
+        amount=amount_fils,
+        currency=body.currency,
+        status=PaymentStatus.created,
+    )
+    db.add(payment)
+    await db.flush()
+
+    base = settings.frontend_url.rstrip("/")
+    qs = f"tournament={body.tournament_code}" if body.tournament_code else ""
+
+    try:
+        intent = await ziina_client.create_payment_intent(
+            amount=amount_fils,
+            currency=body.currency,
+            message=f"PadelBook tournament #{body.tournament_id}",
+            success_url=f"{base}/payments/{payment.id}/success?intent={{PAYMENT_INTENT_ID}}&{qs}",
+            cancel_url=f"{base}/payments/{payment.id}/cancel?intent={{PAYMENT_INTENT_ID}}&{qs}",
+            failure_url=f"{base}/payments/{payment.id}/failure?intent={{PAYMENT_INTENT_ID}}&{qs}",
+        )
+    except ZiinaError as e:
+        await db.rollback()
+        raise HTTPException(status_code=502, detail=f"Payment provider error: {e}")
+
+    payment.ziina_intent_id = intent["id"]
+    payment.redirect_url = intent.get("redirect_url")
+    payment.ziina_raw_status = intent.get("status")
+    await db.flush()
+
+    return {
+        "status": "ok",
+        "payment_id": payment.id,
+        "redirect_url": intent.get("redirect_url", ""),
+    }
+
+
+# ── Tournament refund to wallet ──────────────────────────────
+
+
+class TournamentRefundBody(BaseModel):
+    tournament_id: int
+
+
+@router.post("/tournament-refund")
+async def tournament_refund_to_wallet(
+    body: TournamentRefundBody,
+    tg_user: dict = Depends(get_telegram_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """
+    When user leaves a paid tournament, credit the payment amount to their wallet.
+    """
+    from sqlalchemy import text
+
+    user_row = (await db.execute(
+        text("SELECT id FROM users WHERE telegram_id = :tg_id"),
+        {"tg_id": tg_user["id"]},
+    )).mappings().first()
+
+    if not user_row:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user_id = user_row["id"]
+
+    payment = (await db.execute(
+        select(Payment).where(
+            Payment.tournament_id == body.tournament_id,
+            Payment.user_id == user_id,
+            Payment.status == PaymentStatus.completed,
+        )
+    )).scalar_one_or_none()
+
+    if not payment:
+        return {"status": "no_payment", "credited": 0}
+
+    from app.routers.wallet import credit_wallet
+    await credit_wallet(
+        db, user_id, payment.amount,
+        tx_type=TransactionType.tournament_refund_credit,
+        reference_type="tournament",
+        reference_id=body.tournament_id,
+        description=f"Refund for leaving tournament #{body.tournament_id}",
+    )
+
+    payment.status = PaymentStatus.refunded
+    payment.refunded_at = datetime.now(UTC)
+    await db.flush()
+
+    logger.info(
+        "Tournament %s: user %s left, %s fils credited to wallet",
+        body.tournament_id, user_id, payment.amount,
+    )
+
+    return {
+        "status": "refunded_to_wallet",
+        "credited": payment.amount,
+        "currency": payment.currency,
+    }
+
+
 # ── Test checkout (only in test mode) ────────────────────────
 
 class TestCheckoutBody(BaseModel):

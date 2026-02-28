@@ -10,6 +10,8 @@ from app.database import Base
 class TransactionType(str, enum.Enum):
     cancellation_credit = "cancellation_credit"   # booking cancelled → money to wallet
     booking_debit = "booking_debit"               # paid for booking from wallet
+    tournament_debit = "tournament_debit"         # paid for tournament from wallet
+    tournament_refund_credit = "tournament_refund_credit"  # left tournament → money to wallet
     manual_credit = "manual_credit"               # admin top-up
     manual_debit = "manual_debit"                 # admin correction
 

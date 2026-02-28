@@ -212,14 +212,27 @@ export function TournamentDetailPage() {
   })
 
   const handlePayNow = async () => {
+    if (!tournament) return
     setIsRedirectingToPayment(true)
     try {
-      const result = await paymentsApiClient.testCheckout(tournament?.entry_code)
+      const amountFils = (tournamentPrice ?? 0) * 100
+      const result = await paymentsApiClient.tournamentCheckout({
+        tournament_id: tournament.id,
+        amount: amountFils,
+        currency: 'AED',
+        tournament_code: tournament.entry_code,
+      })
 
-      // Join tournament only after payment intent is successfully created
-      await tournamentsApi.join(tournament!.entry_code)
+      // Join tournament after payment intent is created (or paid from wallet)
+      await tournamentsApi.join(tournament.entry_code)
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+
+      if (result.status === 'paid_from_wallet' || result.status === 'already_paid') {
+        setShowPaymentModal(false)
+        setIsRedirectingToPayment(false)
+        return
+      }
 
       if (result.redirect_url) {
         const webapp = tg()
@@ -237,7 +250,16 @@ export function TournamentDetailPage() {
     }
   }
   const { mutate: leave, isPending: isLeaving } = useMutation({
-    mutationFn: () => tournamentsApi.leave(Number(id)),
+    mutationFn: async () => {
+      if (hasTournamentPrice && tournament) {
+        try {
+          await paymentsApiClient.tournamentRefund(tournament.id)
+        } catch {
+          // refund is best-effort; don't block leave
+        }
+      }
+      return tournamentsApi.leave(Number(id))
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
@@ -384,11 +406,14 @@ export function TournamentDetailPage() {
     }
 
     if (isParticipant && !isWaitlisted && !isInvited && currentTournament.status === 'registration') {
+      const confirmMsg = hasTournamentPrice
+        ? 'Выйти из турнира? Оплата будет зачислена на баланс приложения.'
+        : 'Точно выйти из турнира?'
       return {
         label: 'Выйти из турнира',
         icon: LogOut,
         onClick: () => {
-          if (!window.confirm('Точно выйти из турнира?')) return
+          if (!window.confirm(confirmMsg)) return
           leave()
         },
         disabled: isLeaving,

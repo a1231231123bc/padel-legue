@@ -23,9 +23,11 @@ class Payment(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
 
-    booking_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("bookings.id", ondelete="RESTRICT"), nullable=False, index=True
+    booking_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("bookings.id", ondelete="RESTRICT"), nullable=True, index=True
     )
+    tournament_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
 
     ziina_intent_id: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
 
