@@ -208,9 +208,6 @@ export function TournamentDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
-      if (hasTournamentPrice) {
-        setShowPaymentModal(true)
-      }
     },
   })
 
@@ -218,6 +215,12 @@ export function TournamentDetailPage() {
     setIsRedirectingToPayment(true)
     try {
       const result = await paymentsApiClient.testCheckout(tournament?.entry_code)
+
+      // Join tournament only after payment intent is successfully created
+      await tournamentsApi.join(tournament!.entry_code)
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+
       if (result.redirect_url) {
         const webapp = tg()
         if (webapp?.openLink) {
@@ -358,7 +361,13 @@ export function TournamentDetailPage() {
       return {
         label: 'Присоединиться',
         icon: UserPlus,
-        onClick: () => join(),
+        onClick: () => {
+          if (hasTournamentPrice) {
+            setShowPaymentModal(true)
+          } else {
+            join()
+          }
+        },
         disabled: isJoining,
         tone: 'accent' as const,
       }
@@ -1050,7 +1059,7 @@ export function TournamentDetailPage() {
             </div>
 
             <p className="text-tg-muted text-xs text-center mb-5">
-              Вы будете перенаправлены на страницу безопасной оплаты Ziina
+              Оплатите участие, после чего вы будете записаны в турнир
             </p>
 
             <button
@@ -1061,7 +1070,7 @@ export function TournamentDetailPage() {
               {isRedirectingToPayment ? (
                 <>
                   <div className="w-5 h-5 border-2 border-tg-btn-text/30 border-t-tg-btn-text rounded-full animate-spin" />
-                  Перенаправление...
+                  Оплата и запись...
                 </>
               ) : (
                 <>
@@ -1075,7 +1084,7 @@ export function TournamentDetailPage() {
               onClick={() => setShowPaymentModal(false)}
               className="w-full bg-tg-card text-tg-text font-bold text-sm py-3 rounded-3xl active:opacity-70"
             >
-              Оплатить позже
+              Отмена
             </button>
           </div>
         </div>
