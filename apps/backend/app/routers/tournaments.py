@@ -421,6 +421,40 @@ async def start_tournament(
     return _to_response(tournament, leaderboard=leaderboard)
 
 
+# ── Close registration (skip matches, go straight to completed) ─────────────
+
+@router.post('/{tournament_id}/close-registration', response_model=TournamentResponse)
+async def close_registration(
+    tournament_id: int,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    if tournament.status != TournamentStatus.registration:
+        raise HTTPException(status_code=400, detail='Only registration tournament can be closed')
+
+    tournament = await repo.set_status(tournament, TournamentStatus.completed)
+    deep_link = tournament_deep_link(tournament.entry_code)
+    await _notify(
+        db=db,
+        background_tasks=background_tasks,
+        user_ids=_participant_user_ids(tournament),
+        chat_ids=_participant_telegram_ids(tournament),
+        type="tournament_completed",
+        title=f"✅ Набор завершён: {tournament.title}",
+        body="Все участники собраны. До встречи на корте!",
+        link_url=deep_link,
+        button_text="Открыть турнир",
+    )
+    return _to_response(tournament)
+
+
 # ── Cancel tournament ────────────────────────────────────────────────────────
 
 @router.post('/{tournament_id}/cancel', response_model=TournamentResponse)

@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 - Tournament detail: removed "Матчи" and "Таблица" tabs; only "Участники" shown. App focus is on gathering participants.
+- "Запустить турнир" replaced with "Закрыть регистрацию" — sets tournament to completed directly (no matches generated).
+- Removed "Завершить турнир" button (was for active tournaments with all matches completed).
+- New backend endpoint `POST /tournaments/:id/close-registration` (registration → completed, no match generation).
 
 ## 1.26.2 - 2026-03-02
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, Clock, Copy, Crown, EllipsisVertical, Flag, LogOut, MessageCircle, Pencil, Play, Rocket, Share2, Trash2, Trophy, UserCheck, UserPlus, X } from 'lucide-react'
+import { Ban, Clock, Copy, Crown, EllipsisVertical, Flag, LogOut, MessageCircle, Pencil, Play, Share2, Trash2, Trophy, UserCheck, UserPlus, X } from 'lucide-react'
 import { CreditCard } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentCheckoutResponse } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -122,8 +122,8 @@ export function TournamentDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
 
-  const { mutate: start, isPending: isStarting } = useMutation({
-    mutationFn: () => tournamentsApi.start(Number(id)),
+  const { mutate: closeRegistration, isPending: isClosingRegistration } = useMutation({
+    mutationFn: () => tournamentsApi.closeRegistration(Number(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
 
@@ -213,10 +213,6 @@ export function TournamentDetailPage() {
     mutationFn: () => tournamentsApi.cancel(Number(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
-  const { mutate: completeTournament, isPending: isCompleting } = useMutation({
-    mutationFn: () => tournamentsApi.complete(Number(id)),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
-  })
   const { mutate: deleteTournament, isPending: isDeletingTournament } = useMutation({
     mutationFn: () => tournamentsApi.delete(Number(id)),
     onSuccess: async () => {
@@ -254,9 +250,6 @@ export function TournamentDetailPage() {
   const isWaitlisted = myParticipant?.status === 'waitlisted'
   const isInvited = myParticipant?.status === 'invited'
   const isFull = currentTournament ? currentTournament.participant_count >= currentTournament.max_participants : false
-  const allMatchesCompleted = !!currentTournament
-    && (currentTournament.matches?.length ?? 0) > 0
-    && currentTournament.matches!.every((m) => m.status === 'completed')
   const statusLabel = STATUS_LABEL[currentTournament?.status ?? 'draft'] ?? STATUS_LABEL.draft
   const statusTextClass = STATUS_TEXT_CLASS[currentTournament?.status ?? 'draft'] ?? 'text-tg-muted'
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
@@ -286,10 +279,13 @@ export function TournamentDetailPage() {
 
     if (isOrganizer && currentTournament.status === 'registration' && isFull) {
       return {
-        label: 'Запустить турнир',
-        icon: Rocket,
-        onClick: () => start(),
-        disabled: isStarting,
+        label: 'Закрыть регистрацию',
+        icon: Flag,
+        onClick: () => {
+          if (!window.confirm('Закрыть регистрацию? Турнир будет отмечен как завершённый.')) return
+          closeRegistration()
+        },
+        disabled: isClosingRegistration,
         tone: 'accent' as const,
       }
     }
@@ -359,16 +355,6 @@ export function TournamentDetailPage() {
       }
     }
 
-    if (isOrganizer && currentTournament.status === 'active' && allMatchesCompleted) {
-      return {
-        label: 'Завершить турнир',
-        icon: Flag,
-        onClick: () => completeTournament(),
-        disabled: isCompleting,
-        tone: 'accent' as const,
-      }
-    }
-
     return null
   }, [
     id,
@@ -379,17 +365,14 @@ export function TournamentDetailPage() {
     isWaitlisted,
     isInvited,
     isOpening,
-    isStarting,
+    isClosingRegistration,
     isJoining,
     isLeaving,
-    isCompleting,
-    allMatchesCompleted,
     navigate,
     openReg,
-    start,
+    closeRegistration,
     join,
     leave,
-    completeTournament,
   ])
 
   useEffect(() => {
