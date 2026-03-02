@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.26.1 - 2026-02-28
+
+### Fixed
+- Payment error handler now shows HTTP status code and server detail for faster debugging.
+- Tournament join is now non-blocking: if join call fails after payment, payment still proceeds.
+- Separated payment and join error handling to avoid masking the real error source.
+- Fixed `ziina_intent_id="pending"` unique constraint violation — now uses UUID placeholder.
+- Stale pending payment records are auto-cleaned on retry.
+- Tournament checkout/refund handlers now return detailed exception info on 500.
+
+## 1.26.0 - 2026-02-28
+
+### Added
+- Ziina payment integration — pay for tournament participation via hosted payment page.
+- Payment modal after joining a paid tournament (shows price, redirects to Ziina).
+- Payment result pages: success, cancel, failure with navigation back.
+- Payments API client (`VITE_PAYMENTS_URL`) for communication with payments microservice.
+
 ## 1.25.2 - 2026-02-27
 
 ### Added

@@ -1,0 +1,44 @@
+import { useSearchParams } from 'react-router-dom'
+import { XCircle } from 'lucide-react'
+
+function buildMiniAppUrl(tournamentCode?: string | null): string {
+  const botUsername = (import.meta.env.VITE_TG_BOT_USERNAME ?? 'PadelBooking66_bot').replace('@', '')
+  const appShortName = (import.meta.env.VITE_TELEGRAM_APP_SHORT_NAME ?? '').trim()
+
+  if (tournamentCode) {
+    const startParam = encodeURIComponent(`tournament_${tournamentCode}`)
+    return appShortName
+      ? `https://t.me/${botUsername}/${appShortName}?startapp=${startParam}`
+      : `https://t.me/${botUsername}?startapp=${startParam}`
+  }
+
+  return appShortName
+    ? `https://t.me/${botUsername}/${appShortName}`
+    : `https://t.me/${botUsername}`
+}
+
+export function PaymentCancelPage() {
+  const [params] = useSearchParams()
+  const tournamentCode = params.get('tournament')
+  const miniAppUrl = buildMiniAppUrl(tournamentCode)
+
+  return (
+    <div className="flex flex-col items-center px-4 pt-12 pb-6 min-h-full">
+      <div className="w-20 h-20 rounded-full bg-orange-500/20 flex items-center justify-center mb-5">
+        <XCircle className="h-10 w-10 text-orange-500" strokeWidth={2} />
+      </div>
+
+      <h1 className="text-tg-text font-extrabold text-2xl mb-2">Оплата отменена</h1>
+      <p className="text-tg-muted text-sm mb-8 text-center max-w-[280px]">
+        Вы отменили оплату. Можете попробовать снова из приложения.
+      </p>
+
+      <a
+        href={miniAppUrl}
+        className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3 text-center block"
+      >
+        Вернуться в приложение
+      </a>
+    </div>
+  )
+}

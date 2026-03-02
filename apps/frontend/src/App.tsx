@@ -19,6 +19,9 @@ import { SubmitScorePage } from '@/pages/SubmitScorePage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { AppInfoPage } from '@/pages/AppInfoPage'
 import { AdminAccessPage } from '@/pages/AdminAccessPage'
+import { PaymentSuccessPage } from '@/pages/PaymentSuccessPage'
+import { PaymentCancelPage } from '@/pages/PaymentCancelPage'
+import { PaymentFailurePage } from '@/pages/PaymentFailurePage'
 import { OnboardingPage } from '@/pages/OnboardingPage'
 import { getTgStartParam, initTelegram } from '@/lib/telegram'
 import { tournamentsApi, usersApi } from '@/lib/api'
@@ -138,6 +141,13 @@ export default function App() {
         <Route path="/about" element={<AppInfoPage />} />
         <Route path="/admin/access" element={<AdminAccessPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
+        {/* Payments */}
+        <Route path="/payments/:id/success" element={<PaymentSuccessPage />} />
+        <Route path="/payments/:id/cancel" element={<PaymentCancelPage />} />
+        <Route path="/payments/:id/failure" element={<PaymentFailurePage />} />
+        <Route path="/payments/test/success" element={<PaymentSuccessPage />} />
+        <Route path="/payments/test/cancel" element={<PaymentCancelPage />} />
+        <Route path="/payments/test/failure" element={<PaymentFailurePage />} />
         {/* Tournaments */}
         <Route path="/tournaments" element={<TournamentsPage />} />
         <Route path="/tournaments/create" element={<CreateTournamentPage />} />

@@ -312,3 +312,61 @@ export const adminApi = {
   createCourt: (payload: AdminCourtCreatePayload) =>
     api.post<Court>('/admin/courts', payload).then(r => r.data),
 }
+
+// Payments service
+const PAYMENTS_URL = import.meta.env.VITE_PAYMENTS_URL ?? 'http://localhost:8001'
+
+export const paymentsApi = axios.create({
+  baseURL: `${PAYMENTS_URL}/api/v1`,
+})
+
+paymentsApi.interceptors.request.use((config) => {
+  const initData = getInitData()
+  if (initData) {
+    config.headers['X-Init-Data'] = initData
+  }
+  return config
+})
+
+export interface PaymentCreateResponse {
+  payment_id: number
+  ziina_intent_id: string
+  redirect_url: string
+  amount: number
+  currency: string
+}
+
+export interface WalletInfo {
+  user_id: number
+  balance: number
+  balance_display: string
+  currency: string
+}
+
+export interface TournamentCheckoutResponse {
+  status: string
+  payment_id: number
+  redirect_url: string
+}
+
+export interface TournamentRefundResponse {
+  status: string
+  credited: number
+  currency?: string
+}
+
+export const paymentsApiClient = {
+  createPayment: (bookingId: number) =>
+    paymentsApi.post<PaymentCreateResponse>('/payments/create', { booking_id: bookingId }).then(r => r.data),
+  tournamentCheckout: (params: { tournament_id: number; amount: number; currency?: string; tournament_code?: string }) =>
+    paymentsApi.post<TournamentCheckoutResponse>('/payments/tournament-checkout', params).then(r => r.data),
+  tournamentRefund: (tournamentId: number) =>
+    paymentsApi.post<TournamentRefundResponse>('/payments/tournament-refund', { tournament_id: tournamentId }).then(r => r.data),
+  testCheckout: (tournamentCode?: string) =>
+    paymentsApi.post<{ status: string; intent_id: string; redirect_url: string }>(
+      '/payments/test-checkout',
+      { tournament_code: tournamentCode ?? '' },
+    ).then(r => r.data),
+  getWallet: () =>
+    paymentsApi.get<WalletInfo>('/wallet').then(r => r.data),
+}
