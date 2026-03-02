@@ -1,43 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Crown, RefreshCcw, Swords, Trophy } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Trophy } from 'lucide-react'
 import { courtsApi, tournamentsApi, type TournamentFormat } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
 
-const FORMAT_OPTIONS: { value: TournamentFormat; label: string; desc: string }[] = [
-  {
-    value: 'americano',
-    label: 'Американо',
-    desc: 'Индивидуальный зачёт, постоянная ротация партнёров и соперников',
-  },
-  {
-    value: 'mexicano',
-    label: 'Мексикано',
-    desc: 'После каждого раунда пары перестраиваются по текущему рейтингу',
-  },
-  {
-    value: 'king_of_court',
-    label: 'Король корта',
-    desc: 'Победители остаются на центральном корте, остальные ротируются',
-  },
-  {
-    value: 'doubles_matches',
-    label: 'Парные матчи',
-    desc: 'Классические пары и турнирная сетка матчей между командами',
-  },
-]
-
-const FORMAT_LABELS: Record<TournamentFormat, string> = {
-  round_robin: 'Круговой',
-  single_elimination: 'Олимпийка',
-  americano: 'Американо',
-  mexicano: 'Мексикано',
-  king_of_court: 'Король корта',
-  doubles_matches: 'Парные матчи',
-}
+const DEFAULT_FORMAT: TournamentFormat = 'round_robin'
 
 type PlayerLevel = 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
 
@@ -49,17 +19,6 @@ const LEVEL_RANK: Record<PlayerLevel, number> = {
   'C-': 3,
   'C': 4,
   'C+': 5,
-}
-
-type NumericSettings = Record<string, number>
-
-const DEFAULT_FORMAT_SETTINGS: Record<TournamentFormat, NumericSettings> = {
-  round_robin: { match_duration_minutes: 90, sets_to_win: 2 },
-  single_elimination: { match_duration_minutes: 90 },
-  americano: { points_per_match: 24, rounds: 6, match_duration_minutes: 20 },
-  mexicano: { rounds: 6, round_duration_minutes: 15, rest_between_rounds_minutes: 3 },
-  king_of_court: { rounds: 8, round_duration_minutes: 10, points_to_win_round: 11 },
-  doubles_matches: { match_duration_minutes: 90, sets_to_win: 2 },
 }
 
 // Steps: info → venue → confirm
@@ -75,13 +34,9 @@ export function CreateTournamentPage() {
   // Step 1 — info
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [format, setFormat] = useState<TournamentFormat>('americano')
   const [minLevel, setMinLevel] = useState<PlayerLevel>('D-')
   const [maxLevel, setMaxLevel] = useState<PlayerLevel>('C+')
   const [participationPriceAed, setParticipationPriceAed] = useState('')
-  const [formatSettings, setFormatSettings] = useState<Record<TournamentFormat, NumericSettings>>(
-    DEFAULT_FORMAT_SETTINGS,
-  )
 
   // Step 2 — venue & courts
   const [date, setDate] = useState('')
@@ -117,31 +72,19 @@ export function CreateTournamentPage() {
     : customVenueName.trim()
   const canProceedFromVenue = !!date && !!finalVenueName && !isPastDate
 
-  const currentSettings = formatSettings[format]
   const normalizedPriceAed = Number(participationPriceAed)
   const isPriceValid = Number.isInteger(normalizedPriceAed) && normalizedPriceAed > 0
+  const formatForApi: TournamentFormat = isEditMode && editingTournament ? editingTournament.format : DEFAULT_FORMAT
 
   useEffect(() => {
     if (!isEditMode || !editingTournament || !availableCourts || isFormHydrated) return
 
     setTitle(editingTournament.title)
     setDescription(editingTournament.description ?? '')
-    setFormat(editingTournament.format)
     setMinLevel(editingTournament.min_level as PlayerLevel)
     setMaxLevel(editingTournament.max_level as PlayerLevel)
     const price = editingTournament.format_settings?.participation_price_aed
     setParticipationPriceAed(typeof price === 'number' ? String(price) : '')
-
-    setFormatSettings((prev) => ({
-      ...prev,
-      [editingTournament.format]: {
-        ...prev[editingTournament.format],
-        ...Object.fromEntries(
-          Object.entries(editingTournament.format_settings ?? {}).map(([k, v]) => [k, Number(v)])
-            .filter(([, v]) => Number.isFinite(v)),
-        ),
-      },
-    }))
 
     setDate(editingTournament.date)
     setStartTime(editingTournament.start_time.slice(0, 5))
@@ -169,11 +112,8 @@ export function CreateTournamentPage() {
         ? tournamentsApi.update(editTournamentId, {
           title,
           description: description || undefined,
-          format,
-          format_settings: {
-            ...currentSettings,
-            participation_price_aed: normalizedPriceAed,
-          },
+          format: formatForApi,
+          format_settings: { participation_price_aed: normalizedPriceAed },
           date,
           start_time: startTime,
           venue_name: finalVenueName,
@@ -184,11 +124,8 @@ export function CreateTournamentPage() {
         : tournamentsApi.create({
           title,
           description: description || undefined,
-          format,
-          format_settings: {
-            ...currentSettings,
-            participation_price_aed: normalizedPriceAed,
-          },
+          format: formatForApi,
+          format_settings: { participation_price_aed: normalizedPriceAed },
           date,
           start_time: startTime,
           venue_name: finalVenueName,
@@ -205,16 +142,6 @@ export function CreateTournamentPage() {
 
   const maxParticipants = courtsCount * 4
   const errorMsg = isError ? (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? 'Ошибка сохранения' : null
-
-  function updateSetting(key: string, value: number) {
-    setFormatSettings((prev) => ({
-      ...prev,
-      [format]: {
-        ...prev[format],
-        [key]: value,
-      },
-    }))
-  }
 
   function handleMinLevelChange(nextLevel: PlayerLevel) {
     setMinLevel(nextLevel)
@@ -313,28 +240,6 @@ export function CreateTournamentPage() {
                 />
               </div>
 
-              <div>
-                <label className="ui-label block mb-2">
-                  Формат *
-                </label>
-                <select
-                  value={format}
-                  onChange={(e) => setFormat(e.target.value as TournamentFormat)}
-                  className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
-                >
-                  {FORMAT_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <p className="ui-text-secondary mt-2">
-                  <span className="inline-flex items-center gap-1.5">
-                    <FormatIcon format={format} />
-                    {FORMAT_OPTIONS.find((opt) => opt.value === format)?.desc}
-                  </span>
-                </p>
-              </div>
             </div>
 
             <div className="ui-stack-4 border-t border-[rgba(142,142,147,0.3)] pt-4">
@@ -389,40 +294,6 @@ export function CreateTournamentPage() {
                 )}
               </div>
 
-              <div className="border-t border-[rgba(142,142,147,0.3)] pt-3">
-                <p className="ui-label mb-2">Настройки формата</p>
-
-                {format === 'americano' && (
-                  <div className="grid grid-cols-1 gap-2">
-                    <SettingField label="Очков за матч" value={currentSettings.points_per_match} min={8} max={40} onChange={(v) => updateSetting('points_per_match', v)} />
-                    <SettingField label="Раундов" value={currentSettings.rounds} min={1} max={20} onChange={(v) => updateSetting('rounds', v)} />
-                    <SettingField label="Длительность матча (мин)" value={currentSettings.match_duration_minutes} min={10} max={60} onChange={(v) => updateSetting('match_duration_minutes', v)} />
-                  </div>
-                )}
-
-                {format === 'mexicano' && (
-                  <div className="grid grid-cols-1 gap-2">
-                    <SettingField label="Раундов" value={currentSettings.rounds} min={2} max={30} onChange={(v) => updateSetting('rounds', v)} />
-                    <SettingField label="Длительность раунда (мин)" value={currentSettings.round_duration_minutes} min={5} max={45} onChange={(v) => updateSetting('round_duration_minutes', v)} />
-                    <SettingField label="Пауза между раундами (мин)" value={currentSettings.rest_between_rounds_minutes} min={0} max={20} onChange={(v) => updateSetting('rest_between_rounds_minutes', v)} />
-                  </div>
-                )}
-
-                {format === 'king_of_court' && (
-                  <div className="grid grid-cols-1 gap-2">
-                    <SettingField label="Раундов" value={currentSettings.rounds} min={3} max={40} onChange={(v) => updateSetting('rounds', v)} />
-                    <SettingField label="Длительность раунда (мин)" value={currentSettings.round_duration_minutes} min={5} max={30} onChange={(v) => updateSetting('round_duration_minutes', v)} />
-                    <SettingField label="Очки до победы в раунде" value={currentSettings.points_to_win_round} min={1} max={21} onChange={(v) => updateSetting('points_to_win_round', v)} />
-                  </div>
-                )}
-
-                {format === 'doubles_matches' && (
-                  <div className="grid grid-cols-1 gap-2">
-                    <SettingField label="Длительность матча (мин)" value={currentSettings.match_duration_minutes} min={20} max={180} onChange={(v) => updateSetting('match_duration_minutes', v)} />
-                    <SettingField label="Сетов до победы" value={currentSettings.sets_to_win} min={1} max={3} onChange={(v) => updateSetting('sets_to_win', v)} />
-                  </div>
-                )}
-              </div>
             </div>
 
             <button
@@ -593,7 +464,6 @@ export function CreateTournamentPage() {
             <div className="flex flex-col gap-3">
               <p className="ui-label">Сводка турнира</p>
               <Row label="Название" value={title} />
-              <Row label="Формат" value={FORMAT_LABELS[format]} />
               <Row label="Уровни" value={`${minLevel} - ${maxLevel}`} />
               <Row label="Цена участия" value={`${normalizedPriceAed} AED`} />
               <Row label="Дата" value={`${date} · ${startTime}`} />
@@ -655,40 +525,3 @@ function Row({ label, value }: { label: string; value: string }) {
   )
 }
 
-function SettingField({
-  label,
-  value,
-  min,
-  max,
-  onChange,
-}: {
-  label: string
-  value: number
-  min: number
-  max: number
-  onChange: (value: number) => void
-}) {
-  return (
-    <label className="flex items-center justify-between gap-3 text-sm">
-      <span className="text-tg-muted">{label}</span>
-      <input
-        type="number"
-        value={value}
-        min={min}
-        max={max}
-        onChange={(e) => onChange(Number(e.target.value || min))}
-        className="w-24 bg-tg-secondary border border-tg-border rounded-tg-sm px-2 py-1 text-right text-tg-text outline-none focus:border-tg-accent/50 transition-colors"
-      />
-    </label>
-  )
-}
-
-function FormatIcon({ format }: { format: TournamentFormat }) {
-  if (format === 'king_of_court') {
-    return <Crown className="w-4 h-4" strokeWidth={2} />
-  }
-  if (format === 'doubles_matches') {
-    return <Swords className="w-4 h-4" strokeWidth={2} />
-  }
-  return <RefreshCcw className="w-4 h-4" strokeWidth={2} />
-}

@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.26.2 - 2026-03-02
+
+### Changed
+- Tournament creation: removed format selector (Americano, Mexicano, etc.) and format settings; new tournaments default to round_robin.
+- Onboarding level pick: hide level labels (D-, D, C+...), show only descriptions ("Никогда не играл", "Знаю правила...", etc.).
+
+### Added
+- Seed: 3 payment test tournaments (50, 100, 150 AED) for mkurmacheva.
+
 ## 1.26.1 - 2026-02-28
 
 ### Fixed
