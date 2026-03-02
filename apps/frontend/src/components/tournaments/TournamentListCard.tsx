@@ -178,7 +178,11 @@ export function TournamentListCard(
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[16px] leading-snug text-tg-text">{formatMetaDateTime(t.date, t.start_time)}</p>
-            {t.status === 'active' ? (
+            {t.status === 'cancelled' ? (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-red-100 text-red-700 border-red-300 dark:bg-red-400/20 dark:text-red-400 dark:border-red-400/30">
+                Отменен
+              </span>
+            ) : t.status === 'active' ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-400/20 dark:text-yellow-300 dark:border-yellow-300/30">
                 Активен
               </span>

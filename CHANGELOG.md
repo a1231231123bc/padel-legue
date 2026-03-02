@@ -9,6 +9,7 @@ All notable changes to this project are documented in this file.
 - "Запустить турнир" replaced with "Закрыть регистрацию" — sets tournament to completed directly (no matches generated).
 - Removed "Завершить турнир" button (was for active tournaments with all matches completed).
 - New backend endpoint `POST /tournaments/:id/close-registration` (registration → completed, no match generation).
+- Tournament list: show "Отменен" badge (red) for cancelled tournaments; organizer can delete them via swipe.
 
 ## 1.26.2 - 2026-03-02
 
