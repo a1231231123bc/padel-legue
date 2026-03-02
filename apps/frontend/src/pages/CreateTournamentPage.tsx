@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Trophy } from 'lucide-react'
 import { courtsApi, tournamentsApi, type TournamentFormat } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
-import { cn } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 
 const DEFAULT_FORMAT: TournamentFormat = 'round_robin'
 
@@ -466,7 +466,7 @@ export function CreateTournamentPage() {
               <Row label="Название" value={title} />
               <Row label="Уровни" value={`${minLevel} - ${maxLevel}`} />
               <Row label="Цена участия" value={`${normalizedPriceAed} AED`} />
-              <Row label="Дата" value={`${date} · ${startTime}`} />
+              <Row label="Дата" value={`${date ? formatDate(date) : ''} · ${startTime}`} />
               <Row label="Место" value={finalVenueName} />
               <Row label="Кортов" value={`${courtsCount} шт.`} />
               <div className="border-t border-tg-border pt-3 flex justify-between">

@@ -1,5 +1,6 @@
 import { PageHeader } from '@/components/ui/PageHeader'
 import { APP_VERSION, CHANGELOG } from '@/lib/changelog'
+import { formatDate } from '@/lib/utils'
 
 export function AppInfoPage() {
   return (
@@ -18,7 +19,7 @@ export function AppInfoPage() {
             <div key={item.version} className="bg-tg-card rounded-tg p-3">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <p className="text-tg-text font-bold">v{item.version}</p>
-                <p className="ui-text-secondary">{item.date}</p>
+                <p className="ui-text-secondary">{formatDate(item.date)}</p>
               </div>
               <p className="text-tg-accent text-sm font-semibold mb-2">{item.title}</p>
               <div className="flex flex-col gap-1">

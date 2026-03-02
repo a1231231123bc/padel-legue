@@ -18,13 +18,12 @@ const SWIPE_OPEN_THRESHOLD = 56
 const SWIPE_DRAG_THRESHOLD = 12
 
 function formatMetaDateTime(dateStr: string, startTime: string): string {
-  const date = new Date(`${dateStr}T00:00:00`)
-  const day = date.getDate()
-  const month = new Intl.DateTimeFormat('ru-RU', { month: 'short' }).format(date).replace('.', '')
-  const weekdayRaw = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date).replace('.', '')
-  const weekday = weekdayRaw.charAt(0).toUpperCase() + weekdayRaw.slice(1)
+  const d = new Date(`${dateStr}T00:00:00`)
+  const day = String(d.getDate()).padStart(2, '0')
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const year = d.getFullYear()
   const time = startTime?.slice(0, 5) ?? '00:00'
-  return `${day} ${month}, ${weekday} • ${time}`
+  return `${day}/${month}/${year} • ${time}`
 }
 
 function formatParticipationPrice(t: Tournament): string {

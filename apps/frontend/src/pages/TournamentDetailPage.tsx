@@ -70,10 +70,11 @@ function withAlpha(color: string, alpha: number): string {
 }
 
 function formatMetaDate(dateStr: string): string {
-  const date = new Date(`${dateStr}T00:00:00`)
-  const weekdays = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
-  const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
-  return `${weekdays[date.getDay()]}, ${date.getDate()} ${months[date.getMonth()]}`
+  const d = new Date(`${dateStr}T00:00:00`)
+  const day = String(d.getDate()).padStart(2, '0')
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const year = d.getFullYear()
+  return `${day}/${month}/${year}`
 }
 
 function formatParticipationPrice(settings: Record<string, number | string | boolean> | undefined): string {

@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## 1.26.2 - 2026-03-02
 
 ### Changed
+- All dates in UI now use dd/mm/yyyy format (tournament list, detail, bookings, notifications, changelog).
 - Tournament creation: removed format selector (Americano, Mexicano, etc.) and format settings; new tournaments default to round_robin.
 - Onboarding level pick: hide level labels (D-, D, C+...), show only descriptions ("Никогда не играл", "Знаю правила...", etc.).
 
