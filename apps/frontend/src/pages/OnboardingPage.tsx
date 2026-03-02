@@ -163,14 +163,8 @@ function PickStep({
               </div>
               <div className="flex-1 min-w-0">
                 <span className={cn(
-                  'font-bold text-[15px]',
-                  selected === opt.level ? 'text-tg-text' : 'text-tg-muted',
-                )}>
-                  {opt.level}
-                </span>
-                <span className={cn(
-                  'text-sm ml-2',
-                  selected === opt.level ? 'text-tg-text' : 'text-tg-muted',
+                  'text-[15px] leading-snug',
+                  selected === opt.level ? 'text-tg-text font-medium' : 'text-tg-muted',
                 )}>
                   {opt.short}
                 </span>
