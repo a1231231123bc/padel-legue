@@ -33,7 +33,7 @@ export function SubmitScorePage() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
-      navigate(`/tournaments/${tournamentId}?tab=matches`)
+      navigate(`/tournaments/${tournamentId}`)
     },
   })
 

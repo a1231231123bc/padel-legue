@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.26.3 - 2026-02-27
+
+### Changed
+- Tournament detail: removed "Матчи" and "Таблица" tabs; only "Участники" shown. App focus is on gathering participants.
+
 ## 1.26.2 - 2026-03-02
 
 ### Changed
