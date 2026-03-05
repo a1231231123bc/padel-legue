@@ -30,6 +30,7 @@ All notable changes to this project are documented in this file.
 - Fixed `ziina_intent_id="pending"` unique constraint violation — now uses UUID placeholder.
 - Stale pending payment records are auto-cleaned on retry.
 - Tournament checkout/refund handlers now return detailed exception info on 500.
+- Removed ForeignKey("bookings.id") from Payment model — payments service doesn't own bookings table, causing NoReferencedTableError at runtime.
 
 ## 1.26.0 - 2026-02-28
 

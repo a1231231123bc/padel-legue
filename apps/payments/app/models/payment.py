@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import DateTime, Enum, Float, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -23,9 +23,7 @@ class Payment(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
 
-    booking_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("bookings.id", ondelete="RESTRICT"), nullable=True, index=True
-    )
+    booking_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     tournament_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
 
