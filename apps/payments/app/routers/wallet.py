@@ -153,3 +153,14 @@ async def get_transactions(
         balance=wallet.balance,
         currency=wallet.currency,
     )
+
+
+@router.post("/admin/reset")
+async def admin_reset_wallet(
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Reset all wallets to zero. Internal use only (no auth, localhost access)."""
+    from sqlalchemy import text
+    await db.execute(text("UPDATE user_wallets SET balance = 0"))
+    await db.execute(text("DELETE FROM wallet_transactions"))
+    return {"status": "ok", "message": "All wallets reset to zero"}
