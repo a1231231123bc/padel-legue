@@ -163,15 +163,14 @@ export function TournamentDetailPage() {
         throw new Error(`Payments ${code}: ${detail}`)
       }
 
-      try {
-        await tournamentsApi.join(tournament.entry_code)
-      } catch {
-        // join may fail if already registered — not critical
-      }
-      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
-      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
-
       if (result.status === 'paid_from_wallet' || result.status === 'already_paid') {
+        try {
+          await tournamentsApi.join(tournament.entry_code)
+        } catch {
+          // join may fail if already registered — not critical
+        }
+        queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+        queryClient.invalidateQueries({ queryKey: ['tournaments'] })
         setShowPaymentModal(false)
         setIsRedirectingToPayment(false)
         return

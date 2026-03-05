@@ -1,8 +1,11 @@
-import { useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Volleyball } from 'lucide-react'
+import { paymentsApiClient, tournamentsApi } from '@/lib/api'
 
 const AUTO_REDIRECT_MS = 4000
+const POLL_INTERVAL_MS = 800
+const MAX_POLL_ATTEMPTS = 10
 
 function buildMiniAppUrl(tournamentCode?: string | null): string {
   const botUsername = (import.meta.env.VITE_TG_BOT_USERNAME ?? 'PadelBooking66_bot').replace('@', '')
@@ -21,10 +24,43 @@ function buildMiniAppUrl(tournamentCode?: string | null): string {
 }
 
 export function PaymentSuccessPage() {
+  const { id } = useParams<{ id: string }>()
   const [params] = useSearchParams()
   const intentId = params.get('intent')
   const tournamentCode = params.get('tournament')
   const miniAppUrl = buildMiniAppUrl(tournamentCode)
+  const joinedRef = useRef(false)
+
+  useEffect(() => {
+    if (!id || !tournamentCode || joinedRef.current || id === 'test') return
+
+    const paymentId = Number(id)
+    if (!Number.isFinite(paymentId)) return
+
+    let attempts = 0
+
+    const tryJoin = async () => {
+      try {
+        const status = await paymentsApiClient.getPaymentStatus(paymentId)
+        if (status.status === 'completed') {
+          joinedRef.current = true
+          await tournamentsApi.join(tournamentCode)
+        }
+      } catch {
+        // ignore — will retry or user can rejoin manually
+      }
+    }
+
+    const poll = async () => {
+      await tryJoin()
+      attempts += 1
+      if (!joinedRef.current && attempts < MAX_POLL_ATTEMPTS) {
+        setTimeout(poll, POLL_INTERVAL_MS)
+      }
+    }
+
+    void poll()
+  }, [id, tournamentCode])
 
   useEffect(() => {
     const timer = setTimeout(() => {

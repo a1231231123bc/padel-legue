@@ -357,6 +357,18 @@ export interface TournamentRefundResponse {
   currency?: string
 }
 
+export interface PaymentStatusResponse {
+  payment_id: number
+  booking_id: number | null
+  ziina_intent_id: string
+  status: 'created' | 'requires_payment' | 'requires_action' | 'pending' | 'completed' | 'failed' | 'cancelled' | 'refunded'
+  amount: number
+  currency: string
+  paid_at: string | null
+  error_message: string | null
+  created_at: string
+}
+
 export const paymentsApiClient = {
   createPayment: (bookingId: number) =>
     paymentsApi.post<PaymentCreateResponse>('/payments/create', { booking_id: bookingId }).then(r => r.data),
@@ -364,6 +376,8 @@ export const paymentsApiClient = {
     paymentsApi.post<TournamentCheckoutResponse>('/payments/tournament-checkout', params).then(r => r.data),
   tournamentRefund: (tournamentId: number) =>
     paymentsApi.post<TournamentRefundResponse>('/payments/tournament-refund', { tournament_id: tournamentId }).then(r => r.data),
+  getPaymentStatus: (paymentId: number) =>
+    paymentsApi.get<PaymentStatusResponse>(`/payments/${paymentId}/status`).then(r => r.data),
   testCheckout: (tournamentCode?: string) =>
     paymentsApi.post<{ status: string; intent_id: string; redirect_url: string }>(
       '/payments/test-checkout',
