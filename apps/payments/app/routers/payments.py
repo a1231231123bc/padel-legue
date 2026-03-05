@@ -604,7 +604,7 @@ async def _tournament_checkout_impl(
         payment = Payment(
             tournament_id=body.tournament_id,
             user_id=user_id,
-            ziina_intent_id=f"wallet-tournament-{body.tournament_id}-{user_id}",
+            ziina_intent_id=f"wallet-tournament-{body.tournament_id}-{user_id}-{uuid4().hex[:8]}",
             amount=amount_fils,
             currency=body.currency,
             status=PaymentStatus.completed,
