@@ -555,7 +555,30 @@ async def _tournament_checkout_impl(
                 "redirect_url": "",
             }
 
-        if existing.redirect_url:
+        # For non-completed payments with a Ziina intent, check if Ziina
+        # actually completed it (webhook may have been missed).
+        if existing.redirect_url and not existing.ziina_intent_id.startswith("pending-"):
+            try:
+                ziina_status = await ziina_client.get_payment_intent(existing.ziina_intent_id)
+                mapped = ZIINA_STATUS_MAP.get(ziina_status.get("status", ""))
+                if mapped == PaymentStatus.completed:
+                    existing.status = PaymentStatus.completed
+                    existing.paid_at = datetime.now(UTC)
+                    existing.ziina_raw_status = ziina_status.get("status")
+                    await db.flush()
+                    logger.info("Payment %s was completed on Ziina (missed webhook)", existing.id)
+                    return {
+                        "status": "already_paid",
+                        "payment_id": existing.id,
+                        "redirect_url": "",
+                    }
+                if mapped in (PaymentStatus.failed, PaymentStatus.cancelled):
+                    existing.status = mapped
+                    await db.flush()
+                    # fall through to create new payment
+                    continue
+            except ZiinaError:
+                pass
             return {
                 "status": "ok",
                 "payment_id": existing.id,
