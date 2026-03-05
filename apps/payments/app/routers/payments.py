@@ -1,7 +1,6 @@
 import hashlib
 import hmac
 import logging
-import traceback
 from datetime import UTC, datetime
 from uuid import uuid4
 

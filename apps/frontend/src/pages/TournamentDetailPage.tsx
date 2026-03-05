@@ -178,14 +178,9 @@ export function TournamentDetailPage() {
       }
 
       if (result.redirect_url) {
-        const webapp = tg()
-        if (webapp?.openLink) {
-          webapp.openLink(result.redirect_url)
-          setShowPaymentModal(false)
-          setIsRedirectingToPayment(false)
-        } else {
-          window.location.href = result.redirect_url
-        }
+        setShowPaymentModal(false)
+        setIsRedirectingToPayment(false)
+        window.location.href = result.redirect_url
       }
     } catch (err: unknown) {
       setIsRedirectingToPayment(false)
