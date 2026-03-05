@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 import { XCircle } from 'lucide-react'
+import { tg } from '@/lib/telegram'
 
 function buildMiniAppUrl(tournamentCode?: string | null): string {
   const botUsername = (import.meta.env.VITE_TG_BOT_USERNAME ?? 'PadelBooking66_bot').replace('@', '')
@@ -15,6 +16,15 @@ function buildMiniAppUrl(tournamentCode?: string | null): string {
   return appShortName
     ? `https://t.me/${botUsername}/${appShortName}`
     : `https://t.me/${botUsername}`
+}
+
+function handleReturn(miniAppUrl: string) {
+  const webapp = tg()
+  if (webapp?.openTelegramLink) {
+    webapp.openTelegramLink(miniAppUrl)
+  } else {
+    window.location.href = miniAppUrl
+  }
 }
 
 export function PaymentCancelPage() {
@@ -33,12 +43,13 @@ export function PaymentCancelPage() {
         Вы отменили оплату. Можете попробовать снова из приложения.
       </p>
 
-      <a
-        href={miniAppUrl}
-        className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3 text-center block"
+      <button
+        type="button"
+        onClick={() => handleReturn(miniAppUrl)}
+        className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3 text-center"
       >
         Вернуться в приложение
-      </a>
+      </button>
     </div>
   )
 }

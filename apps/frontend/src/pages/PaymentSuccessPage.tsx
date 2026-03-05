@@ -2,8 +2,18 @@ import { useEffect, useRef } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Volleyball } from 'lucide-react'
 import { paymentsApiClient, tournamentsApi } from '@/lib/api'
+import { tg } from '@/lib/telegram'
 
 const AUTO_REDIRECT_MS = 4000
+
+function handleReturn(miniAppUrl: string) {
+  const webapp = tg()
+  if (webapp?.openTelegramLink) {
+    webapp.openTelegramLink(miniAppUrl)
+  } else {
+    window.location.href = miniAppUrl
+  }
+}
 const POLL_INTERVAL_MS = 800
 const MAX_POLL_ATTEMPTS = 10
 
@@ -63,9 +73,7 @@ export function PaymentSuccessPage() {
   }, [id, tournamentCode])
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      window.location.href = miniAppUrl
-    }, AUTO_REDIRECT_MS)
+    const timer = setTimeout(() => handleReturn(miniAppUrl), AUTO_REDIRECT_MS)
     return () => clearTimeout(timer)
   }, [miniAppUrl])
 
@@ -103,12 +111,13 @@ export function PaymentSuccessPage() {
         )}
       </div>
 
-      <a
-        href={miniAppUrl}
-        className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3 text-center block"
+      <button
+        type="button"
+        onClick={() => handleReturn(miniAppUrl)}
+        className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3 text-center"
       >
         Вернуться в приложение
-      </a>
+      </button>
 
       <p className="text-tg-muted text-xs text-center">
         Автоматический возврат через несколько секунд…
