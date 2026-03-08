@@ -289,6 +289,22 @@ async def ziina_webhook(
 
     elif new_status == PaymentStatus.failed:
         payment.error_message = data.get("latest_error", {}).get("message", "Payment failed")
+        # Refund wallet portion for tournament partial payments
+        if payment.tournament_id is not None and payment.wallet_amount > 0:
+            from app.routers.wallet import credit_wallet
+            await credit_wallet(
+                db,
+                payment.user_id,
+                payment.wallet_amount,
+                TransactionType.tournament_refund_credit,
+                reference_type="tournament",
+                reference_id=payment.tournament_id,
+                description="Card payment failed, wallet portion refunded",
+            )
+            logger.info(
+                "Refunded %s fils to wallet for failed tournament payment %s",
+                payment.wallet_amount, payment.id,
+            )
 
     elif new_status == PaymentStatus.cancelled:
         from sqlalchemy import text
@@ -299,6 +315,22 @@ async def ziina_webhook(
             ),
             {"bid": payment.booking_id},
         )
+        # Refund wallet portion for tournament partial payments
+        if payment.tournament_id is not None and payment.wallet_amount > 0:
+            from app.routers.wallet import credit_wallet
+            await credit_wallet(
+                db,
+                payment.user_id,
+                payment.wallet_amount,
+                TransactionType.tournament_refund_credit,
+                reference_type="tournament",
+                reference_id=payment.tournament_id,
+                description="Card payment cancelled, wallet portion refunded",
+            )
+            logger.info(
+                "Refunded %s fils to wallet for cancelled tournament payment %s",
+                payment.wallet_amount, payment.id,
+            )
 
     return {"status": "processed", "payment_status": new_status.value}
 
@@ -593,7 +625,10 @@ async def _tournament_checkout_impl(
     from app.routers.wallet import debit_wallet, get_or_create_wallet
     wallet = await get_or_create_wallet(db, user_id)
 
-    if wallet.balance >= amount_fils:
+    wallet_apply = min(wallet.balance, amount_fils) if wallet.balance > 0 else 0
+    card_amount = amount_fils - wallet_apply
+
+    if wallet_apply >= amount_fils:
         await debit_wallet(
             db, user_id, amount_fils,
             tx_type=TransactionType.tournament_debit,
@@ -607,6 +642,7 @@ async def _tournament_checkout_impl(
             user_id=user_id,
             ziina_intent_id=f"wallet-tournament-{body.tournament_id}-{user_id}-{uuid4().hex[:8]}",
             amount=amount_fils,
+            wallet_amount=amount_fils,
             currency=body.currency,
             status=PaymentStatus.completed,
             paid_at=datetime.now(UTC),
@@ -621,12 +657,26 @@ async def _tournament_checkout_impl(
             "redirect_url": "",
         }
 
+    if wallet_apply > 0:
+        await debit_wallet(
+            db, user_id, wallet_apply,
+            tx_type=TransactionType.tournament_debit,
+            reference_type="tournament",
+            reference_id=body.tournament_id,
+            description=f"Partial payment for tournament #{body.tournament_id}",
+        )
+        logger.info(
+            "Tournament %s: debited %s fils from wallet, card will charge %s (user %s)",
+            body.tournament_id, wallet_apply, card_amount, user_id,
+        )
+
     temp_intent_id = f"pending-{uuid4()}"
     payment = Payment(
         tournament_id=body.tournament_id,
         user_id=user_id,
         ziina_intent_id=temp_intent_id,
         amount=amount_fils,
+        wallet_amount=wallet_apply,
         currency=body.currency,
         status=PaymentStatus.created,
     )
@@ -638,7 +688,7 @@ async def _tournament_checkout_impl(
 
     try:
         intent = await ziina_client.create_payment_intent(
-            amount=amount_fils,
+            amount=card_amount,
             currency=body.currency,
             message=f"PadelBook tournament #{body.tournament_id}",
             success_url=f"{base}/payments/{payment.id}/success?intent={{PAYMENT_INTENT_ID}}&{qs}",

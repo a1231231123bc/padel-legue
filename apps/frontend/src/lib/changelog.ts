@@ -7,6 +7,14 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.26.8',
+    date: '2026-02-27',
+    title: 'Возврат средств при отмене частичной оплаты',
+    changes: [
+      'При отмене или ошибке оплаты картой сумма, списанная с кошелька, возвращается на баланс.',
+    ],
+  },
+  {
     version: '1.26.7',
     date: '2026-02-27',
     title: 'Карточки матчей и UX',

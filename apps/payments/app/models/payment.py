@@ -30,6 +30,7 @@ class Payment(Base):
     ziina_intent_id: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
 
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    wallet_amount: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     currency: Mapped[str] = mapped_column(String(8), nullable=False, default="AED")
 
     status: Mapped[PaymentStatus] = mapped_column(
