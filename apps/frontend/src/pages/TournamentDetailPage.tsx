@@ -17,6 +17,7 @@ const FORMAT_LABELS: Record<string, string> = {
   mexicano: 'Мексикано',
   king_of_court: 'Король корта',
   doubles_matches: 'Парные матчи',
+  social_games: 'Social Games',
 }
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Черновик',

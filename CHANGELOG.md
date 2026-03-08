@@ -11,11 +11,12 @@ All notable changes to this project are documented in this file.
 - MainButton no longer appears on Ziina payment page (removed setState before redirect that caused re-render).
 
 ### Added
+- New tournament format: social_games (Social Games).
 - Payment modal: shows wallet balance when available; indicates when payment will be deducted from balance instead of card.
 
 ### Changed
 - Payment status API: added `tournament_id` for tournament payments; `booking_id` now optional.
-- Payment modal: all amounts on left; block with sums has border for light theme visibility.
+- Payment modal: all amounts on left; block with sums has border for light theme visibility; divider matches app separators.
 - Leave tournament confirm: "Оплата будет зачислена на ваш баланс в приложении."; line break after question.
 - MainButton "Присоединиться" shown only on tournament detail page; hidden on payment flow and result pages.
 - Tournament detail: removed "Матчи" and "Таблица" tabs; only "Участники" shown. App focus is on gathering participants.
@@ -23,6 +24,7 @@ All notable changes to this project are documented in this file.
 - Removed "Завершить турнир" button (was for active tournaments with all matches completed).
 - New backend endpoint `POST /tournaments/:id/close-registration` (registration → completed, no match generation).
 - Tournament list: show "Отменен" badge (red) for cancelled tournaments; organizer can delete them via swipe.
+- New tournaments default to format "Social Games" (previously round_robin).
 
 ## 1.26.2 - 2026-03-02
 

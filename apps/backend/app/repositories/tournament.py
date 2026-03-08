@@ -429,6 +429,16 @@ class TournamentRepository:
                 match_duration_minutes=settings['round_duration_minutes'],
                 match_limit=settings['rounds'] * max(1, tournament.courts_count),
             )
+        elif tournament.format.value == 'social_games':
+            settings = self._normalize_format_settings(TournamentFormat.social_games, tournament.format_settings or {})
+            await self._generate_round_robin(
+                tournament.id,
+                teams,
+                [],
+                tournament.start_time,
+                match_duration_minutes=settings['match_duration_minutes'],
+                match_limit=None,
+            )
         else:
             await self._generate_round_robin(tournament.id, teams, [], tournament.start_time, 90, None)
 
@@ -670,6 +680,7 @@ class TournamentRepository:
                 TournamentFormat.round_robin,
                 TournamentFormat.doubles_matches,
                 TournamentFormat.single_elimination,
+                TournamentFormat.social_games,
             }:
                 if winner_team == 1:
                     return 3, 0
@@ -832,7 +843,7 @@ class TournamentRepository:
                 'match_duration_minutes': _int('match_duration_minutes', 90),
                 'sets_to_win': _int('sets_to_win', 2),
             }
-        if tournament_format == TournamentFormat.round_robin:
+        if tournament_format in (TournamentFormat.round_robin, TournamentFormat.social_games):
             return {
                 'participation_price_aed': participation_price_aed,
                 'match_duration_minutes': _int('match_duration_minutes', 90),

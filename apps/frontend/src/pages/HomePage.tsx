@@ -9,6 +9,7 @@ import { Avatar } from '@/components/ui/Avatar'
 
 const FORMAT_LABELS: Record<string, string> = {
   round_robin: 'Круговой',
+  social_games: 'Social Games',
   single_elimination: 'Олимпийка',
   americano: 'Американо',
   mexicano: 'Мексикано',

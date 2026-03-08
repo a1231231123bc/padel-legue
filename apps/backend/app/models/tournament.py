@@ -36,6 +36,7 @@ class TournamentFormat(str, enum.Enum):
     mexicano = 'mexicano'
     king_of_court = 'king_of_court'
     doubles_matches = 'doubles_matches'
+    social_games = 'social_games'
 
 
 class TournamentStatus(str, enum.Enum):

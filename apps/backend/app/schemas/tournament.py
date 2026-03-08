@@ -88,7 +88,7 @@ class TournamentCreate(BaseModel):
             _require_int('rounds', 3, 40, 8)
             _require_int('round_duration_minutes', 5, 30, 10)
             _require_int('points_to_win_round', 1, 21, 11)
-        elif self.format in (TournamentFormat.doubles_matches, TournamentFormat.round_robin):
+        elif self.format in (TournamentFormat.doubles_matches, TournamentFormat.round_robin, TournamentFormat.social_games):
             _require_int('match_duration_minutes', 20, 180, 90)
             _require_int('sets_to_win', 1, 3, 2)
         elif self.format == TournamentFormat.single_elimination:

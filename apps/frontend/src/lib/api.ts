@@ -139,6 +139,7 @@ export type TournamentFormat =
   | 'mexicano'
   | 'king_of_court'
   | 'doubles_matches'
+  | 'social_games'
 export type TournamentStatus = 'draft' | 'registration' | 'active' | 'completed' | 'cancelled'
 export type MatchStatus = 'scheduled' | 'pending_confirmation' | 'completed'
 

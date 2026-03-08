@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
 
-const DEFAULT_FORMAT: TournamentFormat = 'round_robin'
+const DEFAULT_FORMAT: TournamentFormat = 'social_games'
 
 type PlayerLevel = 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
 
