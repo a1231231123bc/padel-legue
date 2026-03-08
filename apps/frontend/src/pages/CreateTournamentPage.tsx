@@ -315,31 +315,29 @@ export function CreateTournamentPage() {
         {/* ── Step 2: Venue & Courts ── */}
         {step === 'venue' && (
           <>
-            <div className="ui-stack-4 w-full max-w-full">
-              <div className="flex flex-col gap-4 w-full">
-                <div className="w-full">
-                  <label className="ui-label block mb-1.5">
-                    Дата *
-                  </label>
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={e => setDate(e.target.value)}
-                    min={todayLocalISO}
-                    className="block w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
-                  />
-                </div>
-                <div className="w-full">
-                  <label className="ui-label block mb-1.5">
-                    Время
-                  </label>
-                  <input
-                    type="time"
-                    value={startTime}
-                    onChange={e => setStartTime(e.target.value)}
-                    className="block w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
-                  />
-                </div>
+            <div className="ui-stack-4 w-full">
+              <div className="w-full min-w-0">
+                <label className="ui-label block mb-1.5">
+                  Дата *
+                </label>
+                <input
+                  type="date"
+                  value={date}
+                  onChange={e => setDate(e.target.value)}
+                  min={todayLocalISO}
+                  className="block w-full min-w-0 max-w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors box-border"
+                />
+              </div>
+              <div className="w-full min-w-0">
+                <label className="ui-label block mb-1.5">
+                  Время
+                </label>
+                <input
+                  type="time"
+                  value={startTime}
+                  onChange={e => setStartTime(e.target.value)}
+                  className="block w-full min-w-0 max-w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors box-border"
+                />
               </div>
 
               <div className="border-t border-[rgba(142,142,147,0.3)] pt-4 w-full">
