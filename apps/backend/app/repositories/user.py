@@ -1,7 +1,7 @@
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.user import User, UserRole
+from app.models.user import User, UserLevel, UserRole
 from app.schemas.user import UserCreate, UserUpdate
 
 
@@ -76,17 +76,22 @@ class UserRepository:
         *,
         username: str | None,
         name: str | None,
+        level: str | None = None,
     ) -> tuple[User, bool]:
-        normalized_username = username.strip().lstrip("@").lower() if username else None
+        normalized_username = username.strip().lstrip("@").lower() if (username and username.strip()) else None
         if normalized_username:
             existing = await self.get_by_username(normalized_username)
             if existing:
+                if level and level in ('D-', 'D', 'D+', 'C-', 'C', 'C+'):
+                    existing.level = level
+                    await self._session.flush()
                 return existing, False
 
         display_name = (name or "").strip()
         if not display_name:
             display_name = f"@{normalized_username}" if normalized_username else "Участник"
 
+        user_level = level if level and level in ('D-', 'D', 'D+', 'C-', 'C', 'C+') else UserLevel.c.value
         telegram_id = await self._next_manual_telegram_id()
         user = User(
             telegram_id=telegram_id,
@@ -94,6 +99,7 @@ class UserRepository:
             first_name=display_name,
             last_name=None,
             photo_url=None,
+            level=user_level,
             role=UserRole.user.value,
             organizer_approved=False,
             is_active=True,

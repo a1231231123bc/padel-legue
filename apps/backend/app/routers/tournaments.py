@@ -733,6 +733,7 @@ async def add_manual_participant(
     manual_user, _ = await user_repo.get_or_create_manual_participant(
         username=payload.username,
         name=payload.name,
+        level=payload.level,
     )
     if not manual_user.is_active:
         raise HTTPException(status_code=400, detail='User is disabled')

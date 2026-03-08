@@ -244,6 +244,7 @@ export interface ReplaceParticipantPayload {
 export interface AddManualParticipantPayload {
   username?: string
   name?: string
+  level?: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
 }
 
 export interface AdminGrantAccessPayload {

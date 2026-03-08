@@ -187,6 +187,17 @@ class ReplaceParticipantRequest(BaseModel):
 class ManualParticipantAddRequest(BaseModel):
     username: str | None = None
     name: str | None = None
+    level: str | None = None
+
+    @field_validator('level')
+    @classmethod
+    def normalize_level(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        v = value.strip().upper()
+        if v in ('D-', 'D', 'D+', 'C-', 'C', 'C+'):
+            return v
+        return None
 
     @field_validator('username')
     @classmethod

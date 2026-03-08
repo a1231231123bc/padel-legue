@@ -33,6 +33,7 @@ const STATUS_TEXT_CLASS: Record<string, string> = {
   completed: 'text-[var(--status-completed-fg)]',
   cancelled: 'text-[var(--status-cancelled-fg)]',
 }
+const PLAYER_LEVELS: Array<'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'> = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
 type Tab = 'info' | 'matches'
 
 function withAlpha(color: string, alpha: number): string {
@@ -92,6 +93,9 @@ export function TournamentDetailPage() {
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [isRedirectingToPayment, setIsRedirectingToPayment] = useState(false)
+  const [showAddParticipantModal, setShowAddParticipantModal] = useState(false)
+  const [addParticipantInput, setAddParticipantInput] = useState('')
+  const [addParticipantLevel, setAddParticipantLevel] = useState<'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'>('C')
   const [infoCardBg, setInfoCardBg] = useState('rgba(26, 29, 36, 0.65)')
   const [watermarkBlendMode, setWatermarkBlendMode] = useState<'screen' | 'multiply'>('screen')
 
@@ -498,21 +502,37 @@ export function TournamentDetailPage() {
     kickParticipant(userId)
   }
 
-  async function handleAddManualParticipant() {
+  function handleRemoveParticipant(p: { user: { id: number; first_name: string } }) {
+    const isSelfOrganizer = p.user.id === currentTournament?.organizer.id && me?.id === p.user.id
+    if (isSelfOrganizer) {
+      const ok = window.confirm('Выйти из турнира?')
+      if (!ok) return
+      leave()
+    } else {
+      handleKickParticipant(p.user.id, p.user.first_name)
+    }
+  }
+
+  function handleOpenAddParticipantModal() {
+    setAddParticipantInput('')
+    setAddParticipantLevel(currentTournament?.min_level ?? 'C')
+    setShowAddParticipantModal(true)
+  }
+
+  async function handleSubmitAddParticipant() {
     if (!currentTournament || !canAddManualParticipant) return
-
-    const raw = window.prompt('Введи @username (или username) либо имя участника')
-    if (!raw) return
-
-    const value = raw.trim()
+    const value = addParticipantInput.trim()
     if (!value) return
 
     const normalized = value.replace(/^@/, '')
     const isUsername = /^[a-zA-Z0-9_]{5,32}$/.test(normalized)
-    const payload = isUsername ? { username: normalized } : { name: value }
+    const payload = isUsername
+      ? { username: normalized, level: addParticipantLevel }
+      : { name: value, level: addParticipantLevel }
 
     try {
       await addManualParticipant(payload)
+      setShowAddParticipantModal(false)
     } catch (error) {
       const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail
       alert(detail || 'Не удалось добавить участника')
@@ -793,7 +813,7 @@ export function TournamentDetailPage() {
             {canAddManualParticipant && tab === 'info' && (
               <button
                 type="button"
-                onClick={() => void handleAddManualParticipant()}
+                onClick={() => void handleOpenAddParticipantModal()}
                 disabled={isAddingManualParticipant}
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-tg-accent whitespace-nowrap active:opacity-70 disabled:opacity-50"
               >
@@ -808,7 +828,7 @@ export function TournamentDetailPage() {
             {canAddManualParticipant && (
               <button
                 type="button"
-                onClick={() => void handleAddManualParticipant()}
+                onClick={() => void handleOpenAddParticipantModal()}
                 disabled={isAddingManualParticipant}
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-tg-accent whitespace-nowrap active:opacity-70 disabled:opacity-50"
               >
@@ -862,7 +882,7 @@ export function TournamentDetailPage() {
                           </p>
                         )}
                       </div>
-                      {(isOrganizer || (canModerateParticipants && p.user.id !== currentTournament.organizer.id)) && (
+                      {(isOrganizer || canModerateParticipants) && (
                         <div className="inline-flex items-center gap-4">
                           {isOrganizer && (
                             <button
@@ -875,13 +895,13 @@ export function TournamentDetailPage() {
                               <MessageCircle className="h-6 w-6" strokeWidth={2} />
                             </button>
                           )}
-                          {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
+                          {canModerateParticipants && (
                             <button
-                              onClick={() => handleKickParticipant(p.user.id, p.user.first_name)}
-                              disabled={isKickingParticipant}
+                              onClick={() => handleRemoveParticipant(p)}
+                              disabled={isKickingParticipant || (p.user.id === currentTournament.organizer.id && isLeaving)}
                               className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
-                              aria-label="Удалить участника из турнира"
-                              title="Удалить участника"
+                              aria-label={p.user.id === currentTournament.organizer.id ? 'Выйти из турнира' : 'Удалить участника'}
+                              title={p.user.id === currentTournament.organizer.id ? 'Выйти из турнира' : 'Удалить участника'}
                             >
                               <X className="h-6 w-6" strokeWidth={2.5} />
                             </button>
@@ -996,6 +1016,64 @@ export function TournamentDetailPage() {
         })()}
 
       </div>
+
+      {/* Add Participant Modal */}
+      {showAddParticipantModal && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={() => setShowAddParticipantModal(false)}>
+          <div
+            className="payment-modal-panel w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
+            <h3 className="text-tg-text font-extrabold text-lg mb-4">Добавить участника</h3>
+            <input
+              type="text"
+              placeholder="@username или имя"
+              value={addParticipantInput}
+              onChange={(e) => setAddParticipantInput(e.target.value)}
+              className="w-full bg-tg-card border border-tg-border rounded-tg px-4 py-3 text-tg-text placeholder:text-tg-muted mb-4"
+              autoFocus
+            />
+            <div className="mb-4">
+              <p className="text-tg-muted text-sm font-medium mb-2">Уровень</p>
+              <div className="flex flex-wrap gap-2">
+                {PLAYER_LEVELS.map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setAddParticipantLevel(lvl)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-tg text-sm font-semibold transition-colors',
+                      addParticipantLevel === lvl
+                        ? 'bg-tg-accent text-tg-btn-text'
+                        : 'bg-tg-card border border-tg-border text-tg-text active:opacity-70',
+                    )}
+                  >
+                    {lvl}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setShowAddParticipantModal(false)}
+                className="flex-1 bg-tg-card text-tg-text font-bold text-sm py-3 rounded-tg border border-tg-border active:opacity-70"
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSubmitAddParticipant()}
+                disabled={!addParticipantInput.trim() || isAddingManualParticipant}
+                className="flex-1 bg-tg-accent text-tg-btn-text font-bold text-sm py-3 rounded-tg active:opacity-70 disabled:opacity-50"
+              >
+                {isAddingManualParticipant ? 'Добавление...' : 'Добавить'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Payment Modal */}
       {showPaymentModal && (

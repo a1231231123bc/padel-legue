@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.26.5',
+    date: '2026-02-27',
+    title: 'Участники и уровни',
+    changes: [
+      'Добавление участника вручную: выбор уровня при добавлении.',
+      'Организатор может выйти из турнира — иконка удаления в строке организатора.',
+    ],
+  },
+  {
     version: '1.26.4',
     date: '2026-02-27',
     title: 'Вкладка «Матчи» и первая игра Social Games',
