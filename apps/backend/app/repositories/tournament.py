@@ -592,7 +592,6 @@ class TournamentRepository:
                 team2_player2_id=t2[1],
                 status=MatchStatus.scheduled,
             ))
-            total_min += 90
 
     # ── Score submission ──────────────────────────────────────────────────────
 
