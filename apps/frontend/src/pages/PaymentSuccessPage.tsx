@@ -1,84 +1,112 @@
-import { useEffect, useRef } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Volleyball } from 'lucide-react'
 import { paymentsApiClient, tournamentsApi } from '@/lib/api'
 import { tg } from '@/lib/telegram'
 
-const AUTO_REDIRECT_MS = 4000
-
-function handleReturn(miniAppUrl: string) {
-  const webapp = tg()
-  if (webapp?.openTelegramLink) {
-    webapp.openTelegramLink(miniAppUrl)
-  } else {
-    window.location.href = miniAppUrl
-  }
-}
+const AUTO_REDIRECT_MS = 3000
 const POLL_INTERVAL_MS = 800
-const MAX_POLL_ATTEMPTS = 10
-
-function buildMiniAppUrl(tournamentCode?: string | null): string {
-  const botUsername = (import.meta.env.VITE_TG_BOT_USERNAME ?? 'PadelBooking66_bot').replace('@', '')
-  const appShortName = (import.meta.env.VITE_TELEGRAM_APP_SHORT_NAME ?? '').trim()
-
-  if (tournamentCode) {
-    const startParam = encodeURIComponent(`tournament_${tournamentCode}`)
-    return appShortName
-      ? `https://t.me/${botUsername}/${appShortName}?startapp=${startParam}`
-      : `https://t.me/${botUsername}?startapp=${startParam}`
-  }
-
-  return appShortName
-    ? `https://t.me/${botUsername}/${appShortName}`
-    : `https://t.me/${botUsername}`
-}
+const INITIAL_POLL_DELAY_MS = 1500
+const MAX_POLL_ATTEMPTS = 25
 
 export function PaymentSuccessPage() {
   const { id } = useParams<{ id: string }>()
   const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const intentId = params.get('intent')
-  const tournamentCode = params.get('tournament')
-  const miniAppUrl = buildMiniAppUrl(tournamentCode)
+  const tournamentCodeFromUrl = params.get('tournament')?.trim().toUpperCase() || null
   const joinedRef = useRef(false)
+  const [tournamentId, setTournamentId] = useState<number | null>(null)
 
   useEffect(() => {
     try { tg()?.MainButton?.hide?.() } catch { /* MainButton only on tournament detail */ }
   }, [])
+
   useEffect(() => {
-    if (!id || !tournamentCode || joinedRef.current || id === 'test') return
+    if (!id || id === 'test') return
 
     const paymentId = Number(id)
     if (!Number.isFinite(paymentId)) return
 
-    let attempts = 0
+    const doJoinAndNavigate = async (entryCode: string, tid: number) => {
+      if (joinedRef.current) return
+      joinedRef.current = true
+      try {
+        await tournamentsApi.join(entryCode)
+        queryClient.invalidateQueries({ queryKey: ['tournament', String(tid)] })
+        queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+      } catch {
+        // best effort — user can rejoin from tournament page
+      }
+      setTournamentId(tid)
+    }
 
-    const tryJoin = async () => {
+    const tryJoin = async (): Promise<number | null> => {
       try {
         const status = await paymentsApiClient.getPaymentStatus(paymentId)
         if (status.status === 'completed') {
-          joinedRef.current = true
-          await tournamentsApi.join(tournamentCode)
+          const tid = status.tournament_id ?? null
+          const code = tournamentCodeFromUrl
+
+          if (tid != null) {
+            const tournament = await tournamentsApi.get(tid)
+            await doJoinAndNavigate(tournament.entry_code, tid)
+            return tid
+          }
+          if (code) {
+            const tournament = await tournamentsApi.byCode(code)
+            await doJoinAndNavigate(tournament.entry_code, tournament.id)
+            return tournament.id
+          }
         }
       } catch {
-        // ignore — will retry or user can rejoin manually
+        // ignore — will retry
       }
+      return null
     }
 
+    let attempts = 0
+
     const poll = async () => {
-      await tryJoin()
+      const tid = await tryJoin()
+      if (tid != null) {
+        setTournamentId(tid)
+        return
+      }
       attempts += 1
-      if (!joinedRef.current && attempts < MAX_POLL_ATTEMPTS) {
+      if (attempts < MAX_POLL_ATTEMPTS) {
         setTimeout(poll, POLL_INTERVAL_MS)
       }
     }
 
-    void poll()
-  }, [id, tournamentCode])
+    const startPoll = () => setTimeout(poll, INITIAL_POLL_DELAY_MS)
+    const t = startPoll()
+    return () => clearTimeout(t)
+  }, [id, tournamentCodeFromUrl, queryClient])
 
   useEffect(() => {
-    const timer = setTimeout(() => handleReturn(miniAppUrl), AUTO_REDIRECT_MS)
+    if (tournamentId == null) return
+
+    const timer = setTimeout(() => {
+      navigate(`/tournaments/${tournamentId}`, { replace: true })
+    }, AUTO_REDIRECT_MS)
+
     return () => clearTimeout(timer)
-  }, [miniAppUrl])
+  }, [tournamentId, navigate])
+
+  const handleReturn = () => {
+    if (tournamentId != null) {
+      navigate(`/tournaments/${tournamentId}`, { replace: true })
+    } else if (tournamentCodeFromUrl) {
+      tournamentsApi.byCode(tournamentCodeFromUrl)
+        .then((t) => navigate(`/tournaments/${t.id}`, { replace: true }))
+        .catch(() => navigate('/tournaments', { replace: true }))
+    } else {
+      navigate('/tournaments', { replace: true })
+    }
+  }
 
   return (
     <div className="flex flex-col items-center px-4 pt-12 pb-6 min-h-full">
@@ -116,7 +144,7 @@ export function PaymentSuccessPage() {
 
       <button
         type="button"
-        onClick={() => handleReturn(miniAppUrl)}
+        onClick={handleReturn}
         className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3 text-center"
       >
         Вернуться в приложение

@@ -352,6 +352,7 @@ async def get_payment_status(
     return PaymentStatusResponse(
         payment_id=payment.id,
         booking_id=payment.booking_id,
+        tournament_id=payment.tournament_id,
         ziina_intent_id=payment.ziina_intent_id,
         status=payment.status,
         amount=payment.amount,

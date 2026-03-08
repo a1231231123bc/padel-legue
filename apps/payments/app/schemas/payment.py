@@ -19,7 +19,8 @@ class CreatePaymentResponse(BaseModel):
 
 class PaymentStatusResponse(BaseModel):
     payment_id: int
-    booking_id: int
+    booking_id: int | None = None
+    tournament_id: int | None = None
     ziina_intent_id: str
     status: PaymentStatus
     amount: int

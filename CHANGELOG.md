@@ -7,8 +7,10 @@ All notable changes to this project are documented in this file.
 ### Fixed
 - Tournament join: main "Присоединиться" button (MainButton) is hidden when payment modal is shown.
 - Payment modal: no layout jump when opening — MainButton hides before modal appears; modal animates with slide-up.
+- Payment success: user now correctly added to participants; in-app navigation instead of reopening Mini App.
 
 ### Changed
+- Payment status API: added `tournament_id` for tournament payments; `booking_id` now optional.
 - Payment modal: amount on left, label "Стоимость участия" on right.
 - Leave tournament confirm: "Оплата будет зачислена на ваш баланс в приложении."; line break after question.
 - MainButton "Присоединиться" shown only on tournament detail page; hidden on payment flow and result pages.

@@ -360,6 +360,7 @@ export interface TournamentRefundResponse {
 export interface PaymentStatusResponse {
   payment_id: number
   booking_id: number | null
+  tournament_id: number | null
   ziina_intent_id: string
   status: 'created' | 'requires_payment' | 'requires_action' | 'pending' | 'completed' | 'failed' | 'cancelled' | 'refunded'
   amount: number
