@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import { XCircle } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { tg } from '@/lib/telegram'
 
 function buildMiniAppUrl(tournamentCode?: string | null): string {
@@ -19,25 +20,37 @@ function buildMiniAppUrl(tournamentCode?: string | null): string {
     : `https://t.me/${botUsername}`
 }
 
-function handleReturn(miniAppUrl: string) {
-  const webapp = tg()
-  if (webapp?.openTelegramLink) {
-    webapp.openTelegramLink(miniAppUrl)
-  } else {
-    window.location.href = miniAppUrl
-  }
-}
-
 export function PaymentCancelPage() {
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const tournamentId = params.get('tournament_id')
+  const tournamentCode = params.get('tournament')
+  const canNavigateToTournament = tournamentId && /^\d+$/.test(tournamentId)
+  const miniAppUrl = buildMiniAppUrl(tournamentCode)
+
   useEffect(() => {
     try { tg()?.MainButton?.hide?.() } catch { /* MainButton only on tournament detail */ }
   }, [])
-  const [params] = useSearchParams()
-  const tournamentCode = params.get('tournament')
-  const miniAppUrl = buildMiniAppUrl(tournamentCode)
+
+  const handleReturn = () => {
+    if (canNavigateToTournament) {
+      navigate(`/tournaments/${tournamentId}`, { replace: true })
+    } else {
+      const webapp = tg()
+      if (webapp?.openTelegramLink) {
+        webapp.openTelegramLink(miniAppUrl)
+      } else {
+        window.location.href = miniAppUrl
+      }
+    }
+  }
 
   return (
-    <div className="flex flex-col items-center px-4 pt-12 pb-6 min-h-full">
+    <>
+      {canNavigateToTournament && (
+        <PageHeader title="Оплата отменена" backTo={`/tournaments/${tournamentId}`} />
+      )}
+      <div className="flex flex-col items-center px-4 pt-12 pb-6 min-h-full">
       <div className="w-20 h-20 rounded-full bg-orange-500/20 flex items-center justify-center mb-5">
         <XCircle className="h-10 w-10 text-orange-500" strokeWidth={2} />
       </div>
@@ -49,11 +62,12 @@ export function PaymentCancelPage() {
 
       <button
         type="button"
-        onClick={() => handleReturn(miniAppUrl)}
+        onClick={handleReturn}
         className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3 text-center"
       >
         Вернуться в приложение
       </button>
     </div>
+    </>
   )
 }

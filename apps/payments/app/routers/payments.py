@@ -721,7 +721,10 @@ async def _tournament_checkout_impl(
     await db.flush()
 
     base = settings.frontend_url.rstrip("/")
-    qs = f"tournament={body.tournament_code}" if body.tournament_code else ""
+    qs_parts = [f"tournament_id={body.tournament_id}"]
+    if body.tournament_code:
+        qs_parts.append(f"tournament={body.tournament_code}")
+    qs = "&".join(qs_parts)
 
     try:
         intent = await ziina_client.create_payment_intent(
