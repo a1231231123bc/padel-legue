@@ -963,8 +963,15 @@ export function TournamentDetailPage() {
 
         {tab === 'matches' && currentTournament && (() => {
           const matches = (currentTournament.matches ?? []).filter(m => m.round === 1)
-          const name = (u: { first_name: string; last_name?: string | null } | null) =>
-            u ? `${u.first_name} ${u.last_name ?? ''}`.trim() : '—'
+          const myId = me?.id
+          const playerLabel = (u: { first_name: string; last_name?: string | null } | null) =>
+            u ? `${u.first_name} ${u.last_name ?? ''}`.trim() || '—' : '—'
+          const isMyMatch = (m: typeof matches[0]) => myId != null && [
+            m.team1_player1?.id,
+            m.team1_player2?.id,
+            m.team2_player1?.id,
+            m.team2_player2?.id,
+          ].includes(myId)
           return (
             <div className="flex flex-col gap-4">
               <p className="text-tg-muted text-sm">
@@ -975,41 +982,59 @@ export function TournamentDetailPage() {
               ) : (
                 matches
                   .sort((a, b) => a.match_number - b.match_number)
-                  .map((m) => (
-                    <div
-                      key={m.id}
-                      className="rounded-tg bg-tg-card border border-tg-border p-3"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-tg-muted text-xs font-semibold">
-                          Корт {m.match_number}
-                        </span>
-                        {m.scheduled_time && (
-                          <span className="text-tg-muted text-xs">
-                            {formatTime(m.scheduled_time)}
-                          </span>
+                  .map((m) => {
+                    const isMine = isMyMatch(m)
+                    return (
+                      <div
+                        key={m.id}
+                        className={cn(
+                          'rounded-tg border p-4',
+                          isMine ? 'border-[var(--brand-accent-primary,#14B875)] border-2' : 'border-tg-border bg-transparent',
                         )}
-                      </div>
-                      <div className="flex flex-col gap-1 text-sm">
-                        <div className="flex justify-between items-center">
-                          <span className="text-tg-text">
-                            {name(m.team1_player1)} / {name(m.team1_player2)}
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="text-tg-muted text-xs font-semibold">
+                            Корт {m.match_number}
                           </span>
-                          {m.status === 'completed' && m.score_team1 != null && m.score_team2 != null && (
-                            <span className="font-mono text-tg-accent">
-                              {m.score_team1} : {m.score_team2}
+                          {m.scheduled_time && (
+                            <span className="text-tg-muted text-xs">
+                              {formatTime(m.scheduled_time)}
                             </span>
                           )}
                         </div>
-                        <div className="text-tg-muted text-xs text-center">vs</div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-tg-text">
-                            {name(m.team2_player1)} / {name(m.team2_player2)}
-                          </span>
+                        <div className="flex items-stretch justify-between gap-4 min-h-[2rem]">
+                          <div className="flex flex-col justify-center gap-2 flex-1 min-w-0">
+                            <p className="text-tg-text text-sm">
+                              <span className="font-medium">{playerLabel(m.team1_player1)}</span>
+                              <span className="text-tg-muted text-xs ml-1.5">{m.team1_player1?.level ?? '—'}</span>
+                            </p>
+                            <p className="text-tg-text text-sm">
+                              <span className="font-medium">{playerLabel(m.team1_player2)}</span>
+                              <span className="text-tg-muted text-xs ml-1.5">{m.team1_player2?.level ?? '—'}</span>
+                            </p>
+                          </div>
+                          <div className="flex flex-col justify-center items-center shrink-0 px-2">
+                            <span className="text-tg-muted text-xs font-semibold">vs</span>
+                            {m.status === 'completed' && m.score_team1 != null && m.score_team2 != null && (
+                              <span className="font-mono text-tg-accent text-xs mt-1">
+                                {m.score_team1} : {m.score_team2}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-col justify-center gap-2 flex-1 min-w-0 text-right">
+                            <p className="text-tg-text text-sm">
+                              <span className="font-medium">{playerLabel(m.team2_player1)}</span>
+                              <span className="text-tg-muted text-xs ml-1.5">{m.team2_player1?.level ?? '—'}</span>
+                            </p>
+                            <p className="text-tg-text text-sm">
+                              <span className="font-medium">{playerLabel(m.team2_player2)}</span>
+                              <span className="text-tg-muted text-xs ml-1.5">{m.team2_player2?.level ?? '—'}</span>
+                            </p>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))
+                    )
+                  })
               )}
             </div>
           )
