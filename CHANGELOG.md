@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.26.6 - 2026-02-27
+
+### Changed
+- Профиль: пункты «Уведомления» и «О приложении» отображаются только администраторам.
+
 ## 1.26.5 - 2026-02-27
 
 ### Added

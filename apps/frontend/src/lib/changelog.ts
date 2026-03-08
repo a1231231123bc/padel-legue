@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.26.6',
+    date: '2026-02-27',
+    title: 'Профиль: Уведомления и О приложении — только для админов',
+    changes: [
+      'Пункты «Уведомления» и «О приложении» скрыты для обычных участников.',
+      'Отображаются только администраторам (admin, superadmin).',
+    ],
+  },
+  {
     version: '1.26.5',
     date: '2026-02-27',
     title: 'Участники и уровни',

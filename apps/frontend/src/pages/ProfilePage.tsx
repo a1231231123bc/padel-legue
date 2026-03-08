@@ -17,9 +17,11 @@ type MenuItem = {
   action?: () => void
 }
 
-const BASE_MENU_ITEMS: MenuItem[] = [
+const ADMIN_MENU_ITEMS: MenuItem[] = [
   { icon: 'bell', label: 'Уведомления', to: '/notifications' },
   { icon: 'info', label: 'О приложении', to: '/about' },
+]
+const BASE_MENU_ITEMS: MenuItem[] = [
   { icon: 'support', label: 'Поддержка', href: 'https://t.me/PadelBooking66_bot' },
 ]
 
@@ -38,6 +40,7 @@ export function ProfilePage() {
     queryKey: ['notifications', 'unread-count'],
     queryFn: notificationsApi.unreadCount,
     staleTime: 15_000,
+    enabled: !!user && (user.role === 'admin' || user.role === 'superadmin'),
   })
   const { data: wallet } = useQuery({
     queryKey: ['wallet'],
@@ -106,6 +109,7 @@ export function ProfilePage() {
   ]
   const menuItems: MenuItem[] = [
     ...(isAdmin ? [{ icon: 'shield', label: 'Админка', to: '/admin/access' } as MenuItem] : []),
+    ...(isAdmin ? ADMIN_MENU_ITEMS : []),
     ...BASE_MENU_ITEMS,
     { icon: 'trash', label: 'Удалить аккаунт', action: () => setShowDeleteConfirmDialog(true) },
   ]
