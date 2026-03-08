@@ -7,6 +7,14 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.26.15',
+    date: '2026-02-27',
+    title: 'Кнопка «Назад» на Ziina',
+    changes: [
+      'Кнопка «Назад» в Telegram на странице Ziina теперь отменяет оплату и возвращает на страницу «Оплата отменена», как кнопка «Back» в Ziina.',
+    ],
+  },
+  {
     version: '1.26.14',
     date: '2026-02-27',
     title: 'Фикс суммы в Ziina при частичной оплате',

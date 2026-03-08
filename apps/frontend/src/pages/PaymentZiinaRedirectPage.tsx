@@ -19,7 +19,9 @@ export function PaymentZiinaRedirectPage() {
       if (hasRedirected.current) return
       hasRedirected.current = true
       if (toZiina) {
-        window.location.replace(decodeURIComponent(ziinaUrl))
+        // Use href (not replace) so Telegram's "Назад" brings user back here;
+        // we then redirect to cancel page (same as Ziina's "Back" button).
+        window.location.href = decodeURIComponent(ziinaUrl)
       } else if (returnTo) {
         window.location.replace(returnTo)
       }
