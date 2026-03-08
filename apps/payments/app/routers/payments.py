@@ -636,6 +636,7 @@ async def _tournament_checkout_impl(
         # For non-completed payments with a Ziina intent, check if Ziina
         # actually completed it (webhook may have been missed).
         if existing.redirect_url and not existing.ziina_intent_id.startswith("pending-"):
+            ziina_status = None
             try:
                 ziina_status = await ziina_client.get_payment_intent(existing.ziina_intent_id)
                 mapped = ZIINA_STATUS_MAP.get(ziina_status.get("status", ""))
@@ -657,6 +658,20 @@ async def _tournament_checkout_impl(
                     continue
             except ZiinaError:
                 pass
+            # Re-check: wallet balance may have changed — recalc card amount before reusing
+            from app.routers.wallet import get_or_create_wallet
+            wallet = await get_or_create_wallet(db, user_id)
+            wallet_apply = min(wallet.balance, amount_fils) if wallet.balance > 0 else 0
+            card_amount = amount_fils - wallet_apply
+            ziina_amount = ziina_status.get("amount") if ziina_status else None
+            if ziina_amount is not None and ziina_amount != card_amount:
+                await db.delete(existing)
+                await db.flush()
+                logger.info(
+                    "Existing intent amount %s != current card_amount %s, creating new (user %s)",
+                    ziina_amount, card_amount, user_id,
+                )
+                continue
             return {
                 "status": "ok",
                 "payment_id": existing.id,
