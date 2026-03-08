@@ -7,7 +7,7 @@ import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type Tournament
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { cn, formatDate, LEVEL_RANK } from '@/lib/utils'
+import { cn, formatDate, formatTime, LEVEL_RANK } from '@/lib/utils'
 import { haptic, shareTournamentInvite, tg } from '@/lib/telegram'
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -33,7 +33,7 @@ const STATUS_TEXT_CLASS: Record<string, string> = {
   completed: 'text-[var(--status-completed-fg)]',
   cancelled: 'text-[var(--status-cancelled-fg)]',
 }
-type Tab = 'info'
+type Tab = 'info' | 'matches'
 
 function withAlpha(color: string, alpha: number): string {
   const value = color.trim()
@@ -125,6 +125,11 @@ export function TournamentDetailPage() {
 
   const { mutate: closeRegistration, isPending: isClosingRegistration } = useMutation({
     mutationFn: () => tournamentsApi.closeRegistration(Number(id)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
+
+  const { mutate: startTournament, isPending: isStarting } = useMutation({
+    mutationFn: () => tournamentsApi.start(Number(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
 
@@ -258,7 +263,15 @@ export function TournamentDetailPage() {
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
   const canDeleteTournament = !!currentTournament && isOrganizer && ['draft', 'cancelled'].includes(currentTournament.status)
   const canEditTournament = !!currentTournament && isOrganizer && ['draft', 'registration'].includes(currentTournament.status)
-  const availableTabs: Tab[] = ['info']
+  const availableTabs: Tab[] = useMemo(() => {
+    const base: Tab[] = ['info']
+    const isSocialGames = currentTournament?.format === 'social_games'
+    const hasFirstRound = (currentTournament?.matches?.length ?? 0) > 0
+    if (currentTournament?.status === 'active' && isSocialGames && hasFirstRound) {
+      base.push('matches')
+    }
+    return base
+  }, [currentTournament?.status, currentTournament?.format, currentTournament?.matches?.length])
   const venueMapsUrl = useMemo(() => {
     if (!currentTournament?.venue_name || !courts?.length) return null
     const venue = currentTournament.venue_name.trim().toLowerCase()
@@ -281,7 +294,18 @@ export function TournamentDetailPage() {
     }
 
     if (isOrganizer && currentTournament.status === 'registration' && isFull) {
-      return {
+      const isSocialGames = currentTournament.format === 'social_games'
+      const startAction = {
+        label: 'Запустить турнир',
+        icon: Play,
+        onClick: () => {
+          if (!window.confirm('Запустить турнир? Участники будут распределены на первую игру по кортам.')) return
+          startTournament()
+        },
+        disabled: isStarting,
+        tone: 'accent' as const,
+      }
+      const closeAction = {
         label: 'Закрыть регистрацию',
         icon: Flag,
         onClick: () => {
@@ -291,6 +315,7 @@ export function TournamentDetailPage() {
         disabled: isClosingRegistration,
         tone: 'accent' as const,
       }
+      return isSocialGames ? startAction : closeAction
     }
 
     if (isInvited && currentTournament.status === 'registration') {
@@ -370,6 +395,9 @@ export function TournamentDetailPage() {
     isInvited,
     isOpening,
     isClosingRegistration,
+    isStarting,
+    startTournament,
+    closeRegistration,
     isJoining,
     isLeaving,
     navigate,
@@ -908,6 +936,60 @@ export function TournamentDetailPage() {
                     </div>
                   ))}
                 </>
+              )}
+            </div>
+          )
+        })()}
+
+        {tab === 'matches' && currentTournament && (() => {
+          const matches = (currentTournament.matches ?? []).filter(m => m.round === 1)
+          const name = (u: { first_name: string; last_name?: string | null } | null) =>
+            u ? `${u.first_name} ${u.last_name ?? ''}`.trim() : '—'
+          return (
+            <div className="flex flex-col gap-4">
+              <p className="text-tg-muted text-sm">
+                Распределение на первую игру. Дальше пары формируются самостоятельно.
+              </p>
+              {matches.length === 0 ? (
+                <p className="text-tg-muted text-sm text-center py-4">Нет матчей</p>
+              ) : (
+                matches
+                  .sort((a, b) => a.match_number - b.match_number)
+                  .map((m) => (
+                    <div
+                      key={m.id}
+                      className="rounded-tg bg-tg-card border border-tg-border p-3"
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-tg-muted text-xs font-semibold">
+                          Корт {m.match_number}
+                        </span>
+                        {m.scheduled_time && (
+                          <span className="text-tg-muted text-xs">
+                            {formatTime(m.scheduled_time)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-col gap-1 text-sm">
+                        <div className="flex justify-between items-center">
+                          <span className="text-tg-text">
+                            {name(m.team1_player1)} / {name(m.team1_player2)}
+                          </span>
+                          {m.status === 'completed' && m.score_team1 != null && m.score_team2 != null && (
+                            <span className="font-mono text-tg-accent">
+                              {m.score_team1} : {m.score_team2}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-tg-muted text-xs text-center">vs</div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-tg-text">
+                            {name(m.team2_player1)} / {name(m.team2_player2)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))
               )}
             </div>
           )

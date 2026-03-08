@@ -1,7 +1,7 @@
 import itertools
 import math
 import random
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +17,7 @@ from app.models.tournament import (
     TournamentStatus,
 )
 from app.models.user import User
-from app.schemas.tournament import LeaderboardEntry, UserSnippet
+from app.schemas.tournament import LEVEL_RANK, LeaderboardEntry, UserSnippet
 
 
 class TournamentRepository:
@@ -200,6 +200,25 @@ class TournamentRepository:
         await self._db.refresh(tournament)
         return tournament
 
+    async def maybe_auto_complete_if_overdue(self, tournament: Tournament) -> bool:
+        """If tournament is active and 2h past planned start, set to completed. Return True if updated."""
+        if tournament.status != TournamentStatus.active:
+            return False
+        try:
+            dt_str = f"{tournament.date}T{tournament.start_time}"
+            start_dt = datetime.fromisoformat(dt_str.replace('Z', '+00:00'))
+            if start_dt.tzinfo is None:
+                start_dt = start_dt.replace(tzinfo=UTC)
+            cutoff = start_dt + timedelta(hours=2)
+            if datetime.now(UTC) >= cutoff:
+                tournament.status = TournamentStatus.completed
+                await self._db.commit()
+                await self._db.refresh(tournament)
+                return True
+        except (ValueError, TypeError):
+            pass
+        return False
+
     async def delete(self, tournament: Tournament) -> None:
         await self._db.delete(tournament)
         await self._db.commit()
@@ -359,23 +378,24 @@ class TournamentRepository:
         if len(participants) % 2 != 0:
             raise ValueError('Need even number of participants')
 
-        # Assign random pairs (partners)
-        shuffled = participants.copy()
-        random.shuffle(shuffled)
-        for i in range(0, len(shuffled) - 1, 2):
-            shuffled[i].partner_id = shuffled[i + 1].user_id
-            shuffled[i + 1].partner_id = shuffled[i].user_id
-
-        await self._db.flush()
-
-        # Build teams: list of (player1_id, player2_id)
         teams: list[tuple[int, int]] = []
-        seen = set()
-        for p in participants:
-            if p.user_id not in seen and p.partner_id is not None:
-                teams.append((p.user_id, p.partner_id))
-                seen.add(p.user_id)
-                seen.add(p.partner_id)
+        if tournament.format.value != 'social_games':
+            # Assign random pairs (partners) for formats that use fixed teams
+            shuffled = participants.copy()
+            random.shuffle(shuffled)
+            for i in range(0, len(shuffled) - 1, 2):
+                shuffled[i].partner_id = shuffled[i + 1].user_id
+                shuffled[i + 1].partner_id = shuffled[i].user_id
+
+            await self._db.flush()
+
+            # Build teams: list of (player1_id, player2_id)
+            seen = set()
+            for p in participants:
+                if p.user_id not in seen and p.partner_id is not None:
+                    teams.append((p.user_id, p.partner_id))
+                    seen.add(p.user_id)
+                    seen.add(p.partner_id)
 
         if tournament.format.value == 'round_robin':
             settings = self._normalize_format_settings(TournamentFormat.round_robin, tournament.format_settings or {})
@@ -430,14 +450,12 @@ class TournamentRepository:
                 match_limit=settings['rounds'] * max(1, tournament.courts_count),
             )
         elif tournament.format.value == 'social_games':
-            settings = self._normalize_format_settings(TournamentFormat.social_games, tournament.format_settings or {})
-            await self._generate_round_robin(
+            # Social games: no fixed partners, generate first round only (level-based distribution)
+            await self._generate_social_games_first_round(
                 tournament.id,
-                teams,
-                [],
+                participants,
+                tournament.courts_count,
                 tournament.start_time,
-                match_duration_minutes=settings['match_duration_minutes'],
-                match_limit=None,
             )
         else:
             await self._generate_round_robin(tournament.id, teams, [], tournament.start_time, 90, None)
@@ -524,6 +542,57 @@ class TournamentRepository:
             ))
             total_min += 90
             match_num += 1
+
+    async def _generate_social_games_first_round(
+        self,
+        tournament_id: int,
+        participants: list[TournamentParticipant],
+        courts_count: int,
+        start_time: str,
+    ) -> None:
+        """Generate only first round: level-based distribution.
+        Players sorted by level (strongest first). Court 1 = strongest 4, last court = weakest 4.
+        Within each court: 1 match, balanced pairs (0,3) vs (1,2) by strength."""
+        # Sort by level descending (strongest first)
+        sorted_parts = sorted(
+            participants,
+            key=lambda p: LEVEL_RANK.get(p.user.level if p.user else 'C', 4),
+            reverse=True,
+        )
+        player_ids = [p.user_id for p in sorted_parts if p.user_id]
+        if len(player_ids) < 4:
+            return
+        n_courts = max(1, courts_count)
+        players_per_court = 4
+        h, m, *_ = [int(x) for x in start_time.split(':')]
+        total_min = h * 60 + m
+        match_number = 0
+        idx = 0
+        for _ in range(n_courts):
+            group = player_ids[idx : idx + players_per_court]
+            idx += players_per_court
+            if len(group) < 4:
+                break
+            # Balanced pairs: (0,3) vs (1,2) — strongest+weakest vs middle
+            t1 = (group[0], group[3])
+            t2 = (group[1], group[2])
+            t_h = (total_min // 60) % 24
+            t_m = total_min % 60
+            sched = f"{t_h:02d}:{t_m:02d}:00"
+            match_number += 1
+            self._db.add(TournamentMatch(
+                tournament_id=tournament_id,
+                court_id=None,
+                round=1,
+                match_number=match_number,
+                scheduled_time=sched,
+                team1_player1_id=t1[0],
+                team1_player2_id=t1[1],
+                team2_player1_id=t2[0],
+                team2_player2_id=t2[1],
+                status=MatchStatus.scheduled,
+            ))
+            total_min += 90
 
     # ── Score submission ──────────────────────────────────────────────────────
 

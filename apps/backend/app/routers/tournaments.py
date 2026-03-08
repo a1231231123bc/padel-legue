@@ -225,6 +225,7 @@ async def get_tournament_by_code(
     tournament = await repo.get_by_code(entry_code.upper())
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
+    await repo.maybe_auto_complete_if_overdue(tournament)
     leaderboard = repo.compute_leaderboard(tournament)
     return _to_response(tournament, leaderboard=leaderboard)
 
@@ -239,6 +240,7 @@ async def get_tournament(
     tournament = await repo.get(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
+    await repo.maybe_auto_complete_if_overdue(tournament)
     leaderboard = repo.compute_leaderboard(tournament)
     return _to_response(tournament, leaderboard=leaderboard)
 
