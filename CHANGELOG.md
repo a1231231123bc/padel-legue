@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## 1.26.3 - 2026-02-27
 
+### Fixed
+- Tournament join: main "Присоединиться" button (MainButton) is hidden when payment modal is shown.
+
 ### Changed
 - Tournament detail: removed "Матчи" and "Таблица" tabs; only "Участники" shown. App focus is on gathering participants.
 - "Запустить турнир" replaced with "Закрыть регистрацию" — sets tournament to completed directly (no matches generated).
