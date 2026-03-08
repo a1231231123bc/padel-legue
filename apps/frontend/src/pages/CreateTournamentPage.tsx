@@ -315,9 +315,9 @@ export function CreateTournamentPage() {
         {/* ── Step 2: Venue & Courts ── */}
         {step === 'venue' && (
           <>
-            <div className="ui-stack-4">
-              <div className="grid w-full grid-cols-[minmax(0,1fr)_96px] gap-3 items-end">
-                <div className="min-w-0">
+            <div className="ui-stack-4 w-full">
+              <div className="flex w-full gap-3 items-end">
+                <div className="flex-1 min-w-0">
                   <label className="ui-label block mb-1.5">
                     Дата *
                   </label>
@@ -326,10 +326,10 @@ export function CreateTournamentPage() {
                     value={date}
                     onChange={e => setDate(e.target.value)}
                     min={todayLocalISO}
-                    className="block w-full min-w-0 max-w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                    className="block w-full min-w-0 bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
                   />
                 </div>
-                <div className="min-w-0">
+                <div className="w-24 shrink-0">
                   <label className="ui-label block mb-1.5">
                     Время
                   </label>
@@ -337,12 +337,12 @@ export function CreateTournamentPage() {
                     type="time"
                     value={startTime}
                     onChange={e => setStartTime(e.target.value)}
-                    className="block w-full min-w-0 max-w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                    className="block w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
                   />
                 </div>
               </div>
 
-              <div className="border-t border-[rgba(142,142,147,0.3)] pt-4">
+              <div className="border-t border-[rgba(142,142,147,0.3)] pt-4 w-full">
                 <label className="ui-label block mb-1.5">
                   Место проведения *
                 </label>
@@ -434,7 +434,7 @@ export function CreateTournamentPage() {
               <p className="text-red-400 text-sm text-center">Нельзя выбрать прошедшую дату</p>
             )}
 
-            <div className="flex gap-3 mt-auto">
+            <div className="flex gap-3 mt-auto w-full">
               <button onClick={() => setStep('info')} className="flex-1 bg-tg-card text-tg-muted font-bold text-sm py-3 rounded-3xl active:opacity-70">
                 <span className="inline-flex items-center gap-1.5">
                   <ArrowLeft className="h-4 w-4" strokeWidth={2} />
