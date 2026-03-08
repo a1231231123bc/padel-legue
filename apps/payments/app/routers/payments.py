@@ -287,10 +287,33 @@ async def ziina_webhook(
         )
         logger.info("Booking %s confirmed via payment %s", payment.booking_id, payment.id)
 
+        # Debit wallet portion for tournament partial payments (only on success)
+        if payment.tournament_id is not None and payment.wallet_amount > 0:
+            from app.routers.wallet import debit_wallet
+            now = datetime.now(UTC)
+            await debit_wallet(
+                db,
+                payment.user_id,
+                payment.wallet_amount,
+                TransactionType.tournament_debit,
+                reference_type="tournament",
+                reference_id=payment.tournament_id,
+                description=f"Partial payment for tournament #{payment.tournament_id}",
+            )
+            payment.wallet_debited_at = now
+            logger.info(
+                "Debited %s fils from wallet for completed tournament payment %s",
+                payment.wallet_amount, payment.id,
+            )
+
     elif new_status == PaymentStatus.failed:
         payment.error_message = data.get("latest_error", {}).get("message", "Payment failed")
-        # Refund wallet portion for tournament partial payments
-        if payment.tournament_id is not None and payment.wallet_amount > 0:
+        # Refund wallet portion only if we had debited it (old flow or edge case)
+        if (
+            payment.tournament_id is not None
+            and payment.wallet_amount > 0
+            and payment.wallet_debited_at is not None
+        ):
             from app.routers.wallet import credit_wallet
             await credit_wallet(
                 db,
@@ -315,8 +338,12 @@ async def ziina_webhook(
             ),
             {"bid": payment.booking_id},
         )
-        # Refund wallet portion for tournament partial payments
-        if payment.tournament_id is not None and payment.wallet_amount > 0:
+        # Refund wallet portion only if we had debited it (old flow or edge case)
+        if (
+            payment.tournament_id is not None
+            and payment.wallet_amount > 0
+            and payment.wallet_debited_at is not None
+        ):
             from app.routers.wallet import credit_wallet
             await credit_wallet(
                 db,
@@ -377,6 +404,24 @@ async def get_payment_status(
                         ),
                         {"intent_id": payment.ziina_intent_id, "bid": payment.booking_id},
                     )
+                    # Debit wallet for tournament partial (same as webhook)
+                    if (
+                        payment.tournament_id is not None
+                        and payment.wallet_amount > 0
+                        and payment.wallet_debited_at is None
+                    ):
+                        from app.routers.wallet import debit_wallet
+                        now = datetime.now(UTC)
+                        await debit_wallet(
+                            db,
+                            payment.user_id,
+                            payment.wallet_amount,
+                            TransactionType.tournament_debit,
+                            reference_type="tournament",
+                            reference_id=payment.tournament_id,
+                            description=f"Partial payment for tournament #{payment.tournament_id}",
+                        )
+                        payment.wallet_debited_at = now
                 await db.flush()
         except ZiinaError:
             pass  # return last known state
@@ -656,19 +701,6 @@ async def _tournament_checkout_impl(
             "payment_id": payment.id,
             "redirect_url": "",
         }
-
-    if wallet_apply > 0:
-        await debit_wallet(
-            db, user_id, wallet_apply,
-            tx_type=TransactionType.tournament_debit,
-            reference_type="tournament",
-            reference_id=body.tournament_id,
-            description=f"Partial payment for tournament #{body.tournament_id}",
-        )
-        logger.info(
-            "Tournament %s: debited %s fils from wallet, card will charge %s (user %s)",
-            body.tournament_id, wallet_apply, card_amount, user_id,
-        )
 
     temp_intent_id = f"pending-{uuid4()}"
     payment = Payment(

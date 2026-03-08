@@ -31,6 +31,9 @@ class Payment(Base):
 
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
     wallet_amount: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    wallet_debited_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     currency: Mapped[str] = mapped_column(String(8), nullable=False, default="AED")
 
     status: Mapped[PaymentStatus] = mapped_column(
