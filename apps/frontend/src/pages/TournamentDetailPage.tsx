@@ -432,7 +432,7 @@ export function TournamentDetailPage() {
         return
       }
 
-      if (!currentTournament || !primaryAction || showPaymentModal) {
+      if (!currentTournament || !primaryAction || showPaymentModal || showAddParticipantModal) {
         mainButton.hide()
         return
       }
@@ -480,7 +480,7 @@ export function TournamentDetailPage() {
         // ignore Telegram client-specific MainButton errors
       }
     }
-  }, [currentTournament, primaryAction, showPaymentModal])
+  }, [currentTournament, primaryAction, showPaymentModal, showAddParticipantModal])
 
   async function handleShareTournament() {
     if (!currentTournament) return
