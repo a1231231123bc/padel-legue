@@ -7,6 +7,14 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.26.13',
+    date: '2026-02-27',
+    title: 'Кнопка «Назад» на странице Ziina',
+    changes: [
+      'Кнопка «Назад» вверху экрана теперь ведёт на страницу отмены, как и кнопка «Back» в Ziina.',
+    ],
+  },
+  {
     version: '1.26.12',
     date: '2026-02-27',
     title: 'Страницы отмены и ошибки оплаты',

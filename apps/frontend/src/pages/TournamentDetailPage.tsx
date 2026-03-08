@@ -204,7 +204,9 @@ export function TournamentDetailPage() {
 
       if (result.redirect_url) {
         try { tg()?.MainButton?.hide?.() } catch { /* avoid showing on Ziina page */ }
-        window.location.href = result.redirect_url
+        const returnTo = `${window.location.origin}/payments/${result.payment_id}/cancel?tournament_id=${tournament.id}${tournament.entry_code ? `&tournament=${tournament.entry_code}` : ''}`
+        const ziinaRedirectUrl = `/payments/ziina-redirect?url=${encodeURIComponent(result.redirect_url)}&return_to=${encodeURIComponent(returnTo)}`
+        window.location.href = ziinaRedirectUrl
       }
     } catch (err: unknown) {
       setIsRedirectingToPayment(false)
