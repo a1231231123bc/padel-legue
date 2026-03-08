@@ -42,6 +42,9 @@ export function PaymentSuccessPage() {
   const joinedRef = useRef(false)
 
   useEffect(() => {
+    try { tg()?.MainButton?.hide?.() } catch { /* MainButton only on tournament detail */ }
+  }, [])
+  useEffect(() => {
     if (!id || !tournamentCode || joinedRef.current || id === 'test') return
 
     const paymentId = Number(id)

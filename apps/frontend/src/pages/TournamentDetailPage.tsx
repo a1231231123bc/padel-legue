@@ -177,6 +177,7 @@ export function TournamentDetailPage() {
       }
 
       if (result.redirect_url) {
+        try { tg()?.MainButton?.hide?.() } catch { /* only on tournament detail page */ }
         setShowPaymentModal(false)
         setIsRedirectingToPayment(false)
         window.location.href = result.redirect_url
@@ -336,7 +337,7 @@ export function TournamentDetailPage() {
 
     if (isParticipant && !isWaitlisted && !isInvited && currentTournament.status === 'registration') {
       const confirmMsg = hasTournamentPrice
-        ? 'Выйти из турнира? Оплата будет зачислена на ваш баланс в приложении.'
+        ? 'Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.'
         : 'Точно выйти из турнира?'
       return {
         label: 'Выйти из турнира',

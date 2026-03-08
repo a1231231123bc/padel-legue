@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { XCircle } from 'lucide-react'
 import { tg } from '@/lib/telegram'
@@ -28,6 +29,9 @@ function handleReturn(miniAppUrl: string) {
 }
 
 export function PaymentCancelPage() {
+  useEffect(() => {
+    try { tg()?.MainButton?.hide?.() } catch { /* MainButton only on tournament detail */ }
+  }, [])
   const [params] = useSearchParams()
   const tournamentCode = params.get('tournament')
   const miniAppUrl = buildMiniAppUrl(tournamentCode)

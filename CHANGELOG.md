@@ -10,7 +10,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 - Payment modal: amount on left, label "Стоимость участия" on right.
-- Leave tournament confirm: "Оплата будет зачислена на ваш баланс в приложении."
+- Leave tournament confirm: "Оплата будет зачислена на ваш баланс в приложении."; line break after question.
+- MainButton "Присоединиться" shown only on tournament detail page; hidden on payment flow and result pages.
 - Tournament detail: removed "Матчи" and "Таблица" tabs; only "Участники" shown. App focus is on gathering participants.
 - "Запустить турнир" replaced with "Закрыть регистрацию" — sets tournament to completed directly (no matches generated).
 - Removed "Завершить турнир" button (was for active tournaments with all matches completed).
