@@ -317,27 +317,28 @@ export function CreateTournamentPage() {
           <>
             <div className="ui-stack-4 w-full">
               <div>
-                <label className="ui-label block mb-1.5">
-                  Дата *
-                </label>
-                <input
-                  type="date"
-                  value={date}
-                  onChange={e => setDate(e.target.value)}
-                  min={todayLocalISO}
-                  className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
-                />
-              </div>
-              <div>
-                <label className="ui-label block mb-1.5">
-                  Время
-                </label>
-                <input
-                  type="time"
-                  value={startTime}
-                  onChange={e => setStartTime(e.target.value)}
-                  className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
-                />
+                <p className="ui-label mb-2">Дата и время</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-tg-muted text-[11px] mb-1 block">Дата *</label>
+                    <input
+                      type="date"
+                      value={date}
+                      onChange={e => setDate(e.target.value)}
+                      min={todayLocalISO}
+                      className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-tg-muted text-[11px] mb-1 block">Время</label>
+                    <input
+                      type="time"
+                      value={startTime}
+                      onChange={e => setStartTime(e.target.value)}
+                      className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="border-t border-[rgba(142,142,147,0.3)] pt-4 w-full">
