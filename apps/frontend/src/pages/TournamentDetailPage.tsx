@@ -939,7 +939,7 @@ export function TournamentDetailPage() {
                 <span className="text-tg-muted text-sm">Стоимость участия</span>
               </div>
               {wallet && wallet.balance > 0 && (
-                <div className="flex justify-between items-center pt-2 border-t border-tg-border/50">
+                <div className="flex justify-between items-center pt-2 border-t border-[rgba(142,142,147,0.3)]">
                   <span className="text-tg-text font-semibold">{wallet.balance_display}</span>
                   <span className="text-tg-muted text-sm flex items-center gap-1.5">
                     <Wallet className="h-4 w-4" strokeWidth={2} />
