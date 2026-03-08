@@ -186,4 +186,18 @@ body {
   .card {
     @apply bg-tg-card border border-tg-border rounded-tg;
   }
+
+  @keyframes payment-modal-in {
+    from {
+      transform: translateY(100%);
+      opacity: 0.6;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  .payment-modal-panel {
+    animation: payment-modal-in 0.2s ease-out forwards;
+  }
 }

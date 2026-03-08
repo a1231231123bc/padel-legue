@@ -6,8 +6,11 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 - Tournament join: main "Присоединиться" button (MainButton) is hidden when payment modal is shown.
+- Payment modal: no layout jump when opening — MainButton hides before modal appears; modal animates with slide-up.
 
 ### Changed
+- Payment modal: amount on left, label "Стоимость участия" on right.
+- Leave tournament confirm: "Оплата будет зачислена на ваш баланс в приложении."
 - Tournament detail: removed "Матчи" and "Таблица" tabs; only "Участники" shown. App focus is on gathering participants.
 - "Запустить турнир" replaced with "Закрыть регистрацию" — sets tournament to completed directly (no matches generated).
 - Removed "Завершить турнир" button (was for active tournaments with all matches completed).

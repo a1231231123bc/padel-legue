@@ -313,7 +313,8 @@ export function TournamentDetailPage() {
         icon: UserPlus,
         onClick: () => {
           if (hasTournamentPrice) {
-            setShowPaymentModal(true)
+            try { tg()?.MainButton?.hide?.() } catch { /* ignore */ }
+            requestAnimationFrame(() => setShowPaymentModal(true))
           } else {
             join()
           }
@@ -335,7 +336,7 @@ export function TournamentDetailPage() {
 
     if (isParticipant && !isWaitlisted && !isInvited && currentTournament.status === 'registration') {
       const confirmMsg = hasTournamentPrice
-        ? 'Выйти из турнира? Оплата будет зачислена на баланс приложения.'
+        ? 'Выйти из турнира? Оплата будет зачислена на ваш баланс в приложении.'
         : 'Точно выйти из турнира?'
       return {
         label: 'Выйти из турнира',
@@ -909,7 +910,7 @@ export function TournamentDetailPage() {
       {showPaymentModal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={() => setShowPaymentModal(false)}>
           <div
-            className="w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8"
+            className="payment-modal-panel w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8"
             onClick={e => e.stopPropagation()}
           >
             <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
@@ -926,8 +927,8 @@ export function TournamentDetailPage() {
 
             <div className="bg-tg-card rounded-tg p-4 mb-5">
               <div className="flex justify-between items-center">
-                <span className="text-tg-muted text-sm">Стоимость участия</span>
                 <span className="text-tg-text font-extrabold text-xl">{tournamentPrice} AED</span>
+                <span className="text-tg-muted text-sm">Стоимость участия</span>
               </div>
             </div>
 
