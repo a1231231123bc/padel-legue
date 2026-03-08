@@ -318,7 +318,7 @@ export function CreateTournamentPage() {
             <div className="ui-stack-4 w-full">
               <div>
                 <p className="ui-label mb-2">Дата и время</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-[1fr_100px] gap-2">
                   <div>
                     <label className="text-tg-muted text-[11px] mb-1 block">Дата *</label>
                     <input
