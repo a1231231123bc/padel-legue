@@ -318,8 +318,8 @@ export function CreateTournamentPage() {
             <div className="ui-stack-4 w-full">
               <div>
                 <p className="ui-label mb-2">Дата и время</p>
-                <div className="grid grid-cols-[1fr_100px] gap-2">
-                  <div>
+                <div className="flex gap-2">
+                  <div className="flex-1 min-w-0">
                     <label className="text-tg-muted text-[11px] mb-1 block">Дата *</label>
                     <input
                       type="date"
@@ -329,7 +329,7 @@ export function CreateTournamentPage() {
                       className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
                     />
                   </div>
-                  <div>
+                  <div className="w-[100px] shrink-0">
                     <label className="text-tg-muted text-[11px] mb-1 block">Время</label>
                     <input
                       type="time"
