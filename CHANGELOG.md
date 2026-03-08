@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file.
 - Tournament join: main "Присоединиться" button (MainButton) is hidden when payment modal is shown.
 - Payment modal: no layout jump when opening — MainButton hides before modal appears; modal animates with slide-up.
 - Payment success: user now correctly added to participants; in-app navigation instead of reopening Mini App.
+- MainButton no longer appears on Ziina payment page (removed setState before redirect that caused re-render).
 
 ### Added
 - Payment modal: shows wallet balance when available; indicates when payment will be deducted from balance instead of card.

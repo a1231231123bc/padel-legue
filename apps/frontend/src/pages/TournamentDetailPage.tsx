@@ -186,9 +186,7 @@ export function TournamentDetailPage() {
       }
 
       if (result.redirect_url) {
-        try { tg()?.MainButton?.hide?.() } catch { /* only on tournament detail page */ }
-        setShowPaymentModal(false)
-        setIsRedirectingToPayment(false)
+        try { tg()?.MainButton?.hide?.() } catch { /* avoid showing on Ziina page */ }
         window.location.href = result.redirect_url
       }
     } catch (err: unknown) {
