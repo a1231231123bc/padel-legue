@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, Clock, Copy, Crown, EllipsisVertical, Flag, LogOut, MessageCircle, Pencil, Play, Share2, Trash2, Trophy, UserCheck, UserPlus, X } from 'lucide-react'
-import { CreditCard } from 'lucide-react'
+import { CreditCard, Wallet } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentCheckoutResponse } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
@@ -134,6 +134,16 @@ export function TournamentDetailPage() {
     ?? tournament?.format_settings?.price
   const hasTournamentPrice = typeof tournamentPrice === 'number' && tournamentPrice > 0
 
+  const { data: wallet } = useQuery({
+    queryKey: ['wallet'],
+    queryFn: () => paymentsApiClient.getWallet(),
+    enabled: hasTournamentPrice && showPaymentModal,
+    staleTime: 30_000,
+  })
+
+  const amountFils = Number(tournamentPrice ?? 0) * 100
+  const canPayFromWallet = !!(wallet && wallet.balance >= amountFils)
+
   const { mutate: join, isPending: isJoining } = useMutation({
     mutationFn: () => tournamentsApi.join(tournament!.entry_code),
     onSuccess: () => {
@@ -146,8 +156,6 @@ export function TournamentDetailPage() {
     if (!tournament) return
     setIsRedirectingToPayment(true)
     try {
-      const amountFils = Number(tournamentPrice ?? 0) * 100
-
       let result: TournamentCheckoutResponse
       try {
         result = await paymentsApiClient.tournamentCheckout({
@@ -171,6 +179,7 @@ export function TournamentDetailPage() {
         }
         queryClient.invalidateQueries({ queryKey: ['tournament', id] })
         queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+        queryClient.invalidateQueries({ queryKey: ['wallet'] })
         setShowPaymentModal(false)
         setIsRedirectingToPayment(false)
         return
@@ -926,16 +935,33 @@ export function TournamentDetailPage() {
               </div>
             </div>
 
-            <div className="bg-tg-card rounded-tg p-4 mb-5">
+            <div className="bg-tg-card rounded-tg p-4 mb-3 space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-tg-text font-extrabold text-xl">{tournamentPrice} AED</span>
                 <span className="text-tg-muted text-sm">Стоимость участия</span>
               </div>
+              {wallet && wallet.balance > 0 && (
+                <div className="flex justify-between items-center pt-2 border-t border-tg-border/50">
+                  <span className="text-tg-muted text-sm flex items-center gap-1.5">
+                    <Wallet className="h-4 w-4" strokeWidth={2} />
+                    Ваш баланс
+                  </span>
+                  <span className="text-tg-text font-semibold">{wallet.balance_display}</span>
+                </div>
+              )}
             </div>
 
-            <p className="text-tg-muted text-xs text-center mb-5">
-              Оплатите участие, после чего вы будете записаны в турнир
-            </p>
+            {canPayFromWallet ? (
+              <p className="text-tg-accent text-sm font-semibold text-center mb-5">
+                Оплата будет списана с вашего баланса
+              </p>
+            ) : (
+              <p className="text-tg-muted text-xs text-center mb-5">
+                {wallet && wallet.balance > 0
+                  ? 'Доплатите картой оставшуюся сумму'
+                  : 'Оплатите участие картой, после чего вы будете записаны в турнир'}
+              </p>
+            )}
 
             <button
               onClick={handlePayNow}
@@ -946,6 +972,11 @@ export function TournamentDetailPage() {
                 <>
                   <div className="w-5 h-5 border-2 border-tg-btn-text/30 border-t-tg-btn-text rounded-full animate-spin" />
                   Оплата и запись...
+                </>
+              ) : canPayFromWallet ? (
+                <>
+                  <Wallet className="h-5 w-5" strokeWidth={2} />
+                  Списать с баланса ({tournamentPrice} AED)
                 </>
               ) : (
                 <>

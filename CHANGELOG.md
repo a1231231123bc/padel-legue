@@ -9,6 +9,9 @@ All notable changes to this project are documented in this file.
 - Payment modal: no layout jump when opening — MainButton hides before modal appears; modal animates with slide-up.
 - Payment success: user now correctly added to participants; in-app navigation instead of reopening Mini App.
 
+### Added
+- Payment modal: shows wallet balance when available; indicates when payment will be deducted from balance instead of card.
+
 ### Changed
 - Payment status API: added `tournament_id` for tournament payments; `booking_id` now optional.
 - Payment modal: amount on left, label "Стоимость участия" on right.
