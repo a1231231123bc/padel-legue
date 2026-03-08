@@ -933,18 +933,18 @@ export function TournamentDetailPage() {
               </div>
             </div>
 
-            <div className="bg-tg-card rounded-tg p-4 mb-3 space-y-3">
+            <div className="bg-tg-card border border-tg-border rounded-tg p-4 mb-3 space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-tg-text font-extrabold text-xl">{tournamentPrice} AED</span>
                 <span className="text-tg-muted text-sm">Стоимость участия</span>
               </div>
               {wallet && wallet.balance > 0 && (
                 <div className="flex justify-between items-center pt-2 border-t border-tg-border/50">
+                  <span className="text-tg-text font-semibold">{wallet.balance_display}</span>
                   <span className="text-tg-muted text-sm flex items-center gap-1.5">
                     <Wallet className="h-4 w-4" strokeWidth={2} />
                     Ваш баланс
                   </span>
-                  <span className="text-tg-text font-semibold">{wallet.balance_display}</span>
                 </div>
               )}
             </div>

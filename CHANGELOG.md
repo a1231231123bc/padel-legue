@@ -15,7 +15,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 - Payment status API: added `tournament_id` for tournament payments; `booking_id` now optional.
-- Payment modal: amount on left, label "Стоимость участия" on right.
+- Payment modal: all amounts on left; block with sums has border for light theme visibility.
 - Leave tournament confirm: "Оплата будет зачислена на ваш баланс в приложении."; line break after question.
 - MainButton "Присоединиться" shown only on tournament detail page; hidden on payment flow and result pages.
 - Tournament detail: removed "Матчи" and "Таблица" tabs; only "Участники" shown. App focus is on gathering participants.
