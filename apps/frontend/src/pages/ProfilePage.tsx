@@ -281,23 +281,13 @@ export function ProfilePage() {
       )}
 
       {showEditNameDialog && createPortal(
-        <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-4">
-          <button
-            aria-label="Закрыть"
-            className="absolute inset-0 bg-black/60"
-            onClick={() => setShowEditNameDialog(false)}
-          />
-          <div className="relative w-full max-w-md bg-tg-card border border-tg-border rounded-tg p-4">
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <p className="text-tg-text text-base font-bold">Изменить имя</p>
-              <button
-                onClick={() => setShowEditNameDialog(false)}
-                className="text-tg-muted active:opacity-70"
-                aria-label="Закрыть"
-              >
-                <X className="h-4 w-4" strokeWidth={2} />
-              </button>
-            </div>
+        <div className="fixed inset-0 z-[220] flex items-end justify-center bg-black/50" onClick={() => setShowEditNameDialog(false)}>
+          <div
+            className="payment-modal-panel w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
+            <h3 className="text-tg-text font-extrabold text-lg mb-4">Изменить имя</h3>
             <input
               type="text"
               inputMode="text"
@@ -306,10 +296,18 @@ export function ProfilePage() {
               value={editNameValue}
               onChange={(e) => setEditNameValue(e.target.value)}
               placeholder="Имя и фамилия"
-              className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-base placeholder:text-tg-muted outline-none focus:border-tg-accent/50 mb-4"
+              className="w-full bg-tg-card border border-tg-border rounded-tg px-4 py-3 text-tg-text placeholder:text-tg-muted mb-4 outline-none focus:border-tg-accent/50 transition-colors"
             />
-            <div className="flex flex-col gap-2">
+            <div className="flex gap-3">
               <button
+                type="button"
+                onClick={() => setShowEditNameDialog(false)}
+                className="flex-1 bg-tg-card text-tg-text font-bold text-sm py-3 rounded-tg border border-tg-border active:opacity-70"
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   const parts = editNameValue.trim().split(/\s+/)
                   const newFirst = parts[0] || ''
@@ -317,15 +315,9 @@ export function ProfilePage() {
                   if (newFirst) updateName({ first_name: newFirst, last_name: newLast || null })
                 }}
                 disabled={!editNameValue.trim().split(/\s+/)[0] || isUpdatingName}
-                className="w-full py-3 rounded-tg-sm bg-tg-accent text-tg-btn-text font-bold text-base active:opacity-80 disabled:opacity-50"
+                className="flex-1 bg-tg-accent text-tg-btn-text font-bold text-sm py-3 rounded-tg active:opacity-70 disabled:opacity-50"
               >
                 {isUpdatingName ? 'Сохранение...' : 'Сохранить'}
-              </button>
-              <button
-                onClick={() => setShowEditNameDialog(false)}
-                className="w-full py-2.5 rounded-tg-sm border border-tg-border text-tg-muted font-medium active:opacity-70"
-              >
-                Отмена
               </button>
             </div>
           </div>
