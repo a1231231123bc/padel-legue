@@ -702,6 +702,11 @@ async def _tournament_checkout_impl(
             "redirect_url": "",
         }
 
+    logger.info(
+        "Tournament %s partial: wallet_apply=%s fils, card_amount=%s fils → Ziina (user %s)",
+        body.tournament_id, wallet_apply, card_amount, user_id,
+    )
+
     temp_intent_id = f"pending-{uuid4()}"
     payment = Payment(
         tournament_id=body.tournament_id,

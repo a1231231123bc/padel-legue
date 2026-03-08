@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.26.11 - 2026-02-27
+
+### Fixed
+- Кнопка «Оплатить» при частичной оплате отображает только оставшуюся сумму (например, «40 AED» вместо «160 AED»).
+
 ## 1.26.10 - 2026-02-27
 
 ### Changed

@@ -153,6 +153,13 @@ export function TournamentDetailPage() {
 
   const amountFils = Number(tournamentPrice ?? 0) * 100
   const canPayFromWallet = !!(wallet && wallet.balance >= amountFils)
+  const walletApplyFils = wallet && wallet.balance > 0 ? Math.min(wallet.balance, amountFils) : 0
+  const cardAmountFils = amountFils - walletApplyFils
+  const payButtonAmount = canPayFromWallet
+    ? tournamentPrice
+    : walletApplyFils > 0
+      ? (cardAmountFils / 100).toFixed(cardAmountFils % 100 === 0 ? 0 : 2)
+      : tournamentPrice
 
   const { mutate: join, isPending: isJoining } = useMutation({
     mutationFn: () => tournamentsApi.join(tournament!.entry_code),
@@ -1165,7 +1172,7 @@ export function TournamentDetailPage() {
               ) : (
                 <>
                   <CreditCard className="h-5 w-5" />
-                  Оплатить {tournamentPrice} AED
+                  Оплатить {payButtonAmount} AED
                 </>
               )}
             </button>
