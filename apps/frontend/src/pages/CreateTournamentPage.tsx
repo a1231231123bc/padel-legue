@@ -316,8 +316,8 @@ export function CreateTournamentPage() {
         {step === 'venue' && (
           <>
             <div className="ui-stack-4 w-full max-w-full">
-              <div className="grid grid-cols-2 gap-3 w-full">
-                <div className="min-w-0">
+              <div className="flex w-full gap-3 items-end overflow-hidden min-w-0">
+                <div className="flex-1 min-w-0 overflow-hidden">
                   <label className="ui-label block mb-1.5">
                     Дата *
                   </label>
@@ -326,10 +326,10 @@ export function CreateTournamentPage() {
                     value={date}
                     onChange={e => setDate(e.target.value)}
                     min={todayLocalISO}
-                    className="block w-full min-w-0 bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                    className="block w-full min-w-0 max-w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
                   />
                 </div>
-                <div className="min-w-0">
+                <div className="w-24 shrink-0">
                   <label className="ui-label block mb-1.5">
                     Время
                   </label>
@@ -337,7 +337,7 @@ export function CreateTournamentPage() {
                     type="time"
                     value={startTime}
                     onChange={e => setStartTime(e.target.value)}
-                    className="block w-full min-w-0 bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
+                    className="block w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
                   />
                 </div>
               </div>
