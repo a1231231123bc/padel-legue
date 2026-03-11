@@ -188,6 +188,9 @@ def format_community_announcement(
         lines.append(desc.replace("<", "&lt;").replace(">", "&gt;"))
         lines.append("")
 
+    bot_mention = f"@{settings.telegram_bot_username.lstrip('@')}"
+    lines.append(f"В боте {bot_mention} — оплата, профиль (имя, уровень), управление записями.")
+    lines.append("")
     lines.append("<b>👇 Чтобы занять место, нажмите кнопку «Записаться»</b>")
 
     return "\n".join(lines)

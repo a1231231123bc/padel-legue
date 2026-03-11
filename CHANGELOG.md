@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.9 - 2026-02-27
+
+### Changed
+- Community announcement: добавлена строка про бота — «В боте @... — оплата, профиль (имя, уровень), управление записями» (username из конфига).
+
 ## 1.33.8 - 2026-03-11
 
 ### Changed
