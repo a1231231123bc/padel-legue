@@ -453,3 +453,30 @@ async def edit_pay_dm_to_paid(
         parse_mode="HTML",
         reply_markup=_paid_dm_reply_markup(entry_code),
     )
+
+
+async def send_paid_dm(
+    *,
+    chat_id: int,
+    tournament_title: str,
+    date: str,
+    start_time: str,
+    venue_name: str | None = None,
+    venue_maps_url: str | None = None,
+    entry_code: str,
+) -> int | None:
+    """Send new DM with paid state (fallback when no message to edit). Returns message_id."""
+    text = format_paid_dm(
+        tournament_title=tournament_title,
+        date=date,
+        start_time=start_time,
+        venue_name=venue_name,
+        venue_maps_url=venue_maps_url,
+    )
+    return await send_telegram_message(
+        chat_id=chat_id,
+        text=text,
+        button_text="Посмотреть детали",
+        button_url=tournament_deep_link(entry_code),
+        parse_mode="HTML",
+    )

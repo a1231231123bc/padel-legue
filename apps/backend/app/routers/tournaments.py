@@ -30,6 +30,7 @@ from app.schemas.tournament import (
 )
 from app.services.telegram_notifications import (
     broadcast_telegram_message,
+    format_pay_or_decline_dm,
     send_community_announcement,
     send_pay_or_decline_message,
     tournament_confirm_invite_deep_link,
@@ -456,6 +457,8 @@ async def join_tournament(
     current_user: User = Depends(get_current_user),
 ):
     repo = TournamentRepository(db)
+    court_repo = CourtRepository(db)
+    notif_repo = NotificationRepository(db)
     tournament = await repo.get_by_code(entry_code.upper())
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
@@ -496,17 +499,49 @@ async def join_tournament(
                 link_url=deep_link,
                 button_text="Открыть турнир",
             )
-        await _notify(
-            db=db,
-            background_tasks=background_tasks,
-            user_ids=[current_user.id],
-            chat_ids=[current_user.telegram_id],
-            type="tournament_joined",
-            title=f"✅ Вы зарегистрированы: {tournament.title}",
-            body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
-            link_url=deep_link,
-            button_text="Открыть турнир",
-        )
+        # Paid tournament: send pay-or-decline DM so we can edit it to "Оплачено" after payment
+        if _has_tournament_price(tournament) and current_user.telegram_id and current_user.telegram_id > 0:
+            price = int(
+                (tournament.format_settings or {}).get("participation_price_aed")
+                or (tournament.format_settings or {}).get("participation_price")
+                or 0
+            )
+            court = await court_repo.get_by_name(tournament.venue_name or "")
+            venue_maps_url = court.maps_url if court else None
+            dm_text = format_pay_or_decline_dm(
+                tournament_title=tournament.title,
+                date=tournament.date,
+                start_time=tournament.start_time or "",
+                price_aed=price,
+                venue_name=tournament.venue_name,
+                venue_maps_url=venue_maps_url,
+            )
+            await notif_repo.create_many(
+                user_ids=[current_user.id],
+                type="tournament_join_pay",
+                title=f"✅ Вы записались на {tournament.title}",
+                body=dm_text,
+                link_url=tournament_pay_link(tournament.entry_code),
+            )
+            msg_id = await send_pay_or_decline_message(
+                chat_id=current_user.telegram_id,
+                text=dm_text,
+                entry_code=tournament.entry_code,
+            )
+            if msg_id:
+                participant.pay_dm_message_id = msg_id
+        else:
+            await _notify(
+                db=db,
+                background_tasks=background_tasks,
+                user_ids=[current_user.id],
+                chat_ids=[current_user.telegram_id],
+                type="tournament_joined",
+                title=f"✅ Вы зарегистрированы: {tournament.title}",
+                body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+                link_url=deep_link,
+                button_text="Открыть турнир",
+            )
     return _to_response(tournament)
 
 

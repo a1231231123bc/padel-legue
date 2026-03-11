@@ -22,6 +22,7 @@ from app.services.telegram_notifications import (
     format_community_announcement,
     format_pay_or_decline_dm,
     refresh_community_announcement_for_tournament,
+    send_paid_dm,
     send_pay_or_decline_message,
     tournament_deep_link,
     tournament_pay_link,
@@ -279,7 +280,7 @@ async def edit_tournament_pay_dm(
         (p for p in tournament.participants if p.user_id == body.user_id),
         None,
     )
-    if not participant or not participant.pay_dm_message_id:
+    if not participant:
         return {"ok": True, "edited": False}
 
     user = await user_repo.get_by_id(body.user_id)
@@ -289,9 +290,22 @@ async def edit_tournament_pay_dm(
     court = await court_repo.get_by_name(tournament.venue_name or "")
     venue_maps_url = court.maps_url if court else None
 
-    await edit_pay_dm_to_paid(
+    if participant.pay_dm_message_id:
+        await edit_pay_dm_to_paid(
+            chat_id=user.telegram_id,
+            message_id=participant.pay_dm_message_id,
+            tournament_title=tournament.title,
+            date=tournament.date,
+            start_time=tournament.start_time or "",
+            venue_name=tournament.venue_name,
+            venue_maps_url=venue_maps_url,
+            entry_code=tournament.entry_code,
+        )
+        return {"ok": True, "edited": True}
+
+    # Fallback: no message to edit (e.g. joined via app before pay_dm was stored)
+    await send_paid_dm(
         chat_id=user.telegram_id,
-        message_id=participant.pay_dm_message_id,
         tournament_title=tournament.title,
         date=tournament.date,
         start_time=tournament.start_time or "",
@@ -299,4 +313,4 @@ async def edit_tournament_pay_dm(
         venue_maps_url=venue_maps_url,
         entry_code=tournament.entry_code,
     )
-    return {"ok": True, "edited": True}
+    return {"ok": True, "edited": True, "sent_new": True}
