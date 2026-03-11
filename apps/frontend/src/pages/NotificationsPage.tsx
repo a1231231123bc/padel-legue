@@ -25,16 +25,20 @@ async function openNotificationTarget(
     const url = new URL(linkUrl)
     const startapp = url.searchParams.get('startapp')?.trim() ?? ''
     const hasConfirmInvitePrefix = startapp.startsWith('tournament_confirminvite_')
+    const hasPayPrefix = startapp.startsWith('tournament_pay_')
     const code = hasConfirmInvitePrefix
       ? startapp.replace('tournament_confirminvite_', '').trim().toUpperCase()
-      : startapp.replace('tournament_', '').trim().toUpperCase()
-    const goToConfirmInvite = hasConfirmInvitePrefix || notificationType === 'tournament_waitlist_invited'
+      : hasPayPrefix
+        ? startapp.replace('tournament_pay_', '').trim().toUpperCase()
+        : startapp.replace('tournament_', '').trim().toUpperCase()
+    const goToConfirmInvite = (hasConfirmInvitePrefix || notificationType === 'tournament_waitlist_invited') && !hasPayPrefix
+    const openPayment = hasPayPrefix || notificationType === 'tournament_join_pay'
     if (startapp.startsWith('tournament_') && code) {
       const tournament = await tournamentsApi.byCode(code)
       const path = goToConfirmInvite
         ? `/tournaments/${tournament.id}/confirm-invite`
         : `/tournaments/${tournament.id}`
-      navigate(path)
+      navigate(path, { state: openPayment ? { openPayment: true } : undefined })
       return
     }
     window.open(linkUrl, '_blank', 'noopener,noreferrer')

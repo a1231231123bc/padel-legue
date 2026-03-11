@@ -72,10 +72,13 @@ export default function App() {
     }
 
     const isConfirmInvite = startParam.startsWith('tournament_confirminvite_')
+    const isPay = startParam.startsWith('tournament_pay_')
     const entryCode = (
       isConfirmInvite
         ? startParam.replace('tournament_confirminvite_', '').trim().toUpperCase()
-        : startParam.replace('tournament_', '').trim().toUpperCase()
+        : isPay
+          ? startParam.replace('tournament_pay_', '').trim().toUpperCase()
+          : startParam.replace('tournament_', '').trim().toUpperCase()
     )
     if (!entryCode) {
       deepLinkHandledRef.current = true
@@ -89,9 +92,8 @@ export default function App() {
         const targetPath = isConfirmInvite
           ? `/tournaments/${tournament.id}/confirm-invite`
           : `/tournaments/${tournament.id}`
-        if (location.pathname !== targetPath) {
-          navigate(targetPath, { replace: true })
-        }
+        const state = isPay ? { openPayment: true } as const : undefined
+        navigate(targetPath, { replace: true, state })
       })
       .catch(() => {
         // keep current route if code is invalid or tournament is missing

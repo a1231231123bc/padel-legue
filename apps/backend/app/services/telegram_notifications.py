@@ -41,11 +41,29 @@ def community_announcement_reply_markup(entry_code: str) -> dict:
     return {"inline_keyboard": [[{"text": "Записаться", "callback_data": callback_data}]]}
 
 
-def _web_app_url(entry_code: str) -> str:
+def _web_app_url(entry_code: str, pay: bool = False) -> str:
     """Build Mini App URL with start param. Using web_app (not t.me url) ensures initData is passed for payments."""
     base = settings.webapp_url.rstrip("/")
-    start_param = quote(f"tournament_{entry_code}")
+    prefix = "tournament_pay_" if pay else "tournament_"
+    start_param = quote(f"{prefix}{entry_code}")
     return f"{base}/?startapp={start_param}"
+
+
+def tournament_pay_deep_link(entry_code: str) -> str:
+    """t.me deep link for pay flow — falls back when webapp_url is not set."""
+    bot_username = settings.telegram_bot_username.lstrip("@").strip()
+    app_short_name = settings.telegram_app_short_name.strip()
+    start_param = quote(f"tournament_pay_{entry_code}")
+    if app_short_name:
+        return f"https://t.me/{bot_username}/{app_short_name}?startapp={start_param}"
+    return f"https://t.me/{bot_username}?startapp={start_param}"
+
+
+def tournament_pay_link(entry_code: str) -> str:
+    """Best URL for pay flow: web_app when configured (initData), else t.me."""
+    if settings.webapp_url and settings.webapp_url.strip():
+        return _web_app_url(entry_code, pay=True)
+    return tournament_pay_deep_link(entry_code)
 
 
 async def send_telegram_message(
@@ -189,7 +207,7 @@ def format_community_announcement(
         lines.append("")
 
     bot_mention = f"@{settings.telegram_bot_username.lstrip('@')}"
-    lines.append(f"В боте {bot_mention} — оплата, профиль (имя, уровень), управление записями.")
+    lines.append(f"<b>‼️ Обязательно запусти бот {bot_mention} для получения уведомлений, оплаты, редактирования профиля (имя, уровень) и управления записями.</b>")
     lines.append("")
     lines.append("<b>👇 Чтобы занять место, нажмите кнопку «Записаться»</b>")
 
@@ -248,25 +266,38 @@ def format_pay_or_decline_dm(
     date: str,
     start_time: str,
     price_aed: int | float,
+    venue_name: str | None = None,
 ) -> str:
     """User-friendly message when participant joined via callback and needs to pay."""
     time_str = (start_time or "")[:5]
-    return (
-        f"🎾 Вы записались на турнир «{tournament_title}»!\n\n"
-        f"📅 {date} в {time_str}\n"
-        f"💰 Участие: {int(price_aed)} AED\n\n"
-        "Оплатите в приложении, чтобы занять место.\n"
-        "Если передумали — нажмите «Отказаться»."
-    )
+    lines = [
+        f"🎾 Вы записались на турнир «{tournament_title}»!",
+        "",
+        f"📅 {date} в {time_str}",
+    ]
+    if venue_name and venue_name.strip():
+        lines.append(f"📍 {venue_name.strip()}")
+    lines.extend([
+        f"💰 Участие: {int(price_aed)} AED",
+        "",
+        "Оплатите в приложении, чтобы занять место.",
+        "Если передумали — нажмите «Отказаться».",
+    ])
+    return "\n".join(lines)
 
 
-def _pay_or_decline_reply_markup(entry_code: str, deep_link: str) -> dict:
-    """Two buttons: Отказаться (callback) and Оплатить (url)."""
+def _pay_or_decline_reply_markup(entry_code: str) -> dict:
+    """Two buttons: Отказаться (callback) and Оплатить (web_app preferred for initData, else url)."""
+    if settings.webapp_url and settings.webapp_url.strip():
+        pay_url = _web_app_url(entry_code, pay=True)
+        pay_btn = {"text": "Оплатить", "web_app": {"url": pay_url}}
+    else:
+        pay_btn = {"text": "Оплатить", "url": tournament_pay_deep_link(entry_code)}
     return {
         "inline_keyboard": [
             [
                 {"text": "Отказаться", "callback_data": f"decline:{entry_code}"[:64]},
-                {"text": "Оплатить", "url": deep_link},
+                pay_btn,
             ],
         ],
     }
@@ -277,7 +308,6 @@ async def send_pay_or_decline_message(
     chat_id: int,
     text: str,
     entry_code: str,
-    deep_link: str,
 ) -> None:
     """Send message with two buttons: Отказаться and Оплатить."""
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
@@ -285,7 +315,7 @@ async def send_pay_or_decline_message(
         "chat_id": chat_id,
         "text": text,
         "disable_web_page_preview": True,
-        "reply_markup": _pay_or_decline_reply_markup(entry_code, deep_link),
+        "reply_markup": _pay_or_decline_reply_markup(entry_code),
     }
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:

@@ -5,7 +5,12 @@ All notable changes to this project are documented in this file.
 ## 1.33.9 - 2026-02-27
 
 ### Changed
-- Community announcement: добавлена строка про бота — «В боте @... — оплата, профиль (имя, уровень), управление записями» (username из конфига).
+- Community announcement: bold bot CTA — must start bot for notifications, payment, profile edit, and registration management.
+- DM after join and waitlist promo: added venue (📍) to notification text.
+
+### Fixed
+- Join callback: participant names now appear correctly in announcement message (fresh DB query instead of session cache).
+- DM Pay button: uses web_app when WEBAPP_URL is set — initData passed correctly, payment works. Added tournament_pay_* start param to auto-open payment modal.
 
 ## 1.33.8 - 2026-03-11
 

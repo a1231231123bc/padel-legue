@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, Clock, Copy, Crown, EllipsisVertical, Flag, LogOut, MessageCircle, Pencil, Play, Share2, Trash2, Trophy, UserCheck, UserPlus, X } from 'lucide-react'
 import { CreditCard, Wallet } from 'lucide-react'
@@ -87,6 +87,7 @@ function formatParticipationPrice(settings: Record<string, number | string | boo
 export function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('info')
   const [actionsOpen, setActionsOpen] = useState(false)
@@ -148,6 +149,13 @@ export function TournamentDetailPage() {
     ?? tournament?.format_settings?.price_per_player
     ?? tournament?.format_settings?.price
   const hasTournamentPrice = typeof tournamentPrice === 'number' && tournamentPrice > 0
+
+  useEffect(() => {
+    if ((location.state as { openPayment?: boolean })?.openPayment && tournament && hasTournamentPrice) {
+      setShowPaymentModal(true)
+      navigate(location.pathname, { replace: true, state: {} })
+    }
+  }, [location.state, location.pathname, tournament, hasTournamentPrice, navigate])
 
   const { data: wallet } = useQuery({
     queryKey: ['wallet'],

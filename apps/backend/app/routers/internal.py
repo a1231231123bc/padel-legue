@@ -22,6 +22,7 @@ from app.services.telegram_notifications import (
     format_pay_or_decline_dm,
     send_pay_or_decline_message,
     tournament_deep_link,
+    tournament_pay_link,
 )
 
 logger = logging.getLogger(__name__)
@@ -124,14 +125,10 @@ async def join_from_callback(
         raise HTTPException(status_code=404, detail="Tournament not found")
 
     participants_count = await tournament_repo.count_participants(tournament.id)
+    participant_names = await tournament_repo.get_confirmed_participant_names(tournament.id)
     court_repo = CourtRepository(db)
     court = await court_repo.get_by_name(tournament.venue_name or "")
     venue_maps_url = court.maps_url if court else None
-    confirmed_invited = [
-        p for p in sorted(tournament.participants, key=lambda x: x.id)
-        if p.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
-    ]
-    participant_names = [p.user.full_name for p in confirmed_invited if p.user]
 
     new_text = format_community_announcement(
         tournament,
@@ -179,20 +176,20 @@ async def join_from_callback(
                 date=tournament.date,
                 start_time=tournament.start_time or "",
                 price_aed=price,
+                venue_name=tournament.venue_name,
             )
             await notif_repo.create_many(
                 user_ids=[user.id],
                 type="tournament_join_pay",
                 title=f"✅ Вы записались на {tournament.title}",
                 body=dm_text,
-                link_url=deep_link,
+                link_url=tournament_pay_link(tournament.entry_code),
             )
             background_tasks.add_task(
                 send_pay_or_decline_message,
                 chat_id=user.telegram_id,
                 text=dm_text,
                 entry_code=tournament.entry_code,
-                deep_link=deep_link,
             )
         else:
             await notif_repo.create_many(

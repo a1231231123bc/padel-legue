@@ -30,6 +30,7 @@ from app.services.telegram_notifications import (
     send_pay_or_decline_message,
     tournament_confirm_invite_deep_link,
     tournament_deep_link,
+    tournament_pay_link,
 )
 
 router = APIRouter()
@@ -139,9 +140,12 @@ async def _notify_promoted_from_waitlist(
             or (tournament.format_settings or {}).get("participation_price")
             or 0
         )
+        time_str = (tournament.start_time or "")[:5]
+        venue_line = f"📍 {tournament.venue_name}\n" if (tournament.venue_name or "").strip() else ""
         dm_text = (
             f"🎉 Место освободилось: {tournament.title}!\n\n"
-            f"📅 {tournament.date} в {(tournament.start_time or '')[:5]}\n"
+            f"📅 {tournament.date} в {time_str}\n"
+            f"{venue_line}"
             f"💰 Участие: {price} AED\n\n"
             "Оплатите в приложении, чтобы занять место.\n"
             "Если передумали — нажмите «Отказаться»."
@@ -151,14 +155,13 @@ async def _notify_promoted_from_waitlist(
             type="tournament_waitlist_invited",
             title=f"🎉 Место освободилось: {tournament.title}",
             body=dm_text,
-            link_url=deep_link,
+            link_url=tournament_pay_link(tournament.entry_code),
         )
         background_tasks.add_task(
             send_pay_or_decline_message,
             chat_id=tg_id,
             text=dm_text,
             entry_code=tournament.entry_code,
-            deep_link=deep_link,
         )
     else:
         await _notify(

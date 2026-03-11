@@ -172,6 +172,23 @@ class TournamentRepository:
         )
         return int(result.scalar_one())
 
+    async def get_confirmed_participant_names(self, tournament_id: int) -> list[str]:
+        """Get display names of confirmed+invited participants, fresh from DB."""
+        result = await self._db.execute(
+            select(TournamentParticipant)
+            .options(selectinload(TournamentParticipant.user))
+            .where(
+                TournamentParticipant.tournament_id == tournament_id,
+                TournamentParticipant.status.in_([
+                    ParticipantStatus.confirmed.value,
+                    ParticipantStatus.invited.value,
+                ]),
+            )
+            .order_by(TournamentParticipant.id)
+        )
+        participants = list(result.scalars().all())
+        return [p.user.full_name for p in participants if p.user]
+
     async def list_open(self) -> list[Tournament]:
         result = await self._db.execute(
             select(Tournament)
