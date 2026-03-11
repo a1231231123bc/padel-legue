@@ -10,7 +10,7 @@ from app.database import get_db
 from app.dependencies import require_admin
 from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
-from app.schemas.court import AdminCourtCreateRequest, CourtCreate, CourtOut
+from app.schemas.court import AdminCourtCreateRequest, AdminCourtUpdateRequest, CourtCreate, CourtOut
 from app.schemas.user import AdminUserGrantRequest, UserCreate, UserOut
 from app.services.court import CourtService
 
@@ -52,6 +52,15 @@ async def grant_user_access(
     return UserOut.model_validate(target)
 
 
+@router.get("/courts", response_model=list[CourtOut])
+async def list_courts_admin(
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> list[CourtOut]:
+    service = CourtService(db)
+    return await service.list_all_courts()
+
+
 @router.post("/courts", response_model=CourtOut, status_code=status.HTTP_201_CREATED)
 async def create_court(
     payload: AdminCourtCreateRequest,
@@ -66,6 +75,30 @@ async def create_court(
             price_per_hour=1,
         )
     )
+
+
+@router.patch("/courts/{court_id}", response_model=CourtOut)
+async def update_court(
+    court_id: int,
+    payload: AdminCourtUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> CourtOut:
+    data = payload.model_dump(exclude_unset=True)
+    if "maps_url" in data and data["maps_url"] is not None:
+        data["maps_url"] = str(data["maps_url"])
+    service = CourtService(db)
+    return await service.update_court(court_id, data)
+
+
+@router.delete("/courts/{court_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_court(
+    court_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> None:
+    service = CourtService(db)
+    await service.delete_court(court_id)
 
 
 # ── Dashboard overview ──────────────────────────────────────

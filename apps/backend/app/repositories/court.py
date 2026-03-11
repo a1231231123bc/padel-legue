@@ -1,6 +1,6 @@
 from datetime import date, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.booking import Booking, BookingStatus
@@ -22,12 +22,34 @@ class CourtRepository:
         result = await self._session.execute(q.order_by(Court.rating.desc()))
         return list(result.scalars().all())
 
+    async def list_all(self) -> list[Court]:
+        result = await self._session.execute(select(Court).order_by(Court.id))
+        return list(result.scalars().all())
+
     async def create(self, data: CourtCreate) -> Court:
         court = Court(**data.model_dump())
         self._session.add(court)
         await self._session.flush()
         await self._session.refresh(court)
         return court
+
+    async def update(self, court: Court, **kwargs: object) -> Court:
+        for k, v in kwargs.items():
+            if hasattr(court, k):
+                setattr(court, k, v)
+        await self._session.flush()
+        await self._session.refresh(court)
+        return court
+
+    async def delete(self, court: Court) -> None:
+        await self._session.delete(court)
+        await self._session.flush()
+
+    async def count_bookings(self, court_id: int) -> int:
+        result = await self._session.execute(
+            select(func.count(Booking.id)).where(Booking.court_id == court_id)
+        )
+        return int(result.scalar() or 0)
 
     async def get_available_slots(
         self, court: Court, booking_date: date

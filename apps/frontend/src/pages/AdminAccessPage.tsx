@@ -124,6 +124,15 @@ export function AdminAccessPage() {
           </div>
         )}
 
+        <button
+          type="button"
+          onClick={() => navigate('/admin/courts')}
+          className="w-full text-left bg-tg-card rounded-tg p-4 mb-3 active:opacity-70"
+        >
+          <p className="ui-body-strong">Корты</p>
+          <p className="text-tg-muted text-xs mt-0.5">Список, редактирование, удаление</p>
+        </button>
+
         <div className="bg-tg-card rounded-tg p-4 mt-4">
           <p className="ui-body-strong mb-3">Добавить корт</p>
 

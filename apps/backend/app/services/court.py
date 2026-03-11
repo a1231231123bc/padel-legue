@@ -25,6 +25,29 @@ class CourtService:
         court = await self._repo.create(data)
         return CourtOut.model_validate(court)
 
+    async def list_all_courts(self) -> list[CourtOut]:
+        courts = await self._repo.list_all()
+        return [CourtOut.model_validate(c) for c in courts]
+
+    async def update_court(self, court_id: int, data: dict) -> CourtOut:
+        court = await self._repo.get_by_id(court_id)
+        if not court:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Court not found")
+        court = await self._repo.update(court, **data)
+        return CourtOut.model_validate(court)
+
+    async def delete_court(self, court_id: int) -> None:
+        court = await self._repo.get_by_id(court_id)
+        if not court:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Court not found")
+        count = await self._repo.count_bookings(court_id)
+        if count > 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Cannot delete court with {count} existing booking(s). Cancel or delete them first.",
+            )
+        await self._repo.delete(court)
+
     async def get_slots(self, court_id: int, booking_date: date) -> list[SlotOut]:
         court = await self._repo.get_by_id(court_id)
         if not court:

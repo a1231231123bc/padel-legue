@@ -19,6 +19,7 @@ import { SubmitScorePage } from '@/pages/SubmitScorePage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { AppInfoPage } from '@/pages/AppInfoPage'
 import { AdminAccessPage } from '@/pages/AdminAccessPage'
+import { AdminCourtsPage } from '@/pages/AdminCourtsPage'
 import { AdminLoginPage } from '@/pages/AdminLoginPage'
 import { AdminDashboardPage } from '@/pages/AdminDashboardPage'
 import { AdminTournamentDashboardPage } from '@/pages/AdminTournamentDashboardPage'
@@ -146,6 +147,7 @@ export default function App() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/about" element={<AppInfoPage />} />
         <Route path="/admin/access" element={<AdminAccessPage />} />
+        <Route path="/admin/courts" element={<AdminCourtsPage />} />
         <Route path="/admin" element={<AdminLoginPage />} />
         <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
         <Route path="/admin/tournaments/:id" element={<AdminTournamentDashboardPage />} />

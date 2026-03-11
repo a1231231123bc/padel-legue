@@ -47,6 +47,12 @@ class AdminCourtCreateRequest(BaseModel):
     maps_url: AnyHttpUrl
 
 
+class AdminCourtUpdateRequest(BaseModel):
+    name: str | None = Field(None, min_length=2, max_length=128)
+    maps_url: AnyHttpUrl | None = None
+    is_active: bool | None = None
+
+
 class SlotOut(BaseModel):
     time: str          # "15:00"
     is_available: bool

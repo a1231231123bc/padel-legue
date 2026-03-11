@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.0 - 2026-03-11
+
+### Added
+- Admin: courts management page — list all courts, edit (name, maps_url, is_active), delete. Delete blocked if court has existing bookings.
+
 ## 1.32.0 - 2026-03-11
 
 ### Added

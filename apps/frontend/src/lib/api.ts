@@ -313,11 +313,23 @@ export const notificationsApi = {
     api.post<{ updated: number }>('/notifications/read-all').then(r => r.data),
 }
 
+export interface AdminCourtUpdatePayload {
+  name?: string
+  maps_url?: string
+  is_active?: boolean
+}
+
 export const adminApi = {
   grantAccess: (payload: AdminGrantAccessPayload) =>
     api.post<User>('/admin/users/grant', payload).then(r => r.data),
+  listCourts: () =>
+    api.get<Court[]>('/admin/courts').then(r => r.data),
   createCourt: (payload: AdminCourtCreatePayload) =>
     api.post<Court>('/admin/courts', payload).then(r => r.data),
+  updateCourt: (id: number, payload: AdminCourtUpdatePayload) =>
+    api.patch<Court>(`/admin/courts/${id}`, payload).then(r => r.data),
+  deleteCourt: (id: number) =>
+    api.delete(`/admin/courts/${id}`).then(() => undefined),
   dashboard: () =>
     api.get<AdminDashboardData>('/admin/dashboard').then(r => r.data),
   tournamentDashboard: (id: number) =>

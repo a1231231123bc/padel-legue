@@ -7,6 +7,14 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.33.0',
+    date: '2026-03-11',
+    title: 'Управление кортами в админке',
+    changes: [
+      'Страница списка кортов с редактированием и удалением (только для админов).',
+    ],
+  },
+  {
     version: '1.32.0',
     date: '2026-03-11',
     title: 'Анонсы турниров в чат комьюнити',
