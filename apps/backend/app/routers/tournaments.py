@@ -129,7 +129,6 @@ async def _notify_promoted_from_waitlist(
     tournament,
 ) -> None:
     """Notify user promoted from waitlist. Pay-or-decline if tournament has price, else confirm."""
-    deep_link = tournament_deep_link(tournament.entry_code)
     confirm_link = tournament_confirm_invite_deep_link(tournament.entry_code)
     tg_id = promoted_user.telegram_id or 0
     if tg_id <= 0:
