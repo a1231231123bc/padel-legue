@@ -21,6 +21,7 @@ import { AppInfoPage } from '@/pages/AppInfoPage'
 import { AdminAccessPage } from '@/pages/AdminAccessPage'
 import { AdminLoginPage } from '@/pages/AdminLoginPage'
 import { AdminDashboardPage } from '@/pages/AdminDashboardPage'
+import { AdminTournamentDashboardPage } from '@/pages/AdminTournamentDashboardPage'
 import { PaymentSuccessPage } from '@/pages/PaymentSuccessPage'
 import { PaymentCancelPage } from '@/pages/PaymentCancelPage'
 import { PaymentFailurePage } from '@/pages/PaymentFailurePage'
@@ -145,6 +146,7 @@ export default function App() {
         <Route path="/admin/access" element={<AdminAccessPage />} />
         <Route path="/admin" element={<AdminLoginPage />} />
         <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+        <Route path="/admin/tournaments/:id" element={<AdminTournamentDashboardPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         {/* Payments */}
         <Route path="/payments/ziina-redirect" element={<PaymentZiinaRedirectPage />} />

@@ -357,6 +357,7 @@ function TopPlayersTable({ players }: { players: AdminDashboardData['users']['to
 }
 
 function RecentTournaments({ tournaments }: { tournaments: AdminDashboardData['tournaments']['recent'] }) {
+  const navigate = useNavigate()
   if (!tournaments.length) return null
 
   return (
@@ -367,7 +368,7 @@ function RecentTournaments({ tournaments }: { tournaments: AdminDashboardData['t
       </div>
       <div className="space-y-2">
         {tournaments.map((t) => (
-          <div key={t.id} className="flex items-center gap-3 py-1">
+          <button key={t.id} onClick={() => navigate(`/admin/tournaments/${t.id}`)} className="w-full flex items-center gap-3 py-1 text-left active:opacity-70">
             <div className="flex-1 min-w-0">
               <p className="text-tg-text text-sm font-bold truncate">{t.title}</p>
               <p className="text-tg-muted text-[10px]">{t.date} · {t.format}</p>
@@ -381,7 +382,7 @@ function RecentTournaments({ tournaments }: { tournaments: AdminDashboardData['t
             >
               {t.status}
             </span>
-          </div>
+          </button>
         ))}
       </div>
     </div>

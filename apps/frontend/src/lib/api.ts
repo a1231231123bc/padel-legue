@@ -317,6 +317,8 @@ export const adminApi = {
     api.post<Court>('/admin/courts', payload).then(r => r.data),
   dashboard: () =>
     api.get<AdminDashboardData>('/admin/dashboard').then(r => r.data),
+  tournamentDashboard: (id: number) =>
+    api.get<AdminTournamentDashboard>(`/admin/tournaments/${id}/dashboard`).then(r => r.data),
 }
 
 export interface AdminDashboardData {
@@ -372,6 +374,42 @@ export interface AdminDashboardData {
       id: number; tournament_id: number | null; user_id: number | null
       amount: number; currency: string; status: string; created_at: string | null
     }>
+  }
+}
+
+export interface AdminTournamentDashboard {
+  tournament: {
+    id: number; title: string; description: string | null
+    organizer_id: number; organizer_name: string
+    format: string; status: string
+    date: string; start_time: string
+    venue_name: string; courts_count: number
+    min_level: string; max_level: string
+    format_settings: Record<string, unknown>
+    max_participants: number; entry_code: string
+    created_at: string | null
+  }
+  participants: Array<{
+    participant_id: number; user_id: number
+    partner_id: number | null; seed: number | null
+    status: string; waitlisted_at: string | null
+    name: string; username: string | null
+    level: string; telegram_id: number
+    games_count: number; wins_count: number
+    payment: {
+      payment_id: number; amount: number; currency: string
+      status: string; intent_id: string
+      paid_at: string | null; created_at: string | null
+    } | null
+    wallet_transactions: Array<{
+      type: string; amount: number; balance_after: number; created_at: string | null
+    }>
+    pay_method: 'none' | 'card' | 'wallet' | 'wallet+card'
+  }>
+  summary: {
+    total_participants: number; confirmed: number; waitlisted: number
+    paid_card: number; paid_wallet: number; unpaid: number
+    total_revenue: number; fill_rate: number
   }
 }
 

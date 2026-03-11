@@ -236,6 +236,167 @@ async def _build_dashboard(db: AsyncSession, week_ago: datetime, month_ago: date
     }
 
 
+# ── Tournament detail dashboard ──────────────────────────────
+
+
+@router.get("/tournaments/{tournament_id}/dashboard")
+async def tournament_dashboard(
+    tournament_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> dict:
+    try:
+        return await _build_tournament_dashboard(db, tournament_id)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        import traceback
+        raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}\n{traceback.format_exc()[-500:]}")
+
+
+async def _build_tournament_dashboard(db: AsyncSession, tournament_id: int) -> dict:
+    # Tournament info
+    t = (await db.execute(text(
+        "SELECT id, title, description, organizer_id, format, status, date, start_time, "
+        "venue_name, courts_count, min_level, max_level, format_settings, max_participants, "
+        "entry_code, created_at "
+        "FROM tournaments WHERE id = :tid"
+    ), {"tid": tournament_id})).one_or_none()
+    if not t:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    # Organizer name
+    org = (await db.execute(text(
+        "SELECT first_name, last_name, username FROM users WHERE id = :uid"
+    ), {"uid": t[3]})).one_or_none()
+    organizer_name = f"{org[0]} {org[1] or ''}".strip() if org else f"User #{t[3]}"
+
+    import json
+    fmt_settings = t[12] if isinstance(t[12], dict) else (json.loads(t[12]) if t[12] else {})
+
+    tournament_info = {
+        "id": t[0], "title": t[1], "description": t[2],
+        "organizer_id": t[3], "organizer_name": organizer_name,
+        "format": str(t[4]), "status": str(t[5]),
+        "date": str(t[6]), "start_time": str(t[7]),
+        "venue_name": t[8], "courts_count": t[9],
+        "min_level": str(t[10]), "max_level": str(t[11]),
+        "format_settings": fmt_settings,
+        "max_participants": t[13], "entry_code": t[14],
+        "created_at": t[15].isoformat() if t[15] else None,
+    }
+
+    # Participants with user info
+    p_rows = (await db.execute(text(
+        "SELECT tp.id, tp.user_id, tp.partner_id, tp.seed, tp.status, tp.waitlisted_at, "
+        "u.first_name, u.last_name, u.username, u.level, u.telegram_id, u.games_count, u.wins_count "
+        "FROM tournament_participants tp "
+        "JOIN users u ON u.id = tp.user_id "
+        "WHERE tp.tournament_id = :tid "
+        "ORDER BY tp.id"
+    ), {"tid": tournament_id})).all()
+
+    participant_user_ids = [r[1] for r in p_rows]
+
+    # Payment info for these participants (from payments table)
+    payments_map: dict[int, dict] = {}
+    if participant_user_ids:
+        pay_rows = (await db.execute(text(
+            "SELECT user_id, id, amount, currency, status, ziina_intent_id, paid_at, created_at "
+            "FROM payments "
+            "WHERE tournament_id = :tid AND user_id = ANY(:uids) "
+            "ORDER BY created_at DESC"
+        ), {"tid": tournament_id, "uids": participant_user_ids})).all()
+        for r in pay_rows:
+            uid = r[0]
+            if uid not in payments_map:
+                payments_map[uid] = {
+                    "payment_id": r[1], "amount": r[2], "currency": r[3],
+                    "status": str(r[4]),
+                    "intent_id": r[5],
+                    "paid_at": r[6].isoformat() if r[6] else None,
+                    "created_at": r[7].isoformat() if r[7] else None,
+                }
+
+    # Wallet transactions for this tournament
+    wallet_map: dict[int, dict] = {}
+    try:
+        wt_rows = (await db.execute(text(
+            "SELECT user_id, type, amount, balance_after, created_at "
+            "FROM wallet_transactions "
+            "WHERE reference_type = 'tournament' AND reference_id = :tid "
+            "ORDER BY created_at DESC"
+        ), {"tid": tournament_id})).all()
+        for r in wt_rows:
+            uid = r[0]
+            if uid not in wallet_map:
+                wallet_map[uid] = []
+            wallet_map[uid].append({
+                "type": str(r[1]), "amount": r[2],
+                "balance_after": r[3],
+                "created_at": r[4].isoformat() if r[4] else None,
+            })
+    except Exception:
+        pass
+
+    participants = []
+    for r in p_rows:
+        uid = r[1]
+        payment = payments_map.get(uid)
+        wallet_txns = wallet_map.get(uid, [])
+
+        pay_method = "none"
+        if payment and payment["status"] == "completed":
+            pay_method = "card"
+        if wallet_txns:
+            has_debit = any(tx["type"] == "tournament_debit" for tx in wallet_txns)
+            if has_debit and payment and payment["status"] == "completed":
+                pay_method = "wallet+card"
+            elif has_debit:
+                pay_method = "wallet"
+
+        participants.append({
+            "participant_id": r[0],
+            "user_id": uid,
+            "partner_id": r[2],
+            "seed": r[3],
+            "status": str(r[4]),
+            "waitlisted_at": r[5].isoformat() if r[5] else None,
+            "name": f"{r[6]} {r[7] or ''}".strip(),
+            "username": r[8],
+            "level": str(r[9]),
+            "telegram_id": r[10],
+            "games_count": r[11],
+            "wins_count": r[12],
+            "payment": payment,
+            "wallet_transactions": wallet_txns,
+            "pay_method": pay_method,
+        })
+
+    # Summary
+    total_confirmed = sum(1 for p in participants if p["status"] == "confirmed")
+    total_waitlisted = sum(1 for p in participants if p["status"] == "waitlisted")
+    total_paid_card = sum(1 for p in participants if p["pay_method"] in ("card", "wallet+card"))
+    total_paid_wallet = sum(1 for p in participants if p["pay_method"] in ("wallet", "wallet+card"))
+    total_unpaid = sum(1 for p in participants if p["pay_method"] == "none")
+    total_revenue = sum((p["payment"]["amount"] or 0) for p in participants if p["payment"] and p["payment"]["status"] == "completed")
+
+    return {
+        "tournament": tournament_info,
+        "participants": participants,
+        "summary": {
+            "total_participants": len(participants),
+            "confirmed": total_confirmed,
+            "waitlisted": total_waitlisted,
+            "paid_card": total_paid_card,
+            "paid_wallet": total_paid_wallet,
+            "unpaid": total_unpaid,
+            "total_revenue": total_revenue,
+            "fill_rate": round(len(participants) / t[13] * 100, 1) if t[13] > 0 else 0,
+        },
+    }
+
+
 async def _get_payments_stats(db: AsyncSession) -> dict:
     """Query payment/wallet tables (shared DB) via raw SQL."""
     result: dict = {
