@@ -19,6 +19,8 @@ import { SubmitScorePage } from '@/pages/SubmitScorePage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { AppInfoPage } from '@/pages/AppInfoPage'
 import { AdminAccessPage } from '@/pages/AdminAccessPage'
+import { AdminLoginPage } from '@/pages/AdminLoginPage'
+import { AdminDashboardPage } from '@/pages/AdminDashboardPage'
 import { PaymentSuccessPage } from '@/pages/PaymentSuccessPage'
 import { PaymentCancelPage } from '@/pages/PaymentCancelPage'
 import { PaymentFailurePage } from '@/pages/PaymentFailurePage'
@@ -141,6 +143,8 @@ export default function App() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/about" element={<AppInfoPage />} />
         <Route path="/admin/access" element={<AdminAccessPage />} />
+        <Route path="/admin" element={<AdminLoginPage />} />
+        <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         {/* Payments */}
         <Route path="/payments/ziina-redirect" element={<PaymentZiinaRedirectPage />} />

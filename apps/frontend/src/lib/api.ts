@@ -315,6 +315,64 @@ export const adminApi = {
     api.post<User>('/admin/users/grant', payload).then(r => r.data),
   createCourt: (payload: AdminCourtCreatePayload) =>
     api.post<Court>('/admin/courts', payload).then(r => r.data),
+  dashboard: () =>
+    api.get<AdminDashboardData>('/admin/dashboard').then(r => r.data),
+}
+
+export interface AdminDashboardData {
+  users: {
+    total: number
+    new_week: number
+    new_month: number
+    levels: Record<string, number>
+    roles: Record<string, number>
+    growth: Array<{ date: string; count: number }>
+    top_players: Array<{
+      id: number; name: string; level: string; games: number; wins: number; rating: number
+    }>
+  }
+  tournaments: {
+    total: number
+    by_status: Record<string, number>
+    by_format: Record<string, number>
+    total_participants: number
+    avg_participants: number
+    total_matches: number
+    matches_by_status: Record<string, number>
+    growth: Array<{ date: string; count: number }>
+    recent: Array<{
+      id: number; title: string; status: string; date: string; format: string; max_participants: number
+    }>
+  }
+  bookings: {
+    total: number
+    by_status: Record<string, number>
+    revenue: number
+  }
+  courts: {
+    total: number
+    active: number
+  }
+  notifications: {
+    total: number
+    unread: number
+  }
+  payments: {
+    total: number
+    by_status: Record<string, number>
+    gmv: number
+    avg_amount: number
+    refunds_count: number
+    refunds_sum: number
+    total_fees: number
+    wallets_total: number
+    wallets_balance_sum: number
+    wallets_nonzero: number
+    recent: Array<{
+      id: number; tournament_id: number | null; user_id: number | null
+      amount: number; currency: string; status: string; created_at: string | null
+    }>
+  }
 }
 
 // Payments service

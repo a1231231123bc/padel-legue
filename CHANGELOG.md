@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.27.0 - 2026-02-28
+
+### Added
+- Admin Dashboard: beautiful analytics page with real-time metrics (users, tournaments, payments, courts, bookings).
+- Charts: user growth (area), tournament activity (bar), tournaments by status/format (pie), player level distribution.
+- KPI cards: total users, tournaments, payments, wallets, bookings, notifications with weekly deltas.
+- Payment overview: GMV, average check, refunds, Ziina fees, wallet stats.
+- Top players leaderboard and recent tournaments/payments tables.
+- Auth: login via Telegram user ID with admin role verification.
+- Backend: `GET /api/v1/admin/dashboard` endpoint aggregating stats from all tables including payments/wallets (shared DB).
+
 ## 1.26.15 - 2026-02-27
 
 ### Fixed

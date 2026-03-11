@@ -108,7 +108,10 @@ export function ProfilePage() {
       : []),
   ]
   const menuItems: MenuItem[] = [
-    ...(isAdmin ? [{ icon: 'shield', label: 'Админка', to: '/admin/access' } as MenuItem] : []),
+    ...(isAdmin ? [
+      { icon: 'shield', label: 'Дашборд', to: '/admin/dashboard' } as MenuItem,
+      { icon: 'shield', label: 'Управление', to: '/admin/access' } as MenuItem,
+    ] : []),
     ...(isAdmin ? ADMIN_MENU_ITEMS : []),
     ...BASE_MENU_ITEMS,
     { icon: 'trash', label: 'Удалить аккаунт', action: () => setShowDeleteConfirmDialog(true) },
