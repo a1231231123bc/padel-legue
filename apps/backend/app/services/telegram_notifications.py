@@ -125,24 +125,23 @@ def format_community_announcement(
     names = participant_names or []
 
     lines = [
-        "🎾 Открыта запись на игру!",
+        "<b>🎾 Открыта запись на игру!</b>",
         "",
-        f"🗓 Когда: {when_line}",
-        f"📍 Локация: {venue_display}",
-        f"💰 Взнос: {price}",
-        f"📈 Уровень: {levels}",
+        f"<b>🗓 {when_line}</b>",
+        f"<b>📍 {venue_display}</b>",
+        f"<b>💰 {price}</b>",
+        f"<b>📈 {levels}</b>",
         "",
-        f"[{progress_bar}] {participants_count}/{max_p}",
+        f"<b>[{progress_bar}] {participants_count}/{max_p}</b>",
         "",
+        "<b>👥 Участники:</b>",
     ]
 
     if names:
-        lines.append("👥 Участники:")
         for i, name in enumerate(names, 1):
             lines.append(f"{i}. 🎾 {name}")
         lines.append("")
     else:
-        lines.append("👥 Участники:")
         lines.append("Будь первым! 🏆")
         lines.append("")
 
@@ -151,7 +150,7 @@ def format_community_announcement(
         lines.append(desc.replace("<", "&lt;").replace(">", "&gt;"))
         lines.append("")
 
-    lines.append("👇 Чтобы занять место, нажмите кнопку «Записаться»")
+    lines.append("<b>👇 Чтобы занять место, нажмите кнопку «Записаться»</b>")
 
     return "\n".join(lines)
 
