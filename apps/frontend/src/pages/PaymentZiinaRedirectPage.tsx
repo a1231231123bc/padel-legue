@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { tg } from '@/lib/telegram'
 
 export function PaymentZiinaRedirectPage() {
   const [params] = useSearchParams()
@@ -19,9 +20,15 @@ export function PaymentZiinaRedirectPage() {
       if (hasRedirected.current) return
       hasRedirected.current = true
       if (toZiina) {
-        // Use href (not replace) so Telegram's "Назад" brings user back here;
-        // we then redirect to cancel page (same as Ziina's "Back" button).
-        window.location.href = decodeURIComponent(ziinaUrl)
+        const url = decodeURIComponent(ziinaUrl)
+        // In Telegram Mini App, openLink opens external URLs properly (Ziina payment);
+        // window.location.href may be blocked for external domains.
+        const webapp = tg()
+        if (webapp?.openLink) {
+          webapp.openLink(url)
+        } else {
+          window.location.href = url
+        }
       } else if (returnTo) {
         window.location.replace(returnTo)
       }
