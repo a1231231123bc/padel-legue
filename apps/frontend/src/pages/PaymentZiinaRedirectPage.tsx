@@ -5,7 +5,6 @@
  */
 import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { tg } from '@/lib/telegram'
 
 export function PaymentZiinaRedirectPage() {
   const [params] = useSearchParams()
@@ -20,15 +19,8 @@ export function PaymentZiinaRedirectPage() {
       if (hasRedirected.current) return
       hasRedirected.current = true
       if (toZiina) {
-        const url = decodeURIComponent(ziinaUrl)
-        // In Telegram Mini App, openLink opens external URLs properly (Ziina payment);
-        // window.location.href may be blocked for external domains.
-        const webapp = tg()
-        if (webapp?.openLink) {
-          webapp.openLink(url)
-        } else {
-          window.location.href = url
-        }
+        // Navigate within Mini App WebView so payment stays inside the app
+        window.location.href = decodeURIComponent(ziinaUrl)
       } else if (returnTo) {
         window.location.replace(returnTo)
       }
