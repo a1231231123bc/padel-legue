@@ -159,7 +159,7 @@ export function AdminCourtsPage() {
           onClick={() => setEditingCourt(null)}
         >
           <div
-            className="payment-modal-panel w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8"
+            className="payment-modal-panel w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8 mb-20"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
@@ -225,7 +225,7 @@ export function AdminCourtsPage() {
           onClick={() => { setDeleteConfirmId(null); setDeleteError(null) }}
         >
           <div
-            className="payment-modal-panel w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8"
+            className="payment-modal-panel w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8 mb-20"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
