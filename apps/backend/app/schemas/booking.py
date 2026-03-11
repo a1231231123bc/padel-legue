@@ -18,7 +18,7 @@ class BookingCreate(BaseModel):
     date: date
     start_time: time
     duration_hours: int = Field(default=1, ge=1, le=4)
-    player_ids: list[int] = []   # additional players (besides organizer)
+    player_ids: list[int] = Field(default_factory=list, max_length=20)
     payment_method: str | None = None
 
 

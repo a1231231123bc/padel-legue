@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.29.0 - 2026-03-11
+
+### Security
+- Removed unprotected `/admin/reset` endpoint that could wipe all wallets.
+- Added admin-only authorization on `/refund` endpoint.
+- Added organizer ownership check on `/cancel` endpoint.
+- Capped refund/cancel amounts to `<= payment.amount` to prevent wallet inflation.
+- Tournament checkout now validates amount against real tournament price from DB.
+- Webhook HMAC verification enforced in production (rejects if secret not set).
+- Webhook IP allowlist now blocks (not just logs) unknown IPs in production.
+- Added `auth_date` replay protection on Telegram initData (24h expiry).
+- Safe parsing for dev bypass headers (no more 500 on invalid input).
+- Stack traces no longer leaked in API responses in production.
+- Docker containers now run as non-root user (`appuser`).
+- Added `.dockerignore` for payments service.
+- Added security headers (X-Frame-Options, Permissions-Policy) to nginx and Vercel.
+- Added nginx rate limiting (30r/s API, 10r/s webhooks).
+- Added nginx routing for `/api/v1/wallet/` to payments service.
+- Added ownership check on `get_payment_status` (only payer can poll).
+- Added `max_length` constraints on tournament, booking, and score schemas.
+- Added `SELECT FOR UPDATE` on refund/cancel to prevent race conditions.
+
 ## 1.28.0 - 2026-02-28
 
 ### Added

@@ -25,13 +25,13 @@ class UserSnippet(BaseModel):
 # ── Tournament ───────────────────────────────────────────────────────────────
 
 class TournamentCreate(BaseModel):
-    title: str
-    description: str | None = None
+    title: str = Field(..., max_length=200)
+    description: str | None = Field(None, max_length=2000)
     format: TournamentFormat
     date: str           # YYYY-MM-DD
     start_time: str     # HH:MM
-    venue_name: str
-    courts_count: int = 1
+    venue_name: str = Field(..., max_length=200)
+    courts_count: int = Field(1, ge=1, le=50)
     min_level: UserLevel = UserLevel.d_minus
     max_level: UserLevel = UserLevel.c_plus
     format_settings: dict | None = None
@@ -159,8 +159,8 @@ class MatchResponse(BaseModel):
 
 
 class SubmitScoreRequest(BaseModel):
-    score_team1: str    # e.g. "6-4, 7-5"
-    score_team2: str    # e.g. "4-6, 5-7"
+    score_team1: str = Field(..., max_length=100)
+    score_team2: str = Field(..., max_length=100)
     winner_team: int    # 1 or 2
 
     @field_validator('winner_team')
@@ -185,8 +185,8 @@ class ReplaceParticipantRequest(BaseModel):
 
 
 class ManualParticipantAddRequest(BaseModel):
-    username: str | None = None
-    name: str | None = None
+    username: str | None = Field(None, max_length=100)
+    name: str | None = Field(None, max_length=200)
     level: str | None = None
 
     @field_validator('level')

@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import time
 from collections.abc import Callable
 from urllib.parse import parse_qsl
 
@@ -13,13 +14,14 @@ from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
 from app.schemas.user import UserCreate
 
+MAX_INIT_DATA_AGE_SECONDS = 86400  # 24 hours (Telegram sessions are long-lived)
+
 
 def _verify_telegram_init_data(init_data: str) -> dict:
     """
-    Verify Telegram WebApp initData hash.
+    Verify Telegram WebApp initData hash and auth_date freshness.
     Returns parsed user dict if valid.
     """
-    # parse_qsl already performs URL-decoding; double decoding breaks Telegram hash validation
     params = dict(parse_qsl(init_data, keep_blank_values=True))
     received_hash = params.pop("hash", None)
     if not received_hash:
@@ -33,6 +35,19 @@ def _verify_telegram_init_data(init_data: str) -> dict:
 
     if not hmac.compare_digest(computed_hash, received_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid initData")
+
+    # Replay protection: reject stale initData
+    auth_date_str = params.get("auth_date", "")
+    if auth_date_str:
+        try:
+            auth_date = int(auth_date_str)
+            if time.time() - auth_date > MAX_INIT_DATA_AGE_SECONDS:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="initData expired, please reopen the app",
+                )
+        except ValueError:
+            pass
 
     user_json = params.get("user", "{}")
     return json.loads(user_json)
@@ -52,9 +67,12 @@ async def get_current_user(
             detail="Missing Telegram initData. Open app from Telegram bot.",
         )
 
-    # In development mode, allow bypass with a test header
+    # In development mode only, allow bypass with a test header
     if settings.environment == "development" and x_init_data.startswith("dev:"):
-        tg_id = int(x_init_data.split(":")[1])
+        try:
+            tg_id = int(x_init_data.split(":")[1])
+        except (ValueError, IndexError):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid dev header")
         repo = UserRepository(session)
         user = await repo.get_by_telegram_id(tg_id)
         if not user:

@@ -41,7 +41,10 @@ ZIINA_WEBHOOK_IPS = {"3.29.184.186", "3.29.190.95", "20.233.47.127"}
 
 def _verify_webhook_signature(body: bytes, signature: str) -> bool:
     if not settings.ziina_webhook_secret:
-        logger.warning("ZIINA_WEBHOOK_SECRET not set — skipping HMAC verification")
+        if settings.environment == "production":
+            logger.error("ZIINA_WEBHOOK_SECRET not set in production — rejecting webhook")
+            return False
+        logger.warning("ZIINA_WEBHOOK_SECRET not set — skipping HMAC verification (dev only)")
         return True
     expected = hmac.new(
         settings.ziina_webhook_secret.encode(),
@@ -224,12 +227,13 @@ async def ziina_webhook(
         logger.warning("Webhook HMAC verification failed")
         raise HTTPException(status_code=401, detail="Invalid signature")
 
-    # Optional: IP whitelist (X-Forwarded-For behind nginx)
+    # IP allowlist for Ziina webhooks in production
     client_ip = request.headers.get("X-Forwarded-For", request.client.host if request.client else "")
     if client_ip and settings.environment == "production":
         real_ip = client_ip.split(",")[0].strip()
         if real_ip not in ZIINA_WEBHOOK_IPS:
-            logger.warning("Webhook from unknown IP: %s", real_ip)
+            logger.warning("Webhook BLOCKED from unknown IP: %s", real_ip)
+            raise HTTPException(status_code=403, detail="Forbidden")
 
     payload = await request.json()
     event = payload.get("event", "")
@@ -378,6 +382,15 @@ async def get_payment_status(
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
 
+    # Ownership check: only the payer can poll status
+    from sqlalchemy import text as _text
+    caller_row = (await db.execute(
+        _text("SELECT id FROM users WHERE telegram_id = :tg_id"),
+        {"tg_id": tg_user["id"]},
+    )).mappings().first()
+    if payment.user_id and caller_row and caller_row["id"] != payment.user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+
     # If still in non-terminal state, poll Ziina for latest
     if payment.status in (
         PaymentStatus.created,
@@ -451,9 +464,10 @@ async def cancel_and_credit_wallet(
     """
     Cancel a paid booking. Instead of refunding to the card via Ziina,
     the payment amount is credited to the user's wallet balance for future use.
+    Only the booking organizer can cancel.
     """
     payment = (await db.execute(
-        select(Payment).where(Payment.id == body.payment_id)
+        select(Payment).where(Payment.id == body.payment_id).with_for_update()
     )).scalar_one_or_none()
 
     if not payment:
@@ -473,7 +487,17 @@ async def cancel_and_credit_wallet(
     if not booking_row:
         raise HTTPException(status_code=404, detail="Booking not found")
 
-    credit_amount = body.amount if body.amount else payment.amount
+    # Only the booking organizer can cancel
+    caller_row = (await db.execute(
+        text("SELECT id FROM users WHERE telegram_id = :tg_id"),
+        {"tg_id": tg_user["id"]},
+    )).mappings().first()
+    if not caller_row or caller_row["id"] != booking_row["organizer_id"]:
+        raise HTTPException(status_code=403, detail="Only the booking organizer can cancel")
+
+    credit_amount = min(body.amount, payment.amount) if body.amount else payment.amount
+    if credit_amount <= 0:
+        raise HTTPException(status_code=400, detail="Invalid credit amount")
 
     # Credit wallet
     from app.routers.wallet import credit_wallet
@@ -519,10 +543,20 @@ async def refund_to_card(
 ) -> RefundResponse:
     """
     Refund to the original payment method (Ziina/card).
-    For exceptional cases only (admin). Normal cancellations go through /cancel.
+    Admin-only. Normal cancellations go through /cancel.
     """
+    from sqlalchemy import text
+
+    # Admin check: caller must have admin/superadmin role
+    caller_row = (await db.execute(
+        text("SELECT role FROM users WHERE telegram_id = :tg_id"),
+        {"tg_id": tg_user["id"]},
+    )).mappings().first()
+    if not caller_row or caller_row["role"] not in ("admin", "superadmin"):
+        raise HTTPException(status_code=403, detail="Admin access required")
+
     payment = (await db.execute(
-        select(Payment).where(Payment.id == body.payment_id)
+        select(Payment).where(Payment.id == body.payment_id).with_for_update()
     )).scalar_one_or_none()
 
     if not payment:
@@ -534,7 +568,9 @@ async def refund_to_card(
     if payment.ziina_intent_id.startswith("wallet-"):
         raise HTTPException(status_code=400, detail="Wallet payments cannot be refunded to card. Use /cancel instead.")
 
-    refund_amount = body.amount if body.amount else payment.amount
+    refund_amount = min(body.amount, payment.amount) if body.amount else payment.amount
+    if refund_amount <= 0:
+        raise HTTPException(status_code=400, detail="Invalid refund amount")
 
     try:
         result = await ziina_client.create_refund(payment.ziina_intent_id, refund_amount)
@@ -587,10 +623,8 @@ async def tournament_checkout(
         raise
     except Exception as e:
         logger.exception("tournament-checkout crashed")
-        raise HTTPException(
-            status_code=500,
-            detail=f"{type(e).__name__}: {e}",
-        )
+        detail = f"{type(e).__name__}: {e}" if settings.environment == "development" else "Payment processing error"
+        raise HTTPException(status_code=500, detail=detail)
 
 
 async def _tournament_checkout_impl(
@@ -609,6 +643,25 @@ async def _tournament_checkout_impl(
         raise HTTPException(status_code=404, detail="User not found")
 
     user_id = user_row["id"]
+
+    # Validate amount against tournament price
+    t_row = (await db.execute(
+        text("SELECT format_settings FROM tournaments WHERE id = :tid"),
+        {"tid": body.tournament_id},
+    )).mappings().first()
+    if not t_row:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    fs = t_row["format_settings"] or {}
+    expected_price_aed = fs.get("participation_price_aed")
+    if expected_price_aed is not None:
+        expected_fils = int(expected_price_aed) * 100
+        if body.amount != expected_fils:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Amount mismatch: expected {expected_fils} fils, got {body.amount}",
+            )
+
     amount_fils = body.amount
 
     existing_rows = (await db.execute(
@@ -788,10 +841,8 @@ async def tournament_refund_to_wallet(
         raise
     except Exception as e:
         logger.exception("tournament-refund crashed")
-        raise HTTPException(
-            status_code=500,
-            detail=f"{type(e).__name__}: {e}",
-        )
+        detail = f"{type(e).__name__}: {e}" if settings.environment == "development" else "Refund processing error"
+        raise HTTPException(status_code=500, detail=detail)
 
 
 async def _tournament_refund_impl(
@@ -816,7 +867,7 @@ async def _tournament_refund_impl(
             Payment.tournament_id == body.tournament_id,
             Payment.user_id == user_id,
             Payment.status == PaymentStatus.completed,
-        )
+        ).with_for_update()
     )).scalar_one_or_none()
 
     if not payment:

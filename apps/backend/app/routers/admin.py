@@ -1,9 +1,11 @@
+import logging
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import require_admin
 from app.models.user import User, UserRole
@@ -12,6 +14,7 @@ from app.schemas.court import AdminCourtCreateRequest, CourtCreate, CourtOut
 from app.schemas.user import AdminUserGrantRequest, UserCreate, UserOut
 from app.services.court import CourtService
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -81,8 +84,9 @@ async def dashboard_overview(
     try:
         return await _build_dashboard(db, week_ago, month_ago)
     except Exception as exc:
-        import traceback
-        raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}\n{traceback.format_exc()[-500:]}")
+        logger.exception("Dashboard overview error")
+        detail = f"{type(exc).__name__}: {exc}" if settings.environment == "development" else "Internal server error"
+        raise HTTPException(status_code=500, detail=detail)
 
 
 async def _build_dashboard(db: AsyncSession, week_ago: datetime, month_ago: datetime) -> dict:
@@ -250,8 +254,9 @@ async def tournament_dashboard(
     except HTTPException:
         raise
     except Exception as exc:
-        import traceback
-        raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}\n{traceback.format_exc()[-500:]}")
+        logger.exception("Tournament dashboard error (id=%s)", tournament_id)
+        detail = f"{type(exc).__name__}: {exc}" if settings.environment == "development" else "Internal server error"
+        raise HTTPException(status_code=500, detail=detail)
 
 
 async def _build_tournament_dashboard(db: AsyncSession, tournament_id: int) -> dict:
@@ -411,8 +416,9 @@ async def user_dashboard(
     except HTTPException:
         raise
     except Exception as exc:
-        import traceback
-        raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}\n{traceback.format_exc()[-500:]}")
+        logger.exception("User dashboard error (id=%s)", user_id)
+        detail = f"{type(exc).__name__}: {exc}" if settings.environment == "development" else "Internal server error"
+        raise HTTPException(status_code=500, detail=detail)
 
 
 async def _build_user_dashboard(db: AsyncSession, user_id: int) -> dict:

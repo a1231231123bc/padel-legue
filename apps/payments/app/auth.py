@@ -6,11 +6,14 @@ Validates X-Init-Data header using the same algorithm as the main backend.
 import hashlib
 import hmac
 import json
+import time
 from urllib.parse import parse_qsl
 
 from fastapi import Header, HTTPException, status
 
 from app.config import settings
+
+MAX_INIT_DATA_AGE_SECONDS = 86400  # 24 hours
 
 
 def _verify_telegram_init_data(init_data: str) -> dict:
@@ -25,6 +28,15 @@ def _verify_telegram_init_data(init_data: str) -> dict:
 
     if not hmac.compare_digest(computed_hash, received_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid initData")
+
+    # Replay protection
+    auth_date_str = params.get("auth_date", "")
+    if auth_date_str:
+        try:
+            if time.time() - int(auth_date_str) > MAX_INIT_DATA_AGE_SECONDS:
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="initData expired")
+        except ValueError:
+            pass
 
     return json.loads(params.get("user", "{}"))
 
@@ -44,7 +56,10 @@ async def get_telegram_user(
         )
 
     if settings.environment == "development" and x_init_data.startswith("dev:"):
-        tg_id = int(x_init_data.split(":")[1])
+        try:
+            tg_id = int(x_init_data.split(":")[1])
+        except (ValueError, IndexError):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid dev header")
         return {"id": tg_id, "first_name": "Dev User"}
 
     return _verify_telegram_init_data(x_init_data)
