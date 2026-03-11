@@ -36,6 +36,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), nullable=False, default=UserRole.user.value)
     organizer_approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     community_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    community_chat_thread_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     games_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     wins_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

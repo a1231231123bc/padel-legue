@@ -9,6 +9,7 @@ from app.dependencies import (
 )
 from app.models.tournament import MatchStatus, ParticipantStatus, TournamentStatus
 from app.models.user import User, UserRole
+from app.repositories.court import CourtRepository
 from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.repositories.user import UserRepository
@@ -281,12 +282,20 @@ async def open_registration(
     # Announce to organizer's community chat (only tournaments by this organizer)
     org = tournament.organizer
     chat_id = getattr(org, "community_chat_id", None) if org else None
+    thread_id = getattr(org, "community_chat_thread_id", None) if org else None
     if chat_id:
+        participants_count = await repo.count_participants(tournament.id)
+        court_repo = CourtRepository(db)
+        court = await court_repo.get_by_name(tournament.venue_name or "")
+        venue_maps_url = court.maps_url if court else None
         background_tasks.add_task(
             send_community_announcement,
             chat_id=chat_id,
             tournament=tournament,
             deep_link=deep_link,
+            message_thread_id=thread_id,
+            participants_count=participants_count,
+            venue_maps_url=venue_maps_url,
         )
     return _to_response(tournament)
 

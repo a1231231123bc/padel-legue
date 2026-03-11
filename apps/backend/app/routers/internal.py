@@ -19,6 +19,7 @@ router = APIRouter()
 class OrganizerCommunityChatBody(BaseModel):
     telegram_id: int
     chat_id: int
+    message_thread_id: int | None = None
 
 
 def _verify_bot_secret(x_bot_secret: str | None = Header(None, alias="X-Bot-Secret")) -> None:
@@ -44,5 +45,6 @@ async def set_organizer_community_chat(
     if not user.organizer_approved and user.role == UserRole.organizer.value:
         raise HTTPException(status_code=403, detail="Organizer not approved")
     user.community_chat_id = body.chat_id
+    user.community_chat_thread_id = body.message_thread_id
     await db.commit()
     return {"ok": True, "chat_id": body.chat_id}

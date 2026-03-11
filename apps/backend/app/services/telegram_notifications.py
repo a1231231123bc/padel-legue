@@ -10,6 +10,10 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 WEEKDAY_RU = ("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
+MONTH_GEN_RU = (
+    "января", "февраля", "марта", "апреля", "мая", "июня",
+    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+)
 
 
 def tournament_deep_link(entry_code: str) -> str:
@@ -37,6 +41,8 @@ async def send_telegram_message(
     text: str,
     button_text: str | None = None,
     button_url: str | None = None,
+    message_thread_id: int | None = None,
+    parse_mode: str | None = None,
 ) -> None:
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
     payload: dict[str, object] = {
@@ -44,6 +50,10 @@ async def send_telegram_message(
         "text": text,
         "disable_web_page_preview": True,
     }
+    if parse_mode:
+        payload["parse_mode"] = parse_mode
+    if message_thread_id is not None:
+        payload["message_thread_id"] = message_thread_id
     if button_text and button_url:
         payload["reply_markup"] = {
             "inline_keyboard": [[{"text": button_text, "url": button_url}]],
@@ -57,22 +67,36 @@ async def send_telegram_message(
         logger.exception("Failed to send Telegram message to chat_id=%s", chat_id)
 
 
-def format_community_announcement(tournament) -> str:
-    """Format tournament announcement for community chat."""
+def format_community_announcement(
+    tournament,
+    participants_count: int = 0,
+    venue_maps_url: str | None = None,
+) -> str:
+    """Format tournament announcement for community chat (HTML for bold)."""
     try:
         dt = datetime.strptime(tournament.date, "%Y-%m-%d")
         day_name = WEEKDAY_RU[dt.weekday()]
-        date_str = dt.strftime("%d.%m.%Y")
+        month_gen = MONTH_GEN_RU[dt.month - 1] if 1 <= dt.month <= 12 else ""
+        date_display = f"{dt.day} {month_gen}"
     except (ValueError, IndexError):
         day_name = ""
-        date_str = tournament.date
+        date_display = tournament.date
 
-    time_str = tournament.start_time[:5] if tournament.start_time else ""
+    time_str = (tournament.start_time or "")[:5]
+    hour = int(time_str.split(":")[0]) if time_str and ":" in time_str else 12
+    time_suffix = "утра" if hour < 12 else "дня" if hour < 18 else "вечера"
+    time_display = f"{time_str} {time_suffix}" if time_str else ""
+
     max_p = tournament.max_participants or (tournament.courts_count or 1) * 4
-    duration = f"до {max_p} уч."
-
     venue = tournament.venue_name or "Место уточняется"
-    levels = f"{tournament.min_level or '—'} - {tournament.max_level or '—'}"
+    venue_maps_url = venue_maps_url or (
+        tournament.format_settings or {}
+    ).get("venue_maps_url")
+    venue_display = (
+        f'<a href="{venue_maps_url}">{venue}</a>' if venue_maps_url else venue
+    )
+
+    levels = f"{tournament.min_level or '—'}/{tournament.max_level or '—'}"
 
     price = "Бесплатно"
     if tournament.format_settings:
@@ -80,16 +104,24 @@ def format_community_announcement(tournament) -> str:
         if isinstance(p, (int, float)) and p > 0:
             price = f"{int(p)} AED"
 
+    filled = min(participants_count, max_p)
+    bar_len = min(max_p, 12)
+    bar_filled = int(round(filled / max_p * bar_len)) if max_p else 0
+    progress_bar = "■" * bar_filled + "□" * (bar_len - bar_filled)
+
+    date_line = f"📅 {day_name}, {date_display}" if day_name else f"📅 {date_display}"
+    if time_display:
+        date_line += f", {time_display}"
+    date_line += " ☀️"
+
     lines = [
-        f"Открыта запись на {day_name} {date_str} в {time_str} ({duration})",
+        "<b>Записывайтесь на игру!</b>",
         "",
-        f"в📍{venue}",
+        f"<b>{date_line}</b>",
         "",
-        f"Уровни: {levels}",
+        f"📍{venue_display} | {price} | Уровень: {levels}",
         "",
-        f"💵{price}",
-        "",
-        "Записываемся ⤵️",
+        f"[{progress_bar}] {participants_count}/{max_p}",
         "",
     ]
     for i in range(1, 13):
@@ -98,7 +130,7 @@ def format_community_announcement(tournament) -> str:
     desc = (tournament.description or "").strip()
     if desc:
         lines.append("")
-        lines.append(desc)
+        lines.append(desc.replace("<", "&lt;").replace(">", "&gt;"))
 
     return "\n".join(lines)
 
@@ -108,14 +140,21 @@ async def send_community_announcement(
     chat_id: int,
     tournament,
     deep_link: str,
+    message_thread_id: int | None = None,
+    participants_count: int = 0,
+    venue_maps_url: str | None = None,
 ) -> None:
     """Send tournament announcement to community chat with join button."""
-    text = format_community_announcement(tournament)
+    text = format_community_announcement(
+        tournament, participants_count, venue_maps_url
+    )
     await send_telegram_message(
         chat_id=chat_id,
         text=text,
         button_text="Записаться",
         button_url=deep_link,
+        message_thread_id=message_thread_id,
+        parse_mode="HTML",
     )
 
 

@@ -15,6 +15,16 @@ class CourtRepository:
     async def get_by_id(self, court_id: int) -> Court | None:
         return await self._session.get(Court, court_id)
 
+    async def get_by_name(self, name: str) -> Court | None:
+        """Find court by name (case-insensitive)."""
+        if not (name and name.strip()):
+            return None
+        normalized = name.strip().lower()
+        result = await self._session.execute(
+            select(Court).where(func.lower(Court.name) == normalized)
+        )
+        return result.scalar_one_or_none()
+
     async def list_active(self, court_type: str | None = None) -> list[Court]:
         q = select(Court).where(Court.is_active == True)  # noqa: E712
         if court_type:

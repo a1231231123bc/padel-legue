@@ -36,9 +36,11 @@ async def cmd_link(message: Message) -> None:
         return
 
     url = f"{bot_settings.backend_url.rstrip('/')}/api/v1/internal/organizer-community-chat"
+    thread_id = getattr(message, "message_thread_id", None)
     payload = {
         "telegram_id": message.from_user.id,
         "chat_id": chat.id,
+        "message_thread_id": thread_id,
     }
     headers = {"X-Bot-Secret": bot_settings.bot_secret, "Content-Type": "application/json"}
 
@@ -46,9 +48,10 @@ async def cmd_link(message: Message) -> None:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(url, json=payload, headers=headers)
             if resp.status_code == 200:
+                where = "в эту тему" if thread_id else "сюда"
                 await message.reply(
-                    "✅ Готово! Теперь при открытии регистрации на ваши турниры "
-                    "сюда будет приходить анонс."
+                    f"✅ Готово! Теперь при открытии регистрации на ваши турниры "
+                    f"анонс будет приходить {where}."
                 )
             elif resp.status_code == 403:
                 await message.reply(

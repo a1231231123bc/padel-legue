@@ -56,8 +56,12 @@ class UserRepository:
         return user, True
 
     async def update(self, user: User, data: UserUpdate) -> User:
-        for field, value in data.model_dump(exclude_unset=True).items():
+        dumped = data.model_dump(exclude_unset=True)
+        for field, value in dumped.items():
             setattr(user, field, value)
+        # When unlinking community chat, also clear thread
+        if "community_chat_id" in dumped and dumped["community_chat_id"] is None:
+            user.community_chat_thread_id = None
         await self._session.flush()
         await self._session.refresh(user)
         return user

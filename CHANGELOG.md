@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.3 - 2026-03-11
+
+### Added
+- Community chat: bot posts to the specific topic where /link was used — added `community_chat_thread_id` so announcements go to the right forum thread.
+- Community announcement: new format — bold header "Записывайтесь на игру!", date/time with Russian month (e.g. 13 марта), venue as map link when court has maps_url, progress bar, numbered slots.
+
 ## 1.33.2 - 2026-03-11
 
 ### Fixed
