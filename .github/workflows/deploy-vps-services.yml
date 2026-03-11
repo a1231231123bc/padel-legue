@@ -37,7 +37,7 @@ jobs:
 
             mkdir -p /opt/padel/apps/backend /opt/padel/apps/bot
 
-            printf "%s\n" "DATABASE_URL='${{ secrets.BACKEND_DATABASE_URL }}'" "REDIS_URL='${{ secrets.BACKEND_REDIS_URL }}'" "BOT_TOKEN='${{ secrets.BOT_TOKEN }}'" "SECRET_KEY='${{ secrets.BACKEND_SECRET_KEY }}'" "ENVIRONMENT='production'" "LOG_LEVEL='info'" "CORS_ORIGINS='${{ secrets.BACKEND_CORS_ORIGINS }}'" "ADMIN_TELEGRAM_IDS='${{ secrets.BACKEND_ADMIN_TELEGRAM_IDS }}'" > /opt/padel/apps/backend/.env
+            printf "%s\n" "DATABASE_URL='${{ secrets.BACKEND_DATABASE_URL }}'" "REDIS_URL='${{ secrets.BACKEND_REDIS_URL }}'" "BOT_TOKEN='${{ secrets.BOT_TOKEN }}'" "BOT_SECRET='${{ secrets.BOT_SECRET }}'" "SECRET_KEY='${{ secrets.BACKEND_SECRET_KEY }}'" "ENVIRONMENT='production'" "LOG_LEVEL='info'" "CORS_ORIGINS='${{ secrets.BACKEND_CORS_ORIGINS }}'" "ADMIN_TELEGRAM_IDS='${{ secrets.BACKEND_ADMIN_TELEGRAM_IDS }}'" > /opt/padel/apps/backend/.env
 
             cd /opt/padel/apps/backend
             python3 -m venv .venv
@@ -48,7 +48,7 @@ jobs:
 
             printf "%s\n" "[Unit]" "Description=PadelBook FastAPI Backend" "After=network.target postgresql.service redis-server.service" "Wants=postgresql.service redis-server.service" "" "[Service]" "Type=simple" "WorkingDirectory=/opt/padel/apps/backend" "Environment=PYTHONUNBUFFERED=1" "ExecStart=/opt/padel/apps/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000" "Restart=always" "RestartSec=3" "" "[Install]" "WantedBy=multi-user.target" > /etc/systemd/system/padel-backend.service
 
-            printf "%s\n" "BOT_TOKEN='${{ secrets.BOT_TOKEN }}'" "BACKEND_URL='${{ secrets.BOT_BACKEND_URL }}'" "REDIS_URL='${{ secrets.BOT_REDIS_URL }}'" "WEBAPP_URL='${{ secrets.BOT_WEBAPP_URL }}'" > /opt/padel/apps/bot/.env
+            printf "%s\n" "BOT_TOKEN='${{ secrets.BOT_TOKEN }}'" "BOT_SECRET='${{ secrets.BOT_SECRET }}'" "BACKEND_URL='${{ secrets.BOT_BACKEND_URL }}'" "REDIS_URL='${{ secrets.BOT_REDIS_URL }}'" "WEBAPP_URL='${{ secrets.BOT_WEBAPP_URL }}'" > /opt/padel/apps/bot/.env
 
             cd /opt/padel/apps/bot
             python3 -m venv .venv
