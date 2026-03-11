@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     # Telegram auth (shared with backend for user verification)
     bot_token: str = ""
 
+    # Backend URL + secret for internal API calls (e.g. edit tournament pay DM)
+    backend_url: str = "http://localhost:8000"
+    bot_secret: str = ""
+
     # URLs for Ziina redirect (frontend base)
     frontend_url: str = "http://localhost:5173"
 

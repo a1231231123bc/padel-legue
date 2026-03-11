@@ -4,6 +4,7 @@ import logging
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -309,6 +310,27 @@ async def ziina_webhook(
                 "Debited %s fils from wallet for completed tournament payment %s",
                 payment.wallet_amount, payment.id,
             )
+
+        # Edit tournament pay-or-decline DM to paid state (single "Посмотреть детали" button)
+        if payment.tournament_id is not None and settings.bot_secret and settings.backend_url:
+            try:
+                async with httpx.AsyncClient(timeout=10.0) as client:
+                    r = await client.post(
+                        f"{settings.backend_url.rstrip('/')}/api/v1/internal/edit-tournament-pay-dm",
+                        json={"user_id": payment.user_id, "tournament_id": payment.tournament_id},
+                        headers={"X-Bot-Secret": settings.bot_secret},
+                    )
+                    if r.status_code >= 400:
+                        logger.warning(
+                            "edit-tournament-pay-dm failed: %s %s", r.status_code, r.text
+                        )
+                    else:
+                        logger.info(
+                            "Edited pay DM to paid for user %s tournament %s",
+                            payment.user_id, payment.tournament_id,
+                        )
+            except Exception as e:
+                logger.warning("edit-tournament-pay-dm request failed: %s", e, exc_info=True)
 
     elif new_status == PaymentStatus.failed:
         payment.error_message = data.get("latest_error", {}).get("message", "Payment failed")

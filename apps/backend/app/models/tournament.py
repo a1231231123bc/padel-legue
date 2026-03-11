@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     DateTime,
     Enum,
     ForeignKey,
@@ -78,6 +79,7 @@ class Tournament(Base):
     format_settings: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     max_participants: Mapped[int] = mapped_column(Integer, nullable=False)
     entry_code: Mapped[str] = mapped_column(String(8), unique=True, nullable=False, default=_gen_entry_code)
+    community_announcement_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -108,6 +110,7 @@ class TournamentParticipant(Base):
     seed: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default=ParticipantStatus.confirmed.value)
     waitlisted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    pay_dm_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     tournament: Mapped['Tournament'] = relationship('Tournament', back_populates='participants')
     user: Mapped['User'] = relationship(

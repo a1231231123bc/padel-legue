@@ -17,9 +17,11 @@ from app.schemas.user import UserCreate
 from app.services.telegram_notifications import (
     broadcast_telegram_message,
     community_announcement_reply_markup,
+    edit_pay_dm_to_paid,
     edit_telegram_message,
     format_community_announcement,
     format_pay_or_decline_dm,
+    refresh_community_announcement_for_tournament,
     send_pay_or_decline_message,
     tournament_deep_link,
     tournament_pay_link,
@@ -49,6 +51,11 @@ class JoinFromCallbackBody(BaseModel):
 class LeaveFromCallbackBody(BaseModel):
     telegram_id: int
     tournament_code: str
+
+
+class EditTournamentPayDmBody(BaseModel):
+    user_id: int
+    tournament_id: int
 
 
 def _verify_bot_secret(x_bot_secret: str | None = Header(None, alias="X-Bot-Secret")) -> None:
@@ -144,6 +151,8 @@ async def join_from_callback(
         parse_mode="HTML",
         reply_markup=reply_markup,
     )
+    if not tournament.community_announcement_message_id:
+        tournament.community_announcement_message_id = body.message_id
 
     deep_link = tournament_deep_link(tournament.entry_code)
     tournament_price = (
@@ -177,6 +186,7 @@ async def join_from_callback(
                 start_time=tournament.start_time or "",
                 price_aed=price,
                 venue_name=tournament.venue_name,
+                venue_maps_url=venue_maps_url,
             )
             await notif_repo.create_many(
                 user_ids=[user.id],
@@ -185,12 +195,18 @@ async def join_from_callback(
                 body=dm_text,
                 link_url=tournament_pay_link(tournament.entry_code),
             )
-            background_tasks.add_task(
-                send_pay_or_decline_message,
+            msg_id = await send_pay_or_decline_message(
                 chat_id=user.telegram_id,
                 text=dm_text,
                 entry_code=tournament.entry_code,
             )
+            if msg_id:
+                participant = next(
+                    (p for p in tournament.participants if p.user_id == user.id),
+                    None,
+                )
+                if participant:
+                    participant.pay_dm_message_id = msg_id
         else:
             await notif_repo.create_many(
                 user_ids=[user.id],
@@ -238,4 +254,49 @@ async def leave_from_callback(
         raise HTTPException(status_code=400, detail=str(exc))
 
     await db.commit()
+    await refresh_community_announcement_for_tournament(db, tournament.id)
     return {"ok": True}
+
+
+@router.post("/edit-tournament-pay-dm")
+async def edit_tournament_pay_dm(
+    body: EditTournamentPayDmBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Edit the pay-or-decline DM to paid state. Called by payments service when tournament payment completes.
+    """
+    tournament_repo = TournamentRepository(db)
+    user_repo = UserRepository(db)
+    court_repo = CourtRepository(db)
+
+    tournament = await tournament_repo.get(body.tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    participant = next(
+        (p for p in tournament.participants if p.user_id == body.user_id),
+        None,
+    )
+    if not participant or not participant.pay_dm_message_id:
+        return {"ok": True, "edited": False}
+
+    user = await user_repo.get_by_id(body.user_id)
+    if not user or not user.telegram_id:
+        return {"ok": True, "edited": False}
+
+    court = await court_repo.get_by_name(tournament.venue_name or "")
+    venue_maps_url = court.maps_url if court else None
+
+    await edit_pay_dm_to_paid(
+        chat_id=user.telegram_id,
+        message_id=participant.pay_dm_message_id,
+        tournament_title=tournament.title,
+        date=tournament.date,
+        start_time=tournament.start_time or "",
+        venue_name=tournament.venue_name,
+        venue_maps_url=venue_maps_url,
+        entry_code=tournament.entry_code,
+    )
+    return {"ok": True, "edited": True}

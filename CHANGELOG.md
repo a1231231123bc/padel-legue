@@ -2,11 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.10 - 2026-02-27
+
+### Added
+- После оплаты турнира: личное уведомление в ЛС меняется — текст «✅ Оплачено!», одна кнопка «Посмотреть детали».
+
 ## 1.33.9 - 2026-02-27
 
 ### Changed
 - Community announcement: bold bot CTA — must start bot for notifications, payment, profile edit, and registration management.
-- DM after join and waitlist promo: added venue (📍) to notification text.
+- DM after join and waitlist promo: added venue (📍) to notification text. Venue is now a clickable maps link when court has maps_url.
+- Community announcement: when organizer adds participants manually (or kick/replace/leave), the announcement message in chat is updated with the new participant list.
 
 ### Fixed
 - Join callback: participant names now appear correctly in announcement message (fresh DB query instead of session cache).

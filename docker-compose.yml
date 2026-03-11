@@ -98,6 +98,7 @@ services:
       - ./apps/payments/.env
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/padelbook
+      BACKEND_URL: http://backend:8000
     volumes:
       - ./apps/payments:/app
     depends_on:

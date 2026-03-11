@@ -121,6 +121,15 @@ def _has_tournament_price(tournament) -> bool:
     return isinstance(price, (int, float)) and price > 0
 
 
+async def _refresh_community_announcement_if_exists(
+    db: AsyncSession, tournament
+) -> None:
+    """Edit community announcement message with updated participant list if we have chat_id and message_id."""
+    from app.services.telegram_notifications import refresh_community_announcement_for_tournament
+
+    await refresh_community_announcement_for_tournament(db, tournament.id)
+
+
 async def _notify_promoted_from_waitlist(
     *,
     db: AsyncSession,
@@ -140,7 +149,15 @@ async def _notify_promoted_from_waitlist(
             or 0
         )
         time_str = (tournament.start_time or "")[:5]
-        venue_line = f"📍 {tournament.venue_name}\n" if (tournament.venue_name or "").strip() else ""
+        venue_line = ""
+        if (tournament.venue_name or "").strip():
+            court = await CourtRepository(db).get_by_name(tournament.venue_name or "")
+            maps_url = court.maps_url if court else None
+            venue_escaped = tournament.venue_name.strip().replace("<", "&lt;").replace(">", "&gt;")
+            if maps_url and maps_url.strip():
+                venue_line = f'📍 <a href="{maps_url.strip()}">{venue_escaped}</a>\n'
+            else:
+                venue_line = f"📍 {venue_escaped}\n"
         dm_text = (
             f"🎉 Место освободилось: {tournament.title}!\n\n"
             f"📅 {tournament.date} в {time_str}\n"
@@ -156,12 +173,18 @@ async def _notify_promoted_from_waitlist(
             body=dm_text,
             link_url=tournament_pay_link(tournament.entry_code),
         )
-        background_tasks.add_task(
-            send_pay_or_decline_message,
+        msg_id = await send_pay_or_decline_message(
             chat_id=tg_id,
             text=dm_text,
             entry_code=tournament.entry_code,
         )
+        if msg_id:
+            participant = next(
+                (p for p in tournament.participants if p.user_id == promoted_user.id),
+                None,
+            )
+            if participant:
+                participant.pay_dm_message_id = msg_id
     else:
         await _notify(
             db=db,
@@ -402,13 +425,8 @@ async def open_registration(
         court_repo = CourtRepository(db)
         court = await court_repo.get_by_name(tournament.venue_name or "")
         venue_maps_url = court.maps_url if court else None
-        confirmed_invited = [
-            p for p in sorted(tournament.participants, key=lambda x: x.id)
-            if p.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
-        ]
-        participant_names = [p.user.full_name for p in confirmed_invited if p.user]
-        background_tasks.add_task(
-            send_community_announcement,
+        participant_names = await repo.get_confirmed_participant_names(tournament.id)
+        msg_id = await send_community_announcement(
             chat_id=chat_id,
             tournament=tournament,
             deep_link=deep_link,
@@ -417,6 +435,9 @@ async def open_registration(
             venue_maps_url=venue_maps_url,
             participant_names=participant_names,
         )
+        if msg_id:
+            tournament.community_announcement_message_id = msg_id
+            await db.commit()
     return _to_response(tournament)
 
 
@@ -522,6 +543,7 @@ async def leave_tournament(
             promoted_user=promoted.user,
             tournament=tournament,
         )
+    await _refresh_community_announcement_if_exists(db, tournament)
     return _to_response(tournament)
 
 
@@ -766,6 +788,7 @@ async def kick_participant(
             promoted_user=promoted.user,
             tournament=tournament,
         )
+    await _refresh_community_announcement_if_exists(db, tournament)
     return _to_response(tournament)
 
 
@@ -851,6 +874,7 @@ async def replace_participant(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
+    await _refresh_community_announcement_if_exists(db, tournament)
     return _to_response(tournament)
 
 
@@ -914,6 +938,7 @@ async def add_manual_participant(
             button_text="Открыть турнир",
         )
 
+    await _refresh_community_announcement_if_exists(db, tournament)
     return _to_response(tournament)
 
 

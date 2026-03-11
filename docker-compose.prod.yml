@@ -78,6 +78,8 @@ services:
       ZIINA_WEBHOOK_SECRET: ${ZIINA_WEBHOOK_SECRET}
       ZIINA_TEST_MODE: ${ZIINA_TEST_MODE:-false}
       BOT_TOKEN: ${BOT_TOKEN}
+      BACKEND_URL: http://backend:8000
+      BOT_SECRET: ${BOT_SECRET}
       FRONTEND_URL: ${FRONTEND_URL:-https://padelbook.ae}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://padelbook.ae}
     depends_on:

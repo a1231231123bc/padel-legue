@@ -76,7 +76,7 @@ async def send_telegram_message(
     button_callback_data: str | None = None,
     message_thread_id: int | None = None,
     parse_mode: str | None = None,
-) -> None:
+) -> int | None:
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
     payload: dict[str, object] = {
         "chat_id": chat_id,
@@ -106,8 +106,12 @@ async def send_telegram_message(
         async with httpx.AsyncClient(timeout=8.0) as client:
             response = await client.post(api_url, json=payload)
             response.raise_for_status()
+            data = response.json()
+            if data.get("ok") and "result" in data:
+                return int(data["result"].get("message_id"))
     except Exception:
         logger.exception("Failed to send Telegram message to chat_id=%s", chat_id)
+    return None
 
 
 async def edit_telegram_message(
@@ -223,8 +227,9 @@ async def send_community_announcement(
     participants_count: int = 0,
     venue_maps_url: str | None = None,
     participant_names: list[str] | None = None,
-) -> None:
-    """Send tournament announcement with callback button. Bot handles tap → add participant → edit message."""
+) -> int | None:
+    """Send tournament announcement with callback button. Bot handles tap → add participant → edit message.
+    Returns message_id if successful, so caller can store it for later edits."""
     text = format_community_announcement(
         tournament,
         participants_count=participants_count,
@@ -233,13 +238,68 @@ async def send_community_announcement(
     )
     # callback_data: bot adds participant inline, edits message, sends DM for payment
     callback_data = f"join:{tournament.entry_code}"[:64]
-    await send_telegram_message(
+    return await send_telegram_message(
         chat_id=chat_id,
         text=text,
         button_text="Записаться",
         button_callback_data=callback_data,
         message_thread_id=message_thread_id,
         parse_mode="HTML",
+    )
+
+
+async def refresh_community_announcement_for_tournament(db, tournament_id: int) -> None:
+    """Load tournament, fetch participant data, and edit community announcement if message_id is stored.
+    Call after any participant list change (manual add, kick, replace, leave)."""
+    from app.repositories.court import CourtRepository
+    from app.repositories.tournament import TournamentRepository
+
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        return
+    org = getattr(tournament, "organizer", None)
+    chat_id = getattr(org, "community_chat_id", None) if org else None
+    msg_id = getattr(tournament, "community_announcement_message_id", None)
+    if not chat_id or not msg_id:
+        return
+    participants_count = await repo.count_participants(tournament.id)
+    participant_names = await repo.get_confirmed_participant_names(tournament.id)
+    court = await CourtRepository(db).get_by_name(tournament.venue_name or "")
+    venue_maps_url = court.maps_url if court else None
+    await refresh_community_announcement(
+        chat_id=chat_id,
+        message_id=msg_id,
+        tournament=tournament,
+        participants_count=participants_count,
+        participant_names=participant_names,
+        venue_maps_url=venue_maps_url,
+    )
+
+
+async def refresh_community_announcement(
+    *,
+    chat_id: int,
+    message_id: int,
+    tournament,
+    participants_count: int,
+    participant_names: list[str],
+    venue_maps_url: str | None = None,
+) -> None:
+    """Edit existing community announcement with updated participant list."""
+    new_text = format_community_announcement(
+        tournament,
+        participants_count=participants_count,
+        venue_maps_url=venue_maps_url,
+        participant_names=participant_names,
+    )
+    reply_markup = community_announcement_reply_markup(tournament.entry_code)
+    await edit_telegram_message(
+        chat_id=chat_id,
+        message_id=message_id,
+        text=new_text,
+        parse_mode="HTML",
+        reply_markup=reply_markup,
     )
 
 
@@ -267,6 +327,7 @@ def format_pay_or_decline_dm(
     start_time: str,
     price_aed: int | float,
     venue_name: str | None = None,
+    venue_maps_url: str | None = None,
 ) -> str:
     """User-friendly message when participant joined via callback and needs to pay."""
     time_str = (start_time or "")[:5]
@@ -276,7 +337,11 @@ def format_pay_or_decline_dm(
         f"📅 {date} в {time_str}",
     ]
     if venue_name and venue_name.strip():
-        lines.append(f"📍 {venue_name.strip()}")
+        venue_escaped = venue_name.strip().replace("<", "&lt;").replace(">", "&gt;")
+        if venue_maps_url and venue_maps_url.strip():
+            lines.append(f'📍 <a href="{venue_maps_url.strip()}">{venue_escaped}</a>')
+        else:
+            lines.append(f"📍 {venue_escaped}")
     lines.extend([
         f"💰 Участие: {int(price_aed)} AED",
         "",
@@ -308,18 +373,83 @@ async def send_pay_or_decline_message(
     chat_id: int,
     text: str,
     entry_code: str,
-) -> None:
-    """Send message with two buttons: Отказаться and Оплатить."""
+) -> int | None:
+    """Send message with two buttons: Отказаться and Оплатить. Returns message_id if successful."""
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
     payload: dict[str, object] = {
         "chat_id": chat_id,
         "text": text,
         "disable_web_page_preview": True,
+        "parse_mode": "HTML",
         "reply_markup": _pay_or_decline_reply_markup(entry_code),
     }
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
             response = await client.post(api_url, json=payload)
             response.raise_for_status()
+            data = response.json()
+            if data.get("ok") and "result" in data:
+                return int(data["result"].get("message_id"))
     except Exception:
         logger.exception("Failed to send pay-or-decline message to chat_id=%s", chat_id)
+    return None
+
+
+def format_paid_dm(
+    *,
+    tournament_title: str,
+    date: str,
+    start_time: str,
+    venue_name: str | None = None,
+    venue_maps_url: str | None = None,
+) -> str:
+    """Message when participant has paid — show confirmation and Посмотреть детали button."""
+    time_str = (start_time or "")[:5]
+    lines = [
+        f"✅ Оплачено! Вы в турнире «{tournament_title}»",
+        "",
+        f"📅 {date} в {time_str}",
+    ]
+    if venue_name and venue_name.strip():
+        venue_escaped = venue_name.strip().replace("<", "&lt;").replace(">", "&gt;")
+        if venue_maps_url and venue_maps_url.strip():
+            lines.append(f'📍 <a href="{venue_maps_url.strip()}">{venue_escaped}</a>')
+        else:
+            lines.append(f"📍 {venue_escaped}")
+    return "\n".join(lines)
+
+
+def _paid_dm_reply_markup(entry_code: str) -> dict:
+    """Single button: Посмотреть детали (opens tournament)."""
+    url = tournament_deep_link(entry_code)
+    return {
+        "inline_keyboard": [[{"text": "Посмотреть детали", "url": url}]],
+    }
+
+
+async def edit_pay_dm_to_paid(
+    *,
+    chat_id: int,
+    message_id: int,
+    tournament_title: str,
+    date: str,
+    start_time: str,
+    venue_name: str | None = None,
+    venue_maps_url: str | None = None,
+    entry_code: str,
+) -> None:
+    """Edit the pay-or-decline DM to show paid state with Посмотреть детали button."""
+    text = format_paid_dm(
+        tournament_title=tournament_title,
+        date=date,
+        start_time=start_time,
+        venue_name=venue_name,
+        venue_maps_url=venue_maps_url,
+    )
+    await edit_telegram_message(
+        chat_id=chat_id,
+        message_id=message_id,
+        text=text,
+        parse_mode="HTML",
+        reply_markup=_paid_dm_reply_markup(entry_code),
+    )

@@ -7,6 +7,14 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.33.10',
+    date: '2026-02-27',
+    title: 'Уведомление после оплаты',
+    changes: [
+      'После оплаты турнира сообщение в ЛС меняется: текст «Оплачено!», кнопка «Посмотреть детали».',
+    ],
+  },
+  {
     version: '1.33.9',
     date: '2026-02-27',
     title: 'Оплата из ЛС и анонсы',
