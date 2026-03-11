@@ -172,14 +172,13 @@ async def send_community_announcement(
         venue_maps_url=venue_maps_url,
         participant_names=participant_names,
     )
-    # Use web_app when configured: opens Mini App directly with initData (payments work from chat button)
-    web_app_url = _web_app_url(tournament.entry_code) if settings.webapp_url else None
+    # Must use url (not web_app): Telegram allows web_app only in private chats, community chat is a group
     await send_telegram_message(
         chat_id=chat_id,
         text=text,
         button_text="Записаться",
-        button_url=None if web_app_url else deep_link,
-        button_web_app_url=web_app_url,
+        button_url=deep_link,
+        button_web_app_url=None,
         message_thread_id=message_thread_id,
         parse_mode="HTML",
     )

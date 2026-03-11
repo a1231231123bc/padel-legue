@@ -8,7 +8,7 @@ All notable changes to this project are documented in this file.
 - Community announcement: header, date, venue, price, levels, progress bar, "Участники" — now bold (HTML). Labels "Когда:", "Локация:" etc. removed for cleaner look.
 
 ### Fixed
-- Payments from chat "Записаться" button: now use `web_app` instead of `url` so Mini App opens with full initData (required for Ziina payments). Add `WEBAPP_URL` to backend .env.
+- Community announcements: restore `url` button (t.me link). `web_app` is rejected by Telegram in groups—messages now deliver again.
 
 ## 1.33.4 - 2026-03-11
 
