@@ -19,8 +19,13 @@ export function PaymentZiinaRedirectPage() {
       if (hasRedirected.current) return
       hasRedirected.current = true
       if (toZiina) {
-        // Navigate within Mini App WebView so payment stays inside the app
-        window.location.href = decodeURIComponent(ziinaUrl)
+        const url = decodeURIComponent(ziinaUrl)
+        // Defer navigation so WebView is ready (fixes "Записаться" from bot message)
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            window.location.href = url
+          })
+        })
       } else if (returnTo) {
         window.location.replace(returnTo)
       }

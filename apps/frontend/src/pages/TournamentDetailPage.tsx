@@ -210,8 +210,12 @@ export function TournamentDetailPage() {
       if (result.redirect_url) {
         try { tg()?.MainButton?.hide?.() } catch { /* avoid showing on Ziina page */ }
         const returnTo = `${window.location.origin}/payments/${result.payment_id}/cancel?tournament_id=${tournament.id}${tournament.entry_code ? `&tournament=${tournament.entry_code}` : ''}`
-        const ziinaRedirectUrl = `/payments/ziina-redirect?url=${encodeURIComponent(result.redirect_url)}&return_to=${encodeURIComponent(returnTo)}`
-        window.location.href = ziinaRedirectUrl
+        const ziinaRedirectUrl = `${window.location.origin}/payments/ziina-redirect?url=${encodeURIComponent(result.redirect_url)}&return_to=${encodeURIComponent(returnTo)}`
+        // Use replace + microtask so navigation happens after React finishes;
+        // when opened from bot's "Записаться" button, href can fail without explicit tick
+        queueMicrotask(() => {
+          window.location.replace(ziinaRedirectUrl)
+        })
       }
     } catch (err: unknown) {
       setIsRedirectingToPayment(false)
