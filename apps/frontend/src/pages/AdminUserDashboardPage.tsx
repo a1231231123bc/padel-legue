@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft, Trophy, Calendar, CreditCard, Wallet,
   RefreshCw, Star, Gamepad2, Award, UserCircle,
-  Shield, Clock, TrendingUp, ChevronRight,
+  Shield, TrendingUp, ChevronRight,
 } from 'lucide-react'
 import { adminApi, type AdminUserDashboard } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
