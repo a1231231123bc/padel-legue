@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { useEffect } from 'react'
 import {
   Users, Trophy, Calendar, CreditCard, TrendingUp,
   Wallet, Bell, LayoutGrid, LogOut, RefreshCw,
@@ -11,7 +10,6 @@ import {
   PieChart, Pie, Cell, BarChart, Bar,
 } from 'recharts'
 import { adminApi, type AdminDashboardData } from '@/lib/api'
-import { getAdminTgId, clearAdminTgId } from '@/pages/AdminLoginPage'
 import { PageSpinner } from '@/components/ui/Spinner'
 
 const ACCENT_COLORS = [
@@ -38,28 +36,27 @@ function formatAmount(fils: number, currency = 'AED'): string {
 
 export function AdminDashboardPage() {
   const navigate = useNavigate()
-  const adminTgId = getAdminTgId()
-
-  useEffect(() => {
-    if (!adminTgId) navigate('/admin', { replace: true })
-  }, [adminTgId, navigate])
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: adminApi.dashboard,
     staleTime: 30_000,
     refetchInterval: 60_000,
-    enabled: !!adminTgId,
   })
 
-  if (!adminTgId) return null
   if (isLoading) return <PageSpinner />
   if (error || !data) {
+    const errMsg = (error as { response?: { status?: number } })?.response?.status === 403
+      ? 'Нет доступа (требуется роль admin)'
+      : 'Ошибка загрузки данных'
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 gap-4">
-        <p className="text-red-400 font-semibold">Ошибка загрузки данных</p>
+        <p className="text-red-400 font-semibold">{errMsg}</p>
         <button onClick={() => refetch()} className="text-tg-accent font-bold text-sm">
           Попробовать снова
+        </button>
+        <button onClick={() => navigate(-1)} className="text-tg-muted text-sm">
+          Назад
         </button>
       </div>
     )
@@ -67,7 +64,7 @@ export function AdminDashboardPage() {
 
   return (
     <div className="pb-8">
-      <Header onLogout={() => { clearAdminTgId(); navigate('/admin', { replace: true }) }} onRefresh={() => refetch()} isFetching={isFetching} />
+      <Header onLogout={() => navigate('/profile')} onRefresh={() => refetch()} isFetching={isFetching} />
       <div className="px-4 space-y-5">
         <KpiCards data={data} />
         <UserGrowthChart data={data.users.growth} />
