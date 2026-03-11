@@ -41,6 +41,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/padelbook
       REDIS_URL: redis://redis:6379/0
+      PAYMENTS_URL: http://payments:8001
     volumes:
       - ./apps/backend:/app   # hot-reload
     depends_on:

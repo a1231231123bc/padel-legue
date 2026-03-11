@@ -83,7 +83,7 @@ _notify(user_ids, chat_ids, ...)
 | `tournament_left` | ↩️ Вы вышли / Вы отклонили приглашение | — | Открыть турнир | tournament_{code} |
 | `tournament_started` | 🚀 Турнир начался | 🎾 Проверьте матчи и вносите результаты | Открыть турнир | tournament_{code} |
 | `tournament_completed` | ✅ Набор завершён / 🏁 Турнир завершен | Все участники собраны / Проверьте итоговую таблицу | Открыть турнир | tournament_{code} |
-| `tournament_cancelled` | ⛔ Турнир отменен | — | Открыть турнир | tournament_{code} |
+| `tournament_cancelled` | ⛔ Турнир отменен | Если оплачивали — средства на баланс | Открыть турнир | tournament_{code} |
 | `tournament_participant_kicked` | ⛔ Вы исключены / 🛡️ Состав изменен | — / Участник удален: {name} | Открыть турнир | tournament_{code} |
 | `tournament_participant_replaced` | ♻️ Вас заменили / ✅ Вы добавлены / 🛡️ Состав изменен | Новый участник / Код / {old} → {new} | Открыть турнир | tournament_{code} |
 | `tournament_participant_added_manual` | 🛡️ Состав турнира изменен | Добавлен участник: {name} | Открыть турнир | tournament_{code} |

@@ -46,6 +46,8 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       SECRET_KEY: ${SECRET_KEY}
       BOT_TOKEN: ${BOT_TOKEN}
+      PAYMENTS_URL: http://payments:8001
+      BOT_SECRET: ${BOT_SECRET}
     depends_on:
       postgres:
         condition: service_healthy

@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     admin_telegram_ids: str = ""
     bot_secret: str = ""
+    payments_url: str = "http://localhost:8001"
 
     @field_validator("cors_origins", mode="before")
     @classmethod

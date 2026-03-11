@@ -1,7 +1,11 @@
+import logging
+
+import httpx
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Response, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import (
     get_current_user,
@@ -34,6 +38,7 @@ from app.services.telegram_notifications import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None = None) -> dict:
@@ -645,6 +650,34 @@ async def cancel_tournament(
 
     tournament = await repo.set_status(tournament, TournamentStatus.cancelled)
     deep_link = tournament_deep_link(tournament.entry_code)
+
+    # Refund paid participants to wallet
+    if _has_tournament_price(tournament) and settings.payments_url and settings.bot_secret:
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                r = await client.post(
+                    f"{settings.payments_url.rstrip('/')}/api/v1/internal/refund-tournament-on-cancel",
+                    json={"tournament_id": tournament.id},
+                    headers={"X-Bot-Secret": settings.bot_secret},
+                )
+                if r.status_code >= 400:
+                    logger.warning(
+                        "refund-tournament-on-cancel failed: %s %s", r.status_code, r.text
+                    )
+                else:
+                    result = r.json()
+                    logger.info(
+                        "Tournament %s cancelled: refunded %s participants",
+                        tournament.id, result.get("refunded_count", 0),
+                    )
+        except Exception as e:
+            logger.warning("refund-tournament-on-cancel request failed: %s", e, exc_info=True)
+
+    body_msg = (
+        "Если вы оплачивали участие — средства возвращены на баланс в приложении."
+        if _has_tournament_price(tournament)
+        else None
+    )
     await _notify(
         db=db,
         background_tasks=background_tasks,
@@ -652,7 +685,7 @@ async def cancel_tournament(
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_cancelled",
         title=f"⛔ Турнир отменен: {tournament.title}",
-        body=None,
+        body=body_msg,
         link_url=deep_link,
         button_text="Открыть турнир",
     )
