@@ -46,12 +46,16 @@ export function AdminDashboardPage() {
 
   if (isLoading) return <PageSpinner />
   if (error || !data) {
-    const errMsg = (error as { response?: { status?: number } })?.response?.status === 403
+    const axErr = error as { response?: { status?: number; data?: { detail?: string } }; message?: string } | null
+    const status = axErr?.response?.status
+    const detail = axErr?.response?.data?.detail ?? axErr?.message ?? ''
+    const errMsg = status === 403
       ? 'Нет доступа (требуется роль admin)'
       : 'Ошибка загрузки данных'
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 gap-4">
         <p className="text-red-400 font-semibold">{errMsg}</p>
+        {detail && <p className="text-tg-muted text-xs text-center max-w-xs break-all">{status}: {detail}</p>}
         <button onClick={() => refetch()} className="text-tg-accent font-bold text-sm">
           Попробовать снова
         </button>
