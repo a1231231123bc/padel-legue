@@ -2,14 +2,27 @@
 
 import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
 from app.models.user import UserRole
+from app.repositories.court import CourtRepository
+from app.repositories.notification import NotificationRepository
+from app.repositories.tournament import TournamentRepository
 from app.repositories.user import UserRepository
+from app.schemas.user import UserCreate
+from app.services.telegram_notifications import (
+    broadcast_telegram_message,
+    community_announcement_reply_markup,
+    edit_telegram_message,
+    format_community_announcement,
+    format_pay_or_decline_dm,
+    send_pay_or_decline_message,
+    tournament_deep_link,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +33,21 @@ class OrganizerCommunityChatBody(BaseModel):
     telegram_id: int
     chat_id: int
     message_thread_id: int | None = None
+
+
+class JoinFromCallbackBody(BaseModel):
+    telegram_id: int
+    first_name: str
+    last_name: str | None = None
+    username: str | None = None
+    tournament_code: str
+    chat_id: int
+    message_id: int
+
+
+class LeaveFromCallbackBody(BaseModel):
+    telegram_id: int
+    tournament_code: str
 
 
 def _verify_bot_secret(x_bot_secret: str | None = Header(None, alias="X-Bot-Secret")) -> None:
@@ -48,3 +76,169 @@ async def set_organizer_community_chat(
     user.community_chat_thread_id = body.message_thread_id
     await db.commit()
     return {"ok": True, "chat_id": body.chat_id}
+
+
+@router.post("/join-from-callback")
+async def join_from_callback(
+    body: JoinFromCallbackBody,
+    background_tasks: BackgroundTasks,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Add participant when user taps "Записаться" in community announcement.
+    Bot calls this on callback_query. Backend adds participant, edits message, sends DM.
+    """
+    from app.models.tournament import ParticipantStatus
+
+    user_repo = UserRepository(db)
+    user, _ = await user_repo.upsert(
+        UserCreate(
+            telegram_id=body.telegram_id,
+            first_name=body.first_name,
+            last_name=body.last_name,
+            username=body.username,
+        )
+    )
+    await db.commit()
+
+    tournament_repo = TournamentRepository(db)
+    tournament = await tournament_repo.get_by_code(body.tournament_code.upper())
+    if not tournament:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    already_registered = False
+    is_waitlisted = False
+    try:
+        participant = await tournament_repo.join(tournament, user.id)
+        is_waitlisted = participant.status == ParticipantStatus.waitlisted.value
+    except ValueError as exc:
+        if "Already registered" in str(exc):
+            already_registered = True
+        else:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    await db.commit()
+    tournament = await tournament_repo.get(tournament.id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    participants_count = await tournament_repo.count_participants(tournament.id)
+    court_repo = CourtRepository(db)
+    court = await court_repo.get_by_name(tournament.venue_name or "")
+    venue_maps_url = court.maps_url if court else None
+    confirmed_invited = [
+        p for p in sorted(tournament.participants, key=lambda x: x.id)
+        if p.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
+    ]
+    participant_names = [p.user.full_name for p in confirmed_invited if p.user]
+
+    new_text = format_community_announcement(
+        tournament,
+        participants_count=participants_count,
+        venue_maps_url=venue_maps_url,
+        participant_names=participant_names,
+    )
+    reply_markup = community_announcement_reply_markup(tournament.entry_code)
+    await edit_telegram_message(
+        chat_id=body.chat_id,
+        message_id=body.message_id,
+        text=new_text,
+        parse_mode="HTML",
+        reply_markup=reply_markup,
+    )
+
+    deep_link = tournament_deep_link(tournament.entry_code)
+    tournament_price = (
+        (tournament.format_settings or {}).get("participation_price_aed")
+        or (tournament.format_settings or {}).get("participation_price")
+    )
+    has_price = isinstance(tournament_price, (int, float)) and tournament_price > 0
+
+    if not already_registered:
+        notif_repo = NotificationRepository(db)
+        if is_waitlisted:
+            await notif_repo.create_many(
+                user_ids=[user.id],
+                type="tournament_waitlisted",
+                title=f"⏳ Вы в листе ожидания: {tournament.title}",
+                body=f"📅 {tournament.date} {tournament.start_time[:5] if tournament.start_time else ''}\nМесто освободится — пришлём уведомление.",
+                link_url=deep_link,
+            )
+            background_tasks.add_task(
+                broadcast_telegram_message,
+                chat_ids=[user.telegram_id],
+                text=f"⏳ Вы в листе ожидания: {tournament.title}\nМесто освободится — пришлём уведомление.",
+                button_text="Открыть турнир",
+                button_url=deep_link,
+            )
+        elif has_price:
+            price = int(tournament_price)
+            dm_text = format_pay_or_decline_dm(
+                tournament_title=tournament.title,
+                date=tournament.date,
+                start_time=tournament.start_time or "",
+                price_aed=price,
+            )
+            await notif_repo.create_many(
+                user_ids=[user.id],
+                type="tournament_join_pay",
+                title=f"✅ Вы записались на {tournament.title}",
+                body=dm_text,
+                link_url=deep_link,
+            )
+            background_tasks.add_task(
+                send_pay_or_decline_message,
+                chat_id=user.telegram_id,
+                text=dm_text,
+                entry_code=tournament.entry_code,
+                deep_link=deep_link,
+            )
+        else:
+            await notif_repo.create_many(
+                user_ids=[user.id],
+                type="tournament_join_free",
+                title=f"✅ Вы записались на {tournament.title}",
+                body=f"📅 {tournament.date} {tournament.start_time[:5] if tournament.start_time else ''}",
+                link_url=deep_link,
+            )
+            background_tasks.add_task(
+                broadcast_telegram_message,
+                chat_ids=[user.telegram_id],
+                text=f"✅ Вы записались на {tournament.title}!",
+                button_text="Открыть турнир",
+                button_url=deep_link,
+            )
+    await db.commit()
+
+    return {"ok": True, "user_id": user.id, "tournament_id": tournament.id}
+
+
+@router.post("/leave-from-callback")
+async def leave_from_callback(
+    body: LeaveFromCallbackBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Remove participant when user taps "Отказаться" in DM after joining via callback.
+    """
+    user_repo = UserRepository(db)
+    user = await user_repo.get_by_telegram_id(body.telegram_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    tournament_repo = TournamentRepository(db)
+    tournament = await tournament_repo.get_by_code(body.tournament_code.upper())
+    if not tournament:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    try:
+        await tournament_repo.leave(tournament, user.id)
+    except ValueError as exc:
+        if "not registered" in str(exc).lower():
+            raise HTTPException(status_code=400, detail="You are not in this tournament")
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    await db.commit()
+    return {"ok": True}

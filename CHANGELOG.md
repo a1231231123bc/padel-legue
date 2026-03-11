@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.8 - 2026-03-11
+
+### Changed
+- Лист ожидания: запрос оплаты только при переводе в основной список. В листе — «Вы в листе ожидания, пришлём уведомление». При переводе — pay-or-decline как при прямой записи.
+
+## 1.33.7 - 2026-03-11
+
+### Added
+- DM после записи: две кнопки «Отказаться» и «Оплатить». Улучшено сообщение (дата, время, взнос, краткая инструкция).
+- Действие «Выйти из турнира» в меню ⋮ — доступно участникам (в т.ч. когда главная кнопка «Оплатить»).
+- Bot: обработчик decline callback — при нажатии «Отказаться» вызывается leave-from-callback.
+
+## 1.33.6 - 2026-03-11
+
+### Added
+- Split registration and payment: "Записаться" in chat adds participant inline (callback), no app open. User gets DM with "Оплатить" link. App supports both flows: join+pay or pay-only when already joined via callback.
+- Organizer: clock icon (⏱) next to participants who haven't paid yet in tournaments with a fee.
+
+### Changed
+- Community announcement: callback button instead of url — bot handles tap, adds participant, edits message, sends DM.
+
 ## 1.33.5 - 2026-03-11
 
 ### Changed

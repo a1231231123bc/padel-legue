@@ -160,6 +160,7 @@ export interface TournamentParticipant {
   partner: UserSnippet | null
   seed: number | null
   status: 'confirmed' | 'waitlisted' | 'invited'
+  paid?: boolean  // true/false when tournament has price; undefined when free
 }
 
 export interface TournamentMatch {

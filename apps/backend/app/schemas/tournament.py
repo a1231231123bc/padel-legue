@@ -135,6 +135,7 @@ class ParticipantResponse(BaseModel):
     partner: UserSnippet | None = None
     seed: int | None = None
     status: str = 'confirmed'
+    paid: bool | None = None  # True/False when tournament has price; None otherwise
 
     model_config = {'from_attributes': True}
 

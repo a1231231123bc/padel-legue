@@ -10,6 +10,8 @@ from config import bot_settings
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+from handlers.decline_callback import router as decline_callback_router
+from handlers.join_callback import router as join_callback_router
 from handlers.link import router as link_router
 
 
@@ -19,6 +21,8 @@ async def main() -> None:
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     dp = Dispatcher()
+    dp.include_router(join_callback_router)
+    dp.include_router(decline_callback_router)
     dp.include_router(link_router)
 
     logger.info("Starting PadelBook Bot...")

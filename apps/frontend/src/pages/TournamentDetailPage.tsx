@@ -391,6 +391,19 @@ export function TournamentDetailPage() {
     }
 
     if (isParticipant && !isWaitlisted && !isInvited && currentTournament.status === 'registration') {
+      // If paid status is known and false, show Pay (user joined via callback, needs to pay in app)
+      if (hasTournamentPrice && myParticipant?.paid === false) {
+        return {
+          label: 'Оплатить',
+          icon: CreditCard,
+          onClick: () => {
+            try { tg()?.MainButton?.hide?.() } catch { /* ignore */ }
+            requestAnimationFrame(() => setShowPaymentModal(true))
+          },
+          disabled: false,
+          tone: 'accent' as const,
+        }
+      }
       const confirmMsg = hasTournamentPrice
         ? 'Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.'
         : 'Точно выйти из турнира?'
@@ -412,6 +425,8 @@ export function TournamentDetailPage() {
     currentTournament,
     isOrganizer,
     isFull,
+    hasTournamentPrice,
+    myParticipant,
     isParticipant,
     isWaitlisted,
     isInvited,
@@ -661,6 +676,22 @@ export function TournamentDetailPage() {
               <span>Код: {currentTournament.entry_code}</span>
               <Copy className="h-3.5 w-3.5 text-tg-muted" strokeWidth={2} />
             </button>
+            {isParticipant && !isWaitlisted && !isInvited && currentTournament.status === 'registration' && (
+              <button
+                onClick={() => {
+                  setActionsOpen(false)
+                  const confirmMsg = hasTournamentPrice
+                    ? 'Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.'
+                    : 'Точно выйти из турнира?'
+                  if (window.confirm(confirmMsg)) leave()
+                }}
+                disabled={isLeaving}
+                className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 active:opacity-70 inline-flex items-center gap-2 disabled:opacity-60"
+              >
+                <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
+                {isLeaving ? 'Выход...' : 'Выйти из турнира'}
+              </button>
+            )}
             {canEditTournament && (
               <button
                 onClick={() => {
@@ -892,6 +923,11 @@ export function TournamentDetailPage() {
                         <p className="text-tg-text text-[15px] font-medium truncate whitespace-nowrap">
                           {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
                           {p.status === 'invited' && <span className="text-tg-accent text-xs ml-1.5">приглашён</span>}
+                          {isOrganizer && hasTournamentPrice && p.paid === false && (
+                            <span className="text-amber-500 ml-1.5" title="Ожидает оплаты">
+                              <Clock className="h-3.5 w-3.5 inline" strokeWidth={2.5} />
+                            </span>
+                          )}
                         </p>
                         {p.user.id === currentTournament.organizer.id && (
                           <p className="text-tg-muted text-[11px] mt-px inline-flex items-center gap-0.5" title="Организатор">

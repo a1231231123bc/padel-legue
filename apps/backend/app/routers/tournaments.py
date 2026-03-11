@@ -1,4 +1,5 @@
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Response, status
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -26,6 +27,7 @@ from app.schemas.tournament import (
 from app.services.telegram_notifications import (
     broadcast_telegram_message,
     send_community_announcement,
+    send_pay_or_decline_message,
     tournament_confirm_invite_deep_link,
     tournament_deep_link,
 )
@@ -33,7 +35,7 @@ from app.services.telegram_notifications import (
 router = APIRouter()
 
 
-def _to_response(t, leaderboard=None) -> dict:
+def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None = None) -> dict:
     """Convert ORM Tournament → dict for serialisation."""
     participants_sorted = sorted(t.participants, key=lambda participant: participant.id)
     confirmed_count = sum(
@@ -44,6 +46,20 @@ def _to_response(t, leaderboard=None) -> dict:
         1 for p in participants_sorted
         if p.status == ParticipantStatus.waitlisted.value
     )
+    if participants_paid is not None:
+        participants_data = [
+            {
+                'id': p.id,
+                'user': p.user,
+                'partner': p.partner,
+                'seed': p.seed,
+                'status': p.status,
+                'paid': participants_paid.get(p.user_id, False),
+            }
+            for p in participants_sorted
+        ]
+    else:
+        participants_data = participants_sorted
     base = {
         'id': t.id,
         'title': t.title,
@@ -64,7 +80,7 @@ def _to_response(t, leaderboard=None) -> dict:
         'organizer': t.organizer,
         'participant_count': confirmed_count,
         'waitlist_count': waitlist_count,
-        'participants': participants_sorted,
+        'participants': participants_data,
     }
     if leaderboard is not None:
         base['matches'] = t.matches
@@ -96,6 +112,66 @@ def _can_moderate_tournament(current_user: User, tournament) -> bool:
     if tournament.organizer_id == current_user.id:
         return True
     return current_user.role in {UserRole.admin.value, UserRole.superadmin.value}
+
+
+def _has_tournament_price(tournament) -> bool:
+    settings = tournament.format_settings or {}
+    price = settings.get("participation_price_aed") or settings.get("participation_price")
+    return isinstance(price, (int, float)) and price > 0
+
+
+async def _notify_promoted_from_waitlist(
+    *,
+    db: AsyncSession,
+    background_tasks: BackgroundTasks,
+    promoted_user,
+    tournament,
+) -> None:
+    """Notify user promoted from waitlist. Pay-or-decline if tournament has price, else confirm."""
+    deep_link = tournament_deep_link(tournament.entry_code)
+    confirm_link = tournament_confirm_invite_deep_link(tournament.entry_code)
+    tg_id = promoted_user.telegram_id or 0
+    if tg_id <= 0:
+        return
+    if _has_tournament_price(tournament):
+        price = int(
+            (tournament.format_settings or {}).get("participation_price_aed")
+            or (tournament.format_settings or {}).get("participation_price")
+            or 0
+        )
+        dm_text = (
+            f"🎉 Место освободилось: {tournament.title}!\n\n"
+            f"📅 {tournament.date} в {(tournament.start_time or '')[:5]}\n"
+            f"💰 Участие: {price} AED\n\n"
+            "Оплатите в приложении, чтобы занять место.\n"
+            "Если передумали — нажмите «Отказаться»."
+        )
+        await NotificationRepository(db).create_many(
+            user_ids=[promoted_user.id],
+            type="tournament_waitlist_invited",
+            title=f"🎉 Место освободилось: {tournament.title}",
+            body=dm_text,
+            link_url=deep_link,
+        )
+        background_tasks.add_task(
+            send_pay_or_decline_message,
+            chat_id=tg_id,
+            text=dm_text,
+            entry_code=tournament.entry_code,
+            deep_link=deep_link,
+        )
+    else:
+        await _notify(
+            db=db,
+            background_tasks=background_tasks,
+            user_ids=[promoted_user.id],
+            chat_ids=[tg_id],
+            type="tournament_waitlist_invited",
+            title=f"🎉 Место освободилось: {tournament.title}",
+            body="Подтвердите участие в приложении!",
+            link_url=confirm_link,
+            button_text="Подтвердить",
+        )
 
 
 async def _notify(
@@ -231,7 +307,33 @@ async def get_tournament_by_code(
         raise HTTPException(status_code=404, detail='Tournament not found')
     await repo.maybe_auto_complete_if_overdue(tournament)
     leaderboard = repo.compute_leaderboard(tournament)
-    return _to_response(tournament, leaderboard=leaderboard)
+
+    participants_paid: dict[int, bool] | None = None
+    if _has_tournament_price(tournament):
+        user_ids = [p.user_id for p in tournament.participants if p.user_id]
+        participants_paid = await _fetch_participants_paid(db, tournament.id, user_ids)
+        for uid in user_ids:
+            if uid not in participants_paid:
+                participants_paid[uid] = False
+
+    return _to_response(tournament, leaderboard=leaderboard, participants_paid=participants_paid)
+
+
+async def _fetch_participants_paid(db: AsyncSession, tournament_id: int, user_ids: list[int]) -> dict[int, bool]:
+    """Return user_id -> True if they have completed payment for this tournament."""
+    if not user_ids:
+        return {}
+    try:
+        rows = (await db.execute(
+            text(
+                "SELECT user_id FROM payments "
+                "WHERE tournament_id = :tid AND user_id = ANY(:uids) AND status = 'completed'"
+            ),
+            {"tid": tournament_id, "uids": user_ids},
+        )).all()
+        return {r[0]: True for r in rows}
+    except Exception:
+        return {}
 
 
 @router.get('/{tournament_id}', response_model=TournamentDetailResponse)
@@ -246,7 +348,17 @@ async def get_tournament(
         raise HTTPException(status_code=404, detail='Tournament not found')
     await repo.maybe_auto_complete_if_overdue(tournament)
     leaderboard = repo.compute_leaderboard(tournament)
-    return _to_response(tournament, leaderboard=leaderboard)
+
+    participants_paid: dict[int, bool] | None = None
+    if _has_tournament_price(tournament):
+        user_ids = [p.user_id for p in tournament.participants if p.user_id]
+        participants_paid = await _fetch_participants_paid(db, tournament.id, user_ids)
+        # All participants not in the map are unpaid
+        for uid in user_ids:
+            if uid not in participants_paid:
+                participants_paid[uid] = False
+
+    return _to_response(tournament, leaderboard=leaderboard, participants_paid=participants_paid)
 
 
 # ── Open registration ─────────────────────────────────────────────────────────
@@ -401,17 +513,12 @@ async def leave_tournament(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
-    if promoted and promoted.user:
-        await _notify(
+    if promoted and promoted.user and promoted.user.telegram_id:
+        await _notify_promoted_from_waitlist(
             db=db,
             background_tasks=background_tasks,
-            user_ids=[promoted.user.id],
-            chat_ids=[promoted.user.telegram_id] if promoted.user.telegram_id > 0 else [],
-            type="tournament_waitlist_invited",
-            title=f"🎉 Место освободилось: {tournament.title}",
-            body="Подтвердите участие в приложении!",
-            link_url=tournament_confirm_invite_deep_link(tournament.entry_code),
-            button_text="Подтвердить",
+            promoted_user=promoted.user,
+            tournament=tournament,
         )
     return _to_response(tournament)
 
@@ -650,17 +757,12 @@ async def kick_participant(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
-    if promoted and promoted.user:
-        await _notify(
+    if promoted and promoted.user and promoted.user.telegram_id:
+        await _notify_promoted_from_waitlist(
             db=db,
             background_tasks=background_tasks,
-            user_ids=[promoted.user.id],
-            chat_ids=[promoted.user.telegram_id] if promoted.user.telegram_id > 0 else [],
-            type="tournament_waitlist_invited",
-            title=f"🎉 Место освободилось: {tournament.title}",
-            body="Подтвердите участие в приложении!",
-            link_url=tournament_confirm_invite_deep_link(tournament.entry_code),
-            button_text="Подтвердить",
+            promoted_user=promoted.user,
+            tournament=tournament,
         )
     return _to_response(tournament)
 
@@ -880,17 +982,12 @@ async def decline_waitlist(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
-    if promoted and promoted.user:
-        await _notify(
+    if promoted and promoted.user and promoted.user.telegram_id:
+        await _notify_promoted_from_waitlist(
             db=db,
             background_tasks=background_tasks,
-            user_ids=[promoted.user.id],
-            chat_ids=[promoted.user.telegram_id] if promoted.user.telegram_id > 0 else [],
-            type="tournament_waitlist_invited",
-            title=f"🎉 Место освободилось: {tournament.title}",
-            body="Подтвердите участие в приложении!",
-            link_url=tournament_confirm_invite_deep_link(tournament.entry_code),
-            button_text="Подтвердить",
+            promoted_user=promoted.user,
+            tournament=tournament,
         )
     return _to_response(tournament)
 

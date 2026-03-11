@@ -35,6 +35,12 @@ def tournament_confirm_invite_deep_link(entry_code: str) -> str:
     return f"https://t.me/{bot_username}?startapp={start_param}"
 
 
+def community_announcement_reply_markup(entry_code: str) -> dict:
+    """Inline keyboard for community announcement (used when editing message)."""
+    callback_data = f"join:{entry_code}"[:64]
+    return {"inline_keyboard": [[{"text": "Записаться", "callback_data": callback_data}]]}
+
+
 def _web_app_url(entry_code: str) -> str:
     """Build Mini App URL with start param. Using web_app (not t.me url) ensures initData is passed for payments."""
     base = settings.webapp_url.rstrip("/")
@@ -49,6 +55,7 @@ async def send_telegram_message(
     button_text: str | None = None,
     button_url: str | None = None,
     button_web_app_url: str | None = None,
+    button_callback_data: str | None = None,
     message_thread_id: int | None = None,
     parse_mode: str | None = None,
 ) -> None:
@@ -62,9 +69,13 @@ async def send_telegram_message(
         payload["parse_mode"] = parse_mode
     if message_thread_id is not None:
         payload["message_thread_id"] = message_thread_id
-    if button_text and (button_web_app_url or button_url):
-        # Prefer web_app: opens Mini App directly with full initData (required for payments)
-        if button_web_app_url:
+    if button_text and (button_callback_data or button_web_app_url or button_url):
+        if button_callback_data:
+            # Callback: bot receives callback_query, adds participant, edits message
+            payload["reply_markup"] = {
+                "inline_keyboard": [[{"text": button_text, "callback_data": button_callback_data}]],
+            }
+        elif button_web_app_url:
             payload["reply_markup"] = {
                 "inline_keyboard": [[{"text": button_text, "web_app": {"url": button_web_app_url}}]],
             }
@@ -79,6 +90,33 @@ async def send_telegram_message(
             response.raise_for_status()
     except Exception:
         logger.exception("Failed to send Telegram message to chat_id=%s", chat_id)
+
+
+async def edit_telegram_message(
+    *,
+    chat_id: int,
+    message_id: int,
+    text: str,
+    parse_mode: str | None = None,
+    reply_markup: dict | None = None,
+) -> None:
+    api_url = f"https://api.telegram.org/bot{settings.bot_token}/editMessageText"
+    payload: dict[str, object] = {
+        "chat_id": chat_id,
+        "message_id": message_id,
+        "text": text,
+        "disable_web_page_preview": True,
+    }
+    if parse_mode:
+        payload["parse_mode"] = parse_mode
+    if reply_markup is not None:
+        payload["reply_markup"] = reply_markup
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            response = await client.post(api_url, json=payload)
+            response.raise_for_status()
+    except Exception:
+        logger.exception("Failed to edit Telegram message chat_id=%s msg_id=%s", chat_id, message_id)
 
 
 def format_community_announcement(
@@ -165,20 +203,20 @@ async def send_community_announcement(
     venue_maps_url: str | None = None,
     participant_names: list[str] | None = None,
 ) -> None:
-    """Send tournament announcement to community chat with join button."""
+    """Send tournament announcement with callback button. Bot handles tap → add participant → edit message."""
     text = format_community_announcement(
         tournament,
         participants_count=participants_count,
         venue_maps_url=venue_maps_url,
         participant_names=participant_names,
     )
-    # Must use url (not web_app): Telegram allows web_app only in private chats, community chat is a group
+    # callback_data: bot adds participant inline, edits message, sends DM for payment
+    callback_data = f"join:{tournament.entry_code}"[:64]
     await send_telegram_message(
         chat_id=chat_id,
         text=text,
         button_text="Записаться",
-        button_url=deep_link,
-        button_web_app_url=None,
+        button_callback_data=callback_data,
         message_thread_id=message_thread_id,
         parse_mode="HTML",
     )
@@ -199,3 +237,56 @@ async def broadcast_telegram_message(
             button_text=button_text,
             button_url=button_url,
         )
+
+
+def format_pay_or_decline_dm(
+    *,
+    tournament_title: str,
+    date: str,
+    start_time: str,
+    price_aed: int | float,
+) -> str:
+    """User-friendly message when participant joined via callback and needs to pay."""
+    time_str = (start_time or "")[:5]
+    return (
+        f"🎾 Вы записались на турнир «{tournament_title}»!\n\n"
+        f"📅 {date} в {time_str}\n"
+        f"💰 Участие: {int(price_aed)} AED\n\n"
+        "Оплатите в приложении, чтобы занять место.\n"
+        "Если передумали — нажмите «Отказаться»."
+    )
+
+
+def _pay_or_decline_reply_markup(entry_code: str, deep_link: str) -> dict:
+    """Two buttons: Отказаться (callback) and Оплатить (url)."""
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "Отказаться", "callback_data": f"decline:{entry_code}"[:64]},
+                {"text": "Оплатить", "url": deep_link},
+            ],
+        ],
+    }
+
+
+async def send_pay_or_decline_message(
+    *,
+    chat_id: int,
+    text: str,
+    entry_code: str,
+    deep_link: str,
+) -> None:
+    """Send message with two buttons: Отказаться and Оплатить."""
+    api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
+    payload: dict[str, object] = {
+        "chat_id": chat_id,
+        "text": text,
+        "disable_web_page_preview": True,
+        "reply_markup": _pay_or_decline_reply_markup(entry_code, deep_link),
+    }
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            response = await client.post(api_url, json=payload)
+            response.raise_for_status()
+    except Exception:
+        logger.exception("Failed to send pay-or-decline message to chat_id=%s", chat_id)
