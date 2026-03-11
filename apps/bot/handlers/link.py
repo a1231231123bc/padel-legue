@@ -29,7 +29,10 @@ async def cmd_link(message: Message) -> None:
         return
 
     if not bot_settings.bot_secret:
-        await message.reply("Функция анонсов в чатах пока не настроена. Обратитесь к администратору.")
+        await message.reply(
+            "Функция анонсов в чатах пока не настроена. "
+            "Администратору нужно задать BOT_SECRET в окружении бота и бэкенда."
+        )
         return
 
     url = f"{bot_settings.backend_url.rstrip('/')}/api/v1/internal/organizer-community-chat"

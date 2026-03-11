@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.1 - 2026-03-11
+
+### Fixed
+- Bot /link: improved error message when BOT_SECRET is not configured — now tells admin to set it in both bot and backend env.
+- Bot .env.example: BOT_SECRET aligned with backend example for consistent setup.
+
 ## 1.33.0 - 2026-03-11
 
 ### Added

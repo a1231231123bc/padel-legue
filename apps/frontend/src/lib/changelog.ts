@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.33.1',
+    date: '2026-03-11',
+    title: 'Фикс: /link и BOT_SECRET',
+    changes: [
+      'Сообщение об ошибке /link уточнено — подсказывает настроить BOT_SECRET в окружении бота и бэкенда.',
+      'BOT_SECRET в bot/.env.example приведён к одному значению с backend.',
+    ],
+  },
+  {
     version: '1.33.0',
     date: '2026-03-11',
     title: 'Управление кортами в админке',
