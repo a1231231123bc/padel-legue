@@ -71,8 +71,9 @@ def format_community_announcement(
     tournament,
     participants_count: int = 0,
     venue_maps_url: str | None = None,
+    participant_names: list[str] | None = None,
 ) -> str:
-    """Format tournament announcement for community chat (HTML for bold)."""
+    """Format tournament announcement for community chat."""
     try:
         dt = datetime.strptime(tournament.date, "%Y-%m-%d")
         day_name = WEEKDAY_RU[dt.weekday()]
@@ -83,9 +84,7 @@ def format_community_announcement(
         date_display = tournament.date
 
     time_str = (tournament.start_time or "")[:5]
-    hour = int(time_str.split(":")[0]) if time_str and ":" in time_str else 12
-    time_suffix = "утра" if hour < 12 else "дня" if hour < 18 else "вечера"
-    time_display = f"{time_str} {time_suffix}" if time_str else ""
+    when_line = f"{day_name}, {date_display} в {time_str}" if (day_name and time_str) else f"{date_display} в {time_str}" if time_str else date_display
 
     max_p = tournament.max_participants or (tournament.courts_count or 1) * 4
     venue = tournament.venue_name or "Место уточняется"
@@ -96,7 +95,7 @@ def format_community_announcement(
         f'<a href="{venue_maps_url}">{venue}</a>' if venue_maps_url else venue
     )
 
-    levels = f"{tournament.min_level or '—'}/{tournament.max_level or '—'}"
+    levels = f"{tournament.min_level or '—'} / {tournament.max_level or '—'}"
 
     price = "Бесплатно"
     if tournament.format_settings:
@@ -109,28 +108,36 @@ def format_community_announcement(
     bar_filled = int(round(filled / max_p * bar_len)) if max_p else 0
     progress_bar = "■" * bar_filled + "□" * (bar_len - bar_filled)
 
-    date_line = f"📅 {day_name}, {date_display}" if day_name else f"📅 {date_display}"
-    if time_display:
-        date_line += f", {time_display}"
-    date_line += " ☀️"
+    names = participant_names or []
 
     lines = [
-        "<b>Записывайтесь на игру!</b>",
+        "🎾 Открыта запись на игру!",
         "",
-        f"<b>{date_line}</b>",
-        "",
-        f"📍{venue_display} | {price} | Уровень: {levels}",
+        f"🗓 Когда: {when_line}",
+        f"📍 Локация: {venue_display}",
+        f"💰 Взнос: {price}",
+        f"📈 Уровень: {levels}",
         "",
         f"[{progress_bar}] {participants_count}/{max_p}",
         "",
     ]
-    for i in range(1, 13):
-        lines.append(f"{i}. 🎾 ")
+
+    if names:
+        lines.append("👥 Участники:")
+        for i, name in enumerate(names, 1):
+            lines.append(f"{i}. 🎾 {name}")
+        lines.append("")
+    else:
+        lines.append("👥 Участники:")
+        lines.append("Будь первым! 🏆")
+        lines.append("")
 
     desc = (tournament.description or "").strip()
     if desc:
-        lines.append("")
         lines.append(desc.replace("<", "&lt;").replace(">", "&gt;"))
+        lines.append("")
+
+    lines.append("👇 Чтобы занять место, нажмите кнопку «Записаться»")
 
     return "\n".join(lines)
 
@@ -143,10 +150,14 @@ async def send_community_announcement(
     message_thread_id: int | None = None,
     participants_count: int = 0,
     venue_maps_url: str | None = None,
+    participant_names: list[str] | None = None,
 ) -> None:
     """Send tournament announcement to community chat with join button."""
     text = format_community_announcement(
-        tournament, participants_count, venue_maps_url
+        tournament,
+        participants_count=participants_count,
+        venue_maps_url=venue_maps_url,
+        participant_names=participant_names,
     )
     await send_telegram_message(
         chat_id=chat_id,

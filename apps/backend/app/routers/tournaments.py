@@ -288,6 +288,11 @@ async def open_registration(
         court_repo = CourtRepository(db)
         court = await court_repo.get_by_name(tournament.venue_name or "")
         venue_maps_url = court.maps_url if court else None
+        confirmed_invited = [
+            p for p in sorted(tournament.participants, key=lambda x: x.id)
+            if p.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
+        ]
+        participant_names = [p.user.full_name for p in confirmed_invited if p.user]
         background_tasks.add_task(
             send_community_announcement,
             chat_id=chat_id,
@@ -296,6 +301,7 @@ async def open_registration(
             message_thread_id=thread_id,
             participants_count=participants_count,
             venue_maps_url=venue_maps_url,
+            participant_names=participant_names,
         )
     return _to_response(tournament)
 

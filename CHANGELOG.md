@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.4 - 2026-03-11
+
+### Changed
+- Community announcement: new format — "🎾 Открыта запись на игру!", When/Location/Fee/Level blocks, progress bar, participant names list, description, CTA "Нажмите кнопку «Записаться»". Empty slots show "Будь первым! 🏆".
+
 ## 1.33.3 - 2026-03-11
 
 ### Added
