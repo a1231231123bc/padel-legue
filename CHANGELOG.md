@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.13 - 2026-02-27
+
+### Added
+- Community announcement: при полной записи после списка участников (через пустую строку) показывается блок «📋 Waiting list:» с участниками листа ожидания.
+
 ## 1.33.12 - 2026-02-27
 
 ### Fixed

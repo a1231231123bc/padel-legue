@@ -134,6 +134,7 @@ async def join_from_callback(
 
     participants_count = await tournament_repo.count_participants(tournament.id)
     participant_names = await tournament_repo.get_confirmed_participant_names(tournament.id)
+    waitlist_names = await tournament_repo.get_waitlisted_participant_names(tournament.id)
     court_repo = CourtRepository(db)
     court = await court_repo.get_by_name(tournament.venue_name or "")
     venue_maps_url = court.maps_url if court else None
@@ -143,6 +144,7 @@ async def join_from_callback(
         participants_count=participants_count,
         venue_maps_url=venue_maps_url,
         participant_names=participant_names,
+        waitlist_names=waitlist_names,
     )
     reply_markup = community_announcement_reply_markup(tournament.entry_code)
     await edit_telegram_message(

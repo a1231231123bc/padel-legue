@@ -189,6 +189,20 @@ class TournamentRepository:
         participants = list(result.scalars().all())
         return [p.user.full_name for p in participants if p.user]
 
+    async def get_waitlisted_participant_names(self, tournament_id: int) -> list[str]:
+        """Get display names of waitlisted participants, ordered by waitlisted_at."""
+        result = await self._db.execute(
+            select(TournamentParticipant)
+            .options(selectinload(TournamentParticipant.user))
+            .where(
+                TournamentParticipant.tournament_id == tournament_id,
+                TournamentParticipant.status == ParticipantStatus.waitlisted.value,
+            )
+            .order_by(TournamentParticipant.waitlisted_at.asc().nulls_last())
+        )
+        participants = list(result.scalars().all())
+        return [p.user.full_name for p in participants if p.user]
+
     async def list_open(self) -> list[Tournament]:
         result = await self._db.execute(
             select(Tournament)

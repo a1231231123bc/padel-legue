@@ -7,6 +7,14 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.33.13',
+    date: '2026-02-27',
+    title: 'Лист ожидания в анонсе',
+    changes: [
+      'При полной записи в анонсе чата показывается блок «Waiting list» с участниками листа ожидания.',
+    ],
+  },
+  {
     version: '1.33.12',
     date: '2026-02-27',
     title: 'Уведомление «Оплачено» при записи из приложения',
