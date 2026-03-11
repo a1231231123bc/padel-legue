@@ -238,7 +238,7 @@ export function TournamentConfirmInvitePage() {
 
           {tournament.description && (
             <div className="mt-4">
-              <p className="text-tg-text text-sm leading-relaxed overflow-hidden [display:-webkit-box] [-webkit-line-clamp:4] [-webkit-box-orient:vertical]">
+              <p className="text-tg-text text-sm leading-relaxed whitespace-pre-line overflow-hidden [display:-webkit-box] [-webkit-line-clamp:4] [-webkit-box-orient:vertical]">
                 {tournament.description}
               </p>
             </div>

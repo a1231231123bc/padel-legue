@@ -7,6 +7,15 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.33.2',
+    date: '2026-03-11',
+    title: 'Описания и ссылка на чат',
+    changes: [
+      'В описаниях турниров и кортов сохраняются переносы строк.',
+      'В блоке «Чат для анонсов» добавлена ссылка «Открыть чат» на привязанную группу.',
+    ],
+  },
+  {
     version: '1.33.1',
     date: '2026-03-11',
     title: 'Фикс: /link и BOT_SECRET',

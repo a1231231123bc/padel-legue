@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.2 - 2026-03-11
+
+### Fixed
+- Tournament and court descriptions: preserve line breaks — added `whitespace-pre-line` so `\n` in descriptions render correctly.
+- Profile community chat block: added "Открыть чат" link to the linked group (t.me/c/… for supergroups).
+
 ## 1.33.1 - 2026-03-11
 
 ### Fixed

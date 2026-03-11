@@ -179,7 +179,19 @@ export function ProfilePage() {
               <p className="text-tg-text font-extrabold text-sm mb-1">Чат для анонсов</p>
               {user?.community_chat_id ? (
                 <>
-                  <p className="text-tg-muted text-xs mb-3">При открытии регистрации анонс уйдёт в привязанный чат.</p>
+                  <p className="text-tg-muted text-xs mb-2">При открытии регистрации анонс уйдёт в привязанный чат.</p>
+                  <a
+                    href={(() => {
+                      const id = user.community_chat_id!
+                      const slug = id < 0 ? String(Math.abs(id)).replace(/^100/, '') : String(id)
+                      return `https://t.me/c/${slug}`
+                    })()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-tg-accent text-xs font-semibold block mb-3 active:opacity-70"
+                  >
+                    Открыть чат →
+                  </a>
                   <button
                     type="button"
                     onClick={() => unlinkCommunityChat()}

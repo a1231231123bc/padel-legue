@@ -786,7 +786,7 @@ export function TournamentDetailPage() {
             <div className="mt-4">
               <p
                 className={cn(
-                  'text-tg-text text-sm leading-relaxed',
+                  'text-tg-text text-sm leading-relaxed whitespace-pre-line',
                   !isDescriptionExpanded && hasLongDescription && 'overflow-hidden [display:-webkit-box] [-webkit-line-clamp:4] [-webkit-box-orient:vertical]',
                 )}
               >

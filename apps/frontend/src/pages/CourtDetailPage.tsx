@@ -94,7 +94,7 @@ export function CourtDetailPage() {
         {court.description && (
           <div>
             <p className="ui-text-secondary font-semibold mb-1.5 uppercase tracking-wide">О корте</p>
-            <p className="text-tg-text text-sm leading-relaxed">{court.description}</p>
+            <p className="text-tg-text text-sm leading-relaxed whitespace-pre-line">{court.description}</p>
           </div>
         )}
 
