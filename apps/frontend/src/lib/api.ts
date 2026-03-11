@@ -165,6 +165,7 @@ export interface TournamentMatch {
   id: number
   round: number
   match_number: number
+  court_number: number | null
   scheduled_time: string | null
   court_id: number | null
   team1_player1: UserSnippet | null
@@ -199,6 +200,7 @@ export interface Tournament {
   start_time: string
   venue_name: string
   courts_count: number
+  court_numbers?: number[] | null
   min_level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
   max_level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
   format_settings: Record<string, number | string | boolean>
@@ -275,8 +277,8 @@ export const tournamentsApi = {
     api.post<Tournament>(`/tournaments/join/${entryCode}`).then(r => r.data),
   leave: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/leave`).then(r => r.data),
-  start: (id: number) =>
-    api.post<Tournament>(`/tournaments/${id}/start`).then(r => r.data),
+  start: (id: number, payload?: { court_numbers?: number[] }) =>
+    api.post<Tournament>(`/tournaments/${id}/start`, payload ?? {}).then(r => r.data),
   cancel: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/cancel`).then(r => r.data),
   delete: (id: number) =>

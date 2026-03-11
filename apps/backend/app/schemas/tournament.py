@@ -112,6 +112,7 @@ class TournamentResponse(BaseModel):
     start_time: str
     venue_name: str = ''
     courts_count: int = 0
+    court_numbers: list[int] | None = None
     min_level: UserLevel = UserLevel.d_minus
     max_level: UserLevel = UserLevel.c_plus
     format_settings: dict = Field(default_factory=dict)
@@ -144,6 +145,7 @@ class MatchResponse(BaseModel):
     id: int
     round: int
     match_number: int
+    court_number: int | None = None
     scheduled_time: str | None = None
     court_id: int | None = None
     team1_player1: UserSnippet | None = None
@@ -168,6 +170,27 @@ class SubmitScoreRequest(BaseModel):
     def check_winner(cls, v: int) -> int:
         if v not in (1, 2):
             raise ValueError('winner_team must be 1 or 2')
+        return v
+
+
+class StartTournamentRequest(BaseModel):
+    """Optional body for POST /tournaments/{id}/start."""
+    court_numbers: list[int] | None = Field(
+        None,
+        description='Court numbers at venue (e.g. [1,2,3] or [2,4,5]). Must match courts_count.',
+    )
+
+    @field_validator('court_numbers')
+    @classmethod
+    def validate_court_numbers(cls, v: list[int] | None) -> list[int] | None:
+        if v is None:
+            return None
+        if not v:
+            return None
+        if not all(isinstance(x, int) and 1 <= x <= 99 for x in v):
+            raise ValueError('court_numbers must be integers between 1 and 99')
+        if len(v) != len(set(v)):
+            raise ValueError('court_numbers must be unique')
         return v
 
 

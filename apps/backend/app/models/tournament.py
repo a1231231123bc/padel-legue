@@ -72,6 +72,7 @@ class Tournament(Base):
     start_time: Mapped[str] = mapped_column(String(8), nullable=False)
     venue_name: Mapped[str] = mapped_column(String(200), nullable=False, default='')
     courts_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    court_numbers: Mapped[list | None] = mapped_column(JSON, nullable=True)  # e.g. [1, 2, 3] or [2, 4, 5]
     min_level: Mapped[str] = mapped_column(String(4), nullable=False, default=UserLevel.d_minus.value)
     max_level: Mapped[str] = mapped_column(String(4), nullable=False, default=UserLevel.c_plus.value)
     format_settings: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
@@ -127,6 +128,7 @@ class TournamentMatch(Base):
     court_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('courts.id'), nullable=True)
     round: Mapped[int] = mapped_column(Integer, nullable=False)
     match_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    court_number: Mapped[int | None] = mapped_column(Integer, nullable=True)  # court number at venue (e.g. 1, 2, 4)
     scheduled_time: Mapped[str | None] = mapped_column(String(8), nullable=True)
 
     team1_player1_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)

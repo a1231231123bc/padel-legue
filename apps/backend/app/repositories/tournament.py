@@ -20,6 +20,15 @@ from app.models.user import User
 from app.schemas.tournament import LEVEL_RANK, LeaderboardEntry, UserSnippet
 
 
+def _court_numbers_for_start(tournament) -> list[int]:
+    """Return court numbers for match distribution. Default [1,2,...,courts_count]."""
+    nums = tournament.court_numbers
+    n = max(1, tournament.courts_count)
+    if nums and len(nums) == n and all(isinstance(x, int) and 1 <= x <= 99 for x in nums):
+        return list(nums)
+    return list(range(1, n + 1))
+
+
 class TournamentRepository:
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
@@ -451,11 +460,13 @@ class TournamentRepository:
             )
         elif tournament.format.value == 'social_games':
             # Social games: no fixed partners, generate first round only (level-based distribution)
+            court_numbers = _court_numbers_for_start(tournament)
             await self._generate_social_games_first_round(
                 tournament.id,
                 participants,
                 tournament.courts_count,
                 tournament.start_time,
+                court_numbers=court_numbers,
             )
         else:
             await self._generate_round_robin(tournament.id, teams, [], tournament.start_time, 90, None)
@@ -549,10 +560,14 @@ class TournamentRepository:
         participants: list[TournamentParticipant],
         courts_count: int,
         start_time: str,
+        *,
+        court_numbers: list[int] | None = None,
     ) -> None:
         """Generate only first round: level-based distribution.
         Players sorted by level (strongest first). Court 1 = strongest 4, last court = weakest 4.
         Within each court: 1 match, balanced pairs (0,3) vs (1,2) by strength."""
+        n_courts = max(1, courts_count)
+        numbers = court_numbers if court_numbers and len(court_numbers) == n_courts else list(range(1, n_courts + 1))
         # Sort by level descending (strongest first)
         sorted_parts = sorted(
             participants,
@@ -562,13 +577,11 @@ class TournamentRepository:
         player_ids = [p.user_id for p in sorted_parts if p.user_id]
         if len(player_ids) < 4:
             return
-        n_courts = max(1, courts_count)
         players_per_court = 4
         h, m, *_ = [int(x) for x in start_time.split(':')]
         total_min = h * 60 + m
-        match_number = 0
         idx = 0
-        for _ in range(n_courts):
+        for i in range(n_courts):
             group = player_ids[idx : idx + players_per_court]
             idx += players_per_court
             if len(group) < 4:
@@ -579,12 +592,12 @@ class TournamentRepository:
             t_h = (total_min // 60) % 24
             t_m = total_min % 60
             sched = f"{t_h:02d}:{t_m:02d}:00"
-            match_number += 1
             self._db.add(TournamentMatch(
                 tournament_id=tournament_id,
                 court_id=None,
+                court_number=numbers[i],
                 round=1,
-                match_number=match_number,
+                match_number=i + 1,
                 scheduled_time=sched,
                 team1_player1_id=t1[0],
                 team1_player2_id=t1[1],

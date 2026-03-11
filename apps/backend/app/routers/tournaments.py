@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -16,6 +16,7 @@ from app.schemas.tournament import (
     ManualParticipantAddRequest,
     MatchResponse,
     ReplaceParticipantRequest,
+    StartTournamentRequest,
     SubmitScoreRequest,
     TournamentCreate,
     TournamentDetailResponse,
@@ -51,6 +52,7 @@ def _to_response(t, leaderboard=None) -> dict:
         'start_time': t.start_time,
         'venue_name': t.venue_name,
         'courts_count': t.courts_count,
+        'court_numbers': t.court_numbers,
         'min_level': t.min_level,
         'max_level': t.max_level,
         'format_settings': t.format_settings or {},
@@ -394,6 +396,7 @@ async def leave_tournament(
 async def start_tournament(
     tournament_id: int,
     background_tasks: BackgroundTasks,
+    body: StartTournamentRequest | None = Body(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_organizer_or_admin),
 ):
@@ -403,6 +406,14 @@ async def start_tournament(
         raise HTTPException(status_code=404, detail='Tournament not found')
     if not _can_moderate_tournament(current_user, tournament):
         raise HTTPException(status_code=403, detail='Not the organizer')
+    if body and body.court_numbers is not None:
+        if len(body.court_numbers) != tournament.courts_count:
+            raise HTTPException(
+                status_code=400,
+                detail=f'court_numbers must have {tournament.courts_count} items (courts_count)',
+            )
+        tournament.court_numbers = body.court_numbers
+        await db.flush()
     try:
         tournament = await repo.start(tournament)
     except ValueError as exc:

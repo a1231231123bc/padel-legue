@@ -7,6 +7,14 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.31.0',
+    date: '2026-03-11',
+    title: 'Указание номеров кортов при старте турнира',
+    changes: [
+      'При запуске Social Games можно выбрать номера кортов для каждой группы (сильнейшие → первый выбранный корт и т.д.).',
+    ],
+  },
+  {
     version: '1.30.0',
     date: '2026-03-11',
     title: 'Страница платежей в админке',

@@ -96,6 +96,8 @@ export function TournamentDetailPage() {
   const [showAddParticipantModal, setShowAddParticipantModal] = useState(false)
   const [addParticipantInput, setAddParticipantInput] = useState('')
   const [addParticipantLevel, setAddParticipantLevel] = useState<'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'>('C')
+  const [showStartModal, setShowStartModal] = useState(false)
+  const [startCourtNumbers, setStartCourtNumbers] = useState<number[]>([])
   const [infoCardBg, setInfoCardBg] = useState('rgba(26, 29, 36, 0.65)')
   const [watermarkBlendMode, setWatermarkBlendMode] = useState<'screen' | 'multiply'>('screen')
 
@@ -133,8 +135,11 @@ export function TournamentDetailPage() {
   })
 
   const { mutate: startTournament, isPending: isStarting } = useMutation({
-    mutationFn: () => tournamentsApi.start(Number(id)),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+    mutationFn: (courtNumbers?: number[]) => tournamentsApi.start(Number(id), courtNumbers ? { court_numbers: courtNumbers } : undefined),
+    onSuccess: () => {
+      setShowStartModal(false)
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+    },
   })
 
   const tournamentPrice = tournament?.format_settings?.participation_price_aed
@@ -312,8 +317,8 @@ export function TournamentDetailPage() {
         label: 'Запустить турнир',
         icon: Play,
         onClick: () => {
-          if (!window.confirm('Запустить турнир? Участники будут распределены на первую игру по кортам.')) return
-          startTournament()
+          setStartCourtNumbers(Array.from({ length: currentTournament.courts_count }, (_, i) => i + 1))
+          setShowStartModal(true)
         },
         disabled: isStarting,
         tone: 'accent' as const,
@@ -1003,7 +1008,7 @@ export function TournamentDetailPage() {
                       >
                         <div className="flex items-center justify-between mb-3">
                           <span className="text-tg-muted text-xs font-semibold">
-                            Корт {m.match_number}
+                            Корт {m.court_number ?? m.match_number}
                           </span>
                           {m.scheduled_time && (
                             <span className="text-tg-muted text-xs">
@@ -1103,6 +1108,77 @@ export function TournamentDetailPage() {
                 className="flex-1 bg-tg-accent text-tg-btn-text font-bold text-sm py-3 rounded-tg active:opacity-70 disabled:opacity-50"
               >
                 {isAddingManualParticipant ? 'Добавление...' : 'Добавить'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Start Tournament Modal (court numbers) */}
+      {showStartModal && tournament && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={() => setShowStartModal(false)}>
+          <div
+            className="payment-modal-panel w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
+            <h3 className="text-tg-text font-extrabold text-lg mb-1">Номера кортов</h3>
+            <p className="text-tg-muted text-sm mb-4">
+              Укажите номера кортов для каждой группы. Сильнейшие игроки — первая группа.
+            </p>
+            <div className="space-y-3 mb-6">
+              {Array.from({ length: tournament.courts_count }, (_, i) => {
+                const effective = startCourtNumbers.length === tournament.courts_count ? startCourtNumbers : Array.from({ length: tournament.courts_count }, (_, j) => j + 1)
+                return (
+                <div key={i} className="flex items-center justify-between gap-3">
+                  <label className="text-tg-text text-sm font-medium shrink-0">
+                    Группа {i + 1}
+                    {i === 0 && <span className="text-tg-muted font-normal ml-1">(сильнейшие)</span>}
+                  </label>
+                  <select
+                    value={effective[i] ?? i + 1}
+                    onChange={(e) => {
+                      const v = Number(e.target.value)
+                      setStartCourtNumbers((prev) => {
+                        const base = prev.length === tournament.courts_count ? prev : Array.from({ length: tournament.courts_count }, (_, j) => j + 1)
+                        const next = [...base]
+                        next[i] = v
+                        return next
+                      })
+                    }}
+                    className="bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 w-24"
+                  >
+                    {Array.from({ length: 12 }, (_, j) => j + 1).map((n) => (
+                      <option key={n} value={n}>Корт {n}</option>
+                    ))}
+                  </select>
+                </div>
+              )})}
+            </div>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setShowStartModal(false)}
+                className="flex-1 bg-tg-card text-tg-text font-bold text-sm py-3 rounded-tg border border-tg-border active:opacity-70"
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nums = startCourtNumbers.length === tournament.courts_count
+                    ? startCourtNumbers
+                    : Array.from({ length: tournament.courts_count }, (_, i) => i + 1)
+                  if (new Set(nums).size !== nums.length) {
+                    alert('Номера кортов должны быть разными')
+                    return
+                  }
+                  startTournament(nums)
+                }}
+                disabled={isStarting}
+                className="flex-1 bg-tg-accent text-tg-btn-text font-bold text-sm py-3 rounded-tg active:opacity-70 disabled:opacity-50"
+              >
+                {isStarting ? 'Запуск...' : 'Запустить'}
               </button>
             </div>
           </div>
