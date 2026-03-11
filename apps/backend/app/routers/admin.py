@@ -397,6 +397,167 @@ async def _build_tournament_dashboard(db: AsyncSession, tournament_id: int) -> d
     }
 
 
+# ── Player detail dashboard ──────────────────────────────────
+
+
+@router.get("/users/{user_id}/dashboard")
+async def user_dashboard(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> dict:
+    try:
+        return await _build_user_dashboard(db, user_id)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        import traceback
+        raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}\n{traceback.format_exc()[-500:]}")
+
+
+async def _build_user_dashboard(db: AsyncSession, user_id: int) -> dict:
+    # User info
+    u = (await db.execute(text(
+        "SELECT id, telegram_id, username, first_name, last_name, photo_url, "
+        "level, role, organizer_approved, is_active, games_count, wins_count, rating, "
+        "created_at, updated_at "
+        "FROM users WHERE id = :uid"
+    ), {"uid": user_id})).one_or_none()
+    if not u:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user_info = {
+        "id": u[0], "telegram_id": u[1], "username": u[2],
+        "first_name": u[3], "last_name": u[4], "photo_url": u[5],
+        "name": f"{u[3]} {u[4] or ''}".strip(),
+        "level": str(u[6]), "role": str(u[7]),
+        "organizer_approved": u[8], "is_active": u[9],
+        "games_count": u[10], "wins_count": u[11],
+        "rating": round(float(u[12]), 1),
+        "winrate": round(u[11] / u[10] * 100, 1) if u[10] > 0 else 0,
+        "created_at": u[13].isoformat() if u[13] else None,
+        "updated_at": u[14].isoformat() if u[14] else None,
+    }
+
+    # Tournaments participated
+    tp_rows = (await db.execute(text(
+        "SELECT t.id, t.title, t.status, t.date, t.format, tp.status AS p_status "
+        "FROM tournament_participants tp "
+        "JOIN tournaments t ON t.id = tp.tournament_id "
+        "WHERE tp.user_id = :uid "
+        "ORDER BY t.date DESC"
+    ), {"uid": user_id})).all()
+    tournaments = [
+        {
+            "id": r[0], "title": r[1], "status": str(r[2]),
+            "date": str(r[3]), "format": str(r[4]),
+            "participant_status": str(r[5]),
+        }
+        for r in tp_rows
+    ]
+
+    # Tournaments organized
+    org_rows = (await db.execute(text(
+        "SELECT id, title, status, date, format, max_participants "
+        "FROM tournaments WHERE organizer_id = :uid "
+        "ORDER BY date DESC"
+    ), {"uid": user_id})).all()
+    organized = [
+        {"id": r[0], "title": r[1], "status": str(r[2]), "date": str(r[3]), "format": str(r[4]), "max_participants": r[5]}
+        for r in org_rows
+    ]
+
+    # Bookings
+    bk_rows = (await db.execute(text(
+        "SELECT b.id, b.code, b.status, b.date, b.start_time, b.total_price, b.currency "
+        "FROM booking_players bp "
+        "JOIN bookings b ON b.id = bp.booking_id "
+        "WHERE bp.user_id = :uid "
+        "ORDER BY b.date DESC "
+        "LIMIT 20"
+    ), {"uid": user_id})).all()
+    bookings = [
+        {
+            "id": r[0], "code": r[1], "status": str(r[2]),
+            "date": str(r[3]), "start_time": str(r[4]),
+            "total_price": float(r[5]), "currency": r[6],
+        }
+        for r in bk_rows
+    ]
+
+    # Payments
+    payments: list[dict] = []
+    try:
+        pay_rows = (await db.execute(text(
+            "SELECT id, tournament_id, booking_id, amount, currency, status, "
+            "ziina_intent_id, paid_at, created_at "
+            "FROM payments WHERE user_id = :uid "
+            "ORDER BY created_at DESC LIMIT 20"
+        ), {"uid": user_id})).all()
+        payments = [
+            {
+                "id": r[0], "tournament_id": r[1], "booking_id": r[2],
+                "amount": r[3], "currency": r[4], "status": str(r[5]),
+                "intent_id": r[6],
+                "paid_at": r[7].isoformat() if r[7] else None,
+                "created_at": r[8].isoformat() if r[8] else None,
+            }
+            for r in pay_rows
+        ]
+    except Exception:
+        pass
+
+    # Wallet
+    wallet: dict | None = None
+    wallet_txns: list[dict] = []
+    try:
+        w = (await db.execute(text(
+            "SELECT balance, currency, updated_at FROM user_wallets WHERE user_id = :uid"
+        ), {"uid": user_id})).one_or_none()
+        if w:
+            wallet = {"balance": w[0], "currency": w[1], "updated_at": w[2].isoformat() if w[2] else None}
+
+        wt_rows = (await db.execute(text(
+            "SELECT type, amount, reference_type, reference_id, description, balance_after, created_at "
+            "FROM wallet_transactions WHERE user_id = :uid "
+            "ORDER BY created_at DESC LIMIT 30"
+        ), {"uid": user_id})).all()
+        wallet_txns = [
+            {
+                "type": str(r[0]), "amount": r[1],
+                "reference_type": r[2], "reference_id": r[3],
+                "description": r[4], "balance_after": r[5],
+                "created_at": r[6].isoformat() if r[6] else None,
+            }
+            for r in wt_rows
+        ]
+    except Exception:
+        pass
+
+    # Summary
+    total_spent = sum(p["amount"] for p in payments if p["status"] == "completed")
+    total_refunded = sum(p["amount"] for p in payments if p["status"] == "refunded")
+
+    return {
+        "user": user_info,
+        "tournaments": tournaments,
+        "organized": organized,
+        "bookings": bookings,
+        "payments": payments,
+        "wallet": wallet,
+        "wallet_transactions": wallet_txns,
+        "summary": {
+            "tournaments_played": len(tournaments),
+            "tournaments_organized": len(organized),
+            "bookings_count": len(bookings),
+            "payments_count": len(payments),
+            "total_spent": total_spent,
+            "total_refunded": total_refunded,
+            "wallet_balance": wallet["balance"] if wallet else 0,
+        },
+    }
+
+
 async def _get_payments_stats(db: AsyncSession) -> dict:
     """Query payment/wallet tables (shared DB) via raw SQL."""
     result: dict = {

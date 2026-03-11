@@ -319,6 +319,8 @@ export const adminApi = {
     api.get<AdminDashboardData>('/admin/dashboard').then(r => r.data),
   tournamentDashboard: (id: number) =>
     api.get<AdminTournamentDashboard>(`/admin/tournaments/${id}/dashboard`).then(r => r.data),
+  userDashboard: (id: number) =>
+    api.get<AdminUserDashboard>(`/admin/users/${id}/dashboard`).then(r => r.data),
 }
 
 export interface AdminDashboardData {
@@ -410,6 +412,41 @@ export interface AdminTournamentDashboard {
     total_participants: number; confirmed: number; waitlisted: number
     paid_card: number; paid_wallet: number; unpaid: number
     total_revenue: number; fill_rate: number
+  }
+}
+
+export interface AdminUserDashboard {
+  user: {
+    id: number; telegram_id: number; username: string | null
+    first_name: string; last_name: string | null; photo_url: string | null
+    name: string; level: string; role: string
+    organizer_approved: boolean; is_active: boolean
+    games_count: number; wins_count: number; rating: number; winrate: number
+    created_at: string | null; updated_at: string | null
+  }
+  tournaments: Array<{
+    id: number; title: string; status: string; date: string; format: string; participant_status: string
+  }>
+  organized: Array<{
+    id: number; title: string; status: string; date: string; format: string; max_participants: number
+  }>
+  bookings: Array<{
+    id: number; code: string; status: string; date: string; start_time: string; total_price: number; currency: string
+  }>
+  payments: Array<{
+    id: number; tournament_id: number | null; booking_id: number | null
+    amount: number; currency: string; status: string; intent_id: string
+    paid_at: string | null; created_at: string | null
+  }>
+  wallet: { balance: number; currency: string; updated_at: string | null } | null
+  wallet_transactions: Array<{
+    type: string; amount: number; reference_type: string | null; reference_id: number | null
+    description: string | null; balance_after: number; created_at: string | null
+  }>
+  summary: {
+    tournaments_played: number; tournaments_organized: number
+    bookings_count: number; payments_count: number
+    total_spent: number; total_refunded: number; wallet_balance: number
   }
 }
 

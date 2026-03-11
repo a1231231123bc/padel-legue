@@ -234,11 +234,12 @@ function ParticipantsList({ participants }: { participants: AdminTournamentDashb
 }
 
 function ParticipantRow({ participant: p, index }: { participant: AdminTournamentDashboard['participants'][0]; index: number }) {
+  const navigate = useNavigate()
   const payInfo = PAY_METHOD_LABELS[p.pay_method] ?? PAY_METHOD_LABELS.none
   const paymentStatus = p.payment?.status
 
   return (
-    <div className="px-4 py-3 flex items-start gap-3">
+    <div className="px-4 py-3 flex items-start gap-3 cursor-pointer active:opacity-70" onClick={() => navigate(`/admin/users/${p.user_id}`)}>
       {/* Index */}
       <span className="w-6 h-6 rounded-full bg-tg-secondary flex items-center justify-center text-[11px] font-extrabold text-tg-muted flex-shrink-0 mt-0.5">
         {index + 1}

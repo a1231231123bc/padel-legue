@@ -323,6 +323,7 @@ function PaymentsOverview({ data }: { data: AdminDashboardData['payments'] }) {
 }
 
 function TopPlayersTable({ players }: { players: AdminDashboardData['users']['top_players'] }) {
+  const navigate = useNavigate()
   if (!players.length) return null
 
   return (
@@ -333,7 +334,7 @@ function TopPlayersTable({ players }: { players: AdminDashboardData['users']['to
       </div>
       <div className="space-y-2">
         {players.map((p, i) => (
-          <div key={p.id} className="flex items-center gap-3">
+          <button key={p.id} onClick={() => navigate(`/admin/users/${p.id}`)} className="w-full flex items-center gap-3 text-left active:opacity-70">
             <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold ${
               i === 0 ? 'bg-yellow-500/20 text-yellow-500' :
               i === 1 ? 'bg-gray-400/20 text-gray-400' :
@@ -349,7 +350,7 @@ function TopPlayersTable({ players }: { players: AdminDashboardData['users']['to
               </p>
             </div>
             <span className="text-tg-accent text-sm font-extrabold">{p.games}</span>
-          </div>
+          </button>
         ))}
       </div>
     </div>

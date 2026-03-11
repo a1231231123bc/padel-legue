@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.28.0 - 2026-02-28
+
+### Added
+- Admin: player profile dashboard — click any player in top list or tournament participants to view full stats.
+- Backend: `GET /api/v1/admin/users/:id/dashboard` — tournaments, bookings, payments, wallet, summary.
+- Frontend: `AdminUserDashboardPage` with profile card, stats grid, financial summary, tournament/payment/wallet history.
+- Top players in main dashboard and participants in tournament dashboard are now clickable → player profile.
+
 ## 1.27.0 - 2026-02-28
 
 ### Added
