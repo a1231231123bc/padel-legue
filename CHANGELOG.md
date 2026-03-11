@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.30.0 - 2026-03-11
+
+### Added
+- Admin: full payments page with status/type filters, pagination, KPI summary.
+- Backend: `GET /api/v1/admin/payments` with filtering (status, type), pagination, user/tournament joins.
+- "Все →" link in dashboard recent payments section navigates to full payments page.
+- Clickable user names and tournament titles in payment rows.
+
 ## 1.29.0 - 2026-03-11
 
 ### Security

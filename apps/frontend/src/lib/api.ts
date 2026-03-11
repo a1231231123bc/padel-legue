@@ -321,6 +321,8 @@ export const adminApi = {
     api.get<AdminTournamentDashboard>(`/admin/tournaments/${id}/dashboard`).then(r => r.data),
   userDashboard: (id: number) =>
     api.get<AdminUserDashboard>(`/admin/users/${id}/dashboard`).then(r => r.data),
+  payments: (params?: { status?: string; type?: string; page?: number; per_page?: number }) =>
+    api.get<AdminPaymentsListResponse>('/admin/payments', { params }).then(r => r.data),
 }
 
 export interface AdminDashboardData {
@@ -413,6 +415,25 @@ export interface AdminTournamentDashboard {
     paid_card: number; paid_wallet: number; unpaid: number
     total_revenue: number; fill_rate: number
   }
+}
+
+export interface AdminPaymentItem {
+  id: number; tournament_id: number | null; booking_id: number | null; user_id: number | null
+  amount: number; wallet_amount: number; currency: string; status: string
+  intent_id: string; fee_amount: number | null
+  paid_at: string | null; refunded_at: string | null; created_at: string | null
+  error_message: string | null; method: string
+  user_name: string | null; user_username: string | null; user_telegram_id: number | null
+  tournament_title: string | null
+}
+
+export interface AdminPaymentsListResponse {
+  payments: AdminPaymentItem[]
+  summary: {
+    total_count: number; gmv: number; refunded_sum: number
+    completed_count: number; refunded_count: number; failed_count: number; cancelled_count: number
+  }
+  page: number; per_page: number; total_pages: number
 }
 
 export interface AdminUserDashboard {

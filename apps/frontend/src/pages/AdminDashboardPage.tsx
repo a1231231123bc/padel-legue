@@ -391,13 +391,17 @@ function RecentTournaments({ tournaments }: { tournaments: AdminDashboardData['t
 }
 
 function RecentPayments({ payments }: { payments: AdminDashboardData['payments']['recent'] }) {
+  const navigate = useNavigate()
   if (!payments.length) return null
 
   return (
     <div className="bg-tg-card border border-tg-border rounded-tg p-4">
       <div className="flex items-center gap-2 mb-3">
         <CreditCard className="w-4 h-4 text-tg-accent" strokeWidth={2} />
-        <p className="text-tg-text text-sm font-bold">Последние платежи</p>
+        <p className="text-tg-text text-sm font-bold flex-1">Последние платежи</p>
+        <button onClick={() => navigate('/admin/payments')} className="text-tg-accent text-xs font-bold active:opacity-70">
+          Все →
+        </button>
       </div>
       <div className="space-y-2">
         {payments.map((p) => (

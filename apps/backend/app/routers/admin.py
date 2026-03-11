@@ -564,6 +564,143 @@ async def _build_user_dashboard(db: AsyncSession, user_id: int) -> dict:
     }
 
 
+# ── Payments list ─────────────────────────────────────────────
+
+
+@router.get("/payments")
+async def admin_payments_list(
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+    status_filter: str | None = None,
+    type_filter: str | None = None,
+    page: int = 1,
+    per_page: int = 50,
+) -> dict:
+    """
+    Paginated payments list with optional filters.
+    status_filter: completed, refunded, failed, cancelled, created, pending
+    type_filter: tournament, booking, wallet
+    """
+    try:
+        return await _build_payments_list(db, status_filter, type_filter, page, per_page)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Admin payments list error")
+        detail = f"{type(exc).__name__}: {exc}" if settings.environment == "development" else "Internal server error"
+        raise HTTPException(status_code=500, detail=detail)
+
+
+async def _build_payments_list(
+    db: AsyncSession,
+    status_filter: str | None,
+    type_filter: str | None,
+    page: int,
+    per_page: int,
+) -> dict:
+    per_page = max(1, min(per_page, 100))
+    page = max(1, page)
+    offset = (page - 1) * per_page
+
+    where_clauses: list[str] = []
+    params: dict = {}
+
+    if status_filter:
+        where_clauses.append("p.status = :status")
+        params["status"] = status_filter
+
+    if type_filter == "tournament":
+        where_clauses.append("p.tournament_id IS NOT NULL")
+    elif type_filter == "booking":
+        where_clauses.append("p.booking_id IS NOT NULL AND p.tournament_id IS NULL")
+    elif type_filter == "wallet":
+        where_clauses.append("p.ziina_intent_id LIKE 'wallet-%'")
+
+    where_sql = (" AND " + " AND ".join(where_clauses)) if where_clauses else ""
+
+    # Total count
+    count_row = (await db.execute(text(
+        f"SELECT COUNT(*) FROM payments p WHERE 1=1{where_sql}"
+    ), params)).scalar() or 0
+
+    # Summary stats for filtered set
+    stats_row = (await db.execute(text(
+        f"SELECT "
+        f"  COALESCE(SUM(CASE WHEN p.status = 'completed' THEN p.amount ELSE 0 END), 0), "
+        f"  COALESCE(SUM(CASE WHEN p.status = 'refunded' THEN p.amount ELSE 0 END), 0), "
+        f"  COUNT(*) FILTER (WHERE p.status = 'completed'), "
+        f"  COUNT(*) FILTER (WHERE p.status = 'refunded'), "
+        f"  COUNT(*) FILTER (WHERE p.status = 'failed'), "
+        f"  COUNT(*) FILTER (WHERE p.status = 'cancelled') "
+        f"FROM payments p WHERE 1=1{where_sql}"
+    ), params)).one()
+
+    summary = {
+        "total_count": int(count_row),
+        "gmv": int(stats_row[0]),
+        "refunded_sum": int(stats_row[1]),
+        "completed_count": int(stats_row[2]),
+        "refunded_count": int(stats_row[3]),
+        "failed_count": int(stats_row[4]),
+        "cancelled_count": int(stats_row[5]),
+    }
+
+    # Paginated rows with user info
+    rows = (await db.execute(text(
+        f"SELECT p.id, p.tournament_id, p.booking_id, p.user_id, "
+        f"  p.amount, p.wallet_amount, p.currency, p.status, "
+        f"  p.ziina_intent_id, p.fee_amount, "
+        f"  p.paid_at, p.refunded_at, p.created_at, p.error_message, "
+        f"  u.first_name, u.last_name, u.username, u.telegram_id, "
+        f"  t.title AS tournament_title "
+        f"FROM payments p "
+        f"LEFT JOIN users u ON u.id = p.user_id "
+        f"LEFT JOIN tournaments t ON t.id = p.tournament_id "
+        f"WHERE 1=1{where_sql} "
+        f"ORDER BY p.created_at DESC "
+        f"LIMIT :lim OFFSET :off"
+    ), {**params, "lim": per_page, "off": offset})).all()
+
+    payments = []
+    for r in rows:
+        is_wallet = str(r[8]).startswith("wallet-") if r[8] else False
+        method = "wallet" if is_wallet else "card"
+        if r[5] and r[5] > 0 and not is_wallet:
+            method = "wallet+card"
+
+        name = f"{r[14] or ''} {r[15] or ''}".strip() or None
+
+        payments.append({
+            "id": r[0],
+            "tournament_id": r[1],
+            "booking_id": r[2],
+            "user_id": r[3],
+            "amount": r[4],
+            "wallet_amount": r[5] or 0,
+            "currency": r[6],
+            "status": str(r[7]),
+            "intent_id": r[8],
+            "fee_amount": round(float(r[9]), 2) if r[9] else None,
+            "paid_at": r[10].isoformat() if r[10] else None,
+            "refunded_at": r[11].isoformat() if r[11] else None,
+            "created_at": r[12].isoformat() if r[12] else None,
+            "error_message": r[13],
+            "method": method,
+            "user_name": name,
+            "user_username": r[16],
+            "user_telegram_id": r[17],
+            "tournament_title": r[18],
+        })
+
+    return {
+        "payments": payments,
+        "summary": summary,
+        "page": page,
+        "per_page": per_page,
+        "total_pages": max(1, -(-int(count_row) // per_page)),
+    }
+
+
 async def _get_payments_stats(db: AsyncSession) -> dict:
     """Query payment/wallet tables (shared DB) via raw SQL."""
     result: dict = {
