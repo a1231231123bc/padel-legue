@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     bot_token: str
     telegram_bot_username: str = "PadelBooking66_bot"
     telegram_app_short_name: str = ""
+    webapp_url: str = ""
     secret_key: str
     environment: str = "development"
     log_level: str = "info"

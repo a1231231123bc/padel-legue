@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.5 - 2026-03-11
+
+### Fixed
+- Payments from chat "Записаться" button: now use `web_app` instead of `url` so Mini App opens with full initData (required for Ziina payments). Add `WEBAPP_URL` to backend .env.
+
 ## 1.33.4 - 2026-03-11
 
 ### Changed

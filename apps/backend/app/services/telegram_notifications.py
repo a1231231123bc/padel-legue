@@ -35,12 +35,20 @@ def tournament_confirm_invite_deep_link(entry_code: str) -> str:
     return f"https://t.me/{bot_username}?startapp={start_param}"
 
 
+def _web_app_url(entry_code: str) -> str:
+    """Build Mini App URL with start param. Using web_app (not t.me url) ensures initData is passed for payments."""
+    base = settings.webapp_url.rstrip("/")
+    start_param = quote(f"tournament_{entry_code}")
+    return f"{base}/?startapp={start_param}"
+
+
 async def send_telegram_message(
     *,
     chat_id: int,
     text: str,
     button_text: str | None = None,
     button_url: str | None = None,
+    button_web_app_url: str | None = None,
     message_thread_id: int | None = None,
     parse_mode: str | None = None,
 ) -> None:
@@ -54,10 +62,16 @@ async def send_telegram_message(
         payload["parse_mode"] = parse_mode
     if message_thread_id is not None:
         payload["message_thread_id"] = message_thread_id
-    if button_text and button_url:
-        payload["reply_markup"] = {
-            "inline_keyboard": [[{"text": button_text, "url": button_url}]],
-        }
+    if button_text and (button_web_app_url or button_url):
+        # Prefer web_app: opens Mini App directly with full initData (required for payments)
+        if button_web_app_url:
+            payload["reply_markup"] = {
+                "inline_keyboard": [[{"text": button_text, "web_app": {"url": button_web_app_url}}]],
+            }
+        else:
+            payload["reply_markup"] = {
+                "inline_keyboard": [[{"text": button_text, "url": button_url}]],
+            }
 
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
@@ -159,11 +173,14 @@ async def send_community_announcement(
         venue_maps_url=venue_maps_url,
         participant_names=participant_names,
     )
+    # Use web_app when configured: opens Mini App directly with initData (payments work from chat button)
+    web_app_url = _web_app_url(tournament.entry_code) if settings.webapp_url else None
     await send_telegram_message(
         chat_id=chat_id,
         text=text,
         button_text="Записаться",
-        button_url=deep_link,
+        button_url=None if web_app_url else deep_link,
+        button_web_app_url=web_app_url,
         message_thread_id=message_thread_id,
         parse_mode="HTML",
     )
