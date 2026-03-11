@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Iterable
+from datetime import datetime
 from urllib.parse import quote
 
 import httpx
@@ -7,6 +8,8 @@ import httpx
 from app.config import settings
 
 logger = logging.getLogger(__name__)
+
+WEEKDAY_RU = ("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
 
 
 def tournament_deep_link(entry_code: str) -> str:
@@ -52,6 +55,68 @@ async def send_telegram_message(
             response.raise_for_status()
     except Exception:
         logger.exception("Failed to send Telegram message to chat_id=%s", chat_id)
+
+
+def format_community_announcement(tournament) -> str:
+    """Format tournament announcement for community chat."""
+    try:
+        dt = datetime.strptime(tournament.date, "%Y-%m-%d")
+        day_name = WEEKDAY_RU[dt.weekday()]
+        date_str = dt.strftime("%d.%m.%Y")
+    except (ValueError, IndexError):
+        day_name = ""
+        date_str = tournament.date
+
+    time_str = tournament.start_time[:5] if tournament.start_time else ""
+    max_p = tournament.max_participants or (tournament.courts_count or 1) * 4
+    duration = f"до {max_p} уч."
+
+    venue = tournament.venue_name or "Место уточняется"
+    levels = f"{tournament.min_level or '—'} - {tournament.max_level or '—'}"
+
+    price = "Бесплатно"
+    if tournament.format_settings:
+        p = tournament.format_settings.get("participation_price_aed") or tournament.format_settings.get("participation_price")
+        if isinstance(p, (int, float)) and p > 0:
+            price = f"{int(p)} AED"
+
+    lines = [
+        f"Открыта запись на {day_name} {date_str} в {time_str} ({duration})",
+        "",
+        f"в📍{venue}",
+        "",
+        f"Уровни: {levels}",
+        "",
+        f"💵{price}",
+        "",
+        "Записываемся ⤵️",
+        "",
+    ]
+    for i in range(1, 13):
+        lines.append(f"{i}. 🎾 ")
+
+    desc = (tournament.description or "").strip()
+    if desc:
+        lines.append("")
+        lines.append(desc)
+
+    return "\n".join(lines)
+
+
+async def send_community_announcement(
+    *,
+    chat_id: int,
+    tournament,
+    deep_link: str,
+) -> None:
+    """Send tournament announcement to community chat with join button."""
+    text = format_community_announcement(tournament)
+    await send_telegram_message(
+        chat_id=chat_id,
+        text=text,
+        button_text="Записаться",
+        button_url=deep_link,
+    )
 
 
 async def broadcast_telegram_message(

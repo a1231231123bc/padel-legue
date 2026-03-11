@@ -56,7 +56,7 @@ class UserRepository:
         return user, True
 
     async def update(self, user: User, data: UserUpdate) -> User:
-        for field, value in data.model_dump(exclude_none=True).items():
+        for field, value in data.model_dump(exclude_unset=True).items():
             setattr(user, field, value)
         await self._session.flush()
         await self._session.refresh(user)

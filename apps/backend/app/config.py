@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     log_level: str = "info"
     cors_origins: str = "http://localhost:5173"
     admin_telegram_ids: str = ""
+    bot_secret: str = ""
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -10,10 +10,7 @@ from config import bot_settings
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Handlers will be registered here in subsequent stages
-# from handlers import start, bookings
-# dp.include_router(start.router)
-# dp.include_router(bookings.router)
+from handlers.link import router as link_router
 
 
 async def main() -> None:
@@ -22,6 +19,7 @@ async def main() -> None:
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     dp = Dispatcher()
+    dp.include_router(link_router)
 
     logger.info("Starting PadelBook Bot...")
     await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

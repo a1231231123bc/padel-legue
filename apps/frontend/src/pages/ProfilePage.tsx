@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Bell, Check, ChevronRight, CircleHelp, Info, Pencil, PencilLine, Shield, Trash2, Wallet, X } from 'lucide-react'
+import { Bell, Check, ChevronRight, CircleHelp, Info, MessageCircle, Pencil, PencilLine, Shield, Trash2, Wallet, X } from 'lucide-react'
 import { notificationsApi, paymentsApiClient, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser } from '@/lib/telegram'
@@ -49,6 +49,10 @@ export function ProfilePage() {
   })
   const { mutate: updateLevel, isPending: isUpdatingLevel } = useMutation({
     mutationFn: (level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+') => usersApi.updateMe({ level }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
+  })
+  const { mutate: unlinkCommunityChat, isPending: isUnlinkingChat } = useMutation({
+    mutationFn: () => usersApi.updateMe({ community_chat_id: null }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
   })
   const { mutate: updateName, isPending: isUpdatingName } = useMutation({
@@ -163,6 +167,37 @@ export function ProfilePage() {
           ))}
         </div>
       </div>
+
+      {/* Community chat for organizers */}
+      {(isOrganizerVerified || isAdmin) && (
+        <div className="mx-4 mb-4 bg-tg-card border border-tg-border rounded-tg p-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-full bg-tg-accent/15 flex items-center justify-center shrink-0">
+              <MessageCircle className="h-5 w-5 text-tg-accent" strokeWidth={2} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-tg-text font-extrabold text-sm mb-1">Чат для анонсов</p>
+              {user?.community_chat_id ? (
+                <>
+                  <p className="text-tg-muted text-xs mb-3">При открытии регистрации анонс уйдёт в привязанный чат.</p>
+                  <button
+                    type="button"
+                    onClick={() => unlinkCommunityChat()}
+                    disabled={isUnlinkingChat}
+                    className="text-red-500 text-xs font-semibold active:opacity-70"
+                  >
+                    {isUnlinkingChat ? 'Отвязка...' : 'Отвязать чат'}
+                  </button>
+                </>
+              ) : (
+                <p className="text-tg-muted text-xs">
+                  Добавьте бота в группу вашего комьюнити и отправьте <code className="bg-tg-secondary px-1 rounded">/link</code> — при открытии регистрации на ваши турниры анонс будет публиковаться в этот чат.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Wallet */}
       {wallet && wallet.balance > 0 && (

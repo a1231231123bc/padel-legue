@@ -24,6 +24,7 @@ from app.schemas.tournament import (
 )
 from app.services.telegram_notifications import (
     broadcast_telegram_message,
+    send_community_announcement,
     tournament_confirm_invite_deep_link,
     tournament_deep_link,
 )
@@ -277,6 +278,16 @@ async def open_registration(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
+    # Announce to organizer's community chat (only tournaments by this organizer)
+    org = tournament.organizer
+    chat_id = getattr(org, "community_chat_id", None) if org else None
+    if chat_id:
+        background_tasks.add_task(
+            send_community_announcement,
+            chat_id=chat_id,
+            tournament=tournament,
+            deep_link=deep_link,
+        )
     return _to_response(tournament)
 
 

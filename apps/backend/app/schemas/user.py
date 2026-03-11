@@ -19,6 +19,7 @@ class UserCreate(UserBase):
 
 
 class UserUpdate(BaseModel):
+    community_chat_id: int | None = None
     username: str | None = None
     first_name: str | None = None
     last_name: str | None = None
@@ -46,6 +47,7 @@ class UserOut(UserBase):
 
     id: int
     role: UserRole
+    community_chat_id: int | None = None
     organizer_approved: bool
     is_active: bool
     games_count: int

@@ -64,6 +64,7 @@ export interface User {
   level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
   role: 'user' | 'organizer' | 'admin' | 'superadmin'
   organizer_approved: boolean
+  community_chat_id: number | null
   is_active: boolean
   games_count: number
   wins_count: number
@@ -115,7 +116,7 @@ export const courtsApi = {
 
 export const usersApi = {
   me: () => api.get<User>('/users/me').then(r => r.data),
-  updateMe: (data: Partial<Pick<User, 'first_name' | 'last_name' | 'username' | 'photo_url' | 'level'>>) =>
+  updateMe: (data: Partial<Pick<User, 'first_name' | 'last_name' | 'username' | 'photo_url' | 'level' | 'community_chat_id'>>) =>
     api.patch<User>('/users/me', data).then(r => r.data),
   deleteMe: () => api.delete('/users/me'),
 }
