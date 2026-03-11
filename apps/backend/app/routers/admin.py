@@ -1,15 +1,11 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import require_admin
-from app.models.booking import Booking
-from app.models.court import Court
-from app.models.notification import Notification
-from app.models.tournament import Tournament, TournamentMatch, TournamentParticipant
 from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
 from app.schemas.court import AdminCourtCreateRequest, CourtCreate, CourtOut
@@ -77,139 +73,130 @@ async def dashboard_overview(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(require_admin),
 ) -> dict:
+    """All queries use raw SQL for reliability — no ORM enum serialization issues."""
     now = datetime.now(UTC)
     week_ago = now - timedelta(days=7)
     month_ago = now - timedelta(days=30)
 
-    # Users
-    total_users = (await db.execute(select(func.count(User.id)))).scalar() or 0
-    new_users_week = (await db.execute(
-        select(func.count(User.id)).where(User.created_at >= week_ago)
-    )).scalar() or 0
-    new_users_month = (await db.execute(
-        select(func.count(User.id)).where(User.created_at >= month_ago)
-    )).scalar() or 0
+    try:
+        return await _build_dashboard(db, week_ago, month_ago)
+    except Exception as exc:
+        import traceback
+        raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}\n{traceback.format_exc()[-500:]}")
 
-    levels_rows = (await db.execute(
-        select(User.level, func.count(User.id)).group_by(User.level)
-    )).all()
-    levels_distribution = {row[0]: row[1] for row in levels_rows}
 
-    roles_rows = (await db.execute(
-        select(User.role, func.count(User.id)).group_by(User.role)
-    )).all()
-    roles_distribution = {row[0]: row[1] for row in roles_rows}
+async def _build_dashboard(db: AsyncSession, week_ago: datetime, month_ago: datetime) -> dict:
+    # ── Users ────────────────────────────────────────────────
+    total_users = (await db.execute(text("SELECT COUNT(*) FROM users"))).scalar() or 0
+    new_users_week = (await db.execute(text(
+        "SELECT COUNT(*) FROM users WHERE created_at >= :t"
+    ), {"t": week_ago})).scalar() or 0
+    new_users_month = (await db.execute(text(
+        "SELECT COUNT(*) FROM users WHERE created_at >= :t"
+    ), {"t": month_ago})).scalar() or 0
 
-    # Tournaments
-    total_tournaments = (await db.execute(select(func.count(Tournament.id)))).scalar() or 0
-    tournaments_status_rows = (await db.execute(
-        select(Tournament.status, func.count(Tournament.id)).group_by(Tournament.status)
-    )).all()
-    tournaments_by_status = {row[0]: row[1] for row in tournaments_status_rows}
+    levels_rows = (await db.execute(text(
+        "SELECT level, COUNT(*) FROM users GROUP BY level"
+    ))).all()
+    levels_distribution = {str(r[0]): r[1] for r in levels_rows}
 
-    tournaments_format_rows = (await db.execute(
-        select(Tournament.format, func.count(Tournament.id)).group_by(Tournament.format)
-    )).all()
-    tournaments_by_format = {row[0]: row[1] for row in tournaments_format_rows}
+    roles_rows = (await db.execute(text(
+        "SELECT role, COUNT(*) FROM users GROUP BY role"
+    ))).all()
+    roles_distribution = {str(r[0]): r[1] for r in roles_rows}
 
-    total_participants = (await db.execute(select(func.count(TournamentParticipant.id)))).scalar() or 0
+    # ── Tournaments ──────────────────────────────────────────
+    total_tournaments = (await db.execute(text("SELECT COUNT(*) FROM tournaments"))).scalar() or 0
+
+    t_status_rows = (await db.execute(text(
+        "SELECT status, COUNT(*) FROM tournaments GROUP BY status"
+    ))).all()
+    tournaments_by_status = {str(r[0]): r[1] for r in t_status_rows}
+
+    t_format_rows = (await db.execute(text(
+        "SELECT format, COUNT(*) FROM tournaments GROUP BY format"
+    ))).all()
+    tournaments_by_format = {str(r[0]): r[1] for r in t_format_rows}
+
+    total_participants = (await db.execute(text(
+        "SELECT COUNT(*) FROM tournament_participants"
+    ))).scalar() or 0
+
     avg_participants = 0.0
     if total_tournaments > 0:
-        avg_res = (await db.execute(
-            select(func.avg(func.count(TournamentParticipant.id)))
-            .select_from(TournamentParticipant)
-            .group_by(TournamentParticipant.tournament_id)
-        )).scalar()
+        avg_res = (await db.execute(text(
+            "SELECT AVG(cnt) FROM (SELECT COUNT(*) AS cnt FROM tournament_participants GROUP BY tournament_id) sub"
+        ))).scalar()
         avg_participants = round(float(avg_res or 0), 1)
 
-    total_matches = (await db.execute(select(func.count(TournamentMatch.id)))).scalar() or 0
-    matches_status_rows = (await db.execute(
-        select(TournamentMatch.status, func.count(TournamentMatch.id)).group_by(TournamentMatch.status)
-    )).all()
-    matches_by_status = {row[0].value if hasattr(row[0], "value") else str(row[0]): row[1] for row in matches_status_rows}
+    total_matches = (await db.execute(text("SELECT COUNT(*) FROM tournament_matches"))).scalar() or 0
+    m_status_rows = (await db.execute(text(
+        "SELECT status, COUNT(*) FROM tournament_matches GROUP BY status"
+    ))).all()
+    matches_by_status = {str(r[0]): r[1] for r in m_status_rows}
 
-    # Bookings
-    total_bookings = (await db.execute(select(func.count(Booking.id)))).scalar() or 0
-    bookings_status_rows = (await db.execute(
-        select(Booking.status, func.count(Booking.id)).group_by(Booking.status)
-    )).all()
-    bookings_by_status = {
-        row[0].value if hasattr(row[0], "value") else str(row[0]): row[1]
-        for row in bookings_status_rows
-    }
-    total_revenue = (await db.execute(
-        select(func.coalesce(func.sum(Booking.total_price), 0))
-        .where(Booking.status.in_(["confirmed", "completed"]))
-    )).scalar() or 0
+    # ── Bookings ─────────────────────────────────────────────
+    total_bookings = (await db.execute(text("SELECT COUNT(*) FROM bookings"))).scalar() or 0
+    b_status_rows = (await db.execute(text(
+        "SELECT status, COUNT(*) FROM bookings GROUP BY status"
+    ))).all()
+    bookings_by_status = {str(r[0]): r[1] for r in b_status_rows}
 
-    # Courts
-    total_courts = (await db.execute(select(func.count(Court.id)))).scalar() or 0
-    active_courts = (await db.execute(
-        select(func.count(Court.id)).where(Court.is_active.is_(True))
-    )).scalar() or 0
+    total_revenue = (await db.execute(text(
+        "SELECT COALESCE(SUM(total_price), 0) FROM bookings WHERE status IN ('confirmed', 'completed')"
+    ))).scalar() or 0
 
-    # Notifications
-    total_notifications = (await db.execute(select(func.count(Notification.id)))).scalar() or 0
-    unread_notifications = (await db.execute(
-        select(func.count(Notification.id)).where(Notification.is_read.is_(False))
-    )).scalar() or 0
+    # ── Courts ───────────────────────────────────────────────
+    total_courts = (await db.execute(text("SELECT COUNT(*) FROM courts"))).scalar() or 0
+    active_courts = (await db.execute(text("SELECT COUNT(*) FROM courts WHERE is_active = true"))).scalar() or 0
 
-    # Payments & wallets (shared DB via raw SQL)
-    payments_data = await _get_payments_stats(db)
+    # ── Notifications ────────────────────────────────────────
+    total_notifications = (await db.execute(text("SELECT COUNT(*) FROM notifications"))).scalar() or 0
+    unread_notifications = (await db.execute(text("SELECT COUNT(*) FROM notifications WHERE is_read = false"))).scalar() or 0
 
-    # User growth: last 30 days (daily)
-    user_growth_rows = (await db.execute(
-        select(
-            func.date_trunc("day", User.created_at).label("day"),
-            func.count(User.id),
-        )
-        .where(User.created_at >= month_ago)
-        .group_by("day")
-        .order_by("day")
-    )).all()
-    user_growth = [{"date": row[0].strftime("%Y-%m-%d"), "count": row[1]} for row in user_growth_rows]
+    # ── User growth: last 30 days ────────────────────────────
+    ug_rows = (await db.execute(text(
+        "SELECT DATE_TRUNC('day', created_at)::date AS d, COUNT(*) "
+        "FROM users WHERE created_at >= :t GROUP BY d ORDER BY d"
+    ), {"t": month_ago})).all()
+    user_growth = [{"date": str(r[0]), "count": r[1]} for r in ug_rows]
 
-    # Tournament growth: last 30 days
-    tournament_growth_rows = (await db.execute(
-        select(
-            func.date_trunc("day", Tournament.created_at).label("day"),
-            func.count(Tournament.id),
-        )
-        .where(Tournament.created_at >= month_ago)
-        .group_by("day")
-        .order_by("day")
-    )).all()
-    tournament_growth = [{"date": row[0].strftime("%Y-%m-%d"), "count": row[1]} for row in tournament_growth_rows]
+    # ── Tournament growth: last 30 days ──────────────────────
+    tg_rows = (await db.execute(text(
+        "SELECT DATE_TRUNC('day', created_at)::date AS d, COUNT(*) "
+        "FROM tournaments WHERE created_at >= :t GROUP BY d ORDER BY d"
+    ), {"t": month_ago})).all()
+    tournament_growth = [{"date": str(r[0]), "count": r[1]} for r in tg_rows]
 
-    # Top players by games
-    top_players_rows = (await db.execute(
-        select(User.id, User.first_name, User.last_name, User.level, User.games_count, User.wins_count, User.rating)
-        .order_by(User.games_count.desc())
-        .limit(10)
-    )).all()
+    # ── Top players ──────────────────────────────────────────
+    tp_rows = (await db.execute(text(
+        "SELECT id, first_name, last_name, level, games_count, wins_count, rating "
+        "FROM users ORDER BY games_count DESC LIMIT 10"
+    ))).all()
     top_players = [
         {
-            "id": r[0], "name": f"{r[1]} {r[2] or ''}".strip(),
-            "level": r[3], "games": r[4], "wins": r[5], "rating": round(float(r[6]), 1),
+            "id": r[0],
+            "name": f"{r[1]} {r[2] or ''}".strip(),
+            "level": str(r[3]),
+            "games": r[4],
+            "wins": r[5],
+            "rating": round(float(r[6]), 1),
         }
-        for r in top_players_rows
+        for r in tp_rows
     ]
 
-    # Recent tournaments
-    recent_tournaments_rows = (await db.execute(
-        select(Tournament.id, Tournament.title, Tournament.status, Tournament.date, Tournament.format, Tournament.max_participants)
-        .order_by(Tournament.created_at.desc())
-        .limit(5)
-    )).all()
+    # ── Recent tournaments ───────────────────────────────────
+    rt_rows = (await db.execute(text(
+        "SELECT id, title, status, date, format, max_participants "
+        "FROM tournaments ORDER BY created_at DESC LIMIT 5"
+    ))).all()
     recent_tournaments = [
-        {
-            "id": r[0], "title": r[1],
-            "status": r[2].value if hasattr(r[2], "value") else str(r[2]),
-            "date": r[3], "format": r[4].value if hasattr(r[4], "value") else str(r[4]),
-            "max_participants": r[5],
-        }
-        for r in recent_tournaments_rows
+        {"id": r[0], "title": r[1], "status": str(r[2]), "date": str(r[3]), "format": str(r[4]), "max_participants": r[5]}
+        for r in rt_rows
     ]
+
+    # ── Payments & wallets ───────────────────────────────────
+    payments_data = await _get_payments_stats(db)
 
     return {
         "users": {
@@ -250,7 +237,7 @@ async def dashboard_overview(
 
 
 async def _get_payments_stats(db: AsyncSession) -> dict:
-    """Query payment/wallet tables (shared DB) via raw SQL to avoid model dependency."""
+    """Query payment/wallet tables (shared DB) via raw SQL."""
     result: dict = {
         "total": 0, "by_status": {}, "gmv": 0, "avg_amount": 0,
         "refunds_count": 0, "refunds_sum": 0, "total_fees": 0,
@@ -259,7 +246,6 @@ async def _get_payments_stats(db: AsyncSession) -> dict:
     }
 
     try:
-        # Payment stats
         rows = (await db.execute(text(
             "SELECT status, COUNT(*), COALESCE(SUM(amount), 0) FROM payments GROUP BY status"
         ))).all()
@@ -284,7 +270,6 @@ async def _get_payments_stats(db: AsyncSession) -> dict:
         ))).scalar()
         result["total_fees"] = round(float(fees or 0), 2)
 
-        # Recent payments
         recent = (await db.execute(text(
             "SELECT id, tournament_id, user_id, amount, currency, status, created_at "
             "FROM payments ORDER BY created_at DESC LIMIT 10"
@@ -298,7 +283,6 @@ async def _get_payments_stats(db: AsyncSession) -> dict:
             for r in recent
         ]
 
-        # Wallet stats
         w = (await db.execute(text(
             "SELECT COUNT(*), COALESCE(SUM(balance), 0), COUNT(*) FILTER (WHERE balance > 0) "
             "FROM user_wallets"
@@ -307,7 +291,6 @@ async def _get_payments_stats(db: AsyncSession) -> dict:
             result["wallets_total"] = int(w[0])
             result["wallets_balance_sum"] = int(w[1])
             result["wallets_nonzero"] = int(w[2])
-
     except Exception:
         pass
 
