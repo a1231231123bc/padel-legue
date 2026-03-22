@@ -2,8 +2,15 @@ import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Bell, Check, ChevronRight, CircleHelp, Info, MessageCircle, Pencil, PencilLine, Shield, Trash2, Wallet, X } from 'lucide-react'
-import { notificationsApi, paymentsApiClient, usersApi } from '@/lib/api'
+import { Bell, Check, ChevronRight, CircleHelp, Info, MessageCircle, Pencil, PencilLine, Server, Shield, Trash2, Wallet, X } from 'lucide-react'
+import {
+  adminStagingApiConfigured,
+  isAdminStagingApiEnabled,
+  notificationsApi,
+  paymentsApiClient,
+  setAdminStagingApiEnabled,
+  usersApi,
+} from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
@@ -77,6 +84,7 @@ export function ProfilePage() {
   const [showEditNameDialog, setShowEditNameDialog] = useState(false)
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false)
   const [editNameValue, setEditNameValue] = useState('')
+  const [stagingApiOn, setStagingApiOn] = useState(() => isAdminStagingApiEnabled())
 
   if (isLoading) return <PageSpinner />
 
@@ -221,6 +229,47 @@ export function ProfilePage() {
             <div className="flex-1 min-w-0">
               <p className="text-tg-muted text-xs font-semibold">Баланс</p>
               <p className="text-tg-text font-extrabold text-lg leading-tight">{wallet.balance_display}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin: point Mini App at staging API (same UI, staging backend — requires VITE_STAGING_* in build) */}
+      {isAdmin && adminStagingApiConfigured() && (
+        <div className="mx-4 mb-4 rounded-tg border border-amber-500/40 bg-amber-500/10 p-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-full bg-amber-500/20 flex items-center justify-center shrink-0">
+              <Server className="h-5 w-5 text-amber-400" strokeWidth={2} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-tg-text font-extrabold text-sm mb-0.5">Staging API</p>
+              <p className="text-tg-muted text-[11px] leading-snug mb-3">
+                Все запросы приложения идут на тестовый бэкенд. Выключите перед работой с продакшеном.
+              </p>
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <span className="text-sm font-semibold text-tg-text">Использовать staging</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={stagingApiOn}
+                  onClick={() => {
+                    const next = !stagingApiOn
+                    setAdminStagingApiEnabled(next)
+                    setStagingApiOn(next)
+                    queryClient.clear()
+                    window.location.reload()
+                  }}
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
+                    stagingApiOn ? 'bg-amber-500' : 'bg-tg-secondary'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${
+                      stagingApiOn ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </label>
             </div>
           </div>
         </div>

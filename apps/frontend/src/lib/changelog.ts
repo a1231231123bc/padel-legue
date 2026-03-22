@@ -7,6 +7,14 @@ export interface ChangelogItem {
 
 export const CHANGELOG: ChangelogItem[] = [
   {
+    version: '1.33.15',
+    date: '2026-03-12',
+    title: 'Staging API для админов',
+    changes: [
+      'В профиле администратора можно включить режим Staging API (если настроена сборка) — приложение ходит на тестовый бэкенд без смены ссылки в боте.',
+    ],
+  },
+  {
     version: '1.33.13',
     date: '2026-02-27',
     title: 'Лист ожидания в анонсе',

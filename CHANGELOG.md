@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.16 - 2026-03-12
+
+### Changed
+- CI: runs on **`staging`** (push + PR) alongside `main`/`develop`; `concurrency` cancels superseded runs on the same branch.
+- Docs: [docs/staging.md](docs/staging.md) explains that CI jobs (frontend, backend, payments, bot) already run **in parallel**.
+
+### Added
+- GitHub Actions: **Deploy Frontend Preview (Vercel, staging)** — on push to `staging` with `apps/frontend/**` changes, deploys a Vercel **preview** (parallel to CI on the same commit).
+
+## 1.33.15 - 2026-03-12
+
+### Added
+- Admin: optional **Staging API** toggle in Profile when `VITE_STAGING_API_URL` and `VITE_STAGING_PAYMENTS_URL` are set in the frontend build — same Mini App URL, requests go to staging backend.
+- [docs/staging.md](docs/staging.md): how to deploy staging and configure Vercel env vars.
+
 ## 1.33.14 - 2026-03-12
 
 ### Added
