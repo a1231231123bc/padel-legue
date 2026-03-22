@@ -1,71 +1,6 @@
 import axios from 'axios'
 
-/** localStorage flag — only honored when VITE_STAGING_* env vars are set at build time */
-export const ADMIN_STAGING_API_FLAG = 'padelbook_admin_staging_api'
-
-function trimOrigin(url: string): string {
-  return url.replace(/\/$/, '')
-}
-
-function getResolvedApiOrigin(): string {
-  const prod = trimOrigin(import.meta.env.VITE_API_URL ?? 'http://localhost:8000')
-  const staging = trimOrigin(import.meta.env.VITE_STAGING_API_URL ?? '')
-  try {
-    if (
-      staging
-      && typeof localStorage !== 'undefined'
-      && localStorage.getItem(ADMIN_STAGING_API_FLAG) === '1'
-    ) {
-      return staging
-    }
-  } catch {
-    /* private mode */
-  }
-  return prod
-}
-
-function getResolvedPaymentsOrigin(): string {
-  const prod = trimOrigin(import.meta.env.VITE_PAYMENTS_URL ?? 'http://localhost:8001')
-  const staging = trimOrigin(import.meta.env.VITE_STAGING_PAYMENTS_URL ?? '')
-  try {
-    if (
-      staging
-      && typeof localStorage !== 'undefined'
-      && localStorage.getItem(ADMIN_STAGING_API_FLAG) === '1'
-    ) {
-      return staging
-    }
-  } catch {
-    /* private mode */
-  }
-  return prod
-}
-
-/** Both staging URLs defined in build — admin can toggle in Profile */
-export function adminStagingApiConfigured(): boolean {
-  return !!(
-    import.meta.env.VITE_STAGING_API_URL?.trim()
-    && import.meta.env.VITE_STAGING_PAYMENTS_URL?.trim()
-  )
-}
-
-export function isAdminStagingApiEnabled(): boolean {
-  if (typeof localStorage === 'undefined') return false
-  try {
-    return localStorage.getItem(ADMIN_STAGING_API_FLAG) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function setAdminStagingApiEnabled(enabled: boolean): void {
-  try {
-    if (enabled) localStorage.setItem(ADMIN_STAGING_API_FLAG, '1')
-    else localStorage.removeItem(ADMIN_STAGING_API_FLAG)
-  } catch {
-    /* ignore */
-  }
-}
+const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
 function getInitData(): string {
   const tgInitData = window.Telegram?.WebApp?.initData
@@ -82,11 +17,10 @@ function getInitData(): string {
 }
 
 export const api = axios.create({
-  baseURL: `${getResolvedApiOrigin()}/api/v1`,
+  baseURL: `${BASE_URL}/api/v1`,
 })
 
 api.interceptors.request.use((config) => {
-  config.baseURL = `${getResolvedApiOrigin()}/api/v1`
   const initData = getInitData()
   if (initData) {
     config.headers['X-Init-Data'] = initData
@@ -553,13 +487,14 @@ export interface AdminUserDashboard {
   }
 }
 
-// Payments service (base URL follows admin staging toggle)
+// Payments service
+const PAYMENTS_URL = import.meta.env.VITE_PAYMENTS_URL ?? 'http://localhost:8001'
+
 export const paymentsApi = axios.create({
-  baseURL: `${getResolvedPaymentsOrigin()}/api/v1`,
+  baseURL: `${PAYMENTS_URL}/api/v1`,
 })
 
 paymentsApi.interceptors.request.use((config) => {
-  config.baseURL = `${getResolvedPaymentsOrigin()}/api/v1`
   const initData = getInitData()
   if (initData) {
     config.headers['X-Init-Data'] = initData
