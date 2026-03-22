@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.33.14 - 2026-03-12
+
+### Added
+- Git branch `staging` for integrating features before production; workflow documented in [docs/staging.md](docs/staging.md).
+
 ## 1.33.13 - 2026-02-27
 
 ### Added
