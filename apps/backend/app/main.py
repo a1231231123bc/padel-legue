@@ -1,19 +1,33 @@
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import scheduler
 from app.config import settings
 from app.routers import admin, bookings, courts, internal, notifications, tournaments, users
 
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger(__name__)
 
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    scheduler.start()
+    try:
+        yield
+    finally:
+        await scheduler.stop()
+
+
 app = FastAPI(
     title="PadelBook API",
     version="1.0.0",
     docs_url="/docs" if settings.environment == "development" else None,
     redoc_url=None,
+    lifespan=_lifespan,
 )
 
 app.add_middleware(

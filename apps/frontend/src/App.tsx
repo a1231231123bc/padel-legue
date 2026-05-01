@@ -1,9 +1,10 @@
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { Layout } from '@/components/layout/Layout'
+// Eager: hot path (home, bookings, tournaments list/detail, profile)
 import { HomePage } from '@/pages/HomePage'
 import { CourtsPage } from '@/pages/CourtsPage'
 import { CourtDetailPage } from '@/pages/CourtDetailPage'
@@ -14,24 +15,30 @@ import { SuccessPage } from '@/pages/SuccessPage'
 import { BookingsPage } from '@/pages/BookingsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { TournamentsPage } from '@/pages/TournamentsPage'
-import { CreateTournamentPage } from '@/pages/CreateTournamentPage'
 import { TournamentDetailPage } from '@/pages/TournamentDetailPage'
-import { TournamentConfirmInvitePage } from '@/pages/TournamentConfirmInvitePage'
-import { SubmitScorePage } from '@/pages/SubmitScorePage'
-import { NotificationsPage } from '@/pages/NotificationsPage'
-import { AppInfoPage } from '@/pages/AppInfoPage'
-import { AdminAccessPage } from '@/pages/AdminAccessPage'
-import { AdminCourtsPage } from '@/pages/AdminCourtsPage'
-import { AdminLoginPage } from '@/pages/AdminLoginPage'
-import { AdminDashboardPage } from '@/pages/AdminDashboardPage'
-import { AdminTournamentDashboardPage } from '@/pages/AdminTournamentDashboardPage'
-import { AdminUserDashboardPage } from '@/pages/AdminUserDashboardPage'
-import { AdminPaymentsPage } from '@/pages/AdminPaymentsPage'
-import { PaymentSuccessPage } from '@/pages/PaymentSuccessPage'
-import { PaymentCancelPage } from '@/pages/PaymentCancelPage'
-import { PaymentFailurePage } from '@/pages/PaymentFailurePage'
-import { PaymentZiinaRedirectPage } from '@/pages/PaymentZiinaRedirectPage'
 import { OnboardingPage } from '@/pages/OnboardingPage'
+
+// Lazy: secondary flows. Each becomes its own bundle, fetched on demand.
+const CreateTournamentPage = lazy(() => import('@/pages/CreateTournamentPage').then((m) => ({ default: m.CreateTournamentPage })))
+const TournamentConfirmInvitePage = lazy(() => import('@/pages/TournamentConfirmInvitePage').then((m) => ({ default: m.TournamentConfirmInvitePage })))
+const SubmitScorePage = lazy(() => import('@/pages/SubmitScorePage').then((m) => ({ default: m.SubmitScorePage })))
+const NotificationsPage = lazy(() => import('@/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
+const AppInfoPage = lazy(() => import('@/pages/AppInfoPage').then((m) => ({ default: m.AppInfoPage })))
+
+// Lazy: admin (rarely visited by regular users)
+const AdminAccessPage = lazy(() => import('@/pages/AdminAccessPage').then((m) => ({ default: m.AdminAccessPage })))
+const AdminCourtsPage = lazy(() => import('@/pages/AdminCourtsPage').then((m) => ({ default: m.AdminCourtsPage })))
+const AdminLoginPage = lazy(() => import('@/pages/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })))
+const AdminDashboardPage = lazy(() => import('@/pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })))
+const AdminTournamentDashboardPage = lazy(() => import('@/pages/AdminTournamentDashboardPage').then((m) => ({ default: m.AdminTournamentDashboardPage })))
+const AdminUserDashboardPage = lazy(() => import('@/pages/AdminUserDashboardPage').then((m) => ({ default: m.AdminUserDashboardPage })))
+const AdminPaymentsPage = lazy(() => import('@/pages/AdminPaymentsPage').then((m) => ({ default: m.AdminPaymentsPage })))
+
+// Lazy: payment result pages (only seen at the end of a payment flow)
+const PaymentSuccessPage = lazy(() => import('@/pages/PaymentSuccessPage').then((m) => ({ default: m.PaymentSuccessPage })))
+const PaymentCancelPage = lazy(() => import('@/pages/PaymentCancelPage').then((m) => ({ default: m.PaymentCancelPage })))
+const PaymentFailurePage = lazy(() => import('@/pages/PaymentFailurePage').then((m) => ({ default: m.PaymentFailurePage })))
+const PaymentZiinaRedirectPage = lazy(() => import('@/pages/PaymentZiinaRedirectPage').then((m) => ({ default: m.PaymentZiinaRedirectPage })))
 import { getTgStartParam, initTelegram } from '@/lib/telegram'
 import { tournamentsApi, usersApi } from '@/lib/api'
 
@@ -138,8 +145,18 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <AppRoutes />
+      <Suspense fallback={<RouteSpinner />}>
+        <AppRoutes />
+      </Suspense>
     </ErrorBoundary>
+  )
+}
+
+function RouteSpinner() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center">
+      <div className="h-8 w-8 animate-spin rounded-full border-4 border-tg-accent/20 border-t-tg-accent" />
+    </div>
   )
 }
 

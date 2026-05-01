@@ -1,6 +1,7 @@
 from app.models.booking import Booking, BookingPlayer, BookingStatus
 from app.models.court import Court
 from app.models.notification import Notification
+from app.models.outbox import Outbox, OutboxStatus
 from app.models.tournament import (
     MatchStatus,
     Tournament,
@@ -14,6 +15,7 @@ from app.models.user import User, UserLevel, UserRole
 __all__ = [
     "User", "UserRole", "UserLevel", "Court", "Booking", "BookingPlayer", "BookingStatus",
     "Notification",
+    "Outbox", "OutboxStatus",
     "Tournament", "TournamentParticipant",
     "TournamentMatch", "TournamentFormat", "TournamentStatus", "MatchStatus",
 ]

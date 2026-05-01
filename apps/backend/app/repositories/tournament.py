@@ -1,5 +1,3 @@
-import itertools
-import math
 import random
 from datetime import UTC, datetime, timedelta
 
@@ -7,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.domains.tournaments.formats import get_format
 from app.models.tournament import (
     MatchStatus,
     ParticipantStatus,
@@ -17,7 +16,7 @@ from app.models.tournament import (
     TournamentStatus,
 )
 from app.models.user import User
-from app.schemas.tournament import LEVEL_RANK, LeaderboardEntry, UserSnippet
+from app.schemas.tournament import LeaderboardEntry, UserSnippet
 
 
 def _court_numbers_for_start(tournament) -> list[int]:
@@ -473,8 +472,10 @@ class TournamentRepository:
         if len(participants) % 2 != 0:
             raise ValueError('Need even number of participants')
 
+        strategy = get_format(tournament.format)
+
         teams: list[tuple[int, int]] = []
-        if tournament.format.value != 'social_games':
+        if strategy.needs_partners:
             # Assign random pairs (partners) for formats that use fixed teams
             shuffled = participants.copy()
             random.shuffle(shuffled)
@@ -485,212 +486,25 @@ class TournamentRepository:
             await self._db.flush()
 
             # Build teams: list of (player1_id, player2_id)
-            seen = set()
+            seen: set[int] = set()
             for p in participants:
                 if p.user_id not in seen and p.partner_id is not None:
                     teams.append((p.user_id, p.partner_id))
                     seen.add(p.user_id)
                     seen.add(p.partner_id)
 
-        if tournament.format.value == 'round_robin':
-            settings = self._normalize_format_settings(TournamentFormat.round_robin, tournament.format_settings or {})
-            await self._generate_round_robin(
-                tournament.id,
-                teams,
-                [],
-                tournament.start_time,
-                match_duration_minutes=settings['match_duration_minutes'],
-                match_limit=None,
-            )
-        elif tournament.format.value == 'single_elimination':
-            await self._generate_single_elimination(tournament.id, teams, [], tournament.start_time)
-        elif tournament.format.value == 'doubles_matches':
-            settings = self._normalize_format_settings(TournamentFormat.doubles_matches, tournament.format_settings or {})
-            await self._generate_round_robin(
-                tournament.id,
-                teams,
-                [],
-                tournament.start_time,
-                match_duration_minutes=settings['match_duration_minutes'],
-                match_limit=None,
-            )
-        elif tournament.format.value == 'americano':
-            settings = self._normalize_format_settings(TournamentFormat.americano, tournament.format_settings or {})
-            await self._generate_round_robin(
-                tournament.id,
-                teams,
-                [],
-                tournament.start_time,
-                match_duration_minutes=settings['match_duration_minutes'],
-                match_limit=settings['rounds'] * max(1, tournament.courts_count),
-            )
-        elif tournament.format.value == 'mexicano':
-            settings = self._normalize_format_settings(TournamentFormat.mexicano, tournament.format_settings or {})
-            await self._generate_round_robin(
-                tournament.id,
-                teams,
-                [],
-                tournament.start_time,
-                match_duration_minutes=settings['round_duration_minutes'] + settings['rest_between_rounds_minutes'],
-                match_limit=settings['rounds'] * max(1, tournament.courts_count),
-            )
-        elif tournament.format.value == 'king_of_court':
-            settings = self._normalize_format_settings(TournamentFormat.king_of_court, tournament.format_settings or {})
-            await self._generate_round_robin(
-                tournament.id,
-                teams,
-                [],
-                tournament.start_time,
-                match_duration_minutes=settings['round_duration_minutes'],
-                match_limit=settings['rounds'] * max(1, tournament.courts_count),
-            )
-        elif tournament.format.value == 'social_games':
-            # Social games: no fixed partners, generate first round only (level-based distribution)
-            court_numbers = _court_numbers_for_start(tournament)
-            await self._generate_social_games_first_round(
-                tournament.id,
-                participants,
-                tournament.courts_count,
-                tournament.start_time,
-                court_numbers=court_numbers,
-            )
-        else:
-            await self._generate_round_robin(tournament.id, teams, [], tournament.start_time, 90, None)
+        court_numbers = _court_numbers_for_start(tournament)
+        await strategy.generate_matches(
+            self._db,
+            tournament=tournament,
+            teams=teams,
+            participants=participants,
+            court_numbers=court_numbers,
+        )
 
         tournament.status = TournamentStatus.active
         await self._db.commit()
         return await self.get(tournament.id)  # type: ignore[return-value]
-
-    async def _generate_round_robin(
-        self,
-        tournament_id: int,
-        teams: list[tuple[int, int]],
-        court_ids: list[int],
-        start_time: str,
-        match_duration_minutes: int = 90,
-        match_limit: int | None = None,
-    ) -> None:
-        """Generate all pairings: every team plays every other team once."""
-        pairs = list(itertools.combinations(range(len(teams)), 2))
-        random.shuffle(pairs)
-        if match_limit is not None:
-            pairs = pairs[: max(0, match_limit)]
-
-        # Parse start time, schedule matches every 90 min
-        h, m, *_ = [int(x) for x in start_time.split(':')]
-        total_min = h * 60 + m
-
-        for match_num, (i, j) in enumerate(pairs):
-            court_id = court_ids[match_num % len(court_ids)] if court_ids else None
-            t_h = (total_min // 60) % 24
-            t_m = total_min % 60
-            sched = f"{t_h:02d}:{t_m:02d}:00"
-
-            self._db.add(TournamentMatch(
-                tournament_id=tournament_id,
-                court_id=court_id,
-                round=1,
-                match_number=match_num + 1,
-                scheduled_time=sched,
-                team1_player1_id=teams[i][0],
-                team1_player2_id=teams[i][1],
-                team2_player1_id=teams[j][0],
-                team2_player2_id=teams[j][1],
-                status=MatchStatus.scheduled,
-            ))
-            total_min += match_duration_minutes
-
-    async def _generate_single_elimination(
-        self,
-        tournament_id: int,
-        teams: list[tuple[int, int]],
-        court_ids: list[int],
-        start_time: str,
-    ) -> None:
-        """Generate first-round bracket (bye slots left as None teams)."""
-        n_teams = len(teams)
-        bracket_size = 2 ** math.ceil(math.log2(max(n_teams, 2)))
-        # pad with None for byes
-        padded = teams + [(0, 0)] * (bracket_size - n_teams)
-        random.shuffle(padded)
-
-        h, m, *_ = [int(x) for x in start_time.split(':')]
-        total_min = h * 60 + m
-
-        match_num = 0
-        for i in range(0, bracket_size, 2):
-            t1, t2 = padded[i], padded[i + 1]
-            court_id = court_ids[match_num % len(court_ids)] if court_ids else None
-            t_h = (total_min // 60) % 24
-            t_m = total_min % 60
-            sched = f"{t_h:02d}:{t_m:02d}:00"
-
-            self._db.add(TournamentMatch(
-                tournament_id=tournament_id,
-                court_id=court_id,
-                round=1,
-                match_number=match_num + 1,
-                scheduled_time=sched,
-                team1_player1_id=t1[0] or None,
-                team1_player2_id=t1[1] or None,
-                team2_player1_id=t2[0] or None,
-                team2_player2_id=t2[1] or None,
-                status=MatchStatus.scheduled,
-            ))
-            total_min += 90
-            match_num += 1
-
-    async def _generate_social_games_first_round(
-        self,
-        tournament_id: int,
-        participants: list[TournamentParticipant],
-        courts_count: int,
-        start_time: str,
-        *,
-        court_numbers: list[int] | None = None,
-    ) -> None:
-        """Generate only first round: level-based distribution.
-        Players sorted by level (strongest first). Court 1 = strongest 4, last court = weakest 4.
-        Within each court: 1 match, balanced pairs (0,3) vs (1,2) by strength."""
-        n_courts = max(1, courts_count)
-        numbers = court_numbers if court_numbers and len(court_numbers) == n_courts else list(range(1, n_courts + 1))
-        # Sort by level descending (strongest first)
-        sorted_parts = sorted(
-            participants,
-            key=lambda p: LEVEL_RANK.get(p.user.level if p.user else 'C', 4),
-            reverse=True,
-        )
-        player_ids = [p.user_id for p in sorted_parts if p.user_id]
-        if len(player_ids) < 4:
-            return
-        players_per_court = 4
-        h, m, *_ = [int(x) for x in start_time.split(':')]
-        total_min = h * 60 + m
-        idx = 0
-        for i in range(n_courts):
-            group = player_ids[idx : idx + players_per_court]
-            idx += players_per_court
-            if len(group) < 4:
-                break
-            # Balanced pairs: (0,3) vs (1,2) — strongest+weakest vs middle
-            t1 = (group[0], group[3])
-            t2 = (group[1], group[2])
-            t_h = (total_min // 60) % 24
-            t_m = total_min % 60
-            sched = f"{t_h:02d}:{t_m:02d}:00"
-            self._db.add(TournamentMatch(
-                tournament_id=tournament_id,
-                court_id=None,
-                court_number=numbers[i],
-                round=1,
-                match_number=i + 1,
-                scheduled_time=sched,
-                team1_player1_id=t1[0],
-                team1_player2_id=t1[1],
-                team2_player1_id=t2[0],
-                team2_player2_id=t2[1],
-                status=MatchStatus.scheduled,
-            ))
 
     # ── Score submission ──────────────────────────────────────────────────────
 
@@ -973,50 +787,5 @@ class TournamentRepository:
         return leaderboard
 
     def _normalize_format_settings(self, tournament_format: TournamentFormat, raw: dict) -> dict:
-        settings = raw or {}
-
-        def _int(key: str, default: int) -> int:
-            try:
-                return int(settings.get(key, default))
-            except (TypeError, ValueError):
-                return default
-
-        participation_price_aed = _int('participation_price_aed', 0)
-
-        if tournament_format == TournamentFormat.americano:
-            return {
-                'participation_price_aed': participation_price_aed,
-                'points_per_match': _int('points_per_match', 24),
-                'rounds': _int('rounds', 6),
-                'match_duration_minutes': _int('match_duration_minutes', 20),
-            }
-        if tournament_format == TournamentFormat.mexicano:
-            return {
-                'participation_price_aed': participation_price_aed,
-                'rounds': _int('rounds', 6),
-                'round_duration_minutes': _int('round_duration_minutes', 15),
-                'rest_between_rounds_minutes': _int('rest_between_rounds_minutes', 3),
-            }
-        if tournament_format == TournamentFormat.king_of_court:
-            return {
-                'participation_price_aed': participation_price_aed,
-                'rounds': _int('rounds', 8),
-                'round_duration_minutes': _int('round_duration_minutes', 10),
-                'points_to_win_round': _int('points_to_win_round', 11),
-            }
-        if tournament_format == TournamentFormat.doubles_matches:
-            return {
-                'participation_price_aed': participation_price_aed,
-                'match_duration_minutes': _int('match_duration_minutes', 90),
-                'sets_to_win': _int('sets_to_win', 2),
-            }
-        if tournament_format in (TournamentFormat.round_robin, TournamentFormat.social_games):
-            return {
-                'participation_price_aed': participation_price_aed,
-                'match_duration_minutes': _int('match_duration_minutes', 90),
-                'sets_to_win': _int('sets_to_win', 2),
-            }
-        return {
-            'participation_price_aed': participation_price_aed,
-            'match_duration_minutes': _int('match_duration_minutes', 90),
-        }
+        """Delegate to the format strategy registry."""
+        return get_format(tournament_format).normalize_settings(raw or {})
