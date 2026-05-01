@@ -1,0 +1,81 @@
+import { paymentsApi } from '@/lib/apiClient'
+
+export interface PaymentCreateResponse {
+  payment_id: number
+  ziina_intent_id: string
+  redirect_url: string
+  amount: number
+  currency: string
+}
+
+export interface WalletInfo {
+  user_id: number
+  balance: number
+  balance_display: string
+  currency: string
+}
+
+export interface TournamentCheckoutResponse {
+  status: string
+  payment_id: number
+  redirect_url: string
+}
+
+export interface TournamentRefundResponse {
+  status: string
+  credited: number
+  currency?: string
+}
+
+export interface PaymentStatusResponse {
+  payment_id: number
+  booking_id: number | null
+  tournament_id: number | null
+  ziina_intent_id: string
+  status:
+    | 'created'
+    | 'requires_payment'
+    | 'requires_action'
+    | 'pending'
+    | 'completed'
+    | 'failed'
+    | 'cancelled'
+    | 'refunded'
+  amount: number
+  currency: string
+  paid_at: string | null
+  error_message: string | null
+  created_at: string
+}
+
+export const paymentsApiClient = {
+  createPayment: (bookingId: number) =>
+    paymentsApi
+      .post<PaymentCreateResponse>('/payments/create', { booking_id: bookingId })
+      .then((r) => r.data),
+  tournamentCheckout: (params: {
+    tournament_id: number
+    amount: number
+    currency?: string
+    tournament_code?: string
+  }) =>
+    paymentsApi
+      .post<TournamentCheckoutResponse>('/payments/tournament-checkout', params)
+      .then((r) => r.data),
+  tournamentRefund: (tournamentId: number) =>
+    paymentsApi
+      .post<TournamentRefundResponse>('/payments/tournament-refund', {
+        tournament_id: tournamentId,
+      })
+      .then((r) => r.data),
+  getPaymentStatus: (paymentId: number) =>
+    paymentsApi.get<PaymentStatusResponse>(`/payments/${paymentId}/status`).then((r) => r.data),
+  testCheckout: (tournamentCode?: string) =>
+    paymentsApi
+      .post<{ status: string; intent_id: string; redirect_url: string }>(
+        '/payments/test-checkout',
+        { tournament_code: tournamentCode ?? '' },
+      )
+      .then((r) => r.data),
+  getWallet: () => paymentsApi.get<WalletInfo>('/wallet').then((r) => r.data),
+}

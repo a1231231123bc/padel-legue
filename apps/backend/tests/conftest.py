@@ -1,0 +1,93 @@
+"""Pytest fixtures for backend tests.
+
+Tests assume PostgreSQL because the critical concurrency fixes rely on
+``FOR UPDATE`` / ``FOR UPDATE SKIP LOCKED`` semantics that SQLite doesn't
+support. CI uses a Postgres service container; locally:
+
+    docker run -d --rm -p 5433:5432 \\
+        -e POSTGRES_PASSWORD=test -e POSTGRES_DB=padelbook_test \\
+        postgres:16-alpine
+    export TEST_DATABASE_URL='postgresql+asyncpg://postgres:test@localhost:5433/padelbook_test'
+    pytest tests/ -v
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import AsyncIterator
+
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+# Importing app.models is enough to register all tables on Base.metadata.
+import app.models  # noqa: F401  — registers ORM models
+from app.database import Base
+
+
+def _test_db_url() -> str:
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        raise RuntimeError(
+            "TEST_DATABASE_URL is required for backend tests "
+            "(must point to a PostgreSQL test database)."
+        )
+    return url
+
+
+@pytest_asyncio.fixture(scope="function")
+async def engine() -> AsyncIterator:
+    """Function-scoped engine: drop_all + create_all per test for full isolation."""
+    eng = create_async_engine(_test_db_url(), pool_pre_ping=True)
+    async with eng.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(Base.metadata.create_all)
+    try:
+        yield eng
+    finally:
+        async with eng.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
+        await eng.dispose()
+
+
+@pytest_asyncio.fixture
+async def session_factory(engine):
+    """Session maker tied to the test engine."""
+    return async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+
+@pytest_asyncio.fixture
+async def db(session_factory) -> AsyncIterator[AsyncSession]:
+    """Single session for tests that don't need parallelism."""
+    async with session_factory() as s:
+        yield s
+
+
+@pytest_asyncio.fixture
+async def make_user(db):
+    """Factory: create a User in the DB and return it."""
+    from app.models.user import User
+
+    async def _make(**overrides) -> User:
+        defaults = dict(
+            telegram_id=overrides.pop("telegram_id", None) or _next_tg_id(),
+            first_name=overrides.pop("first_name", "Test"),
+            last_name=overrides.pop("last_name", None),
+            level="C",
+            role="user",
+        )
+        defaults.update(overrides)
+        user = User(**defaults)
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+        return user
+
+    return _make
+
+
+_TG_COUNTER = {"i": 1_000_000}
+
+
+def _next_tg_id() -> int:
+    _TG_COUNTER["i"] += 1
+    return _TG_COUNTER["i"]

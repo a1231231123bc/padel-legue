@@ -1,0 +1,160 @@
+import { api } from '@/lib/apiClient'
+
+export type TournamentFormat =
+  | 'round_robin'
+  | 'single_elimination'
+  | 'americano'
+  | 'mexicano'
+  | 'king_of_court'
+  | 'doubles_matches'
+  | 'social_games'
+
+export type TournamentStatus = 'draft' | 'registration' | 'active' | 'completed' | 'cancelled'
+export type MatchStatus = 'scheduled' | 'pending_confirmation' | 'completed'
+export type Level = 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
+
+export interface UserSnippet {
+  id: number
+  first_name: string
+  last_name: string | null
+  username: string | null
+  photo_url: string | null
+  level: Level
+  rating: number
+}
+
+export interface TournamentParticipant {
+  id: number
+  user: UserSnippet
+  partner: UserSnippet | null
+  seed: number | null
+  status: 'confirmed' | 'waitlisted' | 'invited'
+  paid?: boolean // true/false when tournament has price; undefined when free
+}
+
+export interface TournamentMatch {
+  id: number
+  round: number
+  match_number: number
+  court_number: number | null
+  scheduled_time: string | null
+  court_id: number | null
+  team1_player1: UserSnippet | null
+  team1_player2: UserSnippet | null
+  team2_player1: UserSnippet | null
+  team2_player2: UserSnippet | null
+  status: MatchStatus
+  score_team1: string | null
+  score_team2: string | null
+  winner_team: number | null
+}
+
+export interface LeaderboardEntry {
+  rank: number
+  user: UserSnippet
+  partner: UserSnippet | null
+  wins: number
+  losses: number
+  points: number
+  sets_won: number
+  sets_lost: number
+  set_diff: number
+}
+
+export interface Tournament {
+  id: number
+  title: string
+  description: string | null
+  format: TournamentFormat
+  status: TournamentStatus
+  date: string
+  start_time: string
+  venue_name: string
+  courts_count: number
+  court_numbers?: number[] | null
+  min_level: Level
+  max_level: Level
+  format_settings: Record<string, number | string | boolean>
+  max_participants: number
+  entry_code: string
+  organizer: UserSnippet
+  participant_count: number
+  waitlist_count: number
+  created_at: string
+  participants?: TournamentParticipant[]
+  matches?: TournamentMatch[]
+  leaderboard?: LeaderboardEntry[]
+}
+
+export interface TournamentCreate {
+  title: string
+  description?: string
+  format: TournamentFormat
+  date: string
+  start_time: string
+  venue_name: string
+  courts_count: number
+  min_level: Level
+  max_level: Level
+  format_settings?: Record<string, number | string | boolean>
+}
+
+export interface ReplaceParticipantPayload {
+  new_user_id?: number
+  new_username?: string
+}
+
+export interface AddManualParticipantPayload {
+  username?: string
+  name?: string
+  level?: Level
+}
+
+export const tournamentsApi = {
+  list: (all = false) =>
+    api.get<Tournament[]>('/tournaments/', { params: all ? { all: true } : {} }).then((r) => r.data),
+  get: (id: number) =>
+    api.get<Tournament>(`/tournaments/${id}`).then((r) => r.data),
+  byCode: (entryCode: string) =>
+    api.get<Tournament>(`/tournaments/by-code/${entryCode}`).then((r) => r.data),
+  create: (data: TournamentCreate) =>
+    api.post<Tournament>('/tournaments/', data).then((r) => r.data),
+  update: (id: number, data: TournamentCreate) =>
+    api.patch<Tournament>(`/tournaments/${id}`, data).then((r) => r.data),
+  open: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/open`).then((r) => r.data),
+  join: (entryCode: string) =>
+    api.post<Tournament>(`/tournaments/join/${entryCode}`).then((r) => r.data),
+  leave: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/leave`).then((r) => r.data),
+  start: (id: number, payload?: { court_numbers?: number[] }) =>
+    api.post<Tournament>(`/tournaments/${id}/start`, payload ?? {}).then((r) => r.data),
+  cancel: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/cancel`).then((r) => r.data),
+  delete: (id: number) =>
+    api.delete(`/tournaments/${id}`).then(() => undefined),
+  kickParticipant: (tournamentId: number, userId: number) =>
+    api.post<Tournament>(`/tournaments/${tournamentId}/participants/${userId}/kick`).then((r) => r.data),
+  replaceParticipant: (
+    tournamentId: number,
+    userId: number,
+    payload: ReplaceParticipantPayload,
+  ) =>
+    api.post<Tournament>(`/tournaments/${tournamentId}/participants/${userId}/replace`, payload).then((r) => r.data),
+  addManualParticipant: (tournamentId: number, payload: AddManualParticipantPayload) =>
+    api.post<Tournament>(`/tournaments/${tournamentId}/participants/manual`, payload).then((r) => r.data),
+  complete: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/complete`).then((r) => r.data),
+  closeRegistration: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/close-registration`).then((r) => r.data),
+  confirmWaitlist: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/waitlist/confirm`).then((r) => r.data),
+  declineWaitlist: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/waitlist/decline`).then((r) => r.data),
+  submitScore: (
+    tournamentId: number,
+    matchId: number,
+    data: { score_team1: string; score_team2: string; winner_team: number },
+  ) =>
+    api.post<TournamentMatch>(`/tournaments/${tournamentId}/matches/${matchId}/score`, data).then((r) => r.data),
+}

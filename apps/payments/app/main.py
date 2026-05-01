@@ -1,14 +1,14 @@
-import logging
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.logging_setup import configure_logging, get_logger
+from app.middleware import RequestContextMiddleware
 from app.routers import internal, payments, wallet
 
-logging.basicConfig(level=settings.log_level.upper())
-logger = logging.getLogger(__name__)
+configure_logging()
+logger = get_logger(__name__)
 
 app = FastAPI(
     title="PadelBook Payments",
@@ -17,6 +17,8 @@ app = FastAPI(
     redoc_url=None,
 )
 
+# Outermost: bind request_id to every log line for the request.
+app.add_middleware(RequestContextMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
