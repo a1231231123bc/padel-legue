@@ -6,6 +6,7 @@ Validates X-Init-Data header using the same algorithm as the main backend.
 import hashlib
 import hmac
 import json
+import logging
 import time
 from urllib.parse import parse_qsl
 
@@ -13,7 +14,13 @@ from fastapi import Header, HTTPException, status
 
 from app.config import settings
 
+logger = logging.getLogger(__name__)
+
 MAX_INIT_DATA_AGE_SECONDS = 86400  # 24 hours
+
+
+def _dev_auth_allowed() -> bool:
+    return settings.environment.strip().lower() == "development"
 
 
 def _verify_telegram_init_data(init_data: str) -> dict:
@@ -55,7 +62,15 @@ async def get_telegram_user(
             detail="Missing Telegram initData",
         )
 
-    if settings.environment == "development" and x_init_data.startswith("dev:"):
+    if x_init_data.startswith("dev:"):
+        if not _dev_auth_allowed():
+            logger.warning(
+                "Rejected dev auth header in environment=%r", settings.environment
+            )
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Dev auth disabled in this environment",
+            )
         try:
             tg_id = int(x_init_data.split(":")[1])
         except (ValueError, IndexError):

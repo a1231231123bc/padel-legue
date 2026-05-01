@@ -364,6 +364,7 @@ async def _fetch_participants_paid(db: AsyncSession, tournament_id: int, user_id
         )).all()
         return {r[0]: True for r in rows}
     except Exception:
+        logger.exception("Failed to load paid status for tournament %s", tournament_id)
         return {}
 
 

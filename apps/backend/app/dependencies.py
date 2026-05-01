@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import logging
 import time
 from collections.abc import Callable
 from urllib.parse import parse_qsl
@@ -14,7 +15,16 @@ from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
 from app.schemas.user import UserCreate
 
+logger = logging.getLogger(__name__)
+
 MAX_INIT_DATA_AGE_SECONDS = 86400  # 24 hours (Telegram sessions are long-lived)
+
+
+def _dev_auth_allowed() -> bool:
+    """Dev-mode bypass allowed only when explicitly running in non-production env.
+    Hard fail-safe: any environment other than the literal 'development' string disables it.
+    """
+    return settings.environment.strip().lower() == "development"
 
 
 def _verify_telegram_init_data(init_data: str) -> dict:
@@ -67,8 +77,18 @@ async def get_current_user(
             detail="Missing Telegram initData. Open app from Telegram bot.",
         )
 
-    # In development mode only, allow bypass with a test header
-    if settings.environment == "development" and x_init_data.startswith("dev:"):
+    # In development mode only, allow bypass with a test header.
+    # Hard guard: refuse the dev shortcut in any non-development env, even if the
+    # caller sends a `dev:` prefixed header.
+    if x_init_data.startswith("dev:"):
+        if not _dev_auth_allowed():
+            logger.warning(
+                "Rejected dev auth header in environment=%r", settings.environment
+            )
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Dev auth disabled in this environment",
+            )
         try:
             tg_id = int(x_init_data.split(":")[1])
         except (ValueError, IndexError):

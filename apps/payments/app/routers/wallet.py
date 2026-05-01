@@ -18,15 +18,25 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-async def get_or_create_wallet(db: AsyncSession, user_id: int) -> UserWallet:
-    wallet = (await db.execute(
-        select(UserWallet).where(UserWallet.user_id == user_id)
-    )).scalar_one_or_none()
+async def get_or_create_wallet(
+    db: AsyncSession, user_id: int, *, for_update: bool = False
+) -> UserWallet:
+    stmt = select(UserWallet).where(UserWallet.user_id == user_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    wallet = (await db.execute(stmt)).scalar_one_or_none()
 
     if not wallet:
         wallet = UserWallet(user_id=user_id, balance=0)
         db.add(wallet)
         await db.flush()
+        if for_update:
+            stmt = (
+                select(UserWallet)
+                .where(UserWallet.id == wallet.id)
+                .with_for_update()
+            )
+            wallet = (await db.execute(stmt)).scalar_one()
 
     return wallet
 
@@ -41,7 +51,7 @@ async def credit_wallet(
     description: str | None = None,
 ) -> WalletTransaction:
     """Add funds to user's wallet and record the transaction."""
-    wallet = await get_or_create_wallet(db, user_id)
+    wallet = await get_or_create_wallet(db, user_id, for_update=True)
     wallet.balance += amount
     new_balance = wallet.balance
 
@@ -71,7 +81,7 @@ async def debit_wallet(
     description: str | None = None,
 ) -> WalletTransaction:
     """Deduct funds from user's wallet and record the transaction."""
-    wallet = await get_or_create_wallet(db, user_id)
+    wallet = await get_or_create_wallet(db, user_id, for_update=True)
 
     if wallet.balance < amount:
         raise ValueError(f"Insufficient balance: {wallet.balance} < {amount}")

@@ -1,6 +1,8 @@
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { Layout } from '@/components/layout/Layout'
 import { HomePage } from '@/pages/HomePage'
 import { CourtsPage } from '@/pages/CourtsPage'
@@ -135,6 +137,14 @@ export default function App() {
   }
 
   return (
+    <ErrorBoundary>
+      <AppRoutes />
+    </ErrorBoundary>
+  )
+}
+
+function AppRoutes() {
+  return (
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/home" replace />} />
@@ -149,12 +159,27 @@ export default function App() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/about" element={<AppInfoPage />} />
         <Route path="/admin/access" element={<AdminAccessPage />} />
-        <Route path="/admin/courts" element={<AdminCourtsPage />} />
         <Route path="/admin" element={<AdminLoginPage />} />
-        <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
-        <Route path="/admin/tournaments/:id" element={<AdminTournamentDashboardPage />} />
-        <Route path="/admin/users/:id" element={<AdminUserDashboardPage />} />
-        <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+        <Route
+          path="/admin/courts"
+          element={<ProtectedRoute><AdminCourtsPage /></ProtectedRoute>}
+        />
+        <Route
+          path="/admin/dashboard"
+          element={<ProtectedRoute><AdminDashboardPage /></ProtectedRoute>}
+        />
+        <Route
+          path="/admin/tournaments/:id"
+          element={<ProtectedRoute><AdminTournamentDashboardPage /></ProtectedRoute>}
+        />
+        <Route
+          path="/admin/users/:id"
+          element={<ProtectedRoute><AdminUserDashboardPage /></ProtectedRoute>}
+        />
+        <Route
+          path="/admin/payments"
+          element={<ProtectedRoute><AdminPaymentsPage /></ProtectedRoute>}
+        />
         <Route path="/notifications" element={<NotificationsPage />} />
         {/* Payments */}
         <Route path="/payments/ziina-redirect" element={<PaymentZiinaRedirectPage />} />

@@ -272,14 +272,52 @@ class TournamentRepository:
             if p.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
         )
 
+    async def _lock_tournament(self, tournament_id: int) -> Tournament | None:
+        """Acquire a row-level lock on the tournament to serialize roster mutations."""
+        result = await self._db.execute(
+            select(Tournament).where(Tournament.id == tournament_id).with_for_update()
+        )
+        return result.scalar_one_or_none()
+
+    async def _confirmed_count_fresh(self, tournament_id: int) -> int:
+        """Count confirmed+invited participants from DB (bypasses session cache)."""
+        result = await self._db.execute(
+            select(func.count(TournamentParticipant.id)).where(
+                TournamentParticipant.tournament_id == tournament_id,
+                TournamentParticipant.status.in_([
+                    ParticipantStatus.confirmed.value,
+                    ParticipantStatus.invited.value,
+                ]),
+            )
+        )
+        return int(result.scalar_one())
+
+    async def _find_participant_fresh(
+        self, tournament_id: int, user_id: int
+    ) -> TournamentParticipant | None:
+        result = await self._db.execute(
+            select(TournamentParticipant).where(
+                TournamentParticipant.tournament_id == tournament_id,
+                TournamentParticipant.user_id == user_id,
+            )
+        )
+        return result.scalar_one_or_none()
+
     async def join(self, tournament: Tournament, user_id: int) -> TournamentParticipant:
         if tournament.status != TournamentStatus.registration:
             raise ValueError('Tournament is not open for registration')
-        already = any(p.user_id == user_id for p in tournament.participants)
-        if already:
+
+        # Lock tournament row to serialize concurrent joins on the same tournament.
+        locked = await self._lock_tournament(tournament.id)
+        if locked is None:
+            raise ValueError('Tournament not found')
+        if locked.status != TournamentStatus.registration:
+            raise ValueError('Tournament is not open for registration')
+
+        if await self._find_participant_fresh(tournament.id, user_id) is not None:
             raise ValueError('Already registered')
 
-        is_full = self._confirmed_count(tournament) >= tournament.max_participants
+        is_full = await self._confirmed_count_fresh(tournament.id) >= locked.max_participants
         if is_full:
             participant = TournamentParticipant(
                 tournament_id=tournament.id,
@@ -301,7 +339,12 @@ class TournamentRepository:
         """Remove participant. If they were confirmed, promote next waitlisted. Returns promoted participant or None."""
         if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
             raise ValueError('Leaving is allowed only before tournament start')
-        participant = next((p for p in tournament.participants if p.user_id == user_id), None)
+
+        locked = await self._lock_tournament(tournament.id)
+        if locked is None:
+            raise ValueError('Tournament not found')
+
+        participant = await self._find_participant_fresh(tournament.id, user_id)
         if not participant:
             raise ValueError('You are not registered in this tournament')
         was_confirmed = participant.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
@@ -315,7 +358,11 @@ class TournamentRepository:
 
     async def kick_participant(self, tournament: Tournament, user_id: int) -> TournamentParticipant | None:
         """Kick participant. Returns promoted waitlisted participant or None."""
-        participant = next((p for p in tournament.participants if p.user_id == user_id), None)
+        locked = await self._lock_tournament(tournament.id)
+        if locked is None:
+            raise ValueError('Tournament not found')
+
+        participant = await self._find_participant_fresh(tournament.id, user_id)
         if not participant:
             raise ValueError('Participant not found')
         was_confirmed = participant.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
@@ -347,9 +394,13 @@ class TournamentRepository:
     async def add_participant_manual(self, tournament: Tournament, user_id: int) -> TournamentParticipant:
         if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
             raise ValueError('Adding participants is allowed only before tournament start')
-        if self._confirmed_count(tournament) >= tournament.max_participants:
+
+        locked = await self._lock_tournament(tournament.id)
+        if locked is None:
+            raise ValueError('Tournament not found')
+        if await self._confirmed_count_fresh(tournament.id) >= locked.max_participants:
             raise ValueError('Tournament is full')
-        if any(p.user_id == user_id for p in tournament.participants):
+        if await self._find_participant_fresh(tournament.id, user_id) is not None:
             raise ValueError('Participant is already in tournament')
 
         participant = TournamentParticipant(
@@ -383,7 +434,9 @@ class TournamentRepository:
 
     async def confirm_waitlist(self, tournament: Tournament, user_id: int) -> TournamentParticipant:
         """Confirm invitation from waitlist — move to confirmed."""
-        participant = next((p for p in tournament.participants if p.user_id == user_id), None)
+        if await self._lock_tournament(tournament.id) is None:
+            raise ValueError('Tournament not found')
+        participant = await self._find_participant_fresh(tournament.id, user_id)
         if not participant:
             raise ValueError('You are not in this tournament')
         if participant.status != ParticipantStatus.invited.value:
@@ -395,7 +448,9 @@ class TournamentRepository:
 
     async def decline_waitlist(self, tournament: Tournament, user_id: int) -> TournamentParticipant | None:
         """Decline invitation — remove participant and promote next. Returns promoted or None."""
-        participant = next((p for p in tournament.participants if p.user_id == user_id), None)
+        if await self._lock_tournament(tournament.id) is None:
+            raise ValueError('Tournament not found')
+        participant = await self._find_participant_fresh(tournament.id, user_id)
         if not participant:
             raise ValueError('You are not in this tournament')
         if participant.status != ParticipantStatus.invited.value:

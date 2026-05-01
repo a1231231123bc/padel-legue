@@ -740,11 +740,11 @@ async def _tournament_checkout_impl(
             card_amount = amount_fils - wallet_apply
             ziina_amount = ziina_status.get("amount") if ziina_status else None
             if ziina_amount is not None and ziina_amount != card_amount:
-                await db.delete(existing)
+                existing.status = PaymentStatus.cancelled
                 await db.flush()
                 logger.info(
-                    "Existing intent amount %s != current card_amount %s, creating new (user %s)",
-                    ziina_amount, card_amount, user_id,
+                    "Existing intent amount %s != current card_amount %s, cancelling old payment %s (user %s)",
+                    ziina_amount, card_amount, existing.id, user_id,
                 )
                 continue
             return {
@@ -754,7 +754,7 @@ async def _tournament_checkout_impl(
             }
 
         if existing.ziina_intent_id.startswith("pending-"):
-            await db.delete(existing)
+            existing.status = PaymentStatus.cancelled
             await db.flush()
 
     from app.routers.wallet import debit_wallet, get_or_create_wallet

@@ -6,9 +6,11 @@ import { paymentsApiClient, tournamentsApi } from '@/lib/api'
 import { tg } from '@/lib/telegram'
 
 const AUTO_REDIRECT_MS = 3000
-const POLL_INTERVAL_MS = 800
 const INITIAL_POLL_DELAY_MS = 1500
-const MAX_POLL_ATTEMPTS = 25
+const MIN_POLL_INTERVAL_MS = 800
+const MAX_POLL_INTERVAL_MS = 5000
+const POLL_BACKOFF_FACTOR = 1.4
+const MAX_POLL_ATTEMPTS = 18  // ≈ 60s total with backoff
 
 export function PaymentSuccessPage() {
   const { id } = useParams<{ id: string }>()
@@ -68,22 +70,30 @@ export function PaymentSuccessPage() {
     }
 
     let attempts = 0
+    let interval = MIN_POLL_INTERVAL_MS
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let cancelled = false
 
     const poll = async () => {
+      if (cancelled) return
       const tid = await tryJoin()
+      if (cancelled) return
       if (tid != null) {
         setTournamentId(tid)
         return
       }
       attempts += 1
       if (attempts < MAX_POLL_ATTEMPTS) {
-        setTimeout(poll, POLL_INTERVAL_MS)
+        interval = Math.min(MAX_POLL_INTERVAL_MS, Math.round(interval * POLL_BACKOFF_FACTOR))
+        timer = setTimeout(poll, interval)
       }
     }
 
-    const startPoll = () => setTimeout(poll, INITIAL_POLL_DELAY_MS)
-    const t = startPoll()
-    return () => clearTimeout(t)
+    timer = setTimeout(poll, INITIAL_POLL_DELAY_MS)
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+    }
   }, [id, tournamentCodeFromUrl, queryClient])
 
   useEffect(() => {

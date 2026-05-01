@@ -380,7 +380,7 @@ async def _build_tournament_dashboard(db: AsyncSession, tournament_id: int) -> d
                 "created_at": r[4].isoformat() if r[4] else None,
             })
     except Exception:
-        pass
+        logger.exception("Failed to load wallet transactions for tournament %s", tournament_id)
 
     participants = []
     for r in p_rows:
@@ -549,7 +549,7 @@ async def _build_user_dashboard(db: AsyncSession, user_id: int) -> dict:
             for r in pay_rows
         ]
     except Exception:
-        pass
+        logger.exception("Failed to load payments for user %s", user_id)
 
     # Wallet
     wallet: dict | None = None
@@ -576,7 +576,7 @@ async def _build_user_dashboard(db: AsyncSession, user_id: int) -> dict:
             for r in wt_rows
         ]
     except Exception:
-        pass
+        logger.exception("Failed to load wallet for user %s", user_id)
 
     # Summary
     total_spent = sum(p["amount"] for p in payments if p["status"] == "completed")
@@ -795,6 +795,6 @@ async def _get_payments_stats(db: AsyncSession) -> dict:
             result["wallets_balance_sum"] = int(w[1])
             result["wallets_nonzero"] = int(w[2])
     except Exception:
-        pass
+        logger.exception("Failed to load admin dashboard stats")
 
     return result
