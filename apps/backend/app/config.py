@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     ziina_test_mode: bool = True
     ziina_base_url: str = "https://api-v2.ziina.com/api"
 
+    # Sentry (errors). Empty DSN = disabled.
+    sentry_dsn: str = ""
+    sentry_traces_sample_rate: float = 0.0
+    sentry_profiles_sample_rate: float = 0.0
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors(cls, v: object) -> object:

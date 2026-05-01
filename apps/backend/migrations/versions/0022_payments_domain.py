@@ -6,8 +6,9 @@ service into the backend modular monolith we own one alembic chain.
 
 Behaviour:
 - If the tables already exist (from the old payments alembic), this
-  migration is a no-op — checks via ``inspector`` and skips create.
-- On a fresh database it creates the tables to the same shape that the
+  migration only creates missing indexes — every CREATE uses
+  ``if_not_exists`` so it's safe regardless of the prior chain state.
+- On a fresh database it creates everything to the same shape that the
   combined pay_0001..pay_0007 chain produced.
 
 After applying this once, the old ``apps/payments`` alembic state can be
@@ -87,15 +88,6 @@ def upgrade() -> None:
                 nullable=False,
             ),
         )
-        op.create_index("ix_payments_booking_id", "payments", ["booking_id"])
-        op.create_index("ix_payments_tournament_id", "payments", ["tournament_id"])
-        op.create_index("ix_payments_user_id", "payments", ["user_id"])
-        op.create_index("ix_payments_ziina_intent_id", "payments", ["ziina_intent_id"])
-        op.create_index(
-            "ix_payments_tournament_user_status",
-            "payments",
-            ["tournament_id", "user_id", "status"],
-        )
 
     # ── user_wallets table ──
     if not _has_table("user_wallets"):
@@ -116,7 +108,6 @@ def upgrade() -> None:
                 nullable=False,
             ),
         )
-        op.create_index("ix_user_wallets_user_id", "user_wallets", ["user_id"])
 
     # ── wallet_transactions table ──
     if not _has_table("wallet_transactions"):
@@ -149,19 +140,37 @@ def upgrade() -> None:
                 nullable=False,
             ),
         )
-        op.create_index(
-            "ix_wallet_transactions_user_id", "wallet_transactions", ["user_id"]
-        )
-        op.create_index(
-            "ix_wallet_transactions_user_created",
-            "wallet_transactions",
-            ["user_id", "created_at"],
-        )
-        op.create_index(
-            "ix_wallet_transactions_reference",
-            "wallet_transactions",
-            ["reference_type", "reference_id"],
-        )
+
+    # ── Indexes (always create idempotently — pre-merge prod might be
+    # at pay_0006 which is missing pay_0007's indexes) ──────────────
+    op.create_index("ix_payments_booking_id", "payments", ["booking_id"], if_not_exists=True)
+    op.create_index("ix_payments_tournament_id", "payments", ["tournament_id"], if_not_exists=True)
+    op.create_index("ix_payments_user_id", "payments", ["user_id"], if_not_exists=True)
+    op.create_index("ix_payments_ziina_intent_id", "payments", ["ziina_intent_id"], if_not_exists=True)
+    op.create_index(
+        "ix_payments_tournament_user_status",
+        "payments",
+        ["tournament_id", "user_id", "status"],
+        if_not_exists=True,
+    )
+
+    op.create_index("ix_user_wallets_user_id", "user_wallets", ["user_id"], if_not_exists=True)
+
+    op.create_index(
+        "ix_wallet_transactions_user_id", "wallet_transactions", ["user_id"], if_not_exists=True
+    )
+    op.create_index(
+        "ix_wallet_transactions_user_created",
+        "wallet_transactions",
+        ["user_id", "created_at"],
+        if_not_exists=True,
+    )
+    op.create_index(
+        "ix_wallet_transactions_reference",
+        "wallet_transactions",
+        ["reference_type", "reference_id"],
+        if_not_exists=True,
+    )
 
 
 def downgrade() -> None:

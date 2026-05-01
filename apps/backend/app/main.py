@@ -11,7 +11,11 @@ from app.domains.payments.routers import wallet as wallet_router
 from app.logging_setup import configure_logging, get_logger
 from app.middleware import RequestContextMiddleware
 from app.routers import admin, bookings, courts, internal, notifications, tournaments, users
+from app.sentry import init_sentry
 
+# Sentry must be inited before configure_logging so the LoggingIntegration
+# wraps the same logging tree we configure.
+init_sentry()
 configure_logging()
 logger = get_logger(__name__)
 

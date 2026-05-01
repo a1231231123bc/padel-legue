@@ -6,6 +6,7 @@ on:
     paths:
       - 'apps/backend/**'
       - 'apps/bot/**'
+      - 'shared/**'
       - '.github/workflows/deploy-vps-services.yml'
 
 jobs:
@@ -37,7 +38,35 @@ jobs:
 
             mkdir -p /opt/padel/apps/backend /opt/padel/apps/bot
 
-            printf "%s\n" "DATABASE_URL='${{ secrets.BACKEND_DATABASE_URL }}'" "REDIS_URL='${{ secrets.BACKEND_REDIS_URL }}'" "BOT_TOKEN='${{ secrets.BOT_TOKEN }}'" "BOT_SECRET='${{ secrets.BOT_SECRET }}'" "SECRET_KEY='${{ secrets.BACKEND_SECRET_KEY }}'" "ENVIRONMENT='production'" "LOG_LEVEL='info'" "CORS_ORIGINS='${{ secrets.BACKEND_CORS_ORIGINS }}'" "ADMIN_TELEGRAM_IDS='${{ secrets.BACKEND_ADMIN_TELEGRAM_IDS }}'" "WEBAPP_URL='${{ secrets.BOT_WEBAPP_URL }}'" > /opt/padel/apps/backend/.env
+            # Payments service was merged into backend in 2026-05.
+            # Stop+disable the legacy unit if it exists; idempotent.
+            if systemctl list-unit-files | grep -q '^padel-payments\.service'; then
+              systemctl stop padel-payments || true
+              systemctl disable padel-payments || true
+              rm -f /etc/systemd/system/padel-payments.service
+              systemctl daemon-reload
+            fi
+            rm -rf /opt/padel/apps/payments
+
+            # Backend .env now also needs Ziina + Sentry config (used to live
+            # in apps/payments/.env before the merge). Sentry DSN is optional.
+            printf "%s\n" \
+              "DATABASE_URL='${{ secrets.BACKEND_DATABASE_URL }}'" \
+              "REDIS_URL='${{ secrets.BACKEND_REDIS_URL }}'" \
+              "BOT_TOKEN='${{ secrets.BOT_TOKEN }}'" \
+              "BOT_SECRET='${{ secrets.BOT_SECRET }}'" \
+              "SECRET_KEY='${{ secrets.BACKEND_SECRET_KEY }}'" \
+              "ENVIRONMENT='production'" \
+              "LOG_LEVEL='info'" \
+              "CORS_ORIGINS='${{ secrets.BACKEND_CORS_ORIGINS }}'" \
+              "ADMIN_TELEGRAM_IDS='${{ secrets.BACKEND_ADMIN_TELEGRAM_IDS }}'" \
+              "WEBAPP_URL='${{ secrets.BOT_WEBAPP_URL }}'" \
+              "FRONTEND_URL='${{ secrets.BOT_WEBAPP_URL }}'" \
+              "ZIINA_API_KEY='${{ secrets.ZIINA_API_KEY }}'" \
+              "ZIINA_WEBHOOK_SECRET='${{ secrets.ZIINA_WEBHOOK_SECRET }}'" \
+              "ZIINA_TEST_MODE='${{ secrets.ZIINA_TEST_MODE }}'" \
+              "SENTRY_DSN='${{ secrets.SENTRY_DSN }}'" \
+              > /opt/padel/apps/backend/.env
 
             cd /opt/padel/apps/backend
             python3 -m venv .venv
@@ -61,8 +90,12 @@ jobs:
             systemctl enable --now padel-backend padel-bot
             systemctl restart padel-backend padel-bot
 
+            sleep 3
             systemctl is-active padel-backend
             systemctl is-active padel-bot
+
+            # Smoke test: backend must respond before we declare success
+            curl -fsS http://127.0.0.1:8000/health >/dev/null
 
             # Keep Telegram menu button URL synced with deployment config
             curl -sS -X POST "https://api.telegram.org/bot${{ secrets.BOT_TOKEN }}/setChatMenuButton" \
