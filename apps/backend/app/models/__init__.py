@@ -1,3 +1,10 @@
+from app.domains.payments.models import (
+    Payment,
+    PaymentStatus,
+    TransactionType,
+    UserWallet,
+    WalletTransaction,
+)
 from app.models.booking import Booking, BookingPlayer, BookingStatus
 from app.models.court import Court
 from app.models.notification import Notification
@@ -18,4 +25,6 @@ __all__ = [
     "Outbox", "OutboxStatus",
     "Tournament", "TournamentParticipant",
     "TournamentMatch", "TournamentFormat", "TournamentStatus", "MatchStatus",
+    "Payment", "PaymentStatus",
+    "TransactionType", "UserWallet", "WalletTransaction",
 ]

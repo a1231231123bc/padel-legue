@@ -1,16 +1,15 @@
 /**
- * Shared axios instances + Telegram initData header injection.
+ * Single backend axios client + Telegram initData injection.
  *
- * Two clients:
- *  - `api`         → main backend (`/api/v1` on backend service)
- *  - `paymentsApi` → payments microservice (`/api/v1` on payments service)
- *
- * Both attach `X-Init-Data` from Telegram WebApp on every request.
+ * Until 2026-05 we kept a separate `paymentsApi` axios pointed at the
+ * payments microservice. After the merge into the modular monolith,
+ * payments lives at `${BASE_URL}/api/v1/payments` on the same backend.
+ * `paymentsApi` is kept as an alias of `api` for backward compatibility
+ * — feel free to drop it once all imports are migrated.
  */
 import axios from 'axios'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
-const PAYMENTS_URL = import.meta.env.VITE_PAYMENTS_URL ?? 'http://localhost:8001'
 
 export function getInitData(): string {
   const tgInitData = window.Telegram?.WebApp?.initData
@@ -38,14 +37,5 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-export const paymentsApi = axios.create({
-  baseURL: `${PAYMENTS_URL}/api/v1`,
-})
-
-paymentsApi.interceptors.request.use((config) => {
-  const initData = getInitData()
-  if (initData) {
-    config.headers['X-Init-Data'] = initData
-  }
-  return config
-})
+/** @deprecated alias of `api` — payments now hosted on the same backend. */
+export const paymentsApi = api

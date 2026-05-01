@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.models.payment import PaymentStatus
+from app.domains.payments.models.payment import PaymentStatus
 
 
 class CreatePaymentRequest(BaseModel):
@@ -34,7 +34,9 @@ class PaymentStatusResponse(BaseModel):
 
 class RefundRequest(BaseModel):
     payment_id: int
-    amount: int | None = Field(None, description="Partial refund amount in fils; null = full refund")
+    amount: int | None = Field(
+        None, description="Partial refund amount in fils; null = full refund"
+    )
 
 
 class RefundResponse(BaseModel):

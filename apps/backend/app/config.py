@@ -17,7 +17,16 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     admin_telegram_ids: str = ""
     bot_secret: str = ""
-    payments_url: str = "http://localhost:8001"
+    # NOTE: payments_url retained for backward-compat with old envs but
+    # unused since payments was merged into backend (2026-05).
+    payments_url: str = ""
+    frontend_url: str = "http://localhost:5173"
+
+    # Ziina (payments domain)
+    ziina_api_key: str = ""
+    ziina_webhook_secret: str = ""
+    ziina_test_mode: bool = True
+    ziina_base_url: str = "https://api-v2.ziina.com/api"
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -1,13 +1,29 @@
-"""Internal API for bot-to-backend communication."""
+"""Internal API for bot-to-backend communication.
+
+Also exposes admin-tier endpoints (under the same X-Bot-Secret guard) for
+wallet reconciliation. The legacy ``/refund-tournament-on-cancel`` from the
+former payments service is gone — that flow is now invoked directly via
+``app.domains.payments.services.refunds.refund_tournament_on_cancel`` when
+a tournament is cancelled in the same DB transaction.
+"""
 
 import logging
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
+from app.domains.payments.models.payment import Payment, PaymentStatus
+from app.domains.payments.models.wallet import TransactionType
+from app.domains.payments.services.wallet import credit_wallet
+from app.domains.payments.services.wallet_reconcile import (
+    find_mismatches,
+    summary as wallet_summary,
+)
 from app.models.user import UserRole
 from app.repositories.court import CourtRepository
 from app.repositories.notification import NotificationRepository
@@ -316,3 +332,100 @@ async def edit_tournament_pay_dm(
         entry_code=tournament.entry_code,
     )
     return {"ok": True, "edited": True, "sent_new": True}
+
+
+# ── Wallet reconciliation (audit / pre-ledger preflight) ────────
+
+
+@router.get("/wallet-reconcile/summary")
+async def wallet_reconcile_summary(
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Aggregate health snapshot: total wallets, mismatches, total drift."""
+    return await wallet_summary(db)
+
+
+@router.get("/wallet-reconcile/mismatches")
+async def wallet_reconcile_mismatches(
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Detailed per-user mismatch report — for forensic audits."""
+    rows = await find_mismatches(db)
+    return {
+        "count": len(rows),
+        "items": [
+            {
+                "user_id": m.user_id,
+                "stored_balance": m.stored_balance,
+                "computed_balance": m.computed_balance,
+                "diff": m.diff,
+            }
+            for m in rows
+        ],
+    }
+
+
+# ── Tournament cancel refund ───────────────────────────────────
+# Kept here for backwards-compat with the former payments-service
+# ``/api/v1/internal/refund-tournament-on-cancel`` URL.
+# New code calls ``refund_tournament_on_cancel_inline`` directly inside
+# the same transaction as the cancel.
+
+
+class _RefundTournamentOnCancelBody(BaseModel):
+    tournament_id: int
+
+
+@router.post("/refund-tournament-on-cancel")
+async def refund_tournament_on_cancel(
+    body: _RefundTournamentOnCancelBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    credited = await refund_tournament_on_cancel_inline(db, body.tournament_id)
+    return {"status": "ok", "refunded_count": credited}
+
+
+async def refund_tournament_on_cancel_inline(
+    db: AsyncSession, tournament_id: int
+) -> int:
+    """Refund all completed tournament payments back to participants' wallets.
+
+    Returns count of refunded payments. Caller controls the transaction.
+    """
+    payments = (
+        await db.execute(
+            select(Payment)
+            .where(
+                Payment.tournament_id == tournament_id,
+                Payment.status == PaymentStatus.completed,
+            )
+            .with_for_update()
+        )
+    ).scalars().all()
+
+    credited = 0
+    for payment in payments:
+        if not payment.user_id:
+            continue
+        await credit_wallet(
+            db,
+            payment.user_id,
+            payment.amount,
+            tx_type=TransactionType.tournament_refund_credit,
+            reference_type="tournament",
+            reference_id=tournament_id,
+            description=f"Турнир отменён — возврат за турнир #{tournament_id}",
+        )
+        payment.status = PaymentStatus.refunded
+        payment.refunded_at = datetime.now(UTC)
+        credited += 1
+        logger.info(
+            "Tournament %s cancelled: refunded %s fils to user %s",
+            tournament_id, payment.amount, payment.user_id,
+        )
+
+    await db.flush()
+    return credited

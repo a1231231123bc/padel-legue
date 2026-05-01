@@ -1,28 +1,54 @@
+"""Payments HTTP API. Mounted at /api/v1/payments.
+
+Migrated from the standalone ``apps/payments`` service into the backend
+modular monolith on 2026-05. Compared to the original:
+
+* Auth uses backend's ``get_current_user`` (full User object) instead of
+  the previous ad-hoc ``get_telegram_user`` dict.
+* Wallet ops live in ``app.domains.payments.services.wallet`` and are
+  reused by other domains.
+* Post-payment side-effects (editing the pay-or-decline DM) are direct
+  function calls instead of an internal HTTP round-trip.
+* Existing booking and tournament tables are referenced via SQLAlchemy
+  models / raw SQL in the same DB session.
+"""
+
+from __future__ import annotations
+
 import hashlib
 import hmac
 import logging
 from datetime import UTC, datetime
 from uuid import uuid4
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import get_telegram_user
 from app.config import settings
 from app.database import get_db
-from app.models.payment import Payment, PaymentStatus
-from app.models.wallet import TransactionType
-from app.schemas.payment import (
+from app.dependencies import get_current_user, require_admin
+from app.domains.payments.models.payment import Payment, PaymentStatus
+from app.domains.payments.models.wallet import TransactionType
+from app.domains.payments.schemas.payment import (
     CreatePaymentRequest,
     CreatePaymentResponse,
     PaymentStatusResponse,
     RefundRequest,
     RefundResponse,
 )
-from app.services.ziina import ZiinaError, ziina_client
+from app.domains.payments.services.post_payment import (
+    edit_tournament_pay_dm_to_paid,
+)
+from app.domains.payments.services.wallet import (
+    credit_wallet,
+    debit_wallet,
+    get_balance,
+    get_or_create_wallet,
+)
+from app.domains.payments.services.ziina import ZiinaError, ziina_client
+from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -69,16 +95,14 @@ def _build_redirect_urls(payment_id: int) -> tuple[str, str, str]:
 @router.post("/create", response_model=CreatePaymentResponse)
 async def create_payment(
     body: CreatePaymentRequest,
-    tg_user: dict = Depends(get_telegram_user),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CreatePaymentResponse:
-    """
-    Initiate payment for a booking.
-    1. If user has enough wallet balance → pay instantly, no Ziina redirect.
-    2. Otherwise → create Ziina Payment Intent and return redirect URL.
-    """
-    from sqlalchemy import text
+    """Initiate payment for a booking.
 
+    Wallet-first: if balance is enough, debit it and confirm the booking
+    immediately. Otherwise create a Ziina Payment Intent.
+    """
     row = (await db.execute(
         text(
             "SELECT id, total_price, currency, status, organizer_id "
@@ -89,19 +113,15 @@ async def create_payment(
 
     if not row:
         raise HTTPException(status_code=404, detail="Booking not found")
-
-    if row["status"] not in ("pending",):
-        raise HTTPException(status_code=400, detail=f"Booking status is '{row['status']}', expected 'pending'")
-
-    user_row = (await db.execute(
-        text("SELECT id FROM users WHERE telegram_id = :tg_id"),
-        {"tg_id": tg_user["id"]},
-    )).mappings().first()
-
-    if not user_row or user_row["id"] != row["organizer_id"]:
+    if row["status"] != "pending":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Booking status is '{row['status']}', expected 'pending'",
+        )
+    if current_user.id != row["organizer_id"]:
         raise HTTPException(status_code=403, detail="Only the booking organizer can pay")
 
-    # Check for existing non-terminal payment for this booking
+    # Reuse any existing non-terminal payment for this booking
     existing = (await db.execute(
         select(Payment).where(
             Payment.booking_id == body.booking_id,
@@ -113,7 +133,6 @@ async def create_payment(
             ]),
         )
     )).scalar_one_or_none()
-
     if existing:
         return CreatePaymentResponse(
             payment_id=existing.id,
@@ -124,13 +143,10 @@ async def create_payment(
         )
 
     amount_fils = int(row["total_price"] * 100)
-    user_id = user_row["id"]
+    user_id = current_user.id
 
-    # ── Try wallet payment first ───────────────────────────────
-    from app.routers.wallet import debit_wallet, get_or_create_wallet
-    wallet = await get_or_create_wallet(db, user_id)
-
-    if wallet.balance >= amount_fils:
+    await get_or_create_wallet(db, user_id)
+    if await get_balance(db, user_id) >= amount_fils:
         await debit_wallet(
             db, user_id, amount_fils,
             tx_type=TransactionType.booking_debit,
@@ -148,7 +164,6 @@ async def create_payment(
             paid_at=datetime.now(UTC),
         )
         db.add(payment)
-
         await db.execute(
             text(
                 "UPDATE bookings SET status = 'confirmed', "
@@ -169,7 +184,7 @@ async def create_payment(
             currency=row["currency"],
         )
 
-    # ── Not enough balance → Ziina payment ─────────────────────
+    # Not enough balance → Ziina
     payment = Payment(
         booking_id=body.booking_id,
         ziina_intent_id="pending",
@@ -181,7 +196,6 @@ async def create_payment(
     await db.flush()
 
     success_url, cancel_url, failure_url = _build_redirect_urls(payment.id)
-
     try:
         intent = await ziina_client.create_payment_intent(
             amount=amount_fils,
@@ -210,17 +224,13 @@ async def create_payment(
     )
 
 
-# ── Webhook from Ziina ─────────────────────────────────────────
+# ── Webhook ────────────────────────────────────────────────────
 
 @router.post("/webhook")
 async def ziina_webhook(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """
-    Receive payment status updates from Ziina.
-    Verifies HMAC signature, updates payment + booking status.
-    """
     body = await request.body()
     signature = request.headers.get("X-Hmac-Signature", "")
 
@@ -228,7 +238,6 @@ async def ziina_webhook(
         logger.warning("Webhook HMAC verification failed")
         raise HTTPException(status_code=401, detail="Invalid signature")
 
-    # IP allowlist for Ziina webhooks in production
     client_ip = request.headers.get("X-Forwarded-For", request.client.host if request.client else "")
     if client_ip and settings.environment == "production":
         real_ip = client_ip.split(",")[0].strip()
@@ -240,7 +249,10 @@ async def ziina_webhook(
     event = payload.get("event", "")
     data = payload.get("data", {})
 
-    logger.info("Webhook received: event=%s intent=%s status=%s", event, data.get("id"), data.get("status"))
+    logger.info(
+        "Webhook received: event=%s intent=%s status=%s",
+        event, data.get("id"), data.get("status"),
+    )
 
     if event != "payment_intent.status.updated":
         return {"status": "ignored", "event": event}
@@ -257,7 +269,6 @@ async def ziina_webhook(
         logger.warning("Webhook for unknown intent: %s", intent_id)
         raise HTTPException(status_code=404, detail="Payment not found")
 
-    # Idempotency: don't reprocess terminal states
     if payment.status in (PaymentStatus.completed, PaymentStatus.refunded):
         logger.info("Payment %s already in terminal state %s, skipping", payment.id, payment.status)
         return {"status": "already_processed"}
@@ -278,9 +289,21 @@ async def ziina_webhook(
         payment.error_message = data["latest_error"].get("message")
 
     if new_status == PaymentStatus.completed:
-        payment.paid_at = datetime.now(UTC)
-        # Update booking in shared DB
-        from sqlalchemy import text
+        await _handle_payment_completed(db, payment, intent_id)
+    elif new_status == PaymentStatus.failed:
+        await _handle_payment_failed(db, payment, data)
+    elif new_status == PaymentStatus.cancelled:
+        await _handle_payment_cancelled(db, payment)
+
+    return {"status": "processed", "payment_status": new_status.value}
+
+
+async def _handle_payment_completed(
+    db: AsyncSession, payment: Payment, intent_id: str
+) -> None:
+    payment.paid_at = datetime.now(UTC)
+
+    if payment.booking_id is not None:
         await db.execute(
             text(
                 "UPDATE bookings SET status = 'confirmed', "
@@ -292,71 +315,57 @@ async def ziina_webhook(
         )
         logger.info("Booking %s confirmed via payment %s", payment.booking_id, payment.id)
 
-        # Debit wallet portion for tournament partial payments (only on success)
-        if payment.tournament_id is not None and payment.wallet_amount > 0:
-            from app.routers.wallet import debit_wallet
-            now = datetime.now(UTC)
-            await debit_wallet(
-                db,
-                payment.user_id,
-                payment.wallet_amount,
-                TransactionType.tournament_debit,
-                reference_type="tournament",
-                reference_id=payment.tournament_id,
-                description=f"Partial payment for tournament #{payment.tournament_id}",
-            )
-            payment.wallet_debited_at = now
-            logger.info(
-                "Debited %s fils from wallet for completed tournament payment %s",
-                payment.wallet_amount, payment.id,
-            )
+    # Debit wallet portion for tournament partial payments (only on success)
+    if (
+        payment.tournament_id is not None
+        and payment.wallet_amount > 0
+        and payment.wallet_debited_at is None
+    ):
+        await debit_wallet(
+            db,
+            payment.user_id,
+            payment.wallet_amount,
+            TransactionType.tournament_debit,
+            reference_type="tournament",
+            reference_id=payment.tournament_id,
+            description=f"Partial payment for tournament #{payment.tournament_id}",
+        )
+        payment.wallet_debited_at = datetime.now(UTC)
+        logger.info(
+            "Debited %s fils from wallet for completed tournament payment %s",
+            payment.wallet_amount, payment.id,
+        )
 
-        # Edit tournament pay-or-decline DM to paid state (single "Посмотреть детали" button)
-        if payment.tournament_id is not None and settings.bot_secret and settings.backend_url:
-            try:
-                async with httpx.AsyncClient(timeout=10.0) as client:
-                    r = await client.post(
-                        f"{settings.backend_url.rstrip('/')}/api/v1/internal/edit-tournament-pay-dm",
-                        json={"user_id": payment.user_id, "tournament_id": payment.tournament_id},
-                        headers={"X-Bot-Secret": settings.bot_secret},
-                    )
-                    if r.status_code >= 400:
-                        logger.warning(
-                            "edit-tournament-pay-dm failed: %s %s", r.status_code, r.text
-                        )
-                    else:
-                        logger.info(
-                            "Edited pay DM to paid for user %s tournament %s",
-                            payment.user_id, payment.tournament_id,
-                        )
-            except Exception as e:
-                logger.warning("edit-tournament-pay-dm request failed: %s", e, exc_info=True)
+    if payment.tournament_id is not None and payment.user_id is not None:
+        await edit_tournament_pay_dm_to_paid(
+            db, user_id=payment.user_id, tournament_id=payment.tournament_id
+        )
 
-    elif new_status == PaymentStatus.failed:
-        payment.error_message = data.get("latest_error", {}).get("message", "Payment failed")
-        # Refund wallet portion only if we had debited it (old flow or edge case)
-        if (
-            payment.tournament_id is not None
-            and payment.wallet_amount > 0
-            and payment.wallet_debited_at is not None
-        ):
-            from app.routers.wallet import credit_wallet
-            await credit_wallet(
-                db,
-                payment.user_id,
-                payment.wallet_amount,
-                TransactionType.tournament_refund_credit,
-                reference_type="tournament",
-                reference_id=payment.tournament_id,
-                description="Card payment failed, wallet portion refunded",
-            )
-            logger.info(
-                "Refunded %s fils to wallet for failed tournament payment %s",
-                payment.wallet_amount, payment.id,
-            )
 
-    elif new_status == PaymentStatus.cancelled:
-        from sqlalchemy import text
+async def _handle_payment_failed(db: AsyncSession, payment: Payment, data: dict) -> None:
+    payment.error_message = data.get("latest_error", {}).get("message", "Payment failed")
+    if (
+        payment.tournament_id is not None
+        and payment.wallet_amount > 0
+        and payment.wallet_debited_at is not None
+    ):
+        await credit_wallet(
+            db,
+            payment.user_id,
+            payment.wallet_amount,
+            TransactionType.tournament_refund_credit,
+            reference_type="tournament",
+            reference_id=payment.tournament_id,
+            description="Card payment failed, wallet portion refunded",
+        )
+        logger.info(
+            "Refunded %s fils to wallet for failed tournament payment %s",
+            payment.wallet_amount, payment.id,
+        )
+
+
+async def _handle_payment_cancelled(db: AsyncSession, payment: Payment) -> None:
+    if payment.booking_id is not None:
         await db.execute(
             text(
                 "UPDATE bookings SET status = 'cancelled', updated_at = NOW() "
@@ -364,56 +373,42 @@ async def ziina_webhook(
             ),
             {"bid": payment.booking_id},
         )
-        # Refund wallet portion only if we had debited it (old flow or edge case)
-        if (
-            payment.tournament_id is not None
-            and payment.wallet_amount > 0
-            and payment.wallet_debited_at is not None
-        ):
-            from app.routers.wallet import credit_wallet
-            await credit_wallet(
-                db,
-                payment.user_id,
-                payment.wallet_amount,
-                TransactionType.tournament_refund_credit,
-                reference_type="tournament",
-                reference_id=payment.tournament_id,
-                description="Card payment cancelled, wallet portion refunded",
-            )
-            logger.info(
-                "Refunded %s fils to wallet for cancelled tournament payment %s",
-                payment.wallet_amount, payment.id,
-            )
-
-    return {"status": "processed", "payment_status": new_status.value}
+    if (
+        payment.tournament_id is not None
+        and payment.wallet_amount > 0
+        and payment.wallet_debited_at is not None
+    ):
+        await credit_wallet(
+            db,
+            payment.user_id,
+            payment.wallet_amount,
+            TransactionType.tournament_refund_credit,
+            reference_type="tournament",
+            reference_id=payment.tournament_id,
+            description="Card payment cancelled, wallet portion refunded",
+        )
+        logger.info(
+            "Refunded %s fils to wallet for cancelled tournament payment %s",
+            payment.wallet_amount, payment.id,
+        )
 
 
-# ── Check payment status ────────────────────────────────────────
+# ── Status poll ────────────────────────────────────────────────
 
 @router.get("/{payment_id}/status", response_model=PaymentStatusResponse)
 async def get_payment_status(
     payment_id: int,
-    tg_user: dict = Depends(get_telegram_user),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> PaymentStatusResponse:
-    """Poll payment status (fallback if webhook is delayed)."""
     payment = (await db.execute(
         select(Payment).where(Payment.id == payment_id)
     )).scalar_one_or_none()
-
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
-
-    # Ownership check: only the payer can poll status
-    from sqlalchemy import text as _text
-    caller_row = (await db.execute(
-        _text("SELECT id FROM users WHERE telegram_id = :tg_id"),
-        {"tg_id": tg_user["id"]},
-    )).mappings().first()
-    if payment.user_id and caller_row and caller_row["id"] != payment.user_id:
+    if payment.user_id and current_user.id != payment.user_id:
         raise HTTPException(status_code=403, detail="Access denied")
 
-    # If still in non-terminal state, poll Ziina for latest
     if payment.status in (
         PaymentStatus.created,
         PaymentStatus.requires_payment,
@@ -428,38 +423,13 @@ async def get_payment_status(
                 payment.status = mapped
                 payment.ziina_raw_status = ziina_status
                 if mapped == PaymentStatus.completed:
-                    payment.paid_at = datetime.now(UTC)
-                    from sqlalchemy import text
-                    await db.execute(
-                        text(
-                            "UPDATE bookings SET status = 'confirmed', "
-                            "payment_method = 'ziina', payment_id = :intent_id, "
-                            "updated_at = NOW() "
-                            "WHERE id = :bid AND status = 'pending'"
-                        ),
-                        {"intent_id": payment.ziina_intent_id, "bid": payment.booking_id},
-                    )
-                    # Debit wallet for tournament partial (same as webhook)
-                    if (
-                        payment.tournament_id is not None
-                        and payment.wallet_amount > 0
-                        and payment.wallet_debited_at is None
-                    ):
-                        from app.routers.wallet import debit_wallet
-                        now = datetime.now(UTC)
-                        await debit_wallet(
-                            db,
-                            payment.user_id,
-                            payment.wallet_amount,
-                            TransactionType.tournament_debit,
-                            reference_type="tournament",
-                            reference_id=payment.tournament_id,
-                            description=f"Partial payment for tournament #{payment.tournament_id}",
-                        )
-                        payment.wallet_debited_at = now
+                    await _handle_payment_completed(db, payment, payment.ziina_intent_id)
                 await db.flush()
         except ZiinaError:
-            pass  # return last known state
+            logger.warning(
+                "Ziina get_payment_intent failed for %s — returning cached state",
+                payment.ziina_intent_id,
+            )
 
     return PaymentStatusResponse(
         payment_id=payment.id,
@@ -475,54 +445,38 @@ async def get_payment_status(
     )
 
 
-# ── Cancel booking → credit wallet ──────────────────────────────
+# ── Cancel booking → wallet credit ─────────────────────────────
 
 @router.post("/cancel")
 async def cancel_and_credit_wallet(
     body: RefundRequest,
-    tg_user: dict = Depends(get_telegram_user),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """
-    Cancel a paid booking. Instead of refunding to the card via Ziina,
-    the payment amount is credited to the user's wallet balance for future use.
-    Only the booking organizer can cancel.
-    """
     payment = (await db.execute(
         select(Payment).where(Payment.id == body.payment_id).with_for_update()
     )).scalar_one_or_none()
-
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
-
     if payment.status != PaymentStatus.completed:
-        raise HTTPException(status_code=400, detail=f"Cannot cancel payment in status '{payment.status.value}'")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot cancel payment in status '{payment.status.value}'",
+        )
 
-    from sqlalchemy import text
-
-    # Find the booking organizer
     booking_row = (await db.execute(
         text("SELECT organizer_id FROM bookings WHERE id = :bid"),
         {"bid": payment.booking_id},
     )).mappings().first()
-
     if not booking_row:
         raise HTTPException(status_code=404, detail="Booking not found")
-
-    # Only the booking organizer can cancel
-    caller_row = (await db.execute(
-        text("SELECT id FROM users WHERE telegram_id = :tg_id"),
-        {"tg_id": tg_user["id"]},
-    )).mappings().first()
-    if not caller_row or caller_row["id"] != booking_row["organizer_id"]:
+    if current_user.id != booking_row["organizer_id"]:
         raise HTTPException(status_code=403, detail="Only the booking organizer can cancel")
 
     credit_amount = min(body.amount, payment.amount) if body.amount else payment.amount
     if credit_amount <= 0:
         raise HTTPException(status_code=400, detail="Invalid credit amount")
 
-    # Credit wallet
-    from app.routers.wallet import credit_wallet
     await credit_wallet(
         db, booking_row["organizer_id"], credit_amount,
         tx_type=TransactionType.cancellation_credit,
@@ -533,7 +487,6 @@ async def cancel_and_credit_wallet(
 
     payment.status = PaymentStatus.refunded
     payment.refunded_at = datetime.now(UTC)
-
     await db.execute(
         text(
             "UPDATE bookings SET status = 'cancelled', updated_at = NOW() "
@@ -546,7 +499,6 @@ async def cancel_and_credit_wallet(
         "Booking %s cancelled, %s fils credited to user %s wallet",
         payment.booking_id, credit_amount, booking_row["organizer_id"],
     )
-
     return {
         "status": "cancelled",
         "credited_amount": credit_amount,
@@ -555,40 +507,29 @@ async def cancel_and_credit_wallet(
     }
 
 
-# ── Refund to card (admin-only, exceptional cases) ──────────────
+# ── Refund to card (admin) ─────────────────────────────────────
 
 @router.post("/refund", response_model=RefundResponse)
 async def refund_to_card(
     body: RefundRequest,
-    tg_user: dict = Depends(get_telegram_user),
+    _: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> RefundResponse:
-    """
-    Refund to the original payment method (Ziina/card).
-    Admin-only. Normal cancellations go through /cancel.
-    """
-    from sqlalchemy import text
-
-    # Admin check: caller must have admin/superadmin role
-    caller_row = (await db.execute(
-        text("SELECT role FROM users WHERE telegram_id = :tg_id"),
-        {"tg_id": tg_user["id"]},
-    )).mappings().first()
-    if not caller_row or caller_row["role"] not in ("admin", "superadmin"):
-        raise HTTPException(status_code=403, detail="Admin access required")
-
     payment = (await db.execute(
         select(Payment).where(Payment.id == body.payment_id).with_for_update()
     )).scalar_one_or_none()
-
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
-
     if payment.status != PaymentStatus.completed:
-        raise HTTPException(status_code=400, detail=f"Cannot refund payment in status '{payment.status.value}'")
-
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot refund payment in status '{payment.status.value}'",
+        )
     if payment.ziina_intent_id.startswith("wallet-"):
-        raise HTTPException(status_code=400, detail="Wallet payments cannot be refunded to card. Use /cancel instead.")
+        raise HTTPException(
+            status_code=400,
+            detail="Wallet payments cannot be refunded to card. Use /cancel instead.",
+        )
 
     refund_amount = min(body.amount, payment.amount) if body.amount else payment.amount
     if refund_amount <= 0:
@@ -601,8 +542,6 @@ async def refund_to_card(
 
     payment.status = PaymentStatus.refunded
     payment.refunded_at = datetime.now(UTC)
-
-    from sqlalchemy import text
     await db.execute(
         text(
             "UPDATE bookings SET status = 'cancelled', updated_at = NOW() "
@@ -619,7 +558,7 @@ async def refund_to_card(
     )
 
 
-# ── Tournament checkout ───────────────────────────────────────
+# ── Tournament checkout ────────────────────────────────────────
 
 
 class TournamentCheckoutBody(BaseModel):
@@ -632,41 +571,30 @@ class TournamentCheckoutBody(BaseModel):
 @router.post("/tournament-checkout")
 async def tournament_checkout(
     body: TournamentCheckoutBody,
-    tg_user: dict = Depends(get_telegram_user),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """
-    Create payment for tournament participation.
-    Saves a Payment record so we can refund to wallet if user leaves.
-    """
     try:
-        return await _tournament_checkout_impl(body, tg_user, db)
+        return await _tournament_checkout_impl(body, current_user, db)
     except HTTPException:
         raise
     except Exception as e:
         logger.exception("tournament-checkout crashed")
-        detail = f"{type(e).__name__}: {e}" if settings.environment == "development" else "Payment processing error"
+        detail = (
+            f"{type(e).__name__}: {e}"
+            if settings.environment == "development"
+            else "Payment processing error"
+        )
         raise HTTPException(status_code=500, detail=detail)
 
 
 async def _tournament_checkout_impl(
     body: TournamentCheckoutBody,
-    tg_user: dict,
+    current_user: User,
     db: AsyncSession,
 ) -> dict:
-    from sqlalchemy import text
+    user_id = current_user.id
 
-    user_row = (await db.execute(
-        text("SELECT id FROM users WHERE telegram_id = :tg_id"),
-        {"tg_id": tg_user["id"]},
-    )).mappings().first()
-
-    if not user_row:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    user_id = user_row["id"]
-
-    # Validate amount against tournament price
     t_row = (await db.execute(
         text("SELECT format_settings FROM tournaments WHERE id = :tid"),
         {"tid": body.tournament_id},
@@ -708,8 +636,6 @@ async def _tournament_checkout_impl(
                 "redirect_url": "",
             }
 
-        # For non-completed payments with a Ziina intent, check if Ziina
-        # actually completed it (webhook may have been missed).
         if existing.redirect_url and not existing.ziina_intent_id.startswith("pending-"):
             ziina_status = None
             try:
@@ -729,21 +655,23 @@ async def _tournament_checkout_impl(
                 if mapped in (PaymentStatus.failed, PaymentStatus.cancelled):
                     existing.status = mapped
                     await db.flush()
-                    # fall through to create new payment
                     continue
             except ZiinaError:
-                pass
-            # Re-check: wallet balance may have changed — recalc card amount before reusing
-            from app.routers.wallet import get_or_create_wallet
-            wallet = await get_or_create_wallet(db, user_id)
-            wallet_apply = min(wallet.balance, amount_fils) if wallet.balance > 0 else 0
+                logger.warning(
+                    "Ziina probe failed for existing intent %s; reusing cached state",
+                    existing.ziina_intent_id,
+                )
+
+            await get_or_create_wallet(db, user_id)
+            balance = await get_balance(db, user_id)
+            wallet_apply = min(balance, amount_fils) if balance > 0 else 0
             card_amount = amount_fils - wallet_apply
             ziina_amount = ziina_status.get("amount") if ziina_status else None
             if ziina_amount is not None and ziina_amount != card_amount:
                 existing.status = PaymentStatus.cancelled
                 await db.flush()
                 logger.info(
-                    "Existing intent amount %s != current card_amount %s, cancelling old payment %s (user %s)",
+                    "Existing intent amount %s != current card_amount %s, cancelled old payment %s (user %s)",
                     ziina_amount, card_amount, existing.id, user_id,
                 )
                 continue
@@ -757,10 +685,9 @@ async def _tournament_checkout_impl(
             existing.status = PaymentStatus.cancelled
             await db.flush()
 
-    from app.routers.wallet import debit_wallet, get_or_create_wallet
-    wallet = await get_or_create_wallet(db, user_id)
-
-    wallet_apply = min(wallet.balance, amount_fils) if wallet.balance > 0 else 0
+    await get_or_create_wallet(db, user_id)
+    balance = await get_balance(db, user_id)
+    wallet_apply = min(balance, amount_fils) if balance > 0 else 0
     card_amount = amount_fils - wallet_apply
 
     if wallet_apply >= amount_fils:
@@ -793,7 +720,7 @@ async def _tournament_checkout_impl(
         }
 
     logger.info(
-        "Tournament %s partial: wallet_apply=%s fils, card_amount=%s fils → Ziina (user %s)",
+        "Tournament %s partial: wallet_apply=%s card_amount=%s (user %s)",
         body.tournament_id, wallet_apply, card_amount, user_id,
     )
 
@@ -841,7 +768,7 @@ async def _tournament_checkout_impl(
     }
 
 
-# ── Tournament refund to wallet ──────────────────────────────
+# ── Tournament refund (user leaves paid tournament) ────────────
 
 
 class TournamentRefundBody(BaseModel):
@@ -851,51 +778,43 @@ class TournamentRefundBody(BaseModel):
 @router.post("/tournament-refund")
 async def tournament_refund_to_wallet(
     body: TournamentRefundBody,
-    tg_user: dict = Depends(get_telegram_user),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """
-    When user leaves a paid tournament, credit the payment amount to their wallet.
-    """
     try:
-        return await _tournament_refund_impl(body, tg_user, db)
+        return await _tournament_refund_impl(body, current_user, db)
     except HTTPException:
         raise
     except Exception as e:
         logger.exception("tournament-refund crashed")
-        detail = f"{type(e).__name__}: {e}" if settings.environment == "development" else "Refund processing error"
+        detail = (
+            f"{type(e).__name__}: {e}"
+            if settings.environment == "development"
+            else "Refund processing error"
+        )
         raise HTTPException(status_code=500, detail=detail)
 
 
 async def _tournament_refund_impl(
     body: TournamentRefundBody,
-    tg_user: dict,
+    current_user: User,
     db: AsyncSession,
 ) -> dict:
-    from sqlalchemy import text
-
-    user_row = (await db.execute(
-        text("SELECT id FROM users WHERE telegram_id = :tg_id"),
-        {"tg_id": tg_user["id"]},
-    )).mappings().first()
-
-    if not user_row:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    user_id = user_row["id"]
+    user_id = current_user.id
 
     payment = (await db.execute(
-        select(Payment).where(
+        select(Payment)
+        .where(
             Payment.tournament_id == body.tournament_id,
             Payment.user_id == user_id,
             Payment.status == PaymentStatus.completed,
-        ).with_for_update()
+        )
+        .with_for_update()
     )).scalar_one_or_none()
 
     if not payment:
         return {"status": "no_payment", "credited": 0}
 
-    from app.routers.wallet import credit_wallet
     await credit_wallet(
         db, user_id, payment.amount,
         tx_type=TransactionType.tournament_refund_credit,
@@ -912,7 +831,6 @@ async def _tournament_refund_impl(
         "Tournament %s: user %s left, %s fils credited to wallet",
         body.tournament_id, user_id, payment.amount,
     )
-
     return {
         "status": "refunded_to_wallet",
         "credited": payment.amount,
@@ -920,7 +838,8 @@ async def _tournament_refund_impl(
     }
 
 
-# ── Test checkout (only in test mode) ────────────────────────
+# ── Test checkout ──────────────────────────────────────────────
+
 
 class TestCheckoutBody(BaseModel):
     tournament_code: str = ""
@@ -928,11 +847,7 @@ class TestCheckoutBody(BaseModel):
 
 @router.post("/test-checkout")
 async def test_checkout(body: TestCheckoutBody) -> dict:
-    """
-    Create a test payment intent directly via Ziina (test mode only).
-    No auth required. Returns redirect URL to Ziina hosted payment page.
-    Use test card: 4242 4242 4242 4242, any future expiry, any CVV.
-    """
+    """Direct Ziina test intent. No auth, only when ziina_test_mode=True."""
     if not settings.ziina_test_mode:
         raise HTTPException(status_code=403, detail="Test checkout only available in test mode")
 

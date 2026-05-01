@@ -1,3 +1,8 @@
+"""Async HTTP client for the Ziina Payment API.
+
+Migrated from ``apps/payments/app/services/ziina.py`` 2026-05.
+"""
+
 import logging
 
 import httpx
@@ -17,8 +22,6 @@ class ZiinaError(Exception):
 
 
 class ZiinaClient:
-    """Async HTTP client for the Ziina Payment API."""
-
     def __init__(self) -> None:
         self.base_url = settings.ziina_base_url.rstrip("/")
         self.api_key = settings.ziina_api_key
@@ -40,22 +43,6 @@ class ZiinaClient:
         cancel_url: str,
         failure_url: str,
     ) -> dict:
-        """
-        Create a Ziina Payment Intent.
-
-        Args:
-            amount: Transaction amount in base currency units (fils).
-                    E.g. 150 AED = 15000.
-            currency: 3-letter ISO currency code.
-            message: Displayed on the hosted payment page.
-            success_url: Redirect on successful payment.
-                         Use {PAYMENT_INTENT_ID} as placeholder.
-            cancel_url: Redirect on cancellation.
-            failure_url: Redirect on failure.
-
-        Returns:
-            dict with keys: id, redirect_url, status, amount, ...
-        """
         payload: dict = {
             "amount": amount,
             "currency_code": currency,
@@ -67,7 +54,10 @@ class ZiinaClient:
         if self.test_mode:
             payload["test"] = True
 
-        logger.info("Creating Ziina payment intent: amount=%s %s test=%s", amount, currency, self.test_mode)
+        logger.info(
+            "Creating Ziina payment intent: amount=%s %s test=%s",
+            amount, currency, self.test_mode,
+        )
 
         async with httpx.AsyncClient(timeout=ZIINA_TIMEOUT) as client:
             resp = await client.post(
@@ -77,7 +67,11 @@ class ZiinaClient:
             )
 
         if resp.status_code >= 400:
-            body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+            body = (
+                resp.json()
+                if resp.headers.get("content-type", "").startswith("application/json")
+                else {}
+            )
             logger.error("Ziina create intent failed: %s %s", resp.status_code, body)
             raise ZiinaError(
                 message=body.get("message", f"Ziina API error {resp.status_code}"),
@@ -90,15 +84,17 @@ class ZiinaClient:
         return data
 
     async def get_payment_intent(self, intent_id: str) -> dict:
-        """Fetch current state of a Payment Intent."""
         async with httpx.AsyncClient(timeout=ZIINA_TIMEOUT) as client:
             resp = await client.get(
                 f"{self.base_url}/payment_intent/{intent_id}",
                 headers=self._headers(),
             )
-
         if resp.status_code >= 400:
-            body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+            body = (
+                resp.json()
+                if resp.headers.get("content-type", "").startswith("application/json")
+                else {}
+            )
             raise ZiinaError(
                 message=body.get("message", f"Ziina API error {resp.status_code}"),
                 status_code=resp.status_code,
@@ -107,18 +103,7 @@ class ZiinaClient:
         return resp.json()
 
     async def create_refund(self, payment_intent_id: str, amount: int) -> dict:
-        """
-        Issue a refund for a completed Payment Intent.
-
-        Args:
-            payment_intent_id: Ziina Payment Intent ID.
-            amount: Refund amount in base currency units (fils).
-        """
-        payload = {
-            "payment_intent_id": payment_intent_id,
-            "amount": amount,
-        }
-
+        payload = {"payment_intent_id": payment_intent_id, "amount": amount}
         logger.info("Creating Ziina refund: intent=%s amount=%s", payment_intent_id, amount)
 
         async with httpx.AsyncClient(timeout=ZIINA_TIMEOUT) as client:
@@ -127,9 +112,12 @@ class ZiinaClient:
                 json=payload,
                 headers=self._headers(),
             )
-
         if resp.status_code >= 400:
-            body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+            body = (
+                resp.json()
+                if resp.headers.get("content-type", "").startswith("application/json")
+                else {}
+            )
             logger.error("Ziina refund failed: %s %s", resp.status_code, body)
             raise ZiinaError(
                 message=body.get("message", f"Ziina refund error {resp.status_code}"),

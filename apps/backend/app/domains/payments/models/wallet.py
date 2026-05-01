@@ -1,3 +1,19 @@
+"""User wallet identity + append-only transaction log.
+
+Append-only ledger semantics (since 2026-05, migration 0023):
+
+* Balance is **derived** from ``SUM(wallet_transactions.amount)``.
+* The ``UserWallet`` row exists to anchor identity (one row per user,
+  with currency) and to act as a lock target — credit/debit acquire
+  ``with_for_update`` on this row to serialize concurrent ledger writes
+  for the same user.
+* The previous mutable ``balance`` column has been dropped. Read
+  ``balance_after`` on the latest transaction for a cached snapshot.
+
+Use ``app.domains.payments.services.wallet`` helpers; do not insert
+``WalletTransaction`` rows directly outside that module.
+"""
+
 import enum
 from datetime import datetime
 
@@ -8,12 +24,12 @@ from app.database import Base
 
 
 class TransactionType(str, enum.Enum):
-    cancellation_credit = "cancellation_credit"   # booking cancelled → money to wallet
-    booking_debit = "booking_debit"               # paid for booking from wallet
-    tournament_debit = "tournament_debit"         # paid for tournament from wallet
-    tournament_refund_credit = "tournament_refund_credit"  # left tournament → money to wallet
-    manual_credit = "manual_credit"               # admin top-up
-    manual_debit = "manual_debit"                 # admin correction
+    cancellation_credit = "cancellation_credit"
+    booking_debit = "booking_debit"
+    tournament_debit = "tournament_debit"
+    tournament_refund_credit = "tournament_refund_credit"
+    manual_credit = "manual_credit"
+    manual_debit = "manual_debit"
 
 
 class UserWallet(Base):
@@ -21,14 +37,16 @@ class UserWallet(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(Integer, unique=True, nullable=False, index=True)
-    balance: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     currency: Mapped[str] = mapped_column(String(8), nullable=False, default="AED")
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
     )
 
     def __repr__(self) -> str:
-        return f"<UserWallet user={self.user_id} balance={self.balance} {self.currency}>"
+        return f"<UserWallet user={self.user_id} {self.currency}>"
 
 
 class WalletTransaction(Base):
@@ -42,7 +60,6 @@ class WalletTransaction(Base):
         Enum(TransactionType, name="transactiontype", create_type=True), nullable=False
     )
 
-    # What this transaction relates to
     reference_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     reference_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -38,7 +38,7 @@ services:
         condition: service_healthy
     restart: no
 
-  # ─── Backend (FastAPI) ─────────────────────────────────────────────
+  # ─── Backend (FastAPI) — includes payments domain since 2026-05 ────
   backend:
     image: ghcr.io/a1231231123bc/padelbooking/backend:latest
     environment:
@@ -46,48 +46,19 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       SECRET_KEY: ${SECRET_KEY}
       BOT_TOKEN: ${BOT_TOKEN}
-      PAYMENTS_URL: http://payments:8001
       BOT_SECRET: ${BOT_SECRET}
+      ENVIRONMENT: production
+      ZIINA_API_KEY: ${ZIINA_API_KEY}
+      ZIINA_WEBHOOK_SECRET: ${ZIINA_WEBHOOK_SECRET}
+      ZIINA_TEST_MODE: ${ZIINA_TEST_MODE:-false}
+      FRONTEND_URL: ${FRONTEND_URL:-https://padelbook.ae}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://padelbook.ae}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
       migrate:
-        condition: service_completed_successfully
-    restart: unless-stopped
-
-  # ─── Payments Migrations (run once) ───────────────────────────────
-  migrate-payments:
-    image: ghcr.io/a1231231123bc/padelbooking/payments:latest
-    command: alembic upgrade head
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
-    restart: no
-
-  # ─── Payments (Ziina) ────────────────────────────────────────────
-  payments:
-    image: ghcr.io/a1231231123bc/padelbooking/payments:latest
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-      ENVIRONMENT: production
-      ZIINA_API_KEY: ${ZIINA_API_KEY}
-      ZIINA_WEBHOOK_SECRET: ${ZIINA_WEBHOOK_SECRET}
-      ZIINA_TEST_MODE: ${ZIINA_TEST_MODE:-false}
-      BOT_TOKEN: ${BOT_TOKEN}
-      BACKEND_URL: http://backend:8000
-      BOT_SECRET: ${BOT_SECRET}
-      FRONTEND_URL: ${FRONTEND_URL:-https://padelbook.ae}
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://padelbook.ae}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      migrate-payments:
         condition: service_completed_successfully
     restart: unless-stopped
 

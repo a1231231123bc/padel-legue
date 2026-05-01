@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.models.wallet import TransactionType
+from app.domains.payments.models.wallet import TransactionType
 
 
 class WalletResponse(BaseModel):

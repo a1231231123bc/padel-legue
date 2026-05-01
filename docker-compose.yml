@@ -29,7 +29,7 @@ services:
       timeout: 3s
       retries: 5
 
-  # ─── Backend (FastAPI) ────────────────────────────────────────
+  # ─── Backend (FastAPI) — includes payments domain since 2026-05 ────
   backend:
     build:
       context: ./apps/backend
@@ -41,7 +41,6 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/padelbook
       REDIS_URL: redis://redis:6379/0
-      PAYMENTS_URL: http://payments:8001
     volumes:
       - ./apps/backend:/app   # hot-reload
     depends_on:
@@ -66,64 +65,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    restart: no
-
-  # ─── Celery Worker (включить после Этапа 9) ──────────────────
-  # celery:
-  #   build:
-  #     context: ./apps/backend
-  #     dockerfile: Dockerfile
-  #   command: celery -A app.tasks.celery_app worker --loglevel=info
-  #   env_file:
-  #     - ./apps/backend/.env
-  #   environment:
-  #     DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/padelbook
-  #     REDIS_URL: redis://redis:6379/0
-  #   volumes:
-  #     - ./apps/backend:/app
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #     redis:
-  #       condition: service_healthy
-  #   restart: unless-stopped
-
-  # ─── Payments (Ziina) ────────────────────────────────────────
-  payments:
-    build:
-      context: ./apps/payments
-      dockerfile: Dockerfile
-    ports:
-      - "8001:8001"
-    env_file:
-      - ./apps/payments/.env
-    environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/padelbook
-      BACKEND_URL: http://backend:8000
-    volumes:
-      - ./apps/payments:/app
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: unless-stopped
-
-  # ─── Payments Migrations (run once) ────────────────────────
-  migrate-payments:
-    build:
-      context: ./apps/payments
-      dockerfile: Dockerfile
-    command: alembic upgrade head
-    env_file:
-      - ./apps/payments/.env
-    environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/padelbook
-    volumes:
-      - ./apps/payments:/app
-    depends_on:
-      postgres:
-        condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
     restart: no
 
   # ─── Telegram Bot (aiogram) ──────────────────────────────────

@@ -1,3 +1,9 @@
+"""Payment row — one per Ziina Payment Intent (or wallet-only transaction).
+
+Migrated from the standalone ``apps/payments`` service into the backend
+modular monolith on 2026-05.
+"""
+
 import enum
 from datetime import datetime
 
@@ -8,14 +14,14 @@ from app.database import Base
 
 
 class PaymentStatus(str, enum.Enum):
-    created = "created"                           # intent created, waiting for user
-    requires_payment = "requires_payment"         # Ziina: requires_payment_instrument
-    requires_action = "requires_action"           # Ziina: requires_user_action (3DS etc.)
-    pending = "pending"                           # Ziina: processing
-    completed = "completed"                       # paid successfully
-    failed = "failed"                             # payment failed
-    cancelled = "cancelled"                       # user cancelled on Ziina page
-    refunded = "refunded"                         # refund issued
+    created = "created"
+    requires_payment = "requires_payment"
+    requires_action = "requires_action"
+    pending = "pending"
+    completed = "completed"
+    failed = "failed"
+    cancelled = "cancelled"
+    refunded = "refunded"
 
 
 class Payment(Base):
@@ -27,7 +33,9 @@ class Payment(Base):
     tournament_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
 
-    ziina_intent_id: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    ziina_intent_id: Mapped[str] = mapped_column(
+        String(128), unique=True, nullable=False, index=True
+    )
 
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
     wallet_amount: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -56,7 +64,10 @@ class Payment(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
     )
 
     def __repr__(self) -> str:

@@ -50,42 +50,9 @@ jobs:
       BOT_TOKEN: test-bot-token
       SECRET_KEY: test-secret
       ENVIRONMENT: test
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: pip install -e ".[dev]"
-      - run: ruff check .
-      - run: pytest tests/ -v
-
-  payments:
-    name: Payments lint & tests
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/payments
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: padelbook_test
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      TEST_DATABASE_URL: postgresql+asyncpg://postgres:test@localhost:5432/padelbook_test
-      DATABASE_URL: postgresql+asyncpg://postgres:test@localhost:5432/padelbook_test
-      BOT_TOKEN: test-bot-token
-      ENVIRONMENT: test
       ZIINA_API_KEY: test-key
       ZIINA_WEBHOOK_SECRET: test-secret
       FRONTEND_URL: http://localhost:5173
-      BACKEND_URL: http://localhost:8000
       BOT_SECRET: test-bot-secret
     steps:
       - uses: actions/checkout@v4

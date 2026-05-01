@@ -1,8 +1,8 @@
-"""Wallet concurrency tests.
+"""Wallet concurrency tests (migrated from apps/payments → backend.domains.payments).
 
 Pre-fix, ``credit_wallet`` and ``debit_wallet`` read the wallet row without
 locking. Two concurrent debits on the same user could each observe balance
-N, both write N - amount, losing one debit. The ``with_for_update()``
+N, both write N - amount, losing one debit. The ``with_for_update()`` lock
 serializes them.
 """
 
@@ -13,25 +13,33 @@ import asyncio
 import pytest
 from sqlalchemy import select
 
-from app.models.wallet import TransactionType, UserWallet
-from app.routers.wallet import credit_wallet, debit_wallet, get_or_create_wallet
+from app.domains.payments.models.wallet import TransactionType, UserWallet
+from app.domains.payments.services.wallet import (
+    credit_wallet,
+    debit_wallet,
+    get_balance,
+)
 
 
 @pytest.mark.asyncio
 async def test_credit_persists_balance(db):
     await credit_wallet(
-        db, user_id=1, amount=10_000, tx_type=TransactionType.refund
+        db, user_id=1, amount=10_000, tx_type=TransactionType.manual_credit
     )
     await db.commit()
+    # Wallet identity row exists, balance derived from ledger
     wallet = (await db.execute(
         select(UserWallet).where(UserWallet.user_id == 1)
     )).scalar_one()
-    assert wallet.balance == 10_000
+    assert wallet.user_id == 1
+    assert await get_balance(db, 1) == 10_000
 
 
 @pytest.mark.asyncio
 async def test_debit_below_zero_raises(db):
-    await credit_wallet(db, user_id=1, amount=100, tx_type=TransactionType.refund)
+    await credit_wallet(
+        db, user_id=1, amount=100, tx_type=TransactionType.manual_credit
+    )
     await db.commit()
     with pytest.raises(ValueError, match="Insufficient"):
         await debit_wallet(
@@ -42,7 +50,7 @@ async def test_debit_below_zero_raises(db):
 async def _seed_wallet(session_factory, user_id: int, balance: int) -> None:
     async with session_factory() as s:
         await credit_wallet(
-            s, user_id=user_id, amount=balance, tx_type=TransactionType.refund
+            s, user_id=user_id, amount=balance, tx_type=TransactionType.manual_credit
         )
         await s.commit()
 
@@ -66,13 +74,9 @@ async def _try_debit(session_factory, user_id: int, amount: int) -> str:
 
 @pytest.mark.asyncio
 async def test_no_double_spend_under_concurrent_debits(session_factory):
-    """Pre-fix this test would let final balance go below zero or
-    inconsistently track transactions. With the lock, exactly one of the
-    debits should succeed and final balance == 0."""
     user_id = 42
     await _seed_wallet(session_factory, user_id, balance=5_000)
 
-    # Two concurrent attempts to debit the full balance
     results = await asyncio.gather(
         _try_debit(session_factory, user_id, 5_000),
         _try_debit(session_factory, user_id, 5_000),
@@ -83,27 +87,22 @@ async def test_no_double_spend_under_concurrent_debits(session_factory):
     assert len(successes) == 1, f"expected exactly 1 success, got {results}"
     assert len(failures) == 1
 
-    # Final balance is exactly 0, never negative
     async with session_factory() as s:
-        wallet = await get_or_create_wallet(s, user_id)
-        assert wallet.balance == 0
+        assert await get_balance(s, user_id) == 0
 
 
 @pytest.mark.asyncio
 async def test_concurrent_credits_sum_correctly(session_factory):
-    """20 parallel credits of 100 fils → balance == 2000 fils.
-    Pre-fix lost-update bug would make this < 2000."""
     user_id = 99
 
     async def _credit():
         async with session_factory() as s:
             await credit_wallet(
-                s, user_id=user_id, amount=100, tx_type=TransactionType.refund
+                s, user_id=user_id, amount=100, tx_type=TransactionType.manual_credit
             )
             await s.commit()
 
     await asyncio.gather(*[_credit() for _ in range(20)])
 
     async with session_factory() as s:
-        wallet = await get_or_create_wallet(s, user_id)
-        assert wallet.balance == 2_000
+        assert await get_balance(s, user_id) == 2_000

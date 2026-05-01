@@ -6,6 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import scheduler
 from app.config import settings
+from app.domains.payments.routers import payments as payments_router
+from app.domains.payments.routers import wallet as wallet_router
 from app.logging_setup import configure_logging, get_logger
 from app.middleware import RequestContextMiddleware
 from app.routers import admin, bookings, courts, internal, notifications, tournaments, users
@@ -50,6 +52,9 @@ app.include_router(tournaments.router, prefix="/api/v1/tournaments", tags=["tour
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["notifications"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["admin"])
 app.include_router(internal.router, prefix="/api/v1/internal", tags=["internal"])
+# Payments domain (merged from former apps/payments service in 2026-05)
+app.include_router(payments_router.router, prefix="/api/v1/payments", tags=["payments"])
+app.include_router(wallet_router.router, prefix="/api/v1/wallet", tags=["wallet"])
 
 
 @app.get("/health")

@@ -1,6 +1,5 @@
 import logging
 
-import httpx
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Response, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -689,27 +688,20 @@ async def cancel_tournament(
     tournament = await repo.set_status(tournament, TournamentStatus.cancelled)
     deep_link = tournament_deep_link(tournament.entry_code)
 
-    # Refund paid participants to wallet
-    if _has_tournament_price(tournament) and settings.payments_url and settings.bot_secret:
+    # Refund paid participants to wallet — direct call now that payments
+    # lives in this same service. Same DB transaction, no HTTP roundtrip.
+    if _has_tournament_price(tournament):
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                r = await client.post(
-                    f"{settings.payments_url.rstrip('/')}/api/v1/internal/refund-tournament-on-cancel",
-                    json={"tournament_id": tournament.id},
-                    headers={"X-Bot-Secret": settings.bot_secret},
-                )
-                if r.status_code >= 400:
-                    logger.warning(
-                        "refund-tournament-on-cancel failed: %s %s", r.status_code, r.text
-                    )
-                else:
-                    result = r.json()
-                    logger.info(
-                        "Tournament %s cancelled: refunded %s participants",
-                        tournament.id, result.get("refunded_count", 0),
-                    )
-        except Exception as e:
-            logger.warning("refund-tournament-on-cancel request failed: %s", e, exc_info=True)
+            from app.routers.internal import refund_tournament_on_cancel_inline
+            credited = await refund_tournament_on_cancel_inline(db, tournament.id)
+            logger.info(
+                "Tournament %s cancelled: refunded %s participants",
+                tournament.id, credited,
+            )
+        except Exception:
+            logger.exception(
+                "refund-tournament-on-cancel failed for tournament %s", tournament.id
+            )
 
     body_msg = (
         "Если вы оплачивали участие — средства возвращены на баланс в приложении."
