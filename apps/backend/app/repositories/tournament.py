@@ -787,11 +787,11 @@ class TournamentRepository:
                     stats[p.id]['sets_lost'] += t1_units
 
             # Track head-to-head wins (winners side vs losers side)
-            for w in (t1 if winner_team == 1 else t2):
-                for l in (t2 if winner_team == 1 else t1):
-                    if w and l:
-                        h2h.setdefault(w.id, {}).setdefault(l.id, 0)
-                        h2h[w.id][l.id] += 1
+            for winner in (t1 if winner_team == 1 else t2):
+                for loser in (t2 if winner_team == 1 else t1):
+                    if winner and loser:
+                        h2h.setdefault(winner.id, {}).setdefault(loser.id, 0)
+                        h2h[winner.id][loser.id] += 1
 
         from functools import cmp_to_key
 
