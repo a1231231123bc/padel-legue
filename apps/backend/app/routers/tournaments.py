@@ -4,7 +4,6 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Re
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.database import get_db
 from app.dependencies import (
     get_current_user,
@@ -123,7 +122,7 @@ def _can_moderate_tournament(current_user: User, tournament) -> bool:
 def _has_tournament_price(tournament) -> bool:
     settings = tournament.format_settings or {}
     price = settings.get("participation_price_aed") or settings.get("participation_price")
-    return isinstance(price, (int, float)) and price > 0
+    return isinstance(price, int | float) and price > 0
 
 
 async def _refresh_community_announcement_if_exists(

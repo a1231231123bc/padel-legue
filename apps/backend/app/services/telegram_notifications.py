@@ -175,7 +175,7 @@ def format_community_announcement(
     price = "Бесплатно"
     if tournament.format_settings:
         p = tournament.format_settings.get("participation_price_aed") or tournament.format_settings.get("participation_price")
-        if isinstance(p, (int, float)) and p > 0:
+        if isinstance(p, int | float) and p > 0:
             price = f"{int(p)} AED"
 
     filled = min(participants_count, max_p)

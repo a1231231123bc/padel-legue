@@ -19,10 +19,10 @@ from sqlalchemy import select
 
 from app.database import AsyncSessionFactory
 from app.models.tournament import Tournament, TournamentStatus
-from app.services.outbox import process_pending
 
 # Importing this module registers Telegram dispatch handlers.
 from app.services import outbox_handlers  # noqa: F401
+from app.services.outbox import process_pending
 
 logger = logging.getLogger(__name__)
 

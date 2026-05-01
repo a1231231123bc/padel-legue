@@ -22,6 +22,8 @@ from app.domains.payments.models.wallet import TransactionType
 from app.domains.payments.services.wallet import credit_wallet
 from app.domains.payments.services.wallet_reconcile import (
     find_mismatches,
+)
+from app.domains.payments.services.wallet_reconcile import (
     summary as wallet_summary,
 )
 from app.models.user import UserRole
@@ -178,7 +180,7 @@ async def join_from_callback(
         (tournament.format_settings or {}).get("participation_price_aed")
         or (tournament.format_settings or {}).get("participation_price")
     )
-    has_price = isinstance(tournament_price, (int, float)) and tournament_price > 0
+    has_price = isinstance(tournament_price, int | float) and tournament_price > 0
 
     if not already_registered:
         notif_repo = NotificationRepository(db)
