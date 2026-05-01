@@ -27,8 +27,8 @@ from app.schemas.tournament import (
     TournamentDetailResponse,
     TournamentResponse,
 )
+from app.services.notifications import enqueue_telegram_broadcast
 from app.services.telegram_notifications import (
-    broadcast_telegram_message,
     format_pay_or_decline_dm,
     send_community_announcement,
     send_pay_or_decline_message,
@@ -193,7 +193,6 @@ async def _notify_promoted_from_waitlist(
     else:
         await _notify(
             db=db,
-            background_tasks=background_tasks,
             user_ids=[promoted_user.id],
             chat_ids=[tg_id],
             type="tournament_waitlist_invited",
@@ -207,7 +206,6 @@ async def _notify_promoted_from_waitlist(
 async def _notify(
     *,
     db: AsyncSession,
-    background_tasks: BackgroundTasks,
     user_ids: list[int],
     chat_ids: list[int],
     type: str,
@@ -225,8 +223,11 @@ async def _notify(
         link_url=link_url,
     )
     text = title if not body else f"{title}\n{body}"
-    background_tasks.add_task(
-        broadcast_telegram_message,
+    # Telegram broadcasts go through the outbox — durable retries, no
+    # need to wait for Telegram inline. Same DB transaction as the
+    # Notification rows above, so either both land or neither.
+    await enqueue_telegram_broadcast(
+        db,
         chat_ids=chat_ids,
         text=text,
         button_text=button_text,
@@ -276,7 +277,6 @@ async def create_tournament(
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=[current_user.id],
         chat_ids=[current_user.telegram_id],
         type="tournament_created",
@@ -413,7 +413,6 @@ async def open_registration(
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_registration_open",
@@ -479,7 +478,6 @@ async def join_tournament(
     if is_waitlisted:
         await _notify(
             db=db,
-            background_tasks=background_tasks,
             user_ids=[current_user.id],
             chat_ids=[current_user.telegram_id],
             type="tournament_waitlisted",
@@ -492,7 +490,6 @@ async def join_tournament(
         if current_user.id != tournament.organizer.id:
             await _notify(
                 db=db,
-                background_tasks=background_tasks,
                 user_ids=[tournament.organizer.id],
                 chat_ids=[tournament.organizer.telegram_id],
                 type="tournament_participant_joined",
@@ -535,7 +532,6 @@ async def join_tournament(
         else:
             await _notify(
                 db=db,
-                background_tasks=background_tasks,
                 user_ids=[current_user.id],
                 chat_ids=[current_user.telegram_id],
                 type="tournament_joined",
@@ -569,7 +565,6 @@ async def leave_tournament(
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=[current_user.id],
         chat_ids=[current_user.telegram_id],
         type="tournament_left",
@@ -581,7 +576,6 @@ async def leave_tournament(
     if promoted and promoted.user and promoted.user.telegram_id:
         await _notify_promoted_from_waitlist(
             db=db,
-            background_tasks=background_tasks,
             promoted_user=promoted.user,
             tournament=tournament,
         )
@@ -620,7 +614,6 @@ async def start_tournament(
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_started",
@@ -655,7 +648,6 @@ async def close_registration(
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_completed",
@@ -710,7 +702,6 @@ async def cancel_tournament(
     )
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_cancelled",
@@ -775,7 +766,6 @@ async def complete_tournament(
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_completed",
@@ -823,7 +813,6 @@ async def kick_participant(
     if removed_user:
         await _notify(
             db=db,
-            background_tasks=background_tasks,
             user_ids=[removed_user.id],
             chat_ids=[removed_user.telegram_id],
             type="tournament_participant_kicked",
@@ -835,7 +824,6 @@ async def kick_participant(
 
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_participant_kicked",
@@ -847,7 +835,6 @@ async def kick_participant(
     if promoted and promoted.user and promoted.user.telegram_id:
         await _notify_promoted_from_waitlist(
             db=db,
-            background_tasks=background_tasks,
             promoted_user=promoted.user,
             tournament=tournament,
         )
@@ -906,7 +893,6 @@ async def replace_participant(
     if old_user:
         await _notify(
             db=db,
-            background_tasks=background_tasks,
             user_ids=[old_user.id],
             chat_ids=[old_user.telegram_id],
             type="tournament_participant_replaced",
@@ -917,7 +903,6 @@ async def replace_participant(
         )
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=[replacement_user.id],
         chat_ids=[replacement_user.telegram_id],
         type="tournament_participant_replaced",
@@ -928,7 +913,6 @@ async def replace_participant(
     )
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_participant_replaced",
@@ -978,7 +962,6 @@ async def add_manual_participant(
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_participant_added_manual",
@@ -991,7 +974,6 @@ async def add_manual_participant(
     if manual_user.telegram_id > 0:
         await _notify(
             db=db,
-            background_tasks=background_tasks,
             user_ids=[manual_user.id],
             chat_ids=[manual_user.telegram_id],
             type="tournament_joined",
@@ -1029,7 +1011,6 @@ async def confirm_waitlist(
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=[current_user.id],
         chat_ids=[current_user.telegram_id],
         type="tournament_joined",
@@ -1063,7 +1044,6 @@ async def decline_waitlist(
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=[current_user.id],
         chat_ids=[current_user.telegram_id],
         type="tournament_left",
@@ -1075,7 +1055,6 @@ async def decline_waitlist(
     if promoted and promoted.user and promoted.user.telegram_id:
         await _notify_promoted_from_waitlist(
             db=db,
-            background_tasks=background_tasks,
             promoted_user=promoted.user,
             tournament=tournament,
         )
@@ -1120,7 +1099,6 @@ async def submit_score(
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
-        background_tasks=background_tasks,
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="match_completed",
@@ -1137,7 +1115,6 @@ async def submit_score(
     ):
         await _notify(
             db=db,
-            background_tasks=background_tasks,
             user_ids=_participant_user_ids(refreshed_tournament),
             chat_ids=_participant_telegram_ids(refreshed_tournament),
             type="tournament_completed",

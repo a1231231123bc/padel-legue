@@ -1,88 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, Clock, Copy, Crown, EllipsisVertical, Flag, LogOut, MessageCircle, Pencil, Play, Share2, Trash2, Trophy, UserCheck, UserPlus, X } from 'lucide-react'
+import { Clock, EllipsisVertical, Flag, LogOut, Play, Share2, Trophy, UserCheck, UserPlus } from 'lucide-react'
 import { CreditCard, Wallet } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentCheckoutResponse } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { cn, formatDate, formatTime, LEVEL_RANK } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import { haptic, shareTournamentInvite, tg } from '@/lib/telegram'
-
-const FORMAT_LABELS: Record<string, string> = {
-  round_robin: 'Круговой',
-  single_elimination: 'Олимпийка',
-  americano: 'Американо',
-  mexicano: 'Мексикано',
-  king_of_court: 'Король корта',
-  doubles_matches: 'Парные матчи',
-  social_games: 'Social Games',
-}
-const STATUS_LABEL: Record<string, string> = {
-  draft: 'Черновик',
-  registration: 'Регистрация',
-  active: 'Активен',
-  completed: 'Завершён',
-  cancelled: 'Отменён',
-}
-const STATUS_TEXT_CLASS: Record<string, string> = {
-  draft: 'text-tg-muted',
-  registration: 'text-tg-accent',
-  active: 'text-[var(--status-active-fg)]',
-  completed: 'text-[var(--status-completed-fg)]',
-  cancelled: 'text-[var(--status-cancelled-fg)]',
-}
-const PLAYER_LEVELS: Array<'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'> = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
-type Tab = 'info' | 'matches'
-
-function withAlpha(color: string, alpha: number): string {
-  const value = color.trim()
-
-  if (value.startsWith('#')) {
-    const hex = value.slice(1)
-    const normalized = hex.length === 3
-      ? hex.split('').map((ch) => ch + ch).join('')
-      : hex
-    if (normalized.length === 6) {
-      const r = parseInt(normalized.slice(0, 2), 16)
-      const g = parseInt(normalized.slice(2, 4), 16)
-      const b = parseInt(normalized.slice(4, 6), 16)
-      return `rgba(${r}, ${g}, ${b}, ${alpha})`
-    }
-  }
-
-  if (value.startsWith('rgb(')) {
-    const inner = value.slice(4, -1)
-    return `rgba(${inner}, ${alpha})`
-  }
-
-  if (value.startsWith('rgba(')) {
-    const inner = value.slice(5, -1).split(',').slice(0, 3).join(',')
-    return `rgba(${inner}, ${alpha})`
-  }
-
-  return `rgba(26, 29, 36, ${alpha})`
-}
-
-function formatMetaDate(dateStr: string): string {
-  const d = new Date(`${dateStr}T00:00:00`)
-  const day = String(d.getDate()).padStart(2, '0')
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const year = d.getFullYear()
-  return `${day}/${month}/${year}`
-}
-
-function formatParticipationPrice(settings: Record<string, number | string | boolean> | undefined): string {
-  const value = settings?.participation_price_aed ?? settings?.participation_price ?? settings?.entry_fee ?? settings?.price_per_player ?? settings?.price
-  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
-    return `${value} AED`
-  }
-  if (typeof value === 'string' && value.trim()) {
-    return value.trim()
-  }
-  return 'Цена не указана'
-}
+import {
+  FORMAT_LABELS,
+  PLAYER_LEVELS,
+  STATUS_LABEL,
+  STATUS_TEXT_CLASS,
+  type Tab,
+  formatMetaDate,
+  formatParticipationPrice,
+  withAlpha,
+} from './tournament-detail/utils'
+import { TournamentActionsMenu } from './tournament-detail/TournamentActionsMenu'
+import { ParticipantsSection } from './tournament-detail/ParticipantsSection'
+import { MatchesSection } from './tournament-detail/MatchesSection'
 
 export function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -666,81 +604,27 @@ export function TournamentDetailPage() {
 
   return (
     <div className="flex flex-col min-h-full relative">
-      {actionsOpen && (
-        <>
-          <button
-            aria-label="Закрыть меню действий"
-            className="fixed inset-0 z-20"
-            onClick={() => setActionsOpen(false)}
-          />
-          <div className="absolute right-4 top-12 z-30 w-56 bg-tg-card border border-tg-border rounded-tg-sm p-1.5">
-            <button
-              onClick={() => {
-                setActionsOpen(false)
-                void handleCopyCode()
-              }}
-              className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center justify-between"
-            >
-              <span>Код: {currentTournament.entry_code}</span>
-              <Copy className="h-3.5 w-3.5 text-tg-muted" strokeWidth={2} />
-            </button>
-            {isParticipant && !isWaitlisted && !isInvited && currentTournament.status === 'registration' && (
-              <button
-                onClick={() => {
-                  setActionsOpen(false)
-                  const confirmMsg = hasTournamentPrice
-                    ? 'Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.'
-                    : 'Точно выйти из турнира?'
-                  if (window.confirm(confirmMsg)) leave()
-                }}
-                disabled={isLeaving}
-                className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 active:opacity-70 inline-flex items-center gap-2 disabled:opacity-60"
-              >
-                <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
-                {isLeaving ? 'Выход...' : 'Выйти из турнира'}
-              </button>
-            )}
-            {canEditTournament && (
-              <button
-                onClick={() => {
-                  setActionsOpen(false)
-                  navigate(`/tournaments/${currentTournament.id}/edit`)
-                }}
-                className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center gap-2"
-              >
-                <Pencil className="h-3.5 w-3.5 text-tg-muted" strokeWidth={2} />
-                Редактировать
-              </button>
-            )}
-            {canCancel && (
-              <button
-                onClick={() => {
-                  setActionsOpen(false)
-                  cancelTournament()
-                }}
-                disabled={isCancelling}
-                className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 active:opacity-70 inline-flex items-center gap-2 disabled:opacity-60"
-              >
-                <Ban className="h-3.5 w-3.5" strokeWidth={2} />
-                {isCancelling ? 'Отмена...' : 'Отменить турнир'}
-              </button>
-            )}
-            {canDeleteTournament && (
-              <button
-                onClick={() => {
-                  setActionsOpen(false)
-                  handleDeleteTournament()
-                }}
-                disabled={isDeletingTournament}
-                className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 active:opacity-70 inline-flex items-center gap-2 disabled:opacity-60"
-              >
-                <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-                {isDeletingTournament ? 'Удаление...' : 'Удалить турнир'}
-              </button>
-            )}
-          </div>
-        </>
-      )}
+      <TournamentActionsMenu
+        open={actionsOpen}
+        onClose={() => setActionsOpen(false)}
+        entryCode={currentTournament.entry_code}
+        onCopyCode={() => void handleCopyCode()}
+        canLeave={
+          isParticipant && !isWaitlisted && !isInvited
+          && currentTournament.status === 'registration'
+        }
+        isLeaving={isLeaving}
+        hasTournamentPrice={hasTournamentPrice}
+        onLeave={leave}
+        canEdit={canEditTournament}
+        onEdit={() => navigate(`/tournaments/${currentTournament.id}/edit`)}
+        canCancel={canCancel}
+        isCancelling={isCancelling}
+        onCancel={cancelTournament}
+        canDelete={canDeleteTournament}
+        isDeleting={isDeletingTournament}
+        onDelete={handleDeleteTournament}
+      />
 
       <div className="bg-tg-bg">
         <PageHeader title="" backTo="/tournaments" className="pt-0 pb-0" />
@@ -899,208 +783,24 @@ export function TournamentDetailPage() {
 
       {/* Tab content */}
       <div className="px-4 pb-6">
-        {tab === 'info' && (() => {
-          const allParticipants = currentTournament.participants ?? []
-          const confirmed = allParticipants.filter(p => p.status !== 'waitlisted')
-          const waitlisted = allParticipants.filter(p => p.status === 'waitlisted')
+        {tab === 'info' && (
+          <ParticipantsSection
+            tournament={currentTournament}
+            isInvited={isInvited}
+            isOrganizer={isOrganizer}
+            hasTournamentPrice={hasTournamentPrice}
+            canModerateParticipants={canModerateParticipants}
+            isKickingParticipant={isKickingParticipant}
+            isLeaving={isLeaving}
+            onOpenParticipantChat={handleOpenParticipantChat}
+            onRemoveParticipant={handleRemoveParticipant}
+            onKickParticipant={handleKickParticipant}
+          />
+        )}
 
-          return (
-            <div className="flex flex-col">
-              {isInvited && (
-                <div className="mb-3 p-3 rounded-tg bg-tg-accent/10 border border-tg-accent/30">
-                  <p className="text-tg-text text-sm font-semibold">Место освободилось! Вы приглашены.</p>
-                  <p className="text-tg-muted text-xs mt-1">Нажмите кнопку внизу экрана, чтобы подтвердить участие.</p>
-                </div>
-              )}
-
-              {confirmed.length > 0 ? (
-                [...confirmed]
-                  .sort((a, b) => (LEVEL_RANK[b.user.level] ?? 0) - (LEVEL_RANK[a.user.level] ?? 0))
-                  .map((p, idx) => ({ p, regNum: idx + 1 }))
-                  .map(({ p, regNum }, idx, arr) => (
-                  <div key={p.id}>
-                    <div className="flex items-center gap-4 py-2.5 min-h-[44px]">
-                      <Avatar
-                        firstName={p.user.first_name}
-                        lastName={p.user.last_name}
-                        textOnly
-                        registrationNumber={regNum}
-                        size="md"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-tg-text text-[15px] font-medium truncate whitespace-nowrap">
-                          {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
-                          {p.status === 'invited' && <span className="text-tg-accent text-xs ml-1.5">приглашён</span>}
-                          {isOrganizer && hasTournamentPrice && p.paid === false && (
-                            <span className="text-amber-500 ml-1.5" title="Ожидает оплаты">
-                              <Clock className="h-3.5 w-3.5 inline" strokeWidth={2.5} />
-                            </span>
-                          )}
-                        </p>
-                        {p.user.id === currentTournament.organizer.id && (
-                          <p className="text-tg-muted text-[11px] mt-px inline-flex items-center gap-0.5" title="Организатор">
-                            <Crown className="h-3 w-3" strokeWidth={2} />
-                            организатор
-                          </p>
-                        )}
-                      </div>
-                      {(isOrganizer || canModerateParticipants) && (
-                        <div className="inline-flex items-center gap-4">
-                          {isOrganizer && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenParticipantChat(p.user.username)}
-                              disabled={!p.user.username}
-                              className="text-tg-muted active:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
-                              aria-label="Открыть чат в Telegram"
-                            >
-                              <MessageCircle className="h-6 w-6" strokeWidth={2} />
-                            </button>
-                          )}
-                          {canModerateParticipants && (
-                            <button
-                              onClick={() => handleRemoveParticipant(p)}
-                              disabled={isKickingParticipant || (p.user.id === currentTournament.organizer.id && isLeaving)}
-                              className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
-                              aria-label={p.user.id === currentTournament.organizer.id ? 'Выйти из турнира' : 'Удалить участника'}
-                              title={p.user.id === currentTournament.organizer.id ? 'Выйти из турнира' : 'Удалить участника'}
-                            >
-                              <X className="h-6 w-6" strokeWidth={2.5} />
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    {idx < arr.length - 1 && (
-                      <div className="ml-[56px] border-t border-[rgba(142,142,147,0.25)]" />
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p className="text-tg-muted text-sm text-center py-4">Нет участников</p>
-              )}
-
-              {waitlisted.length > 0 && (
-                <>
-                  <div className="mt-4 mb-2 flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-tg-muted" strokeWidth={2} />
-                    <h3 className="text-tg-muted text-sm font-semibold">Лист ожидания</h3>
-                  </div>
-                  {waitlisted.map((p, idx) => (
-                    <div key={p.id}>
-                      <div className="flex items-center gap-4 py-2 min-h-[40px] opacity-60">
-                        <span className="w-[40px] text-center text-tg-muted text-sm font-mono">{idx + 1}</span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-tg-text text-[14px] font-medium truncate whitespace-nowrap">
-                            {p.user.first_name} {p.user.last_name ?? ''}<span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
-                          </p>
-                          {p.user.id === currentTournament.organizer.id && (
-                            <p className="text-tg-muted text-[10px] mt-px inline-flex items-center gap-0.5 opacity-80" title="Организатор">
-                              <Crown className="h-2.5 w-2.5" strokeWidth={2} />
-                              организатор
-                            </p>
-                          )}
-                        </div>
-                        {canModerateParticipants && p.user.id !== currentTournament.organizer.id && (
-                          <button
-                            onClick={() => handleKickParticipant(p.user.id, p.user.first_name)}
-                            disabled={isKickingParticipant}
-                            className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
-                            aria-label="Удалить из ожидания"
-                          >
-                            <X className="h-5 w-5" strokeWidth={2.5} />
-                          </button>
-                        )}
-                      </div>
-                      {idx < waitlisted.length - 1 && (
-                        <div className="ml-[56px] border-t border-[rgba(142,142,147,0.15)]" />
-                      )}
-                    </div>
-                  ))}
-                </>
-              )}
-            </div>
-          )
-        })()}
-
-        {tab === 'matches' && currentTournament && (() => {
-          const matches = (currentTournament.matches ?? []).filter(m => m.round === 1)
-          const myId = me?.id
-          const playerLabel = (u: { first_name: string; last_name?: string | null } | null) =>
-            u ? `${u.first_name} ${u.last_name ?? ''}`.trim() || '—' : '—'
-          const isMyMatch = (m: typeof matches[0]) => myId != null && [
-            m.team1_player1?.id,
-            m.team1_player2?.id,
-            m.team2_player1?.id,
-            m.team2_player2?.id,
-          ].includes(myId)
-          return (
-            <div className="flex flex-col gap-4">
-              <p className="text-tg-muted text-sm">
-                Распределение на первую игру. Дальше пары формируются самостоятельно.
-              </p>
-              {matches.length === 0 ? (
-                <p className="text-tg-muted text-sm text-center py-4">Нет матчей</p>
-              ) : (
-                matches
-                  .sort((a, b) => a.match_number - b.match_number)
-                  .map((m) => {
-                    const isMine = isMyMatch(m)
-                    return (
-                      <div
-                        key={m.id}
-                        className={cn(
-                          'rounded-tg border p-4',
-                          isMine ? 'border-[var(--brand-accent-primary,#14B875)] border-2' : 'border-tg-border bg-transparent',
-                        )}
-                      >
-                        <div className="flex items-center justify-between mb-3">
-                          <span className="text-tg-muted text-xs font-semibold">
-                            Корт {m.court_number ?? m.match_number}
-                          </span>
-                          {m.scheduled_time && (
-                            <span className="text-tg-muted text-xs">
-                              {formatTime(m.scheduled_time)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-stretch justify-between gap-4 min-h-[2rem]">
-                          <div className="flex flex-col justify-center gap-2 flex-1 min-w-0">
-                            <p className="text-tg-text text-sm">
-                              <span className="font-medium">{playerLabel(m.team1_player1)}</span>
-                              <span className="text-tg-muted text-xs ml-1.5">{m.team1_player1?.level ?? '—'}</span>
-                            </p>
-                            <p className="text-tg-text text-sm">
-                              <span className="font-medium">{playerLabel(m.team1_player2)}</span>
-                              <span className="text-tg-muted text-xs ml-1.5">{m.team1_player2?.level ?? '—'}</span>
-                            </p>
-                          </div>
-                          <div className="flex flex-col justify-center items-center shrink-0 px-2">
-                            <span className="text-tg-muted text-xs font-semibold">vs</span>
-                            {m.status === 'completed' && m.score_team1 != null && m.score_team2 != null && (
-                              <span className="font-mono text-tg-accent text-xs mt-1">
-                                {m.score_team1} : {m.score_team2}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex flex-col justify-center gap-2 flex-1 min-w-0 text-right">
-                            <p className="text-tg-text text-sm">
-                              <span className="font-medium">{playerLabel(m.team2_player1)}</span>
-                              <span className="text-tg-muted text-xs ml-1.5">{m.team2_player1?.level ?? '—'}</span>
-                            </p>
-                            <p className="text-tg-text text-sm">
-                              <span className="font-medium">{playerLabel(m.team2_player2)}</span>
-                              <span className="text-tg-muted text-xs ml-1.5">{m.team2_player2?.level ?? '—'}</span>
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })
-              )}
-            </div>
-          )
-        })()}
+        {tab === 'matches' && currentTournament && (
+          <MatchesSection tournament={currentTournament} myUserId={me?.id} />
+        )}
 
       </div>
 

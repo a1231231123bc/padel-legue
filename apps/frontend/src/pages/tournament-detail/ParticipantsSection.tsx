@@ -1,0 +1,177 @@
+/**
+ * Participants list (info tab) — confirmed participants + waitlist.
+ * Extracted from TournamentDetailPage in 2026-05; behaviour preserved.
+ */
+import { Clock, Crown, MessageCircle, X } from 'lucide-react'
+import { Avatar } from '@/components/ui/Avatar'
+import type { Tournament, TournamentParticipant } from '@/lib/api'
+import { LEVEL_RANK } from '@/lib/utils'
+
+interface Props {
+  tournament: Tournament
+  isInvited: boolean
+  isOrganizer: boolean
+  hasTournamentPrice: boolean
+  canModerateParticipants: boolean
+  isKickingParticipant: boolean
+  isLeaving: boolean
+  onOpenParticipantChat: (username: string | null | undefined) => void
+  onRemoveParticipant: (p: TournamentParticipant) => void
+  onKickParticipant: (userId: number, firstName: string) => void
+}
+
+export function ParticipantsSection({
+  tournament,
+  isInvited,
+  isOrganizer,
+  hasTournamentPrice,
+  canModerateParticipants,
+  isKickingParticipant,
+  isLeaving,
+  onOpenParticipantChat,
+  onRemoveParticipant,
+  onKickParticipant,
+}: Props) {
+  const allParticipants = tournament.participants ?? []
+  const confirmed = allParticipants.filter((p) => p.status !== 'waitlisted')
+  const waitlisted = allParticipants.filter((p) => p.status === 'waitlisted')
+
+  return (
+    <div className="flex flex-col">
+      {isInvited && (
+        <div className="mb-3 p-3 rounded-tg bg-tg-accent/10 border border-tg-accent/30">
+          <p className="text-tg-text text-sm font-semibold">Место освободилось! Вы приглашены.</p>
+          <p className="text-tg-muted text-xs mt-1">Нажмите кнопку внизу экрана, чтобы подтвердить участие.</p>
+        </div>
+      )}
+
+      {confirmed.length > 0 ? (
+        [...confirmed]
+          .sort((a, b) => (LEVEL_RANK[b.user.level] ?? 0) - (LEVEL_RANK[a.user.level] ?? 0))
+          .map((p, idx) => ({ p, regNum: idx + 1 }))
+          .map(({ p, regNum }, idx, arr) => (
+            <div key={p.id}>
+              <div className="flex items-center gap-4 py-2.5 min-h-[44px]">
+                <Avatar
+                  firstName={p.user.first_name}
+                  lastName={p.user.last_name}
+                  textOnly
+                  registrationNumber={regNum}
+                  size="md"
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="text-tg-text text-[15px] font-medium truncate whitespace-nowrap">
+                    {p.user.first_name} {p.user.last_name ?? ''}
+                    <span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
+                    {p.status === 'invited' && (
+                      <span className="text-tg-accent text-xs ml-1.5">приглашён</span>
+                    )}
+                    {isOrganizer && hasTournamentPrice && p.paid === false && (
+                      <span className="text-amber-500 ml-1.5" title="Ожидает оплаты">
+                        <Clock className="h-3.5 w-3.5 inline" strokeWidth={2.5} />
+                      </span>
+                    )}
+                  </p>
+                  {p.user.id === tournament.organizer.id && (
+                    <p
+                      className="text-tg-muted text-[11px] mt-px inline-flex items-center gap-0.5"
+                      title="Организатор"
+                    >
+                      <Crown className="h-3 w-3" strokeWidth={2} />
+                      организатор
+                    </p>
+                  )}
+                </div>
+                {(isOrganizer || canModerateParticipants) && (
+                  <div className="inline-flex items-center gap-4">
+                    {isOrganizer && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenParticipantChat(p.user.username)}
+                        disabled={!p.user.username}
+                        className="text-tg-muted active:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
+                        aria-label="Открыть чат в Telegram"
+                      >
+                        <MessageCircle className="h-6 w-6" strokeWidth={2} />
+                      </button>
+                    )}
+                    {canModerateParticipants && (
+                      <button
+                        onClick={() => onRemoveParticipant(p)}
+                        disabled={
+                          isKickingParticipant
+                          || (p.user.id === tournament.organizer.id && isLeaving)
+                        }
+                        className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                        aria-label={
+                          p.user.id === tournament.organizer.id
+                            ? 'Выйти из турнира'
+                            : 'Удалить участника'
+                        }
+                        title={
+                          p.user.id === tournament.organizer.id
+                            ? 'Выйти из турнира'
+                            : 'Удалить участника'
+                        }
+                      >
+                        <X className="h-6 w-6" strokeWidth={2.5} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              {idx < arr.length - 1 && (
+                <div className="ml-[56px] border-t border-[rgba(142,142,147,0.25)]" />
+              )}
+            </div>
+          ))
+      ) : (
+        <p className="text-tg-muted text-sm text-center py-4">Нет участников</p>
+      )}
+
+      {waitlisted.length > 0 && (
+        <>
+          <div className="mt-4 mb-2 flex items-center gap-2">
+            <Clock className="h-4 w-4 text-tg-muted" strokeWidth={2} />
+            <h3 className="text-tg-muted text-sm font-semibold">Лист ожидания</h3>
+          </div>
+          {waitlisted.map((p, idx) => (
+            <div key={p.id}>
+              <div className="flex items-center gap-4 py-2 min-h-[40px] opacity-60">
+                <span className="w-[40px] text-center text-tg-muted text-sm font-mono">{idx + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-tg-text text-[14px] font-medium truncate whitespace-nowrap">
+                    {p.user.first_name} {p.user.last_name ?? ''}
+                    <span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
+                  </p>
+                  {p.user.id === tournament.organizer.id && (
+                    <p
+                      className="text-tg-muted text-[10px] mt-px inline-flex items-center gap-0.5 opacity-80"
+                      title="Организатор"
+                    >
+                      <Crown className="h-2.5 w-2.5" strokeWidth={2} />
+                      организатор
+                    </p>
+                  )}
+                </div>
+                {canModerateParticipants && p.user.id !== tournament.organizer.id && (
+                  <button
+                    onClick={() => onKickParticipant(p.user.id, p.user.first_name)}
+                    disabled={isKickingParticipant}
+                    className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                    aria-label="Удалить из ожидания"
+                  >
+                    <X className="h-5 w-5" strokeWidth={2.5} />
+                  </button>
+                )}
+              </div>
+              {idx < waitlisted.length - 1 && (
+                <div className="ml-[56px] border-t border-[rgba(142,142,147,0.15)]" />
+              )}
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  )
+}

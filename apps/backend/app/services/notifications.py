@@ -88,3 +88,36 @@ async def enqueue_telegram_edit(
 
     row = await enqueue(db, kind="telegram.editMessage", payload=payload)
     return row.id
+
+
+async def enqueue_telegram_broadcast(
+    db: AsyncSession,
+    *,
+    chat_ids: list[int] | set[int] | tuple[int, ...],
+    text: str,
+    button_text: str | None = None,
+    button_url: str | None = None,
+    parse_mode: str | None = None,
+) -> list[int]:
+    """Enqueue the same Telegram message to many chats.
+
+    Each chat gets its own outbox row, so failures on one don't block the
+    rest. Returns the list of outbox row ids.
+
+    Use for fire-and-forget broadcasts (announcements, batch notifications).
+    For a single message where the caller needs the ``message_id`` back,
+    use the legacy ``send_telegram_message`` instead.
+    """
+    unique_ids = {int(c) for c in chat_ids if c}
+    ids: list[int] = []
+    for chat_id in unique_ids:
+        row_id = await enqueue_telegram_message(
+            db,
+            chat_id=chat_id,
+            text=text,
+            button_text=button_text,
+            button_url=button_url,
+            parse_mode=parse_mode,
+        )
+        ids.append(row_id)
+    return ids

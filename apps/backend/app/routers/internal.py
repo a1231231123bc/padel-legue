@@ -30,8 +30,8 @@ from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.repositories.user import UserRepository
 from app.schemas.user import UserCreate
+from app.services.notifications import enqueue_telegram_broadcast
 from app.services.telegram_notifications import (
-    broadcast_telegram_message,
     community_announcement_reply_markup,
     edit_pay_dm_to_paid,
     edit_telegram_message,
@@ -190,8 +190,8 @@ async def join_from_callback(
                 body=f"📅 {tournament.date} {tournament.start_time[:5] if tournament.start_time else ''}\nМесто освободится — пришлём уведомление.",
                 link_url=deep_link,
             )
-            background_tasks.add_task(
-                broadcast_telegram_message,
+            await enqueue_telegram_broadcast(
+                db,
                 chat_ids=[user.telegram_id],
                 text=f"⏳ Вы в листе ожидания: {tournament.title}\nМесто освободится — пришлём уведомление.",
                 button_text="Открыть турнир",
@@ -234,8 +234,8 @@ async def join_from_callback(
                 body=f"📅 {tournament.date} {tournament.start_time[:5] if tournament.start_time else ''}",
                 link_url=deep_link,
             )
-            background_tasks.add_task(
-                broadcast_telegram_message,
+            await enqueue_telegram_broadcast(
+                db,
                 chat_ids=[user.telegram_id],
                 text=f"✅ Вы записались на {tournament.title}!",
                 button_text="Открыть турнир",
