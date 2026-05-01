@@ -123,6 +123,8 @@ class TournamentResponse(BaseModel):
     waitlist_count: int = 0
     participants: list['ParticipantResponse'] = []
     created_at: datetime
+    completed_at: datetime | None = None
+    champion_user_ids: list[int] | None = None
 
     model_config = {'from_attributes': True}
 
@@ -157,6 +159,7 @@ class MatchResponse(BaseModel):
     score_team1: str | None = None
     score_team2: str | None = None
     winner_team: int | None = None
+    is_walkover: bool = False
 
     model_config = {'from_attributes': True}
 

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Optional
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     DateTime,
     Enum,
     ForeignKey,
@@ -80,6 +81,11 @@ class Tournament(Base):
     max_participants: Mapped[int] = mapped_column(Integer, nullable=False)
     entry_code: Mapped[str] = mapped_column(String(8), unique=True, nullable=False, default=_gen_entry_code)
     community_announcement_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Champion = winning team after a bracket completes. For team formats it's
+    # ``[player_id, partner_id]``; for solo formats (king of court) it's
+    # ``[player_id]``. Nullable until the tournament finishes.
+    champion_user_ids: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -148,6 +154,13 @@ class TournamentMatch(Base):
     score_team2: Mapped[str | None] = mapped_column(String(50), nullable=True)
     winner_team: Mapped[int | None] = mapped_column(Integer, nullable=True)
     submitted_by_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
+    # Match was decided by walkover (one side didn't show up). Counts in the
+    # bracket but is excluded from leaderboard sets-won/lost stats.
+    is_walkover: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Set when scheduler enqueues a "match in 15 min" reminder (idempotency).
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     tournament: Mapped['Tournament'] = relationship('Tournament', back_populates='matches')
     court: Mapped[Optional['Court']] = relationship('Court')

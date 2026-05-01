@@ -47,6 +47,7 @@ export interface TournamentMatch {
   score_team1: string | null
   score_team2: string | null
   winner_team: number | null
+  is_walkover?: boolean
 }
 
 export interface LeaderboardEntry {
@@ -81,9 +82,36 @@ export interface Tournament {
   participant_count: number
   waitlist_count: number
   created_at: string
+  completed_at?: string | null
+  champion_user_ids?: number[] | null
   participants?: TournamentParticipant[]
   matches?: TournamentMatch[]
   leaderboard?: LeaderboardEntry[]
+}
+
+export interface ChampionEntry {
+  tournament_id: number
+  title: string
+  format: TournamentFormat
+  date: string
+  completed_at: string | null
+  entry_code: string
+  champions: Array<{
+    id: number
+    first_name: string
+    last_name: string | null
+    username: string | null
+    photo_url: string | null
+    level: Level
+  }>
+}
+
+export interface HeadToHead {
+  me: number
+  other: number
+  wins: number
+  losses: number
+  total: number
 }
 
 export interface TournamentCreate {
@@ -157,4 +185,15 @@ export const tournamentsApi = {
     data: { score_team1: string; score_team2: string; winner_team: number },
   ) =>
     api.post<TournamentMatch>(`/tournaments/${tournamentId}/matches/${matchId}/score`, data).then((r) => r.data),
+  walkover: (tournamentId: number, matchId: number, winnerTeam: 1 | 2) =>
+    api
+      .post<TournamentMatch>(
+        `/tournaments/${tournamentId}/matches/${matchId}/walkover`,
+        { winner_team: winnerTeam },
+      )
+      .then((r) => r.data),
+  champions: (limit = 20) =>
+    api.get<ChampionEntry[]>('/tournaments/champions', { params: { limit } }).then((r) => r.data),
+  h2h: (otherUserId: number) =>
+    api.get<HeadToHead>(`/tournaments/h2h/${otherUserId}`).then((r) => r.data),
 }

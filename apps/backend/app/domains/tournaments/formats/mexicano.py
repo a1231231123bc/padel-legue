@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domains.tournaments.formats.base import _int, participation_price
+from app.domains.tournaments.formats.base import LeagueFormatMixin, _int, participation_price
 from app.domains.tournaments.formats.round_robin import generate_round_robin_matches
 from app.models.tournament import Tournament, TournamentParticipant
 
 
-class MexicanoFormat:
+class MexicanoFormat(LeagueFormatMixin):
     needs_partners = True
 
     def normalize_settings(self, raw: dict) -> dict:

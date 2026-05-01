@@ -508,6 +508,34 @@ class TournamentRepository:
 
     # ── Score submission ──────────────────────────────────────────────────────
 
+    async def walkover(
+        self, match: TournamentMatch, *, winner_team: int, submitter_id: int
+    ) -> TournamentMatch:
+        """Award the match to ``winner_team`` because the other side didn't show up.
+
+        Sets ``is_walkover=True`` and immediately completes — no waiting for
+        the second submission. Caller must enforce that submitter is allowed
+        to call this (organizer or admin). Walkover matches do NOT count
+        towards leaderboard sets-won/lost stats.
+        """
+        if winner_team not in (1, 2):
+            raise ValueError("winner_team must be 1 or 2")
+        if match.status == MatchStatus.completed:
+            raise ValueError("Match already completed")
+
+        match.score_team1 = None
+        match.score_team2 = None
+        match.winner_team = winner_team
+        match.submitted_by_id = submitter_id
+        match.status = MatchStatus.completed
+        match.is_walkover = True
+
+        # Walkovers don't update player W/L stats but DO advance the bracket.
+        await self._after_match_completed(match)
+        await self._db.commit()
+        await self._db.refresh(match)
+        return match
+
     async def submit_score(
         self,
         match: TournamentMatch,
@@ -535,7 +563,7 @@ class TournamentRepository:
             match.submitted_by_id = submitter_id
             match.status = MatchStatus.completed
             await self._update_leaderboard_stats(match)
-            await self._maybe_complete_tournament(match.tournament_id)
+            await self._after_match_completed(match)
         elif match.status == MatchStatus.scheduled:
             # first submission — wait for confirmation
             match.score_team1 = score_team1
@@ -561,11 +589,36 @@ class TournamentRepository:
         await self._db.refresh(match)
         return match
 
-    async def _maybe_complete_tournament(self, tournament_id: int) -> None:
-        """Mark tournament as completed when all playable matches are completed."""
+    async def _after_match_completed(self, match: TournamentMatch) -> None:
+        """Advance the bracket / mark the tournament finished.
+
+        Asks the format strategy ``on_match_completed`` first — for
+        bracket formats this generates the next round and (on the final)
+        returns the champion's user-ids. For league formats the strategy
+        is a no-op and we fall back to "all playable matches done →
+        completed".
+        """
+        # Reload the tournament eagerly so we have ``format`` and the
+        # full match list available.
+        tournament = await self.get(match.tournament_id)
+        if tournament is None:
+            return
+
+        strategy = get_format(tournament.format)
+        champion_ids = await strategy.on_match_completed(
+            self._db, tournament=tournament, completed_match=match
+        )
+
+        if champion_ids:
+            tournament.champion_user_ids = list(champion_ids)
+            tournament.status = TournamentStatus.completed
+            tournament.completed_at = datetime.now(UTC)
+            return
+
+        # League fallback: completed iff every fully-staffed match is done.
         remaining_result = await self._db.execute(
             select(func.count(TournamentMatch.id)).where(
-                TournamentMatch.tournament_id == tournament_id,
+                TournamentMatch.tournament_id == match.tournament_id,
                 TournamentMatch.team1_player1_id.is_not(None),
                 TournamentMatch.team1_player2_id.is_not(None),
                 TournamentMatch.team2_player1_id.is_not(None),
@@ -573,16 +626,9 @@ class TournamentRepository:
                 TournamentMatch.status != MatchStatus.completed,
             )
         )
-        remaining = remaining_result.scalar_one()
-        if remaining != 0:
-            return
-
-        tournament_result = await self._db.execute(
-            select(Tournament).where(Tournament.id == tournament_id)
-        )
-        tournament = tournament_result.scalar_one_or_none()
-        if tournament and tournament.status == TournamentStatus.active:
+        if remaining_result.scalar_one() == 0 and tournament.status == TournamentStatus.active:
             tournament.status = TournamentStatus.completed
+            tournament.completed_at = datetime.now(UTC)
 
     async def _update_leaderboard_stats(self, match: TournamentMatch) -> None:
         """Update games_count and wins_count on User after match completes."""
@@ -690,6 +736,9 @@ class TournamentRepository:
             # Mexicano / King of Court: raw points won in match
             return max(0, team1_units), max(0, team2_units)
 
+        # Head-to-head: pid → other_pid → wins-against-other for tie-break
+        h2h: dict[int, dict[int, int]] = {}
+
         for match in tournament.matches:
             if match.status != MatchStatus.completed:
                 continue
@@ -704,13 +753,18 @@ class TournamentRepository:
                 if p:
                     ensure(p.id, p)
 
-            t1_units = parse_score_total(match.score_team1)
-            t2_units = parse_score_total(match.score_team2)
-            p1_points, p2_points = points_split(
-                team1_units=t1_units,
-                team2_units=t2_units,
-                winner_team=match.winner_team,
-            )
+            # Walkovers count for win/loss but contribute zero set-difference
+            # (no actual play happened).
+            if match.is_walkover:
+                t1_units, t2_units, p1_points, p2_points = 0, 0, 0, 0
+            else:
+                t1_units = parse_score_total(match.score_team1)
+                t2_units = parse_score_total(match.score_team2)
+                p1_points, p2_points = points_split(
+                    team1_units=t1_units,
+                    team2_units=t2_units,
+                    winner_team=match.winner_team,
+                )
 
             winner_team = match.winner_team
             for p in t1:
@@ -732,19 +786,38 @@ class TournamentRepository:
                     stats[p.id]['sets_won'] += t2_units
                     stats[p.id]['sets_lost'] += t1_units
 
-        if tournament_format in {
-            TournamentFormat.americano,
-            TournamentFormat.mexicano,
-            TournamentFormat.king_of_court,
-        }:
-            sort_key = lambda x: (-x['points'], -x['wins'], -(x['sets_won'] - x['sets_lost']))  # noqa: E731
-        else:
-            sort_key = lambda x: (-x['points'], -(x['sets_won'] - x['sets_lost']), -x['wins'])  # noqa: E731
+            # Track head-to-head wins (winners side vs losers side)
+            for w in (t1 if winner_team == 1 else t2):
+                for l in (t2 if winner_team == 1 else t1):
+                    if w and l:
+                        h2h.setdefault(w.id, {}).setdefault(l.id, 0)
+                        h2h[w.id][l.id] += 1
 
-        sorted_entries = sorted(
-            stats.values(),
-            key=sort_key,
-        )
+        from functools import cmp_to_key
+
+        def _primary(a: dict) -> tuple:
+            if tournament_format in {
+                TournamentFormat.americano,
+                TournamentFormat.mexicano,
+                TournamentFormat.king_of_court,
+            }:
+                return (-a['points'], -a['wins'], -(a['sets_won'] - a['sets_lost']))
+            return (-a['points'], -(a['sets_won'] - a['sets_lost']), -a['wins'])
+
+        def _cmp(a: dict, b: dict) -> int:
+            pa, pb = _primary(a), _primary(b)
+            if pa != pb:
+                return -1 if pa < pb else 1
+            # H2H tie-break between exactly these two players
+            a_id = a['user'].id
+            b_id = b['user'].id
+            a_beat_b = h2h.get(a_id, {}).get(b_id, 0)
+            b_beat_a = h2h.get(b_id, {}).get(a_id, 0)
+            if a_beat_b != b_beat_a:
+                return -1 if a_beat_b > b_beat_a else 1
+            return 0
+
+        sorted_entries = sorted(stats.values(), key=cmp_to_key(_cmp))
 
         leaderboard = []
         # Build partner map

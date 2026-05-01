@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Response, status
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -82,6 +83,8 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
         'max_participants': t.max_participants,
         'entry_code': t.entry_code,
         'created_at': t.created_at,
+        'completed_at': t.completed_at,
+        'champion_user_ids': t.champion_user_ids,
         'organizer': t.organizer,
         'participant_count': confirmed_count,
         'waitlist_count': waitlist_count,
@@ -1060,6 +1063,50 @@ async def decline_waitlist(
     return _to_response(tournament)
 
 
+# ── Walkover (organizer only) ────────────────────────────────────────────────
+
+
+class _WalkoverRequest(BaseModel):
+    winner_team: int
+
+
+@router.post('/{tournament_id}/matches/{match_id}/walkover', response_model=MatchResponse)
+async def declare_walkover(
+    tournament_id: int,
+    match_id: int,
+    body: _WalkoverRequest,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Declare a walkover when one side didn't show up.
+
+    Organiser-only. The winning team takes the match without a score and the
+    bracket advances normally. Walkover matches are excluded from the
+    leaderboard's set-difference stats.
+    """
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Only organizer or admin can declare walkover')
+
+    match = await repo.get_match(match_id)
+    if not match or match.tournament_id != tournament_id:
+        raise HTTPException(status_code=404, detail='Match not found')
+
+    try:
+        match = await repo.walkover(
+            match, winner_team=body.winner_team, submitter_id=current_user.id
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    refreshed_tournament = await repo.get(tournament_id)
+    return MatchResponse.model_validate(match) if refreshed_tournament else None
+
+
 # ── Submit match score ────────────────────────────────────────────────────────
 
 @router.post('/{tournament_id}/matches/{match_id}/score', response_model=MatchResponse)
@@ -1123,3 +1170,105 @@ async def submit_score(
             button_text="Открыть турнир",
         )
     return match
+
+
+# ── Hall of fame & H2H ────────────────────────────────────────────────────────
+
+
+@router.get('/champions', response_model=list[dict])
+async def list_champions(
+    limit: int = 20,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Recently completed tournaments with their champions.
+
+    Returns lightweight rows for the Hall of Fame ribbon: tournament title,
+    date, format, champion player names. Sorted newest first.
+    """
+    result = await db.execute(
+        text("""
+        SELECT t.id, t.title, t.format::text, t.date, t.completed_at,
+               t.champion_user_ids,
+               t.entry_code
+        FROM tournaments t
+        WHERE t.status = 'completed' AND t.champion_user_ids IS NOT NULL
+        ORDER BY t.completed_at DESC NULLS LAST
+        LIMIT :lim
+        """),
+        {'lim': max(1, min(100, limit))},
+    )
+    rows = result.mappings().all()
+    if not rows:
+        return []
+
+    user_ids: set[int] = set()
+    for r in rows:
+        for uid in (r['champion_user_ids'] or []):
+            user_ids.add(int(uid))
+    users_result = await db.execute(
+        text('SELECT id, first_name, last_name, username, photo_url, level FROM users WHERE id = ANY(:ids)'),
+        {'ids': list(user_ids)},
+    )
+    users_by_id = {u['id']: dict(u) for u in users_result.mappings().all()}
+
+    out = []
+    for r in rows:
+        champs = [users_by_id.get(int(uid)) for uid in (r['champion_user_ids'] or []) if int(uid) in users_by_id]
+        out.append({
+            'tournament_id': r['id'],
+            'title': r['title'],
+            'format': r['format'],
+            'date': r['date'],
+            'completed_at': r['completed_at'].isoformat() if r['completed_at'] else None,
+            'entry_code': r['entry_code'],
+            'champions': champs,
+        })
+    return out
+
+
+@router.get('/h2h/{user_id}', response_model=dict)
+async def head_to_head(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Personal head-to-head between current_user and user_id.
+
+    Counts only completed, non-walkover matches in any tournament where they
+    were on opposite teams.
+    """
+    me = current_user.id
+    result = await db.execute(
+        text("""
+        WITH played AS (
+            SELECT
+              CASE WHEN :me IN (m.team1_player1_id, m.team1_player2_id) THEN 1 ELSE 2 END AS my_team,
+              m.winner_team
+            FROM tournament_matches m
+            WHERE m.status = 'completed'
+              AND m.is_walkover = false
+              AND :me IN (m.team1_player1_id, m.team1_player2_id, m.team2_player1_id, m.team2_player2_id)
+              AND :other IN (m.team1_player1_id, m.team1_player2_id, m.team2_player1_id, m.team2_player2_id)
+              AND (
+                   (:me IN (m.team1_player1_id, m.team1_player2_id) AND :other IN (m.team2_player1_id, m.team2_player2_id))
+                OR (:me IN (m.team2_player1_id, m.team2_player2_id) AND :other IN (m.team1_player1_id, m.team1_player2_id))
+              )
+        )
+        SELECT
+          COUNT(*) FILTER (WHERE my_team = winner_team) AS wins,
+          COUNT(*) FILTER (WHERE my_team <> winner_team) AS losses,
+          COUNT(*) AS total
+        FROM played
+        """),
+        {'me': me, 'other': user_id},
+    )
+    row = result.mappings().first()
+    return {
+        'me': me,
+        'other': user_id,
+        'wins': int(row['wins'] or 0),
+        'losses': int(row['losses'] or 0),
+        'total': int(row['total'] or 0),
+    }
+

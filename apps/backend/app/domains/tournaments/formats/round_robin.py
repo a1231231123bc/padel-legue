@@ -6,7 +6,7 @@ import random
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.tournaments.formats._scheduler import fmt_clock, parse_start_minutes
-from app.domains.tournaments.formats.base import _int, participation_price
+from app.domains.tournaments.formats.base import LeagueFormatMixin, _int, participation_price
 from app.models.tournament import (
     MatchStatus,
     Tournament,
@@ -47,7 +47,7 @@ async def generate_round_robin_matches(
         total_min += match_duration_minutes
 
 
-class RoundRobinFormat:
+class RoundRobinFormat(LeagueFormatMixin):
     needs_partners = True
 
     def normalize_settings(self, raw: dict) -> dict:

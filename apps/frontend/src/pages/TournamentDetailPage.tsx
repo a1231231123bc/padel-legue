@@ -21,6 +21,7 @@ import {
 import { TournamentActionsMenu } from './tournament-detail/TournamentActionsMenu'
 import { ParticipantsSection } from './tournament-detail/ParticipantsSection'
 import { MatchesSection } from './tournament-detail/MatchesSection'
+import { ChampionBanner } from './tournament-detail/ChampionBanner'
 
 export function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -209,6 +210,17 @@ export function TournamentDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+    },
+  })
+  const walkoverMutation = useMutation({
+    mutationFn: ({ matchId, winnerTeam }: { matchId: number; winnerTeam: 1 | 2 }) =>
+      tournamentsApi.walkover(Number(id), matchId, winnerTeam),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+    },
+    onError: (e: unknown) => {
+      const msg = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? String(e)
+      window.alert(`Не удалось объявить walkover: ${msg}`)
     },
   })
 
@@ -668,6 +680,8 @@ export function TournamentDetailPage() {
                 <span className="ml-2 text-tg-accent font-semibold">+{currentTournament.waitlist_count} в ожидании</span>
               )}
             </p>
+
+            <ChampionBanner tournament={currentTournament} />
           </div>
 
           <div
@@ -799,7 +813,15 @@ export function TournamentDetailPage() {
         )}
 
         {tab === 'matches' && currentTournament && (
-          <MatchesSection tournament={currentTournament} myUserId={me?.id} />
+          <MatchesSection
+            tournament={currentTournament}
+            myUserId={me?.id}
+            canModerate={canModerateParticipants}
+            onWalkover={(matchId, winnerTeam) => {
+              if (!window.confirm('Объявить walkover? Команда-победитель получит проход дальше без счёта.')) return
+              walkoverMutation.mutate({ matchId, winnerTeam })
+            }}
+          />
         )}
 
       </div>

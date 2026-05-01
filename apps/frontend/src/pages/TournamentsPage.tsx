@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { EllipsisVertical, KeyRound, Plus, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tournaments/TournamentListCard'
+import { ChampionsRibbon } from '@/components/tournaments/ChampionsRibbon'
 import { cn } from '@/lib/utils'
 
 function withAlpha(color: string, alpha: number): string {
@@ -374,6 +375,8 @@ export function TournamentsPage() {
           <EmptyState title="Нет турниров" />
         </div>
       )}
+
+      <ChampionsRibbon />
 
       {showJoin && createPortal(
         <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-4">
