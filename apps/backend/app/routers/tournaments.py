@@ -637,6 +637,13 @@ async def close_registration(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_organizer_or_admin),
 ):
+    """Close registration AND start the tournament (generate the bracket).
+
+    Pre-2026-05 this used to flip status straight to ``completed`` without
+    generating any matches — that turned out to be a footgun: organizers
+    pressing "Закрыть регистрацию" expected the tournament to start, not
+    to end. Now it's a thin alias of ``/start``.
+    """
     repo = TournamentRepository(db)
     tournament = await repo.get(tournament_id)
     if not tournament:
@@ -646,15 +653,19 @@ async def close_registration(
     if tournament.status != TournamentStatus.registration:
         raise HTTPException(status_code=400, detail='Only registration tournament can be closed')
 
-    tournament = await repo.set_status(tournament, TournamentStatus.completed)
+    try:
+        tournament = await repo.start(tournament)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
-        type="tournament_completed",
-        title=f"✅ Набор завершён: {tournament.title}",
-        body="Все участники собраны. До встречи на корте!",
+        type="tournament_started",
+        title=f"🎾 Турнир «{tournament.title}» начался!",
+        body="Сетка сформирована. Открой турнир — посмотри свой матч.",
         link_url=deep_link,
         button_text="Открыть турнир",
     )

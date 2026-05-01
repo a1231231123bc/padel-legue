@@ -14,14 +14,11 @@ Covered scenarios:
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import select
 
 from app.models.tournament import (
-    MatchStatus,
     Tournament,
     TournamentFormat,
     TournamentMatch,
-    TournamentParticipant,
     TournamentStatus,
 )
 from app.repositories.tournament import TournamentRepository
