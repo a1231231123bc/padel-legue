@@ -10,7 +10,16 @@ from app.domains.payments.routers import payments as payments_router
 from app.domains.payments.routers import wallet as wallet_router
 from app.logging_setup import configure_logging, get_logger
 from app.middleware import RequestContextMiddleware
-from app.routers import admin, bookings, courts, internal, notifications, tournaments, users
+from app.routers import (
+    admin,
+    admin_tools,
+    bookings,
+    courts,
+    internal,
+    notifications,
+    tournaments,
+    users,
+)
 from app.sentry import init_sentry
 
 # Sentry must be inited before configure_logging so the LoggingIntegration
@@ -49,6 +58,47 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Permissive CORS just for the /admin-tools/* paths — the X-Admin-Secret header
+# is the auth boundary, so origin doesn't matter (separately deployed SPA).
+class _AdminToolsCORS:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        path = scope.get("path", "")
+        if not path.startswith("/api/v1/admin-tools"):
+            return await self.app(scope, receive, send)
+
+        # Preflight
+        if scope.get("method") == "OPTIONS":
+            await send({
+                "type": "http.response.start",
+                "status": 204,
+                "headers": [
+                    (b"access-control-allow-origin", b"*"),
+                    (b"access-control-allow-methods", b"GET, POST, PUT, PATCH, DELETE, OPTIONS"),
+                    (b"access-control-allow-headers", b"X-Admin-Secret, Content-Type"),
+                    (b"access-control-max-age", b"86400"),
+                ],
+            })
+            await send({"type": "http.response.body", "body": b""})
+            return
+
+        async def send_with_cors(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                headers.append((b"access-control-allow-origin", b"*"))
+                headers.append((b"access-control-expose-headers", b"X-Request-ID"))
+                message["headers"] = headers
+            await send(message)
+
+        return await self.app(scope, receive, send_with_cors)
+
+
+app.add_middleware(_AdminToolsCORS)
+
 app.include_router(users.router, prefix="/api/v1/users", tags=["users"])
 app.include_router(courts.router, prefix="/api/v1/courts", tags=["courts"])
 app.include_router(bookings.router, prefix="/api/v1/bookings", tags=["bookings"])
@@ -56,6 +106,7 @@ app.include_router(tournaments.router, prefix="/api/v1/tournaments", tags=["tour
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["notifications"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["admin"])
 app.include_router(internal.router, prefix="/api/v1/internal", tags=["internal"])
+app.include_router(admin_tools.router, prefix="/api/v1/admin-tools", tags=["admin-tools"])
 # Payments domain (merged from former apps/payments service in 2026-05)
 app.include_router(payments_router.router, prefix="/api/v1/payments", tags=["payments"])
 app.include_router(wallet_router.router, prefix="/api/v1/wallet", tags=["wallet"])
