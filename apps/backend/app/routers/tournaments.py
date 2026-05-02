@@ -89,9 +89,13 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
         'participant_count': confirmed_count,
         'waitlist_count': waitlist_count,
         'participants': participants_data,
+        # Always include matches once they exist — the frontend uses this
+        # list to render the "Матчи" tab. Pre-2026-05 we only populated it
+        # when a leaderboard was passed (i.e. completed tournaments), which
+        # left active tournaments without a visible bracket.
+        'matches': t.matches or [],
     }
     if leaderboard is not None:
-        base['matches'] = t.matches
         base['leaderboard'] = leaderboard
     return base
 
