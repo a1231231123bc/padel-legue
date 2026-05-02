@@ -289,7 +289,7 @@ export function TournamentDetailPage() {
         label: 'Закрыть регистрацию',
         icon: Flag,
         onClick: () => {
-          if (!window.confirm('Закрыть регистрацию? Турнир будет отмечен как завершённый.')) return
+          if (!window.confirm('Закрыть регистрацию и сформировать сетку? После этого новые участники добавляться не смогут.')) return
           closeRegistration()
         },
         disabled: isClosingRegistration,
