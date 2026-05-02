@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
+import { BracketView } from './BracketView'
 
 interface Props {
   tournament: Tournament
@@ -94,6 +95,19 @@ export function MatchesSection({
 
   if (rounds.length === 0) {
     return <p className="text-tg-muted text-sm text-center py-4">Нет матчей</p>
+  }
+
+  // Bracket-style formats get the visual bracket; league/social formats keep
+  // the accordion-by-rounds list which fits a flat round-robin schedule better.
+  if (tournament.format === 'single_elimination') {
+    return (
+      <BracketView
+        tournament={tournament}
+        myUserId={myUserId}
+        canModerate={canModerate}
+        onWalkover={onWalkover}
+      />
+    )
   }
 
   return (
