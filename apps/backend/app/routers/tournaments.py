@@ -1190,7 +1190,7 @@ async def submit_score(
 # ── Hall of fame & H2H ────────────────────────────────────────────────────────
 
 
-@router.get('/champions', response_model=list[dict])
+@router.get('/champions')
 async def list_champions(
     limit: int = 20,
     db: AsyncSession = Depends(get_db),

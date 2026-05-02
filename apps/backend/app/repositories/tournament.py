@@ -209,6 +209,9 @@ class TournamentRepository:
                 selectinload(Tournament.organizer),
                 selectinload(Tournament.participants).selectinload(TournamentParticipant.user),
                 selectinload(Tournament.participants).selectinload(TournamentParticipant.partner),
+                # ``_to_response`` reads ``t.matches`` to populate the
+                # frontend's "Матчи" tab — eager-load to avoid lazy IO.
+                selectinload(Tournament.matches),
             )
             .where(
                 Tournament.status.in_([
@@ -228,6 +231,8 @@ class TournamentRepository:
                 selectinload(Tournament.organizer),
                 selectinload(Tournament.participants).selectinload(TournamentParticipant.user),
                 selectinload(Tournament.participants).selectinload(TournamentParticipant.partner),
+                # ``_to_response`` reads ``t.matches`` for the matches tab.
+                selectinload(Tournament.matches),
             )
             .order_by(Tournament.date.desc())
         )
