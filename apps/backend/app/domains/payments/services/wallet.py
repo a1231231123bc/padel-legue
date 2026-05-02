@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.payments.models.wallet import (
@@ -31,19 +32,24 @@ logger = logging.getLogger(__name__)
 
 
 async def _ensure_wallet_locked(db: AsyncSession, user_id: int) -> UserWallet:
-    """Insert wallet row if missing, then lock it. Held until commit."""
-    stmt = (
-        select(UserWallet).where(UserWallet.user_id == user_id).with_for_update()
-    )
-    wallet = (await db.execute(stmt)).scalar_one_or_none()
-    if wallet is not None:
-        return wallet
+    """Insert wallet row if missing, then lock it. Held until commit.
 
-    wallet = UserWallet(user_id=user_id)
-    db.add(wallet)
-    await db.flush()
-    # Re-select with the lock — `add()` doesn't grab one
-    return (await db.execute(stmt)).scalar_one()
+    Concurrency-safe: when many tasks call this for a brand-new user at
+    once, they would all SELECT-miss and race to INSERT, causing 19/20
+    UniqueViolations. Instead we ``INSERT ... ON CONFLICT DO NOTHING``
+    first — exactly one row is created, the rest are no-ops — and then
+    take the row-level lock with a single ``SELECT FOR UPDATE``.
+    """
+    # Idempotent insert. If row exists, this is a no-op.
+    await db.execute(
+        pg_insert(UserWallet)
+        .values(user_id=user_id)
+        .on_conflict_do_nothing(index_elements=[UserWallet.user_id])
+    )
+    # Now the row definitely exists; lock it.
+    return (await db.execute(
+        select(UserWallet).where(UserWallet.user_id == user_id).with_for_update()
+    )).scalar_one()
 
 
 async def get_balance(db: AsyncSession, user_id: int) -> int:
