@@ -245,13 +245,14 @@ export function TournamentDetailPage() {
   const canEditTournament = !!currentTournament && isOrganizer && ['draft', 'registration'].includes(currentTournament.status)
   const availableTabs: Tab[] = useMemo(() => {
     const base: Tab[] = ['info']
-    const isSocialGames = currentTournament?.format === 'social_games'
-    const hasFirstRound = (currentTournament?.matches?.length ?? 0) > 0
-    if (currentTournament?.status === 'active' && isSocialGames && hasFirstRound) {
+    const hasMatches = (currentTournament?.matches?.length ?? 0) > 0
+    const isLive = currentTournament?.status === 'active'
+      || currentTournament?.status === 'completed'
+    if (isLive && hasMatches) {
       base.push('matches')
     }
     return base
-  }, [currentTournament?.status, currentTournament?.format, currentTournament?.matches?.length])
+  }, [currentTournament?.status, currentTournament?.matches?.length])
   const venueMapsUrl = useMemo(() => {
     if (!currentTournament?.venue_name || !courts?.length) return null
     const venue = currentTournament.venue_name.trim().toLowerCase()

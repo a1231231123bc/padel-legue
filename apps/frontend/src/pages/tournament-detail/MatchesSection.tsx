@@ -6,6 +6,7 @@
  */
 import { ChevronDown, ChevronUp, UserX } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
 
@@ -47,7 +48,18 @@ export function MatchesSection({
   canModerate,
   onWalkover,
 }: Props) {
+  const navigate = useNavigate()
   const matches = tournament.matches ?? []
+  // Score entry is allowed for participants of a scheduled match, and for
+  // any moderator (organizer/admin) at any time before completion.
+  const canEnterScore = (m: TournamentMatch): boolean => {
+    if (m.status === 'completed') return false
+    if (canModerate) return true
+    return isMyMatch(m, myUserId)
+  }
+  const goToScore = (matchId: number) => {
+    navigate(`/tournaments/${tournament.id}/matches/${matchId}/score`)
+  }
 
   // Group by round
   const byRound = useMemo(() => {
@@ -122,14 +134,29 @@ export function MatchesSection({
                   const isMine = isMyMatch(m, myUserId)
                   const t1Won = m.winner_team === 1
                   const t2Won = m.winner_team === 2
+                  const clickable = canEnterScore(m)
                   return (
                     <div
                       key={m.id}
+                      role={clickable ? 'button' : undefined}
+                      tabIndex={clickable ? 0 : undefined}
+                      onClick={clickable ? () => goToScore(m.id) : undefined}
+                      onKeyDown={
+                        clickable
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                goToScore(m.id)
+                              }
+                            }
+                          : undefined
+                      }
                       className={cn(
                         'rounded-tg border p-3',
                         isMine
                           ? 'border-[var(--brand-accent-primary,#14B875)] border-2'
                           : 'border-tg-border bg-transparent',
+                        clickable && 'active:opacity-70 cursor-pointer',
                       )}
                     >
                       <div className="flex items-center justify-between mb-2">
@@ -208,7 +235,10 @@ export function MatchesSection({
                           <div className="mt-3 pt-2 border-t border-tg-border flex gap-2">
                             <button
                               type="button"
-                              onClick={() => onWalkover?.(m.id, 1)}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onWalkover?.(m.id, 1)
+                              }}
                               className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs text-amber-400 active:opacity-70 py-2 border border-amber-400/30 rounded-tg-sm"
                             >
                               <UserX className="h-3.5 w-3.5" strokeWidth={2} />
@@ -216,7 +246,10 @@ export function MatchesSection({
                             </button>
                             <button
                               type="button"
-                              onClick={() => onWalkover?.(m.id, 2)}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onWalkover?.(m.id, 2)
+                              }}
                               className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs text-amber-400 active:opacity-70 py-2 border border-amber-400/30 rounded-tg-sm"
                             >
                               <UserX className="h-3.5 w-3.5" strokeWidth={2} />
