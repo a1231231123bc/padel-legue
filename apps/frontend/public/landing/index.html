@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f1419" />
+  <title>PadelBook — бронирование кортов и турниры в Дубае</title>
+  <meta name="description" content="Бронируй падел-корты в Дубае и играй турниры: Americano, Mexicano, Король корта, Эскалера. Telegram Mini App, ноль установки." />
+  <meta property="og:title" content="PadelBook" />
+  <meta property="og:description" content="Бронируй корты. Играй турниры. Внутри Telegram." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    body {
+      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0d12;
+      color: #e8eaed;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated radial blobs in the background */
+    .bg-blobs { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .bg-blobs::before, .bg-blobs::after {
+      content: ''; position: absolute; width: 60vw; height: 60vw; border-radius: 50%;
+      filter: blur(120px); opacity: 0.5;
+    }
+    .bg-blobs::before {
+      background: radial-gradient(circle, #14b875 0%, transparent 70%);
+      top: -20vw; left: -10vw;
+      animation: float1 18s ease-in-out infinite;
+    }
+    .bg-blobs::after {
+      background: radial-gradient(circle, #1d7df9 0%, transparent 70%);
+      bottom: -25vw; right: -15vw;
+      animation: float2 22s ease-in-out infinite;
+    }
+    @keyframes float1 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(10vw, 8vw) scale(1.1); }
+    }
+    @keyframes float2 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(-8vw, -6vw) scale(0.95); }
+    }
+
+    main { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 32px 24px 64px; }
+
+    /* Header */
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.01em; }
+    .brand-dot {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #14b875 0%, #0e8f5b 100%);
+      box-shadow: 0 4px 12px rgba(20, 184, 117, 0.4);
+      display: grid; place-items: center; font-size: 14px;
+    }
+    .topbar a {
+      color: #9ba1ac; text-decoration: none; font-weight: 500; font-size: 14px;
+      transition: color 0.2s;
+    }
+    .topbar a:hover { color: #fff; }
+
+    /* Hero */
+    .hero { padding: 32px 0 80px; text-align: center; }
+    .hero h1 {
+      font-size: clamp(40px, 7vw, 76px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      margin-bottom: 24px;
+      background: linear-gradient(180deg, #fff 0%, #b4bac5 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero .accent {
+      background: linear-gradient(135deg, #14b875 0%, #4ddb9a 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero p {
+      font-size: clamp(16px, 2.2vw, 20px);
+      color: #9ba1ac;
+      max-width: 580px;
+      margin: 0 auto 40px;
+    }
+
+    .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 16px 28px; border-radius: 14px; font-weight: 700; font-size: 16px;
+      text-decoration: none; cursor: pointer; border: none; transition: transform 0.15s, box-shadow 0.2s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: linear-gradient(135deg, #14b875 0%, #0e8f5b 100%);
+      color: #fff;
+      box-shadow: 0 10px 30px rgba(20, 184, 117, 0.35);
+    }
+    .btn-primary:hover { box-shadow: 0 14px 38px rgba(20, 184, 117, 0.5); }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.12); }
+
+    /* Feature grid */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 64px;
+    }
+    .feature {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 28px;
+      backdrop-filter: blur(10px);
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .feature:hover { transform: translateY(-2px); border-color: rgba(20, 184, 117, 0.4); }
+    .feature .icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: rgba(20, 184, 117, 0.15);
+      display: grid; place-items: center;
+      margin-bottom: 16px; font-size: 22px;
+    }
+    .feature h3 { font-size: 17px; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.01em; }
+    .feature p { font-size: 14px; color: #9ba1ac; line-height: 1.6; }
+
+    /* Formats section */
+    .formats {
+      margin-top: 80px;
+      padding: 40px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 24px;
+    }
+    .formats h2 {
+      font-size: clamp(24px, 3vw, 32px);
+      font-weight: 800;
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+    }
+    .formats > p { color: #9ba1ac; margin-bottom: 28px; }
+    .formats-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .format-card {
+      padding: 18px 20px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 14px;
+    }
+    .format-card .name { font-weight: 700; margin-bottom: 4px; }
+    .format-card .desc { font-size: 13px; color: #9ba1ac; }
+
+    /* Footer */
+    footer {
+      margin-top: 80px;
+      padding-top: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      text-align: center;
+      color: #6e7480; font-size: 13px;
+    }
+    footer a { color: #9ba1ac; text-decoration: none; }
+    footer a:hover { color: #fff; }
+
+    @media (max-width: 600px) {
+      main { padding: 20px 16px 48px; }
+      .topbar { margin-bottom: 32px; }
+      .hero { padding: 16px 0 48px; }
+      .formats { padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-blobs" aria-hidden="true"></div>
+
+  <main>
+    <nav class="topbar">
+      <div class="brand">
+        <div class="brand-dot">🎾</div>
+        <span>PadelBook</span>
+      </div>
+      <a href="/app/">Открыть приложение →</a>
+    </nav>
+
+    <section class="hero">
+      <h1>Падел в Дубае.<br /><span class="accent">Без бумажек.</span></h1>
+      <p>
+        Бронируй корты, играй турниры и следи за рейтингом — всё внутри Telegram.
+        Ничего не нужно скачивать.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://t.me/PadelBooking66_bot">
+          Открыть в Telegram
+        </a>
+        <a class="btn btn-secondary" href="/app/">Зайти в браузере</a>
+      </div>
+    </section>
+
+    <section class="features">
+      <div class="feature">
+        <div class="icon">📅</div>
+        <h3>Бронирование кортов</h3>
+        <p>Свободные слоты в один тап. Подтверждение организатора без переписок в чатах.</p>
+      </div>
+      <div class="feature">
+        <div class="icon">🏆</div>
+        <h3>Четыре формата турниров</h3>
+        <p>Americano, Mexicano, Король корта, Эскалера. Сетка собирается автоматически.</p>
+      </div>
+      <div class="feature">
+        <div class="icon">📊</div>
+        <h3>Живой лидерборд</h3>
+        <p>Очки считаются по правилам каждого формата: геймы, балл за корт, командные баллы.</p>
+      </div>
+      <div class="feature">
+        <div class="icon">⚡</div>
+        <h3>Мгновенный счёт</h3>
+        <p>Вбил результат — сразу обновился рейтинг и сетка следующего раунда.</p>
+      </div>
+    </section>
+
+    <section class="formats">
+      <h2>Турнирные форматы</h2>
+      <p>Все по правилам падел-сообщества. Просто выбираешь формат — система делает остальное.</p>
+      <div class="formats-list">
+        <div class="format-card">
+          <div class="name">Americano</div>
+          <div class="desc">Каждый с каждым, партнёры меняются. До 24 игроков.</div>
+        </div>
+        <div class="format-card">
+          <div class="name">Mexicano</div>
+          <div class="desc">После раунда — пересортировка. Лидеры на корте 1.</div>
+        </div>
+        <div class="format-card">
+          <div class="name">Король корта</div>
+          <div class="desc">Лестница: победители вверх, проигравшие вниз.</div>
+        </div>
+        <div class="format-card">
+          <div class="name">Эскалера</div>
+          <div class="desc">16 игроков, 8 пар, командная лестница на 4 раунда.</div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <p>
+        © 2026 PadelBook ·
+        <a href="https://t.me/PadelBooking66_bot">@PadelBooking66_bot</a>
+      </p>
+    </footer>
+  </main>
+</body>
+</html>
