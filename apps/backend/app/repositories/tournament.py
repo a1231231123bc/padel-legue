@@ -474,10 +474,13 @@ class TournamentRepository:
         participants = [p for p in tournament.participants if p.status == ParticipantStatus.confirmed.value]
         if len(participants) < 4:
             raise ValueError('Need at least 4 participants to start')
-        if len(participants) % 2 != 0:
-            raise ValueError('Need even number of participants')
 
         strategy = get_format(tournament.format)
+        # Pair-based formats need an even player count; solo formats
+        # (Americano, Mexicano, King of Court) can run with odd counts —
+        # the leftover sits out the round and gets the average score.
+        if strategy.needs_partners and len(participants) % 2 != 0:
+            raise ValueError('Need even number of participants')
 
         teams: list[tuple[int, int]] = []
         if strategy.needs_partners:
@@ -520,16 +523,33 @@ class TournamentRepository:
 
         Sets ``is_walkover=True`` and immediately completes — no waiting for
         the second submission. Caller must enforce that submitter is allowed
-        to call this (organizer or admin). Walkover matches do NOT count
-        towards leaderboard sets-won/lost stats.
+        to call this (organizer or admin).
+
+        For Americano the no-show team takes a 0:target_games loss per the
+        rules doc — the score is written so leaderboard's per-game points
+        reflect the loss. For other formats walkovers carry no score
+        (sets_won / sets_lost unaffected).
         """
         if winner_team not in (1, 2):
             raise ValueError("winner_team must be 1 or 2")
         if match.status == MatchStatus.completed:
             raise ValueError("Match already completed")
 
-        match.score_team1 = None
-        match.score_team2 = None
+        # Americano walkovers must encode a 0:target_games score so the
+        # game-based leaderboard reflects the punishment.
+        score1: str | None = None
+        score2: str | None = None
+        if match.tournament_id is not None:
+            t = await self.get(match.tournament_id)
+            if t and t.format == TournamentFormat.americano:
+                target = int((t.format_settings or {}).get("target_games", 21))
+                if winner_team == 1:
+                    score1, score2 = f"{target}-0", f"0-{target}"
+                else:
+                    score1, score2 = f"0-{target}", f"{target}-0"
+
+        match.score_team1 = score1
+        match.score_team2 = score2
         match.winner_team = winner_team
         match.submitted_by_id = submitter_id
         match.status = MatchStatus.completed
@@ -678,7 +698,6 @@ class TournamentRepository:
         # {user_id: {wins, losses, points, sets_won, sets_lost}}
         stats: dict[int, dict] = {}
         tournament_format = tournament.format
-        format_settings = tournament.format_settings or {}
 
         def ensure(uid: int, user_obj) -> None:
             if uid not in stats:
@@ -720,25 +739,8 @@ class TournamentRepository:
                     return 0, 3
                 return 0, 0
 
-            # Americano: normalize to configured points per match
-            if tournament_format == TournamentFormat.americano:
-                points_per_match = 24
-                try:
-                    points_per_match = int(format_settings.get('points_per_match', 24))
-                except (TypeError, ValueError):
-                    points_per_match = 24
-                total = team1_units + team2_units
-                if total <= 0:
-                    if winner_team == 1:
-                        return points_per_match, 0
-                    if winner_team == 2:
-                        return 0, points_per_match
-                    return 0, 0
-                p1 = round((team1_units / total) * points_per_match)
-                p2 = points_per_match - p1
-                return p1, p2
-
-            # Mexicano / King of Court: raw points won in match
+            # Americano / Mexicano / King of Court: raw games won in the
+            # match — "your team scored 21 games → you get 21 points".
             return max(0, team1_units), max(0, team2_units)
 
         # Head-to-head: pid → other_pid → wins-against-other for tie-break
@@ -759,8 +761,10 @@ class TournamentRepository:
                     ensure(p.id, p)
 
             # Walkovers count for win/loss but contribute zero set-difference
-            # (no actual play happened).
-            if match.is_walkover:
+            # for most formats. For Americano specifically, the rules say
+            # the no-show team takes a 0:target loss, so we honour the
+            # synthetic walkover score that ``walkover()`` wrote.
+            if match.is_walkover and tournament_format != TournamentFormat.americano:
                 t1_units, t2_units, p1_points, p2_points = 0, 0, 0, 0
             else:
                 t1_units = parse_score_total(match.score_team1)
@@ -797,6 +801,54 @@ class TournamentRepository:
                     if winner and loser:
                         h2h.setdefault(winner.id, {}).setdefault(loser.id, 0)
                         h2h[winner.id][loser.id] += 1
+
+        # Americano bye-averaging: when N is not a multiple of 4, some
+        # players sit out each round; credit them the round's average
+        # score so they're not punished for the rotation.
+        if tournament_format == TournamentFormat.americano:
+            confirmed_uids: dict[int, object] = {
+                p.user_id: p.user for p in tournament.participants
+                if p.status == ParticipantStatus.confirmed.value and p.user is not None
+            }
+
+            per_round: dict[int, dict] = {}
+            for match in tournament.matches:
+                if match.status != MatchStatus.completed:
+                    continue
+                bucket = per_round.setdefault(match.round, {"players": set(), "points_total": 0, "averaged": 0})
+                # Whether playing or walkover'd, anyone slated for the
+                # match is considered to have participated in the round
+                # — they're NOT a bye.
+                for p in (
+                    match.team1_player1, match.team1_player2,
+                    match.team2_player1, match.team2_player2,
+                ):
+                    if p:
+                        bucket["players"].add(p.id)
+                # Walkovers don't contribute to the round's averaging
+                # base — only real matches do.
+                if not match.is_walkover:
+                    t1_units = parse_score_total(match.score_team1)
+                    t2_units = parse_score_total(match.score_team2)
+                    for p, units in (
+                        (match.team1_player1, t1_units),
+                        (match.team1_player2, t1_units),
+                        (match.team2_player1, t2_units),
+                        (match.team2_player2, t2_units),
+                    ):
+                        if p:
+                            bucket["points_total"] += units
+                            bucket["averaged"] += 1
+
+            for r_data in per_round.values():
+                played: set[int] = r_data["players"]
+                if not played or r_data["averaged"] == 0:
+                    continue
+                avg = r_data["points_total"] / r_data["averaged"]
+                bye_uids = [uid for uid in confirmed_uids if uid not in played]
+                for uid in bye_uids:
+                    ensure(uid, confirmed_uids[uid])
+                    stats[uid]['points'] += round(avg)
 
         from functools import cmp_to_key
 

@@ -70,6 +70,40 @@ async def list_tournaments(
     return [dict(r) for r in rows]
 
 
+@router.get("/tournaments/{tournament_id}/leaderboard")
+async def get_leaderboard(
+    tournament_id: int,
+    _: None = Depends(_verify),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    """Computed leaderboard for any tournament — admin/debug view.
+
+    The regular ``/tournaments/{id}`` payload also serves this, but
+    requires Telegram-WebApp auth. This route is purely behind the
+    admin secret, so smoke-test scripts and the admin SPA can read it.
+    """
+    repo = TournamentRepository(db)
+    t = await repo.get(tournament_id)
+    if not t:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    entries = repo.compute_leaderboard(t)
+    return [
+        {
+            "rank": e.rank,
+            "user_id": e.user.id,
+            "first_name": e.user.first_name,
+            "last_name": e.user.last_name,
+            "level": e.user.level,
+            "points": e.points,
+            "wins": e.wins,
+            "losses": e.losses,
+            "sets_won": e.sets_won,
+            "sets_lost": e.sets_lost,
+        }
+        for e in entries
+    ]
+
+
 @router.get("/tournaments/{tournament_id}")
 async def get_tournament(
     tournament_id: int,
@@ -132,6 +166,45 @@ async def get_tournament(
     }
 
 
+class EnsureUserBody(BaseModel):
+    telegram_id: int
+    first_name: str
+    last_name: str | None = None
+    level: str = "C"
+    role: str = "user"
+
+
+@router.post("/users/ensure")
+async def ensure_user(
+    body: EnsureUserBody,
+    _: None = Depends(_verify),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Idempotent user upsert by telegram_id.
+
+    Used by the play_tournament.py CLI to set up an organizer + bots
+    without going through the Telegram WebApp flow.
+    """
+    existing = (await db.execute(
+        select(User).where(User.telegram_id == body.telegram_id)
+    )).scalar_one_or_none()
+    if existing:
+        return {"id": existing.id, "telegram_id": existing.telegram_id, "created": False}
+    u = User(
+        telegram_id=body.telegram_id,
+        first_name=body.first_name,
+        last_name=body.last_name,
+        level=body.level,
+        role=body.role,
+        is_active=True,
+        organizer_approved=(body.role in ("admin", "organizer", "superadmin")),
+    )
+    db.add(u)
+    await db.commit()
+    await db.refresh(u)
+    return {"id": u.id, "telegram_id": u.telegram_id, "created": True}
+
+
 class CreateTournamentBody(BaseModel):
     title: str
     format: str  # one of TournamentFormat values
@@ -142,6 +215,8 @@ class CreateTournamentBody(BaseModel):
     organizer_telegram_id: int  # who owns this tournament
     venue_name: str = "Demo court"
     fill_with_bots: int = 0  # also create N synthetic users + register them
+    # Optional per-format overrides (e.g. {"rounds": 5, "target_games": 21}).
+    format_settings: dict | None = None
 
 
 @router.post("/tournaments")
@@ -168,7 +243,7 @@ async def create_tournament(
         courts_count=body.courts_count,
         min_level="D-",
         max_level="C+",
-        format_settings={},
+        format_settings=body.format_settings or {},
         max_participants=body.max_participants,
     )
     db.add(t)
