@@ -255,7 +255,7 @@ export function CreateTournamentPage() {
         )}
       </div>
 
-      <div className="px-4 flex flex-col gap-6 flex-1 pb-6">
+      <div className="px-4 flex flex-col gap-4 flex-1 pb-6">
 
         {/* ── Step 1: Info ── */}
         {step === 'info' && (
@@ -399,9 +399,9 @@ export function CreateTournamentPage() {
         {/* ── Step 2: Venue & Courts ── */}
         {step === 'venue' && (
           <>
-            <div className="ui-stack-4 w-full">
+            <div className="ui-stack-3 w-full">
               <div>
-                <p className="ui-label mb-2">Дата и время</p>
+                <p className="ui-label mb-1.5">Дата и время</p>
                 <div className="flex gap-2 min-w-0 overflow-hidden">
                   <div className="flex-1 min-w-0 overflow-hidden">
                     <label className="text-tg-muted text-[11px] mb-1 block">Дата *</label>
@@ -425,7 +425,7 @@ export function CreateTournamentPage() {
                 </div>
               </div>
 
-              <div className="border-t border-[rgba(142,142,147,0.3)] pt-4 w-full">
+              <div className="border-t border-[rgba(142,142,147,0.3)] pt-3 w-full">
                 <label className="ui-label block mb-1.5">
                   Место проведения *
                 </label>
@@ -481,7 +481,7 @@ export function CreateTournamentPage() {
                 )}
               </div>
 
-              <div className="border-t border-[rgba(142,142,147,0.3)] pt-4">
+              <div className="border-t border-[rgba(142,142,147,0.3)] pt-3">
                 <label className="ui-label block mb-2">
                   Количество кортов *
                 </label>
@@ -511,11 +511,6 @@ export function CreateTournamentPage() {
                 )}
               </div>
 
-              <div className="pt-2">
-                <p className="ui-text-secondary text-center">
-                  Вы сами договариваетесь с площадкой о кортах — в приложении просто указываем место и количество
-                </p>
-              </div>
             </div>
 
             {isPastDate && (
