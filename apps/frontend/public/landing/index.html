@@ -13,6 +13,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
   <style>
     :root {
       --bg: #06080c;
@@ -43,6 +50,14 @@
       line-height: 1.5;
       min-height: 100vh;
       overflow-x: hidden;
+    }
+
+    /* Three.js padel ball canvas */
+    #ball-canvas {
+      position: fixed;
+      top: 0; left: 0;
+      z-index: 0;
+      pointer-events: none;
     }
 
     /* Background — fixed gradient mesh */
@@ -419,6 +434,7 @@
 </head>
 <body>
   <div class="bg" aria-hidden="true"></div>
+  <canvas id="ball-canvas" aria-hidden="true"></canvas>
 
   <div class="container">
 
@@ -663,5 +679,156 @@
     </footer>
 
   </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const canvas = document.getElementById('ball-canvas');
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    // --- Padel ball texture: fuzzy yellow-green with a wavy seam ---
+    function makeBallTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      const g = ctx.createLinearGradient(0, 0, 0, c.height);
+      g.addColorStop(0, '#e2f25b');
+      g.addColorStop(0.5, '#c9e63e');
+      g.addColorStop(1, '#a8c632');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      const img = ctx.getImageData(0, 0, c.width, c.height);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const n = (Math.random() - 0.5) * 30;
+        d[i] = Math.max(0, Math.min(255, d[i] + n));
+        d[i+1] = Math.max(0, Math.min(255, d[i+1] + n));
+        d[i+2] = Math.max(0, Math.min(255, d[i+2] + n));
+      }
+      ctx.putImageData(img, 0, 0);
+
+      ctx.strokeStyle = '#fbfff0';
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.25)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 3;
+      ctx.beginPath();
+      for (let x = 0; x <= c.width; x++) {
+        const u = x / c.width;
+        const y = c.height / 2 + c.height * 0.22 * Math.sin(u * Math.PI * 4);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    const BALL_R = 0.55;
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(BALL_R, 64, 64),
+      new THREE.MeshStandardMaterial({
+        map: makeBallTexture(),
+        roughness: 0.78,
+        metalness: 0.02,
+        emissive: 0x9fc234,
+        emissiveIntensity: 0.22,
+      })
+    );
+    scene.add(ball);
+
+    // --- Glowing trail of echo spheres ---
+    const TRAIL = 14;
+    const history = [];
+    const trail = [];
+    for (let i = 0; i < TRAIL; i++) {
+      const k = i / TRAIL;
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(BALL_R * (1 - k * 0.55), 20, 20),
+        new THREE.MeshBasicMaterial({
+          color: 0xd6eb4a,
+          transparent: true,
+          opacity: 0.2 * (1 - k),
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      scene.add(m);
+      trail.push(m);
+    }
+
+    // --- Lighting ---
+    scene.add(new THREE.AmbientLight(0x6080a0, 0.6));
+    const key = new THREE.DirectionalLight(0xfff2d8, 1.6);
+    key.position.set(5, 8, 4);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x14b875, 0.55);
+    rim.position.set(-6, -3, -4);
+    scene.add(rim);
+
+    // --- Flight path: Lissajous-style closed loop, swings near and recedes far ---
+    function pathAt(t) {
+      const a = t * Math.PI * 2;
+      return new THREE.Vector3(
+        Math.sin(a) * 6,
+        Math.sin(a * 2) * 1.4 + 0.4,
+        -14 - Math.cos(a) * 10,
+      );
+    }
+
+    const PERIOD = 11;
+    let elapsed = 0;
+    let lastT = performance.now();
+
+    function tick(now) {
+      const dt = Math.min((now - lastT) / 1000, 0.05);
+      lastT = now;
+      elapsed += dt;
+
+      const t = (elapsed / PERIOD) % 1;
+      ball.position.copy(pathAt(t));
+      ball.rotation.x += dt * 1.2;
+      ball.rotation.y += dt * 2.6;
+
+      history.unshift(ball.position.clone());
+      if (history.length > TRAIL * 3) history.pop();
+      for (let i = 0; i < TRAIL; i++) {
+        const idx = Math.min((i + 1) * 2, history.length - 1);
+        const p = history[idx];
+        if (p) trail[i].position.copy(p);
+      }
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    }
+
+    if (prefersReducedMotion) {
+      ball.position.set(4.5, 1.2, -8);
+      ball.rotation.set(0.3, 0.6, 0);
+      renderer.render(scene, camera);
+    } else {
+      requestAnimationFrame((t) => { lastT = t; tick(t); });
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
 </body>
 </html>
