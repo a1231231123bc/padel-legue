@@ -1,0 +1,15 @@
+# Static-only container for the Vite-built SPA — production.
+#
+# The dev Dockerfile (Dockerfile) runs `vite dev` for hot reload. This
+# one serves a pre-built dist/ via nginx and is what gets deployed to
+# the VPS behind the shared gip_nginx (https://gip-pro.com/app/).
+#
+# CI builds dist/ on the runner first (so we don't ship Node into
+# production), then copies the result here.
+
+FROM nginx:1.27-alpine
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY dist/ /usr/share/nginx/html/
+
+EXPOSE 80
