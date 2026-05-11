@@ -18,6 +18,15 @@ from app.models.tournament import (
 from app.models.user import User
 from app.schemas.tournament import LeaderboardEntry, UserSnippet
 
+# Formats that score players by raw games-won per match. Walkovers in
+# these formats record a synthetic 0:target_games score so the
+# leaderboard reflects the punishment.
+_SOLO_PER_GAME_FORMATS = {
+    TournamentFormat.americano,
+    TournamentFormat.mexicano,
+    TournamentFormat.king_of_court,
+}
+
 
 def _court_numbers_for_start(tournament) -> list[int]:
     """Return court numbers for match distribution. Default [1,2,...,courts_count]."""
@@ -541,7 +550,7 @@ class TournamentRepository:
         score2: str | None = None
         if match.tournament_id is not None:
             t = await self.get(match.tournament_id)
-            if t and t.format == TournamentFormat.americano:
+            if t and t.format in _SOLO_PER_GAME_FORMATS:
                 target = int((t.format_settings or {}).get("target_games", 21))
                 if winner_team == 1:
                     score1, score2 = f"{target}-0", f"0-{target}"
@@ -761,10 +770,10 @@ class TournamentRepository:
                     ensure(p.id, p)
 
             # Walkovers count for win/loss but contribute zero set-difference
-            # for most formats. For Americano specifically, the rules say
-            # the no-show team takes a 0:target loss, so we honour the
-            # synthetic walkover score that ``walkover()`` wrote.
-            if match.is_walkover and tournament_format != TournamentFormat.americano:
+            # for most formats. For per-game formats (Americano / Mexicano /
+            # King of Court) the rules say the no-show team takes a 0:target
+            # loss, so we honour the synthetic score ``walkover()`` wrote.
+            if match.is_walkover and tournament_format not in _SOLO_PER_GAME_FORMATS:
                 t1_units, t2_units, p1_points, p2_points = 0, 0, 0, 0
             else:
                 t1_units = parse_score_total(match.score_team1)
@@ -802,10 +811,11 @@ class TournamentRepository:
                         h2h.setdefault(winner.id, {}).setdefault(loser.id, 0)
                         h2h[winner.id][loser.id] += 1
 
-        # Americano bye-averaging: when N is not a multiple of 4, some
-        # players sit out each round; credit them the round's average
-        # score so they're not punished for the rotation.
-        if tournament_format == TournamentFormat.americano:
+        # Per-game-format bye-averaging: when N is not a multiple of 4,
+        # some players sit out each round; credit them the round's
+        # average score so they're not punished for the rotation. Same
+        # rule applies to Americano / Mexicano / King of Court.
+        if tournament_format in _SOLO_PER_GAME_FORMATS:
             confirmed_uids: dict[int, object] = {
                 p.user_id: p.user for p in tournament.participants
                 if p.status == ParticipantStatus.confirmed.value and p.user is not None

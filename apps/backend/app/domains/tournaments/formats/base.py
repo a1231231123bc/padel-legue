@@ -82,3 +82,49 @@ class LeagueFormatMixin:
 
     async def on_match_completed(self, db, *, tournament, completed_match):  # noqa: ARG002
         return None
+
+
+class RoundLadderFormatMixin:
+    """Build the next round only after every match in the current round
+    is completed. Used by Mexicano / King of Court / Escalera where the
+    next pairings depend on the standings after the round finishes.
+
+    Subclasses must implement :meth:`build_next_round`. The mixin
+    enforces:
+
+    * Idempotency — won't re-generate a round that already exists.
+    * Round cap — stops once ``format_settings.rounds`` rounds have
+      been played; the repository's "all matches done → completed"
+      sweep handles the final transition.
+    """
+
+    DEFAULT_ROUNDS = 6
+
+    def max_rounds(self, tournament) -> int:
+        try:
+            return int((tournament.format_settings or {}).get("rounds", self.DEFAULT_ROUNDS))
+        except (TypeError, ValueError):
+            return self.DEFAULT_ROUNDS
+
+    async def on_match_completed(self, db, *, tournament, completed_match):
+        from app.models.tournament import MatchStatus
+
+        completed_round = completed_match.round
+        round_matches = [m for m in tournament.matches if m.round == completed_round]
+        if any(m.status != MatchStatus.completed for m in round_matches):
+            return None  # still waiting on other matches in this round
+
+        if completed_round >= self.max_rounds(tournament):
+            return None  # repo._maybe_complete_tournament finalises the tournament
+
+        next_round = completed_round + 1
+        if any(m.round == next_round for m in tournament.matches):
+            return None  # already generated
+
+        await self.build_next_round(
+            db, tournament=tournament, completed_round=completed_round
+        )
+        return None
+
+    async def build_next_round(self, db, *, tournament, completed_round) -> None:
+        raise NotImplementedError
