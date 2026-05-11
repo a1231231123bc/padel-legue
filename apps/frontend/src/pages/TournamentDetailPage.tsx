@@ -231,6 +231,9 @@ export function TournamentDetailPage() {
   const canModerateParticipants = !!currentTournament
     && (isOrganizer || isAdmin)
     && (currentTournament.status === 'draft' || currentTournament.status === 'registration')
+  const canModerateMatches = !!currentTournament
+    && (isOrganizer || isAdmin)
+    && currentTournament.status === 'active'
   const canAddManualParticipant = canModerateParticipants
     && !!currentTournament
     && currentTournament.participant_count < currentTournament.max_participants
@@ -826,7 +829,7 @@ export function TournamentDetailPage() {
           <MatchesSection
             tournament={currentTournament}
             myUserId={me?.id}
-            canModerate={canModerateParticipants}
+            canModerate={canModerateMatches}
             onWalkover={(matchId, winnerTeam) => {
               if (!window.confirm('Объявить walkover? Команда-победитель получит проход дальше без счёта.')) return
               walkoverMutation.mutate({ matchId, winnerTeam })
