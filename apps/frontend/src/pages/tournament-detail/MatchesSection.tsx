@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
 import { BracketView } from './BracketView'
+import { LadderView } from './LadderView'
 
 interface Props {
   tournament: Tournament
@@ -102,6 +103,18 @@ export function MatchesSection({
   if (tournament.format === 'single_elimination') {
     return (
       <BracketView
+        tournament={tournament}
+        myUserId={myUserId}
+        canModerate={canModerate}
+        onWalkover={onWalkover}
+      />
+    )
+  }
+
+  // Court-ladder formats — show top→bottom court stack with a round selector.
+  if (tournament.format === 'king_of_court' || tournament.format === 'escalera') {
+    return (
+      <LadderView
         tournament={tournament}
         myUserId={myUserId}
         canModerate={canModerate}

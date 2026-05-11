@@ -11,6 +11,15 @@ export const FORMAT_LABELS: Record<string, string> = {
   king_of_court: 'Король корта',
   doubles_matches: 'Парные матчи',
   social_games: 'Social Games',
+  escalera: 'Эскалера',
+}
+
+/** Short human description of how leaderboard points are calculated. */
+export const FORMAT_POINTS_HINT: Record<string, string> = {
+  americano: 'Очки = сумма геймов вашей пары',
+  mexicano: 'Очки = сумма геймов; после раунда — пересортировка',
+  king_of_court: 'Очки за корт: 1 = N, последний = 1. Победитель — целиком, проигравший — половину',
+  escalera: 'Командные очки: финальный корт + 1 за каждую победу',
 }
 
 export const STATUS_LABEL: Record<string, string> = {
@@ -33,7 +42,7 @@ export const PLAYER_LEVELS: Array<'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'> = [
   'D-', 'D', 'D+', 'C-', 'C', 'C+',
 ]
 
-export type Tab = 'info' | 'matches'
+export type Tab = 'info' | 'matches' | 'leaderboard'
 
 export function withAlpha(color: string, alpha: number): string {
   const value = color.trim()
