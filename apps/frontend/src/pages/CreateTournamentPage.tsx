@@ -158,12 +158,13 @@ export function CreateTournamentPage() {
   }
 
   // ── Step indicators ─────────────────────────────────────────────────────
-  const steps: { key: Step; label: string }[] = [
-    { key: 'info', label: 'Параметры' },
-    { key: 'venue', label: 'Площадка' },
-    { key: 'confirm', label: 'Публикация' },
+  const steps: { key: Step; label: string; caption: string }[] = [
+    { key: 'info', label: 'Инфо', caption: 'Название, уровни и цена участия' },
+    { key: 'venue', label: 'Место', caption: 'Когда, где и сколько кортов' },
+    { key: 'confirm', label: 'Итог', caption: 'Проверь сводку и опубликуй турнир' },
   ]
   const stepIdx = steps.findIndex(s => s.key === step)
+  const currentStep = steps[stepIdx]
 
   if (isEditMode && isLoadingEditingTournament) {
     return (
@@ -180,32 +181,46 @@ export function CreateTournamentPage() {
     <div className="flex flex-col min-h-full">
       <PageHeader title={isEditMode ? 'Редактирование турнира' : 'Новый турнир'} backTo={isEditMode ? `/tournaments/${editTournamentId}` : '/tournaments'} />
 
-      <div className="px-4 pb-4">
-        <p className="ui-text-secondary">Заполни шаги по порядку: информация, место, подтверждение</p>
-      </div>
-
       {/* Step tabs */}
-      <div className="px-4 mb-4">
-        <div className="flex items-center gap-5">
-          {steps.map((s, i) => (
-            <button
-              key={s.key}
-              type="button"
-              onClick={() => {
-                if (i <= stepIdx) setStep(s.key)
-              }}
-              className={cn(
-                'text-base font-semibold pb-1 border-b-2 transition-colors',
-                i === stepIdx
-                  ? 'text-tg-accent border-tg-accent'
-                  : 'text-tg-text/70 border-transparent',
-                i > stepIdx && 'opacity-60 cursor-not-allowed',
-              )}
-            >
-              {s.label}
-            </button>
-          ))}
+      <div className="px-4 mb-3">
+        <div className="flex items-stretch gap-2">
+          {steps.map((s, i) => {
+            const isActive = i === stepIdx
+            const isDone = i < stepIdx
+            const isLocked = i > stepIdx
+            return (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => {
+                  if (i <= stepIdx) setStep(s.key)
+                }}
+                disabled={isLocked}
+                className={cn(
+                  'flex-1 min-w-0 flex items-center justify-center gap-1.5 text-sm font-semibold pb-1.5 border-b-2 transition-colors',
+                  isActive && 'text-tg-accent border-tg-accent',
+                  isDone && 'text-tg-text/85 border-tg-text/30',
+                  isLocked && 'text-tg-muted border-transparent opacity-60 cursor-not-allowed',
+                )}
+              >
+                <span
+                  className={cn(
+                    'inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-bold flex-shrink-0',
+                    isActive && 'bg-tg-accent text-tg-btn-text',
+                    isDone && 'bg-tg-accent/15 text-tg-accent',
+                    isLocked && 'bg-tg-card text-tg-muted',
+                  )}
+                >
+                  {i + 1}
+                </span>
+                <span className="truncate">{s.label}</span>
+              </button>
+            )
+          })}
         </div>
+        {currentStep && (
+          <p className="ui-text-secondary mt-2.5">{currentStep.caption}</p>
+        )}
       </div>
 
       <div className="px-4 flex flex-col gap-6 flex-1 pb-6">
@@ -300,14 +315,12 @@ export function CreateTournamentPage() {
               onClick={() => setStep('venue')}
               disabled={!title.trim() || !isPriceValid}
               className={cn(
-                'w-full font-extrabold text-[15px] py-3.5 rounded-3xl mt-auto',
+                'w-full font-extrabold text-[15px] py-3.5 rounded-3xl mt-auto inline-flex items-center justify-center gap-1.5',
                 title.trim() && isPriceValid ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
               )}
             >
-              <span className="inline-flex items-center gap-1.5">
-                Далее
-                <ArrowRight className="h-4 w-4" strokeWidth={2} />
-              </span>
+              Далее
+              <ArrowRight className="h-4 w-4" strokeWidth={2} />
             </button>
           </>
         )}
@@ -329,13 +342,13 @@ export function CreateTournamentPage() {
                       className="block w-full min-w-0 bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors [&::-webkit-date-and-time-value]:text-left"
                     />
                   </div>
-                  <div className="flex-shrink-0 w-[110px] min-w-[90px]">
+                  <div className="flex-shrink-0 w-[128px] min-w-[110px]">
                     <label className="text-tg-muted text-[11px] mb-1 block">Время</label>
                     <input
                       type="time"
                       value={startTime}
                       onChange={e => setStartTime(e.target.value)}
-                      className="block w-full min-w-0 bg-tg-secondary border border-tg-border rounded-tg-sm px-2 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors [&::-webkit-date-and-time-value]:text-left"
+                      className="block w-full min-w-0 bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors [&::-webkit-date-and-time-value]:text-left"
                     />
                   </div>
                 </div>
@@ -434,24 +447,23 @@ export function CreateTournamentPage() {
             )}
 
             <div className="flex gap-3 mt-auto w-full">
-              <button onClick={() => setStep('info')} className="flex-1 bg-tg-card text-tg-muted font-bold text-sm py-3 rounded-3xl active:opacity-70">
-                <span className="inline-flex items-center gap-1.5">
-                  <ArrowLeft className="h-4 w-4" strokeWidth={2} />
-                  Назад
-                </span>
+              <button
+                onClick={() => setStep('info')}
+                className="flex-1 bg-transparent border border-tg-border text-tg-text/90 font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-1.5"
+              >
+                <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+                Назад
               </button>
               <button
                 onClick={() => setStep('confirm')}
                 disabled={!canProceedFromVenue}
                 className={cn(
-                  'flex-1 font-extrabold text-sm py-3 rounded-3xl',
+                  'flex-1 font-extrabold text-[15px] py-3.5 rounded-3xl inline-flex items-center justify-center gap-1.5',
                   canProceedFromVenue ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
                 )}
               >
-                <span className="inline-flex items-center gap-1.5">
-                  Проверить
-                  <ArrowRight className="h-4 w-4" strokeWidth={2} />
-                </span>
+                Далее
+                <ArrowRight className="h-4 w-4" strokeWidth={2} />
               </button>
             </div>
           </>
@@ -486,11 +498,12 @@ export function CreateTournamentPage() {
             )}
 
             <div className="flex gap-3 mt-auto">
-              <button onClick={() => setStep('venue')} className="flex-1 bg-tg-card text-tg-muted font-bold text-sm py-3 rounded-3xl active:opacity-70">
-                <span className="inline-flex items-center gap-1.5">
-                  <ArrowLeft className="h-4 w-4" strokeWidth={2} />
-                  Назад
-                </span>
+              <button
+                onClick={() => setStep('venue')}
+                className="flex-1 bg-transparent border border-tg-border text-tg-text/90 font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-1.5"
+              >
+                <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+                Назад
               </button>
               <button
                 onClick={() => {
@@ -498,13 +511,10 @@ export function CreateTournamentPage() {
                   saveTournament()
                 }}
                 disabled={isPending || isPastDate || !isPriceValid}
-                className="flex-1 bg-tg-accent text-tg-btn-text font-extrabold text-sm py-3 rounded-3xl active:opacity-70 disabled:opacity-60 flex items-center justify-center gap-2"
+                className="flex-1 bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
               >
-                {isPending && <Spinner className="w-4 h-4" />}
-                <span className="inline-flex items-center gap-1.5">
-                  {isEditMode ? 'Сохранить' : 'Создать'}
-                  <Trophy className="h-4 w-4" strokeWidth={2} />
-                </span>
+                {isPending ? <Spinner className="w-4 h-4" /> : <Trophy className="h-4 w-4" strokeWidth={2} />}
+                {isEditMode ? 'Сохранить' : 'Создать'}
               </button>
             </div>
           </>
