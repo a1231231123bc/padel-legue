@@ -778,11 +778,24 @@ class TournamentRepository:
             else:
                 t1_units = parse_score_total(match.score_team1)
                 t2_units = parse_score_total(match.score_team2)
-                p1_points, p2_points = points_split(
-                    team1_units=t1_units,
-                    team2_units=t2_units,
-                    winner_team=match.winner_team,
-                )
+                if tournament_format == TournamentFormat.king_of_court:
+                    # KoC scoring: court value = (courts_count - court_no + 1),
+                    # winner gets full, loser gets half.
+                    courts = max(1, tournament.courts_count)
+                    court_no = match.court_number or courts
+                    court_value = max(1, courts - court_no + 1)
+                    if match.winner_team == 1:
+                        p1_points, p2_points = court_value, court_value / 2
+                    elif match.winner_team == 2:
+                        p1_points, p2_points = court_value / 2, court_value
+                    else:
+                        p1_points, p2_points = court_value / 2, court_value / 2
+                else:
+                    p1_points, p2_points = points_split(
+                        team1_units=t1_units,
+                        team2_units=t2_units,
+                        winner_team=match.winner_team,
+                    )
 
             winner_team = match.winner_team
             for p in t1:
@@ -811,11 +824,13 @@ class TournamentRepository:
                         h2h.setdefault(winner.id, {}).setdefault(loser.id, 0)
                         h2h[winner.id][loser.id] += 1
 
-        # Per-game-format bye-averaging: when N is not a multiple of 4,
-        # some players sit out each round; credit them the round's
-        # average score so they're not punished for the rotation. Same
-        # rule applies to Americano / Mexicano / King of Court.
-        if tournament_format in _SOLO_PER_GAME_FORMATS:
+        # Bye-averaging: when N is not a multiple of 4, some players sit
+        # out each round; for game-counted formats (Americano / Mexicano)
+        # credit them the round's average score so they're not punished
+        # for the rotation. KoC is court-value-based, not game-counted —
+        # there's no meaningful "average court value" to credit, so byes
+        # in KoC simply earn zero for the round.
+        if tournament_format in {TournamentFormat.americano, TournamentFormat.mexicano}:
             confirmed_uids: dict[int, object] = {
                 p.user_id: p.user for p in tournament.participants
                 if p.status == ParticipantStatus.confirmed.value and p.user is not None

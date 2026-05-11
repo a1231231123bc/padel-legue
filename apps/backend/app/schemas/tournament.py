@@ -257,7 +257,7 @@ class LeaderboardEntry(BaseModel):
     partner: UserSnippet | None = None
     wins: int
     losses: int
-    points: int         # format-specific tournament points
+    points: float       # format-specific tournament points (KoC has 0.5 half-points)
     sets_won: int
     sets_lost: int
     set_diff: int
