@@ -493,14 +493,19 @@ class TournamentRepository:
 
         teams: list[tuple[int, int]] = []
         if strategy.needs_partners:
-            # Assign random pairs (partners) for formats that use fixed teams
-            shuffled = participants.copy()
-            random.shuffle(shuffled)
-            for i in range(0, len(shuffled) - 1, 2):
-                shuffled[i].partner_id = shuffled[i + 1].user_id
-                shuffled[i + 1].partner_id = shuffled[i].user_id
+            # If every confirmed participant already has a partner_id
+            # (e.g. Escalera registered as pairs), honour those pairs.
+            # Otherwise (Single Elimination's "register solo, get paired
+            # randomly at start" flow) assign random pairs.
+            all_partnered = all(p.partner_id is not None for p in participants)
+            if not all_partnered:
+                shuffled = participants.copy()
+                random.shuffle(shuffled)
+                for i in range(0, len(shuffled) - 1, 2):
+                    shuffled[i].partner_id = shuffled[i + 1].user_id
+                    shuffled[i + 1].partner_id = shuffled[i].user_id
 
-            await self._db.flush()
+                await self._db.flush()
 
             # Build teams: list of (player1_id, player2_id)
             seen: set[int] = set()
@@ -790,6 +795,11 @@ class TournamentRepository:
                         p1_points, p2_points = court_value / 2, court_value
                     else:
                         p1_points, p2_points = court_value / 2, court_value / 2
+                elif tournament_format == TournamentFormat.escalera:
+                    # Escalera per-match points are accumulated below in a
+                    # second pass — final court value + total wins. Skip
+                    # adding per-match points here.
+                    p1_points, p2_points = 0, 0
                 else:
                     p1_points, p2_points = points_split(
                         team1_units=t1_units,
@@ -823,6 +833,36 @@ class TournamentRepository:
                     if winner and loser:
                         h2h.setdefault(winner.id, {}).setdefault(loser.id, 0)
                         h2h[winner.id][loser.id] += 1
+
+        # Escalera scoring: each player gets (final-round court value)
+        # + (total matches their team won). Pairs are fixed so partners
+        # earn identical points.
+        if tournament_format == TournamentFormat.escalera:
+            courts = max(1, tournament.courts_count)
+            # Find each player's court in the final completed round.
+            completed_matches = [
+                m for m in tournament.matches if m.status == MatchStatus.completed
+            ]
+            if completed_matches:
+                final_round = max(m.round for m in completed_matches)
+                final_court_for: dict[int, int] = {}
+                for m in completed_matches:
+                    if m.round != final_round:
+                        continue
+                    for p in (
+                        m.team1_player1, m.team1_player2,
+                        m.team2_player1, m.team2_player2,
+                    ):
+                        if p:
+                            final_court_for[p.id] = m.court_number or courts
+                for uid, court_no in final_court_for.items():
+                    if uid not in stats:
+                        continue
+                    court_value = max(1, courts - court_no + 1)
+                    stats[uid]['points'] += court_value
+                # +1 per match won (wins already counted during the cycle)
+                for entry in stats.values():
+                    entry['points'] += entry['wins']
 
         # Bye-averaging: when N is not a multiple of 4, some players sit
         # out each round; for game-counted formats (Americano / Mexicano)
@@ -882,6 +922,7 @@ class TournamentRepository:
                 TournamentFormat.americano,
                 TournamentFormat.mexicano,
                 TournamentFormat.king_of_court,
+                TournamentFormat.escalera,
             }:
                 return (-a['points'], -a['wins'], -(a['sets_won'] - a['sets_lost']))
             return (-a['points'], -(a['sets_won'] - a['sets_lost']), -a['wins'])

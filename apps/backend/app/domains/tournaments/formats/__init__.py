@@ -13,6 +13,7 @@ from __future__ import annotations
 from app.domains.tournaments.formats.americano import AmericanoFormat
 from app.domains.tournaments.formats.base import TournamentFormatStrategy
 from app.domains.tournaments.formats.doubles_matches import DoublesMatchesFormat
+from app.domains.tournaments.formats.escalera import EscaleraFormat
 from app.domains.tournaments.formats.king_of_court import KingOfCourtFormat
 from app.domains.tournaments.formats.mexicano import MexicanoFormat
 from app.domains.tournaments.formats.round_robin import RoundRobinFormat
@@ -28,6 +29,7 @@ _REGISTRY: dict[TournamentFormat, TournamentFormatStrategy] = {
     TournamentFormat.king_of_court: KingOfCourtFormat(),
     TournamentFormat.doubles_matches: DoublesMatchesFormat(),
     TournamentFormat.social_games: SocialGamesFormat(),
+    TournamentFormat.escalera: EscaleraFormat(),
 }
 
 
