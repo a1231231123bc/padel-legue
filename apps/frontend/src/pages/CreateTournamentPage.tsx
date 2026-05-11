@@ -9,6 +9,26 @@ import { cn, formatDate } from '@/lib/utils'
 
 const DEFAULT_FORMAT: TournamentFormat = 'social_games'
 
+type FormatOption = {
+  value: TournamentFormat
+  label: string
+  blurb: string
+}
+
+const FORMAT_OPTIONS: FormatOption[] = [
+  { value: 'social_games', label: 'Social Games', blurb: 'Без партнёров, миксы каждый раунд' },
+  { value: 'americano', label: 'Американо', blurb: 'Каждый с каждым, очки по сетам' },
+  { value: 'mexicano', label: 'Мексикано', blurb: 'Партнёры по рейтингу раунда' },
+  { value: 'king_of_court', label: 'Король корта', blurb: 'Победитель идёт наверх' },
+  { value: 'round_robin', label: 'Круговой', blurb: 'Каждая пара против каждой' },
+  { value: 'single_elimination', label: 'Олимпийка', blurb: 'Плей-офф на вылет' },
+  { value: 'doubles_matches', label: 'Парные матчи', blurb: 'Фиксированные пары, серия матчей' },
+  { value: 'escalera', label: 'Escalera', blurb: '16 игроков · 8 пар · 4 корта' },
+]
+
+const ESCALERA_COURTS = 4
+const ESCALERA_PLAYERS = 16
+
 type PlayerLevel = 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
 
 const LEVEL_OPTIONS: PlayerLevel[] = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
@@ -32,6 +52,7 @@ export function CreateTournamentPage() {
   const queryClient = useQueryClient()
 
   // Step 1 — info
+  const [format, setFormat] = useState<TournamentFormat>(DEFAULT_FORMAT)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [minLevel, setMinLevel] = useState<PlayerLevel>('D-')
@@ -74,11 +95,21 @@ export function CreateTournamentPage() {
 
   const normalizedPriceAed = Number(participationPriceAed)
   const isPriceValid = Number.isInteger(normalizedPriceAed) && normalizedPriceAed > 0
-  const formatForApi: TournamentFormat = isEditMode && editingTournament ? editingTournament.format : DEFAULT_FORMAT
+  const isEscalera = format === 'escalera'
+  const effectiveCourtsCount = isEscalera ? ESCALERA_COURTS : courtsCount
+
+  function handleFormatChange(nextFormat: TournamentFormat) {
+    if (isEditMode) return
+    setFormat(nextFormat)
+    if (nextFormat === 'escalera' && courtsCount < ESCALERA_COURTS) {
+      setCourtsCount(ESCALERA_COURTS)
+    }
+  }
 
   useEffect(() => {
     if (!isEditMode || !editingTournament || !availableCourts || isFormHydrated) return
 
+    setFormat(editingTournament.format)
     setTitle(editingTournament.title)
     setDescription(editingTournament.description ?? '')
     setMinLevel(editingTournament.min_level as PlayerLevel)
@@ -112,24 +143,24 @@ export function CreateTournamentPage() {
         ? tournamentsApi.update(editTournamentId, {
           title,
           description: description || undefined,
-          format: formatForApi,
+          format,
           format_settings: { participation_price_aed: normalizedPriceAed },
           date,
           start_time: startTime,
           venue_name: finalVenueName,
-          courts_count: courtsCount,
+          courts_count: effectiveCourtsCount,
           min_level: minLevel,
           max_level: maxLevel,
         })
         : tournamentsApi.create({
           title,
           description: description || undefined,
-          format: formatForApi,
+          format,
           format_settings: { participation_price_aed: normalizedPriceAed },
           date,
           start_time: startTime,
           venue_name: finalVenueName,
-          courts_count: courtsCount,
+          courts_count: effectiveCourtsCount,
           min_level: minLevel,
           max_level: maxLevel,
         })),
@@ -140,7 +171,8 @@ export function CreateTournamentPage() {
     },
   })
 
-  const maxParticipants = courtsCount * 4
+  const maxParticipants = isEscalera ? ESCALERA_PLAYERS : courtsCount * 4
+  const selectedFormatOption = FORMAT_OPTIONS.find((opt) => opt.value === format)
   const errorMsg = isError ? (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? 'Ошибка сохранения' : null
 
   function handleMinLevelChange(nextLevel: PlayerLevel) {
@@ -228,7 +260,46 @@ export function CreateTournamentPage() {
         {/* ── Step 1: Info ── */}
         {step === 'info' && (
           <>
-            <div className="ui-stack-4">
+            <div>
+              <label className="ui-label block mb-2">
+                Формат турнира *
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {FORMAT_OPTIONS.map((opt) => {
+                  const isSelected = opt.value === format
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => handleFormatChange(opt.value)}
+                      disabled={isEditMode}
+                      className={cn(
+                        'text-left rounded-tg-sm border px-3 py-2.5 transition-colors',
+                        isSelected
+                          ? 'bg-tg-accent/10 border-tg-accent'
+                          : 'bg-tg-secondary border-tg-border active:bg-tg-card',
+                        isEditMode && !isSelected && 'opacity-40 cursor-not-allowed',
+                      )}
+                    >
+                      <p
+                        className={cn(
+                          'text-sm font-bold leading-tight',
+                          isSelected ? 'text-tg-accent' : 'text-tg-text',
+                        )}
+                      >
+                        {opt.label}
+                      </p>
+                      <p className="text-[11px] text-tg-muted mt-0.5 leading-snug">{opt.blurb}</p>
+                    </button>
+                  )
+                })}
+              </div>
+              {isEditMode && (
+                <p className="text-tg-muted text-[11px] mt-1.5">Формат нельзя сменить после создания турнира</p>
+              )}
+            </div>
+
+            <div className="ui-stack-4 border-t border-[rgba(142,142,147,0.3)] pt-4">
               <div>
                 <label className="ui-label block mb-1.5">
                   Название *
@@ -417,22 +488,27 @@ export function CreateTournamentPage() {
                 <div className="flex items-center gap-4">
                   <button
                     onClick={() => setCourtsCount(c => Math.max(1, c - 1))}
-                    className="w-10 h-10 rounded-full bg-tg-secondary border border-tg-border text-tg-text font-extrabold text-xl active:opacity-70 flex items-center justify-center"
+                    disabled={isEscalera}
+                    className="w-10 h-10 rounded-full bg-tg-secondary border border-tg-border text-tg-text font-extrabold text-xl active:opacity-70 flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     −
                   </button>
-                  <span className="text-tg-accent font-extrabold text-3xl w-12 text-center">{courtsCount}</span>
+                  <span className="text-tg-accent font-extrabold text-3xl w-12 text-center">{effectiveCourtsCount}</span>
                   <button
                     onClick={() => setCourtsCount(c => Math.min(12, c + 1))}
-                    className="w-10 h-10 rounded-full bg-tg-secondary border border-tg-border text-tg-text font-extrabold text-xl active:opacity-70 flex items-center justify-center"
+                    disabled={isEscalera}
+                    className="w-10 h-10 rounded-full bg-tg-secondary border border-tg-border text-tg-text font-extrabold text-xl active:opacity-70 flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     +
                   </button>
                   <div className="ml-2">
-                    <p className="ui-body-strong">до {maxParticipants} уч.</p>
-                    <p className="ui-text-secondary">{courtsCount} × 4 игрока</p>
+                    <p className="ui-body-strong">{isEscalera ? 'Ровно' : 'до'} {maxParticipants} уч.</p>
+                    <p className="ui-text-secondary">{isEscalera ? '4 корта × 4 игрока' : `${courtsCount} × 4 игрока`}</p>
                   </div>
                 </div>
+                {isEscalera && (
+                  <p className="text-tg-muted text-[11px] mt-2">Формат Escalera требует ровно 16 игроков и 4 корта</p>
+                )}
               </div>
 
               <div className="pt-2">
@@ -475,13 +551,14 @@ export function CreateTournamentPage() {
             <div className="flex flex-col gap-3">
               <p className="ui-label">Сводка турнира</p>
               <Row label="Название" value={title} />
+              <Row label="Формат" value={selectedFormatOption?.label ?? format} />
               <Row label="Уровни" value={`${minLevel} - ${maxLevel}`} />
               <Row label="Цена участия" value={`${normalizedPriceAed} AED`} />
               <Row label="Дата" value={`${date ? formatDate(date) : ''} · ${startTime}`} />
               <Row label="Место" value={finalVenueName} />
-              <Row label="Кортов" value={`${courtsCount} шт.`} />
+              <Row label="Кортов" value={`${effectiveCourtsCount} шт.`} />
               <div className="border-t border-tg-border pt-3 flex justify-between">
-                <span className="text-tg-muted text-sm">Участников макс.</span>
+                <span className="text-tg-muted text-sm">{isEscalera ? 'Участников' : 'Участников макс.'}</span>
                 <span className="text-tg-accent font-extrabold text-lg">{maxParticipants}</span>
               </div>
             </div>

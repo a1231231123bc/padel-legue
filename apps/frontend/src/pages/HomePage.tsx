@@ -15,6 +15,7 @@ const FORMAT_LABELS: Record<string, string> = {
   mexicano: 'Мексикано',
   king_of_court: 'Король корта',
   doubles_matches: 'Парные матчи',
+  escalera: 'Escalera',
 }
 
 function formatCountdown(ms: number): string {
