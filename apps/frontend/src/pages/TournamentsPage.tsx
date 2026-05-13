@@ -112,10 +112,15 @@ export function TournamentsPage() {
     const filtered = tournaments.filter((t) => {
       if (tab === 'open') return t.status === 'registration'
       if (!me) return false
-      if (tab === 'my') return t.organizer.id === me.id && t.date >= todayYmd
+      // "In progress or upcoming": ignore the date when the tournament is
+      // still draft/registration/active — a tournament you're playing right
+      // now shouldn't disappear from the list the moment its date passes.
+      const isOngoing = t.status === 'draft' || t.status === 'registration' || t.status === 'active'
+      const isUpcomingOrLive = isOngoing || t.date >= todayYmd
+      if (tab === 'my') return t.organizer.id === me.id && isUpcomingOrLive
       if (tab === 'participating') {
         return (t.participants?.some((p) => p.user.id === me.id) ?? false)
-          && t.date >= todayYmd
+          && isUpcomingOrLive
           && t.status !== 'cancelled'
       }
       return false
