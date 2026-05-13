@@ -132,10 +132,12 @@ async def _send_match_reminders() -> None:
                 if r[k]:
                     player_ids.add(r[k])
         tg_map_rows = (await db.execute(
-            text("SELECT id, telegram_id FROM users WHERE id = ANY(:ids) AND telegram_id IS NOT NULL"),
+            text("SELECT id, telegram_id FROM users WHERE id = ANY(:ids) AND telegram_id IS NOT NULL AND telegram_id > 0"),
             {"ids": list(player_ids)},
         )).mappings().all()
-        tg_by_pid = {r["id"]: int(r["telegram_id"]) for r in tg_map_rows if r["telegram_id"]}
+        # Synthetic bot users (Test_Bot_N, admin-tools fill_with_bots) live on
+        # negative telegram_ids — they have no real chat, sending would 400.
+        tg_by_pid = {r["id"]: int(r["telegram_id"]) for r in tg_map_rows if r["telegram_id"] and r["telegram_id"] > 0}
 
         sent = 0
         for r in rows:
