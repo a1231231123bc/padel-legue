@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.34.1 - 2026-07-01
+
+### Changed
+- Deploy retargeted to the Docker VPS (`padeltour.su`). A single `Deploy to VPS (Docker)` workflow now builds the SPA (base path `/`) and rebuilds backend/bot via `docker compose up --build`; DB migrations run through the compose `migrate` service. Removed the legacy `gip-pro.com/app` frontend deploy workflow.
+
 ## 1.33.17 - 2026-03-12
 
 ### Removed

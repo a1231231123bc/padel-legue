@@ -1,4 +1,16 @@
-name: Deploy Backend & Bot (VPS)
+name: Deploy to VPS (Docker)
+
+# Deploys the whole PadelBook stack to the VPS that runs it under Docker
+# Compose (/opt/padelbook, docker-compose.yml), served at https://padeltour.su.
+#
+# - Frontend is built here in the runner (base path "/" — the SPA is served
+#   from the domain root) and shipped as a static `dist` that nginx serves.
+# - Backend + bot images are rebuilt on the host from the uploaded sources.
+# - DB migrations run via the compose `migrate` service (a completed-
+#   successfully dependency of `backend`).
+#
+# Env files (deploy/backend.env, deploy/bot.env) and docker-compose.yml live
+# on the server and are managed there — this workflow does not touch them.
 
 on:
   push:
@@ -6,8 +18,14 @@ on:
     paths:
       - 'apps/backend/**'
       - 'apps/bot/**'
+      - 'apps/frontend/**'
       - 'shared/**'
       - '.github/workflows/deploy-vps-services.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -16,17 +34,50 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Upload backend + bot sources
+      # ── Build frontend in a clean runner env (base path "/") ───────────
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: apps/frontend/pnpm-lock.yaml
+
+      - name: Build frontend
+        working-directory: apps/frontend
+        # No VITE_APP_BASE_PATH → vite `base` defaults to "/" so the SPA is
+        # served from padeltour.su root (not the gip-pro.com/app subpath).
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      # ── Ship built frontend + backend/bot sources to the VPS ───────────
+      - name: Upload frontend dist
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: "apps/backend,apps/bot"
-          target: "/opt/padel"
+          source: "apps/frontend/dist"
+          target: "/opt/padelbook"
           strip_components: 0
+          overwrite: true
 
-      - name: Deploy services on VPS
+      - name: Upload backend + bot + shared sources
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "apps/backend,apps/bot,shared"
+          target: "/opt/padelbook"
+          strip_components: 0
+          overwrite: true
+
+      # ── Rebuild + restart on the host ──────────────────────────────────
+      - name: Deploy on VPS
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -35,69 +86,16 @@ jobs:
           script_stop: true
           script: |
             set -euo pipefail
+            cd /opt/padelbook
 
-            mkdir -p /opt/padel/apps/backend /opt/padel/apps/bot
+            # Rebuild backend + bot images from the uploaded sources and
+            # (re)start them. The `migrate` service runs `alembic upgrade head`
+            # as a completed-successfully dependency of `backend`.
+            docker compose up -d --build backend bot
 
-            # Payments service was merged into backend in 2026-05.
-            # Stop+disable the legacy unit if it exists; idempotent.
-            if systemctl list-unit-files | grep -q '^padel-payments\.service'; then
-              systemctl stop padel-payments || true
-              systemctl disable padel-payments || true
-              rm -f /etc/systemd/system/padel-payments.service
-              systemctl daemon-reload
-            fi
-            rm -rf /opt/padel/apps/payments
+            # Frontend is static: nginx serves the dist we just uploaded.
+            docker compose restart frontend
 
-            # Backend .env now also needs Ziina + Sentry config (used to live
-            # in apps/payments/.env before the merge). Sentry DSN is optional.
-            printf "%s\n" \
-              "DATABASE_URL='${{ secrets.BACKEND_DATABASE_URL }}'" \
-              "REDIS_URL='${{ secrets.BACKEND_REDIS_URL }}'" \
-              "BOT_TOKEN='${{ secrets.BOT_TOKEN }}'" \
-              "BOT_SECRET='${{ secrets.BOT_SECRET }}'" \
-              "SECRET_KEY='${{ secrets.BACKEND_SECRET_KEY }}'" \
-              "ENVIRONMENT='production'" \
-              "LOG_LEVEL='info'" \
-              "CORS_ORIGINS='${{ secrets.BACKEND_CORS_ORIGINS }}'" \
-              "ADMIN_TELEGRAM_IDS='${{ secrets.BACKEND_ADMIN_TELEGRAM_IDS }}'" \
-              "WEBAPP_URL='${{ secrets.BOT_WEBAPP_URL }}'" \
-              "FRONTEND_URL='${{ secrets.BOT_WEBAPP_URL }}'" \
-              "ZIINA_API_KEY='${{ secrets.ZIINA_API_KEY }}'" \
-              "ZIINA_WEBHOOK_SECRET='${{ secrets.ZIINA_WEBHOOK_SECRET }}'" \
-              "ZIINA_TEST_MODE='${{ secrets.ZIINA_TEST_MODE }}'" \
-              "SENTRY_DSN='${{ secrets.SENTRY_DSN }}'" \
-              > /opt/padel/apps/backend/.env
-
-            cd /opt/padel/apps/backend
-            python3 -m venv .venv
-            .venv/bin/pip install --upgrade pip setuptools wheel
-            .venv/bin/pip install -e .
-            unset drone_ssh_prev_command_exit_code DRONE_SSH_PREV_COMMAND_EXIT_CODE || true
-            .venv/bin/alembic upgrade head
-
-            printf "%s\n" "[Unit]" "Description=PadelBook FastAPI Backend" "After=network.target postgresql.service redis-server.service" "Wants=postgresql.service redis-server.service" "" "[Service]" "Type=simple" "WorkingDirectory=/opt/padel/apps/backend" "Environment=PYTHONUNBUFFERED=1" "ExecStart=/opt/padel/apps/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000" "Restart=always" "RestartSec=3" "" "[Install]" "WantedBy=multi-user.target" > /etc/systemd/system/padel-backend.service
-
-            printf "%s\n" "BOT_TOKEN='${{ secrets.BOT_TOKEN }}'" "BOT_SECRET='${{ secrets.BOT_SECRET }}'" "BACKEND_URL='${{ secrets.BOT_BACKEND_URL }}'" "REDIS_URL='${{ secrets.BOT_REDIS_URL }}'" "WEBAPP_URL='${{ secrets.BOT_WEBAPP_URL }}'" > /opt/padel/apps/bot/.env
-
-            cd /opt/padel/apps/bot
-            python3 -m venv .venv
-            .venv/bin/pip install --upgrade pip setuptools wheel
-            .venv/bin/pip install -e .
-
-            printf "%s\n" "[Unit]" "Description=PadelBook Telegram Bot" "After=network.target redis-server.service" "Wants=redis-server.service" "" "[Service]" "Type=simple" "WorkingDirectory=/opt/padel/apps/bot" "Environment=PYTHONUNBUFFERED=1" "ExecStart=/opt/padel/apps/bot/.venv/bin/python /opt/padel/apps/bot/main.py" "Restart=always" "RestartSec=3" "" "[Install]" "WantedBy=multi-user.target" > /etc/systemd/system/padel-bot.service
-
-            systemctl daemon-reload
-            systemctl enable --now padel-backend padel-bot
-            systemctl restart padel-backend padel-bot
-
-            sleep 3
-            systemctl is-active padel-backend
-            systemctl is-active padel-bot
-
-            # Smoke test: backend must respond before we declare success
-            curl -fsS http://127.0.0.1:8000/health >/dev/null
-
-            # Keep Telegram menu button URL synced with deployment config
-            curl -sS -X POST "https://api.telegram.org/bot${{ secrets.BOT_TOKEN }}/setChatMenuButton" \
-              -H 'Content-Type: application/json' \
-              -d '{"menu_button":{"type":"web_app","text":"Play Padel","web_app":{"url":"${{ secrets.BOT_WEBAPP_URL }}"}}}' >/dev/null
+            sleep 4
+            docker compose ps
+            curl -fsS http://127.0.0.1:8002/health
