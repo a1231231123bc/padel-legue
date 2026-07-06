@@ -1,0 +1,10 @@
+# Local dev override — the machine already runs other postgres/redis on the
+# default host ports. Backend talks to these over the compose network, so we
+# replace (not merge) the host-published ports with free ones.
+services:
+  postgres:
+    ports: !override
+      - "5533:5432"
+  redis:
+    ports: !override
+      - "6390:6379"

@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premium Sports — Design Concept 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,400;0,600;0,700;0,900;1,700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #111;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 20px 80px;
+    font-family: 'Barlow', sans-serif;
+    gap: 40px;
+  }
+
+  .design-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 60px;
+    font-weight: 900;
+    color: #fff;
+    text-align: center;
+    letter-spacing: -1px;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+  .design-title span { color: #FF2D55; }
+
+  .design-sub {
+    font-size: 11px;
+    color: #444;
+    text-align: center;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-weight: 600;
+    margin-bottom: 32px;
+  }
+
+  .screens-row {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .phone-wrapper { position: relative; }
+  .screen-label {
+    position: absolute;
+    top: -24px; left: 0; right: 0;
+    text-align: center;
+    color: #333;
+    font-size: 10px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  /* Phone */
+  .phone {
+    width: 375px;
+    min-height: 812px;
+    background: #000;
+    border-radius: 44px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid #1a1a1a;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.7);
+    position: relative;
+  }
+
+  .phone-notch {
+    width: 110px; height: 26px;
+    background: #000;
+    border-bottom: 1px solid #111;
+    border-radius: 0 0 14px 14px;
+    margin: 0 auto;
+  }
+
+  /* TOP BAR */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 22px 0;
+    border-bottom: 1px solid #111;
+    padding-bottom: 14px;
+  }
+
+  .brand {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 20px;
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .brand span { color: #FF2D55; }
+
+  .top-icon {
+    width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid #222;
+    border-radius: 8px;
+  }
+
+  /* HERO STRIP */
+  .hero-strip {
+    background: #fff;
+    padding: 20px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .hero-label {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #000;
+    text-transform: uppercase;
+    opacity: 0.4;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .hero-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 48px;
+    font-weight: 900;
+    color: #000;
+    text-transform: uppercase;
+    line-height: 0.9;
+    letter-spacing: -1px;
+  }
+
+  .hero-num {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 72px;
+    font-weight: 900;
+    color: #FF2D55;
+    line-height: 1;
+    letter-spacing: -2px;
+  }
+
+  .hero-num-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #999;
+    text-transform: uppercase;
+    text-align: right;
+  }
+
+  /* STATS ROW */
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    border-bottom: 1px solid #111;
+  }
+
+  .stat-cell {
+    padding: 14px 16px;
+    border-right: 1px solid #111;
+  }
+  .stat-cell:last-child { border-right: none; }
+
+  .stat-val {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 34px;
+    font-weight: 900;
+    color: #fff;
+    line-height: 1;
+  }
+  .stat-val.red { color: #FF2D55; }
+
+  .stat-lbl {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #333;
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+
+  /* SECTION LABEL */
+  .section-label {
+    padding: 16px 22px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .section-label-text {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #333;
+    text-transform: uppercase;
+  }
+
+  /* CLIENT ROWS */
+  .client-list { padding: 0 0 100px; }
+
+  .client-row {
+    display: flex;
+    align-items: center;
+    padding: 14px 22px;
+    border-bottom: 1px solid #0d0d0d;
+    gap: 14px;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+
+  .client-row:active { background: #0a0a0a; }
+
+  .client-num {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 22px;
+    font-weight: 900;
+    color: #222;
+    width: 24px;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  .avatar {
+    width: 44px; height: 44px;
+    border-radius: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 20px;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+
+  .avatar-a { background: #FF2D55; color: #fff; }
+  .avatar-m { background: #fff; color: #000; }
+
+  .client-info { flex: 1; }
+
+  .client-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 22px;
+    font-weight: 900;
+    color: #fff;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    line-height: 1;
+  }
+
+  .client-meta {
+    font-size: 11px;
+    font-weight: 600;
+    color: #333;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+
+  .client-meta .highlight { color: #FF2D55; }
+
+  /* Progress bar */
+  .progress-track {
+    width: 80px; height: 2px;
+    background: #111;
+    margin-top: 8px;
+    flex-shrink: 0;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: #fff;
+  }
+  .progress-fill.red { background: #FF2D55; }
+
+  .client-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  .client-pct {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 22px;
+    font-weight: 900;
+    color: #fff;
+    line-height: 1;
+  }
+  .client-pct.red { color: #FF2D55; }
+
+  .client-pct-label {
+    font-size: 9px;
+    font-weight: 700;
+    color: #333;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* Active badge */
+  .live-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #FF2D55;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 3px 7px;
+    border-radius: 2px;
+  }
+
+  .live-dot {
+    width: 5px; height: 5px;
+    background: #fff;
+    border-radius: 50%;
+    animation: blink 1s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 72px;
+    background: #000;
+    border-top: 1px solid #111;
+    display: flex;
+    align-items: center;
+    padding: 0 22px 16px;
+    gap: 0;
+  }
+
+  .nav-item {
+    flex: 1;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 4px;
+    cursor: pointer;
+  }
+
+  .nav-lbl {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #2a2a2a;
+  }
+
+  .nav-item.active .nav-lbl { color: #fff; }
+
+  .nav-line {
+    width: 20px; height: 2px;
+    background: transparent;
+    margin-bottom: 2px;
+  }
+  .nav-item.active .nav-line { background: #FF2D55; }
+
+  /* ======= PROFILE SCREEN ======= */
+
+  .profile-hero {
+    background: #fff;
+    padding: 20px 22px;
+  }
+
+  .back-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #999;
+    margin-bottom: 16px;
+  }
+
+  .profile-number {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #999;
+  }
+
+  .profile-name-big {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 64px;
+    font-weight: 900;
+    color: #000;
+    text-transform: uppercase;
+    letter-spacing: -2px;
+    line-height: 0.9;
+  }
+
+  .profile-tagline {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #999;
+    margin-top: 8px;
+  }
+
+  .profile-stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: #eee;
+    margin-top: 16px;
+  }
+
+  .pstat {
+    background: #fff;
+    padding: 12px 10px;
+    text-align: center;
+  }
+
+  .pstat-val {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 32px;
+    font-weight: 900;
+    color: #000;
+    line-height: 1;
+  }
+
+  .pstat-val.accent { color: #FF2D55; }
+
+  .pstat-lbl {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #999;
+    margin-top: 2px;
+  }
+
+  /* Sessions list */
+  .sessions-list {
+    padding: 0 0 100px;
+  }
+
+  .session-row {
+    display: flex;
+    align-items: center;
+    padding: 14px 22px;
+    border-bottom: 1px solid #0d0d0d;
+    gap: 14px;
+  }
+
+  .session-date-block {
+    width: 36px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .session-day {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 24px;
+    font-weight: 900;
+    color: #fff;
+    line-height: 1;
+  }
+
+  .session-mon {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #333;
+  }
+
+  .session-vline {
+    width: 1px;
+    height: 36px;
+    background: #1a1a1a;
+    flex-shrink: 0;
+  }
+
+  .session-info { flex: 1; }
+
+  .session-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    line-height: 1;
+  }
+
+  .session-meta {
+    font-size: 10px;
+    font-weight: 600;
+    color: #333;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+
+  .session-tag {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 900;
+    color: #333;
+  }
+
+  .session-tag.pr {
+    color: #FF2D55;
+  }
+
+  /* ======= CHAT SCREEN ======= */
+
+  .chat-header {
+    padding: 14px 22px;
+    border-bottom: 1px solid #111;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .ai-square {
+    width: 36px; height: 36px;
+    background: #FF2D55;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    border-radius: 0;
+  }
+
+  .chat-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 20px;
+    font-weight: 900;
+    color: #fff;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    line-height: 1;
+  }
+
+  .chat-status {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #FF2D55;
+    margin-top: 2px;
+  }
+
+  .chat-messages {
+    padding: 16px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .msg { max-width: 85%; font-size: 13px; line-height: 1.5; font-weight: 500; }
+
+  .msg-ai {
+    background: #0d0d0d;
+    border-left: 2px solid #FF2D55;
+    color: #aaa;
+    padding: 11px 14px;
+    align-self: flex-start;
+  }
+
+  .msg-user {
+    background: #fff;
+    color: #000;
+    padding: 11px 14px;
+    align-self: flex-end;
+    font-weight: 700;
+  }
+
+  .msg-ai strong { color: #FF2D55; font-weight: 900; }
+
+  .chat-actions {
+    display: flex;
+    gap: 8px;
+    padding: 0 22px;
+  }
+
+  .action-btn {
+    padding: 10px 16px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    cursor: pointer;
+    border: none;
+    border-radius: 0;
+  }
+
+  .action-btn-primary { background: #FF2D55; color: #fff; }
+  .action-btn-ghost { background: transparent; color: #333; border: 1px solid #222; }
+
+  .chat-input-row {
+    position: absolute;
+    bottom: 72px; left: 0; right: 0;
+    border-top: 1px solid #111;
+    display: flex;
+    align-items: center;
+    background: #000;
+  }
+
+  .chat-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 14px 18px;
+    font-size: 13px;
+    font-family: 'Barlow', sans-serif;
+    font-weight: 500;
+    color: #fff;
+  }
+  .chat-input::placeholder { color: #222; }
+
+  .send-btn {
+    width: 50px; height: 50px;
+    background: #FF2D55;
+    border: none;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    border-radius: 0;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="design-title">PREMIUM<br><span>SPORTS</span></div>
+<div class="design-sub">Concept 2 · ForgeCoach · Nike-inspired</div>
+
+<div class="screens-row">
+
+  <!-- SCREEN 1: MY CLIENTS -->
+  <div class="phone-wrapper">
+    <div class="screen-label">MY CLIENTS</div>
+    <div class="phone">
+      <div class="phone-notch"></div>
+
+      <div class="top-bar">
+        <div class="brand">Forge<span>Coach</span></div>
+        <div class="top-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </div>
+      </div>
+
+      <div class="hero-strip">
+        <div>
+          <span class="hero-label">Your roster</span>
+          <div class="hero-title">My<br>Clients</div>
+        </div>
+        <div style="text-align:right">
+          <div class="hero-num">2</div>
+          <div class="hero-num-label">Active<br>clients</div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-cell">
+          <div class="stat-val red">7</div>
+          <div class="stat-lbl">Sessions<br>this week</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-val">94%</div>
+          <div class="stat-lbl">Adherence<br>rate</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-val">↑12%</div>
+          <div class="stat-lbl">Avg strength<br>gain</div>
+        </div>
+      </div>
+
+      <div class="section-label">
+        <div class="section-label-text">Active roster</div>
+        <div class="live-badge"><div class="live-dot"></div> Live</div>
+      </div>
+
+      <div class="client-list">
+
+        <div class="client-row">
+          <div class="client-num">01</div>
+          <div class="avatar avatar-a">A</div>
+          <div class="client-info">
+            <div class="client-name">Artem</div>
+            <div class="client-meta"><span class="highlight">5 sessions</span> · Mar 29</div>
+            <div class="progress-track" style="width:100px"><div class="progress-fill red" style="width:83%"></div></div>
+          </div>
+          <div class="client-right">
+            <div class="client-pct red">83%</div>
+            <div class="client-pct-label">Goal</div>
+          </div>
+        </div>
+
+        <div class="client-row">
+          <div class="client-num">02</div>
+          <div class="avatar avatar-m">M</div>
+          <div class="client-info">
+            <div class="client-name">Maxim</div>
+            <div class="client-meta">2 sessions · Mar 11</div>
+            <div class="progress-track" style="width:100px"><div class="progress-fill" style="width:33%; background:#222"></div></div>
+          </div>
+          <div class="client-right">
+            <div class="client-pct" style="color:#333">33%</div>
+            <div class="client-pct-label">Goal</div>
+          </div>
+        </div>
+
+        <!-- Add client -->
+        <div class="client-row" style="justify-content:center; padding: 18px 22px; opacity: 0.2;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          <span style="font-family:'Barlow Condensed',sans-serif; font-size:16px; font-weight:900; text-transform:uppercase; letter-spacing:2px; color:#fff; margin-left:8px;">Add client</span>
+        </div>
+
+        <!-- Weekly bar chart placeholder -->
+        <div style="padding: 16px 22px 0;">
+          <div class="section-label-text" style="margin-bottom: 12px;">Sessions · This week</div>
+          <div style="display:flex; align-items:flex-end; gap:6px; height:60px;">
+            <div style="flex:1; background:#0d0d0d; height:30%;"></div>
+            <div style="flex:1; background:#FF2D55; height:80%;"></div>
+            <div style="flex:1; background:#0d0d0d; height:20%;"></div>
+            <div style="flex:1; background:#FF2D55; height:95%;"></div>
+            <div style="flex:1; background:#FF2D55; height:60%;"></div>
+            <div style="flex:1; background:#0d0d0d; height:30%;"></div>
+            <div style="flex:1; background:#FF2D55; height:75%; outline: 1px solid #FF2D55;"></div>
+          </div>
+          <div style="display:flex; gap:6px; margin-top:6px;">
+            <div style="flex:1; font-size:9px; text-align:center; color:#222; font-weight:700; text-transform:uppercase;">M</div>
+            <div style="flex:1; font-size:9px; text-align:center; color:#FF2D55; font-weight:700; text-transform:uppercase;">T</div>
+            <div style="flex:1; font-size:9px; text-align:center; color:#222; font-weight:700; text-transform:uppercase;">W</div>
+            <div style="flex:1; font-size:9px; text-align:center; color:#FF2D55; font-weight:700; text-transform:uppercase;">T</div>
+            <div style="flex:1; font-size:9px; text-align:center; color:#FF2D55; font-weight:700; text-transform:uppercase;">F</div>
+            <div style="flex:1; font-size:9px; text-align:center; color:#222; font-weight:700; text-transform:uppercase;">S</div>
+            <div style="flex:1; font-size:9px; text-align:center; color:#FF2D55; font-weight:700; text-transform:uppercase;">S</div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="bottom-nav">
+        <div class="nav-item active">
+          <div class="nav-line"></div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <div class="nav-lbl">Home</div>
+        </div>
+        <div class="nav-item">
+          <div class="nav-line" style="background:transparent"></div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2a2a2a" stroke-width="2.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <div class="nav-lbl">Chat</div>
+        </div>
+        <div class="nav-item">
+          <div class="nav-line" style="background:transparent"></div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2a2a2a" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+          <div class="nav-lbl">Exercises</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: PROFILE -->
+  <div class="phone-wrapper">
+    <div class="screen-label">CLIENT PROFILE</div>
+    <div class="phone">
+      <div class="phone-notch"></div>
+
+      <div class="top-bar">
+        <div class="back-row" style="display:flex;align-items:center;gap:6px;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF2D55" stroke-width="3"><path d="M15 18l-6-6 6-6"/></svg>
+          <span style="font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#FF2D55;">Clients</span>
+        </div>
+        <div class="top-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2.5"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+        </div>
+      </div>
+
+      <div class="profile-hero">
+        <div class="profile-number">Client #01</div>
+        <div class="profile-name-big">Artem</div>
+        <div class="profile-tagline">Strength · 3 months active</div>
+        <div class="profile-stats-grid">
+          <div class="pstat">
+            <div class="pstat-val">5</div>
+            <div class="pstat-lbl">Sessions</div>
+          </div>
+          <div class="pstat">
+            <div class="pstat-val accent">83%</div>
+            <div class="pstat-lbl">Goal rate</div>
+          </div>
+          <div class="pstat">
+            <div class="pstat-val">↑12%</div>
+            <div class="pstat-lbl">Strength</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">
+        <div class="section-label-text">Session log</div>
+      </div>
+
+      <div class="sessions-list">
+        <div class="session-row">
+          <div class="session-date-block">
+            <div class="session-day">29</div>
+            <div class="session-mon">Mar</div>
+          </div>
+          <div class="session-vline"></div>
+          <div class="session-info">
+            <div class="session-name">Upper Body</div>
+            <div class="session-meta">09:30 · 52 min</div>
+          </div>
+          <div class="session-tag pr">PR</div>
+        </div>
+
+        <div class="session-row">
+          <div class="session-date-block">
+            <div class="session-day">27</div>
+            <div class="session-mon">Mar</div>
+          </div>
+          <div class="session-vline"></div>
+          <div class="session-info">
+            <div class="session-name">Core & Mobility</div>
+            <div class="session-meta">10:00 · 38 min</div>
+          </div>
+          <div class="session-tag">—</div>
+        </div>
+
+        <div class="session-row">
+          <div class="session-date-block">
+            <div class="session-day">25</div>
+            <div class="session-mon">Mar</div>
+          </div>
+          <div class="session-vline"></div>
+          <div class="session-info">
+            <div class="session-name">Leg Day</div>
+            <div class="session-meta">08:45 · 61 min</div>
+          </div>
+          <div class="session-tag">—</div>
+        </div>
+
+        <div class="session-row">
+          <div class="session-date-block">
+            <div class="session-day">22</div>
+            <div class="session-mon">Mar</div>
+          </div>
+          <div class="session-vline"></div>
+          <div class="session-info">
+            <div class="session-name">Full Body</div>
+            <div class="session-meta">09:00 · 70 min</div>
+          </div>
+          <div class="session-tag">—</div>
+        </div>
+      </div>
+
+      <div class="bottom-nav">
+        <div class="nav-item active">
+          <div class="nav-line"></div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <div class="nav-lbl">Home</div>
+        </div>
+        <div class="nav-item">
+          <div class="nav-line" style="background:transparent"></div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2a2a2a" stroke-width="2.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <div class="nav-lbl">Chat</div>
+        </div>
+        <div class="nav-item">
+          <div class="nav-line" style="background:transparent"></div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2a2a2a" stroke-width="2.5"><circle cx="12" cy="12" r="10"/></svg>
+          <div class="nav-lbl">Exercises</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: CHAT -->
+  <div class="phone-wrapper">
+    <div class="screen-label">AI CHAT</div>
+    <div class="phone" style="position:relative;">
+      <div class="phone-notch"></div>
+
+      <div class="top-bar">
+        <div class="brand">Forge<span>Coach</span></div>
+        <div class="live-badge"><div class="live-dot"></div> AI Online</div>
+      </div>
+
+      <div class="chat-header">
+        <div class="ai-square">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <div>
+          <div class="chat-name">Forge AI</div>
+          <div class="chat-status">● Online · Ready</div>
+        </div>
+      </div>
+
+      <div class="chat-messages">
+        <div class="msg msg-ai">
+          Artem hit a new <strong>PR on bench press</strong> Saturday — up 12% from Feb. His weekly adherence is at 83%. Ready to push the load.
+        </div>
+
+        <div class="msg msg-user">
+          Should I go straight to 85kg or ease in?
+        </div>
+
+        <div class="msg msg-ai">
+          3 consecutive sessions at solid form. <strong>Go 85kg</strong> — I'd skip the intermediate step. Want me to update his program?
+        </div>
+      </div>
+
+      <div class="chat-actions">
+        <button class="action-btn action-btn-primary">Update program</button>
+        <button class="action-btn action-btn-ghost">See data</button>
+      </div>
+
+      <div class="chat-input-row">
+        <input class="chat-input" placeholder="Ask about your athletes..." readonly>
+        <button class="send-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+        </button>
+      </div>
+
+      <div class="bottom-nav">
+        <div class="nav-item">
+          <div class="nav-line" style="background:transparent"></div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2a2a2a" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <div class="nav-lbl">Home</div>
+        </div>
+        <div class="nav-item active">
+          <div class="nav-line"></div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <div class="nav-lbl">Chat</div>
+        </div>
+        <div class="nav-item">
+          <div class="nav-line" style="background:transparent"></div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2a2a2a" stroke-width="2.5"><circle cx="12" cy="12" r="10"/></svg>
+          <div class="nav-lbl">Exercises</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

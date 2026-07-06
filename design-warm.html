@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Warm & Human — Design Concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg:        #1C1917;
+    --surface:   #28211E;
+    --surface2:  #332A26;
+    --sand:      #F5F0EB;
+    --sand-muted:#C8BFB6;
+    --sand-dim:  #8C8178;
+    --terra:     #C4622D;
+    --terra-lt:  #D4754A;
+    --terra-dim: rgba(196,98,45,0.15);
+    --ink:       #2A1F1A;
+    --line:      rgba(245,240,235,0.07);
+  }
+
+  body {
+    background: #130F0D;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 80px;
+    font-family: 'Inter', sans-serif;
+    gap: 48px;
+  }
+
+  /* Design header */
+  .design-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 52px;
+    font-weight: 600;
+    color: var(--sand);
+    text-align: center;
+    letter-spacing: -0.5px;
+    margin-bottom: 2px;
+  }
+  .design-title em {
+    font-style: italic;
+    color: var(--terra-lt);
+  }
+  .design-sub {
+    font-size: 12px;
+    color: var(--sand-dim);
+    text-align: center;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    margin-bottom: 40px;
+  }
+
+  .screens-row {
+    display: flex;
+    gap: 32px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Phone frame */
+  .phone-wrapper { position: relative; }
+
+  .screen-label {
+    position: absolute;
+    top: -26px;
+    left: 0; right: 0;
+    text-align: center;
+    color: var(--sand-dim);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .phone {
+    width: 375px;
+    min-height: 820px;
+    background: var(--bg);
+    border-radius: 44px;
+    overflow: hidden;
+    position: relative;
+    flex-shrink: 0;
+    box-shadow:
+      0 0 0 1px rgba(245,240,235,0.06),
+      0 40px 80px rgba(0,0,0,0.5),
+      inset 0 1px 0 rgba(245,240,235,0.05);
+  }
+
+  .phone-notch {
+    width: 110px;
+    height: 26px;
+    background: #0E0B09;
+    border-radius: 0 0 16px 16px;
+    margin: 0 auto;
+  }
+
+  /* =====================
+     SHARED COMPONENTS
+  ===================== */
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 22px 0;
+  }
+
+  .brand {
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--sand);
+    letter-spacing: 0.2px;
+  }
+
+  .brand span { color: var(--terra-lt); font-style: italic; }
+
+  .top-icon {
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* Bottom nav */
+  .bottom-nav {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 78px;
+    background: rgba(28,25,23,0.96);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 0 8px 18px;
+  }
+
+  .nav-item {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 4px; flex: 1; cursor: pointer;
+  }
+
+  .nav-icon {
+    width: 40px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 8px;
+  }
+
+  .nav-icon.active { background: var(--terra-dim); }
+  .nav-label { font-size: 10px; color: var(--sand-dim); font-weight: 500; }
+  .nav-item.active .nav-label { color: var(--terra); }
+
+  /* =====================
+     SCREEN 1 — MY CLIENTS
+  ===================== */
+
+  .section-head {
+    padding: 26px 22px 10px;
+  }
+
+  .section-kicker {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--terra);
+    margin-bottom: 6px;
+    opacity: 0.85;
+  }
+
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 38px;
+    font-weight: 700;
+    color: var(--sand);
+    line-height: 1.05;
+    letter-spacing: -0.5px;
+  }
+
+  .section-title em {
+    font-style: italic;
+    color: var(--terra-lt);
+  }
+
+  .section-sub {
+    font-size: 12px;
+    color: var(--sand-dim);
+    margin-top: 6px;
+  }
+
+  /* Divider with ornament */
+  .ornament-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 22px 16px;
+  }
+
+  .orn-line {
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .orn-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--terra);
+    opacity: 0.5;
+  }
+
+  /* Client cards — diary style */
+  .cards-list {
+    padding: 0 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .diary-card {
+    background: var(--surface);
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    cursor: pointer;
+    position: relative;
+  }
+
+  /* Left accent stripe */
+  .diary-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--terra);
+    border-radius: 3px 0 0 3px;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .diary-card.featured::before { opacity: 1; }
+
+  .diary-card-inner {
+    padding: 16px 16px 16px 20px;
+  }
+
+  .diary-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .avatar {
+    width: 48px; height: 48px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--sand);
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .avatar-a { background: linear-gradient(135deg, #8B3A1A, #C4622D); }
+  .avatar-m { background: linear-gradient(135deg, #2A3A5C, #3D5A8A); }
+
+  .status-dot {
+    position: absolute;
+    bottom: -2px; right: -2px;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #6DBF8A;
+    border: 2px solid var(--surface);
+  }
+
+  .diary-info { flex: 1; min-width: 0; }
+
+  .diary-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--sand);
+    letter-spacing: 0.1px;
+  }
+
+  .diary-meta {
+    font-size: 12px;
+    color: var(--sand-dim);
+    margin-top: 2px;
+  }
+
+  .diary-meta strong { color: var(--sand-muted); font-weight: 500; }
+
+  /* Note / tag row */
+  .diary-note {
+    margin-top: 10px;
+    padding: 9px 12px;
+    background: rgba(245,240,235,0.04);
+    border-radius: 10px;
+    border-left: 2px solid var(--terra);
+    font-size: 12px;
+    color: var(--sand-dim);
+    font-style: italic;
+    font-family: 'Playfair Display', serif;
+    line-height: 1.5;
+  }
+
+  .diary-note strong {
+    color: var(--terra-lt);
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  /* Progress bar */
+  .diary-progress {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .progress-track {
+    flex: 1;
+    height: 4px;
+    background: rgba(245,240,235,0.07);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--terra);
+  }
+
+  .progress-fill.low {
+    background: #5B7DBF;
+  }
+
+  .progress-pct {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--terra);
+    flex-shrink: 0;
+  }
+
+  .progress-pct.low { color: #5B7DBF; }
+
+  /* Tags */
+  .diary-tags {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: rgba(245,240,235,0.05);
+    color: var(--sand-dim);
+    border: 1px solid rgba(245,240,235,0.07);
+  }
+
+  .tag-warm {
+    background: var(--terra-dim);
+    color: var(--terra-lt);
+    border-color: rgba(196,98,45,0.2);
+  }
+
+  /* Add client */
+  .add-client {
+    margin: 0 16px;
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px dashed rgba(245,240,235,0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: rgba(245,240,235,0.2);
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  /* =====================
+     SCREEN 2 — PROFILE
+  ===================== */
+
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    color: var(--terra);
+    font-weight: 500;
+    padding: 16px 22px 12px;
+  }
+
+  .profile-masthead {
+    margin: 0 16px;
+    background: var(--surface);
+    border-radius: 20px;
+    padding: 20px;
+    border: 1px solid var(--line);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Subtle warm texture */
+  .profile-masthead::after {
+    content: '';
+    position: absolute;
+    bottom: -40px; right: -40px;
+    width: 140px; height: 140px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(196,98,45,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .profile-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .profile-avatar {
+    width: 64px; height: 64px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #8B3A1A, #C4622D);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 28px; font-weight: 700;
+    color: var(--sand);
+    flex-shrink: 0;
+  }
+
+  .profile-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px; font-weight: 700;
+    color: var(--sand);
+    letter-spacing: -0.3px;
+    line-height: 1.1;
+  }
+
+  .profile-since {
+    font-size: 12px;
+    color: var(--sand-dim);
+    margin-top: 3px;
+  }
+
+  .profile-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; font-weight: 600;
+    color: #6DBF8A;
+    background: rgba(109,191,138,0.1);
+    padding: 3px 8px; border-radius: 5px;
+    margin-top: 6px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .profile-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    margin-top: 18px;
+    background: var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .pstat {
+    background: var(--surface);
+    padding: 12px 8px;
+    text-align: center;
+  }
+
+  .pstat-val {
+    font-family: 'Playfair Display', serif;
+    font-size: 24px; font-weight: 700;
+    color: var(--sand);
+    line-height: 1;
+  }
+
+  .pstat-val sup {
+    font-size: 12px;
+    color: var(--terra);
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+  }
+
+  .pstat-lbl {
+    font-size: 9px;
+    color: var(--sand-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+
+  /* Journal entries */
+  .journal-section {
+    padding: 20px 22px 0;
+  }
+
+  .journal-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--sand);
+    margin-bottom: 14px;
+  }
+
+  .journal-title em { font-style: italic; color: var(--terra-lt); }
+
+  .journal-entry {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    position: relative;
+  }
+
+  /* Timeline line */
+  .journal-entry:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 28px;
+    bottom: -16px;
+    width: 1px;
+    background: var(--line);
+  }
+
+  .entry-dot {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .entry-dot.hot { background: var(--terra-dim); border-color: rgba(196,98,45,0.3); }
+
+  .entry-body { flex: 1; }
+
+  .entry-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--sand-muted);
+  }
+
+  .entry-date {
+    font-size: 11px;
+    color: var(--sand-dim);
+    font-style: italic;
+    font-family: 'Playfair Display', serif;
+    margin-top: 1px;
+  }
+
+  .entry-detail {
+    font-size: 12px;
+    color: var(--sand-dim);
+    margin-top: 4px;
+    line-height: 1.5;
+  }
+
+  .entry-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--surface2);
+    color: var(--sand-dim);
+    margin-top: 5px;
+  }
+
+  .entry-tag.warm {
+    background: var(--terra-dim);
+    color: var(--terra-lt);
+  }
+
+  /* =====================
+     SCREEN 3 — CHAT
+  ===================== */
+
+  .chat-header {
+    padding: 14px 20px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ai-avatar {
+    width: 40px; height: 40px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #7A3520, #C4622D);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .chat-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 16px; font-weight: 600;
+    color: var(--sand);
+  }
+
+  .chat-sub {
+    font-size: 11px;
+    color: #6DBF8A;
+    margin-top: 1px;
+  }
+
+  .chat-messages {
+    padding: 18px 18px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .msg { max-width: 82%; font-size: 13px; line-height: 1.55; }
+
+  .msg-ai {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--sand-muted);
+    border-radius: 4px 16px 16px 16px;
+    padding: 12px 14px;
+    align-self: flex-start;
+  }
+
+  .msg-user {
+    background: linear-gradient(135deg, rgba(196,98,45,0.2), rgba(196,98,45,0.12));
+    border: 1px solid rgba(196,98,45,0.2);
+    color: var(--sand);
+    border-radius: 16px 4px 16px 16px;
+    padding: 12px 14px;
+    align-self: flex-end;
+  }
+
+  .msg-date {
+    font-size: 10px;
+    color: var(--sand-dim);
+    text-align: center;
+    font-style: italic;
+    font-family: 'Playfair Display', serif;
+    opacity: 0.6;
+  }
+
+  .quick-replies {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 0 18px;
+    margin-top: 4px;
+  }
+
+  .qr {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 7px 12px;
+    border-radius: 20px;
+    border: 1px solid rgba(196,98,45,0.25);
+    color: var(--terra-lt);
+    background: var(--terra-dim);
+    cursor: pointer;
+  }
+
+  .chat-input-area {
+    position: absolute;
+    bottom: 78px; left: 0; right: 0;
+    padding: 10px 16px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .chat-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 11px 14px;
+    color: var(--sand-muted);
+    font-size: 13px;
+    font-family: 'Inter', sans-serif;
+    outline: none;
+  }
+
+  .send-btn {
+    width: 38px; height: 38px;
+    background: var(--terra);
+    border: none;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="design-title">Warm &amp; <em>Human</em></div>
+<div class="design-sub">Concept 4 · ForgeCoach · Personal Trainer</div>
+
+<div class="screens-row">
+
+  <!-- SCREEN 1: MY CLIENTS -->
+  <div class="phone-wrapper">
+    <div class="screen-label">MY CLIENTS</div>
+    <div class="phone">
+      <div class="phone-notch"></div>
+
+      <div class="top-bar">
+        <div class="brand">Forge<span>Coach</span></div>
+        <div class="top-icon">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.4)" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <div class="section-kicker">Your roster</div>
+        <div class="section-title">My<br><em>Clients</em></div>
+        <div class="section-sub">2 active · Tuesday, Apr 1</div>
+      </div>
+
+      <div class="ornament-line">
+        <div class="orn-line"></div>
+        <div class="orn-dot"></div>
+        <div class="orn-line"></div>
+      </div>
+
+      <div class="cards-list">
+
+        <!-- Artem -->
+        <div class="diary-card featured">
+          <div class="diary-card-inner">
+            <div class="diary-top">
+              <div class="avatar avatar-a">
+                A
+                <div class="status-dot"></div>
+              </div>
+              <div class="diary-info">
+                <div class="diary-name">Artem</div>
+                <div class="diary-meta"><strong>5 sessions</strong> · Last: Mar 29</div>
+              </div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.2)" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+
+            <div class="diary-note">
+              "Great progress on bench — coach's note: <strong>ready to increase load</strong> this week."
+            </div>
+
+            <div class="diary-progress">
+              <div class="progress-track">
+                <div class="progress-fill" style="width: 83%"></div>
+              </div>
+              <div class="progress-pct">83%</div>
+            </div>
+
+            <div class="diary-tags">
+              <div class="tag tag-warm">On track</div>
+              <div class="tag">Strength</div>
+              <div class="tag">3 months</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Maxim -->
+        <div class="diary-card">
+          <div class="diary-card-inner">
+            <div class="diary-top">
+              <div class="avatar avatar-m">M</div>
+              <div class="diary-info">
+                <div class="diary-name">Maxim</div>
+                <div class="diary-meta"><strong>2 sessions</strong> · Last: Mar 11</div>
+              </div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.2)" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+
+            <div class="diary-note" style="border-left-color: #5B7DBF; color: rgba(245,240,235,0.35);">
+              "Missed last two sessions — <strong style="color: #6A8AB5">follow up recommended</strong>."
+            </div>
+
+            <div class="diary-progress">
+              <div class="progress-track">
+                <div class="progress-fill low" style="width: 33%"></div>
+              </div>
+              <div class="progress-pct low">33%</div>
+            </div>
+
+            <div class="diary-tags">
+              <div class="tag">Cardio</div>
+              <div class="tag">1 month</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="add-client" style="margin-top: 12px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        Add new client
+      </div>
+
+      <div class="bottom-nav">
+        <div class="nav-item active">
+          <div class="nav-icon active">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C4622D" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </div>
+          <div class="nav-label">Home</div>
+        </div>
+        <div class="nav-item">
+          <div class="nav-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.25)" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div class="nav-label">Chat</div>
+        </div>
+        <div class="nav-item">
+          <div class="nav-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.25)" stroke-width="2"><path d="M14.5 10c-.83 0-1.5-.67-1.5-1.5v-5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5v5c0 .83-.67 1.5-1.5 1.5z"/><path d="M20.5 10H19V8.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/><path d="M9.5 14c.83 0 1.5.67 1.5 1.5v5c0 .83-.67 1.5-1.5 1.5S8 21.33 8 20.5v-5c0-.83.67-1.5 1.5-1.5z"/><path d="M3.5 14H5v1.5c0 .83-.67 1.5-1.5 1.5S2 16.33 2 15.5 2.67 14 3.5 14z"/><path d="M14 14.5c0-.83.67-1.5 1.5-1.5h5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5h-5c-.83 0-1.5-.67-1.5-1.5z"/><path d="M15.5 19H14v1.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5-.67-1.5-1.5-1.5z"/><path d="M10 9.5C10 8.67 9.33 8 8.5 8h-5C2.67 8 2 8.67 2 9.5S2.67 11 3.5 11h5c.83 0 1.5-.67 1.5-1.5z"/><path d="M8.5 5H10V3.5C10 2.67 9.33 2 8.5 2S7 2.67 7 3.5 7.67 5 8.5 5z"/></svg>
+          </div>
+          <div class="nav-label">Exercises</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: CLIENT PROFILE -->
+  <div class="phone-wrapper">
+    <div class="screen-label">CLIENT PROFILE</div>
+    <div class="phone">
+      <div class="phone-notch"></div>
+
+      <div class="back-btn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C4622D" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+        Clients
+      </div>
+
+      <div class="profile-masthead">
+        <div class="profile-top">
+          <div class="profile-avatar">A</div>
+          <div>
+            <div class="profile-name">Artem</div>
+            <div class="profile-since">Client since January 2024</div>
+            <div class="profile-badge">
+              <svg width="6" height="6" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="#6DBF8A"/></svg>
+              Active today
+            </div>
+          </div>
+        </div>
+
+        <div class="profile-stats">
+          <div class="pstat">
+            <div class="pstat-val">5</div>
+            <div class="pstat-lbl">Sessions</div>
+          </div>
+          <div class="pstat">
+            <div class="pstat-val">3</div>
+            <div class="pstat-lbl">Months</div>
+          </div>
+          <div class="pstat">
+            <div class="pstat-val">83<sup>%</sup></div>
+            <div class="pstat-lbl">Goal rate</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="journal-section">
+        <div class="journal-title">Session <em>history</em></div>
+
+        <div class="journal-entry">
+          <div class="entry-dot hot">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C4622D" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          </div>
+          <div class="entry-body">
+            <div class="entry-name">Upper Body Strength</div>
+            <div class="entry-date">Saturday, Mar 29 · 09:30</div>
+            <div class="entry-detail">Bench 80kg × 4 sets · Rows · Shoulders. Best session this month.</div>
+            <div class="entry-tag warm">52 min · PR</div>
+          </div>
+        </div>
+
+        <div class="journal-entry">
+          <div class="entry-dot">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.3)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+          </div>
+          <div class="entry-body">
+            <div class="entry-name">Core & Mobility</div>
+            <div class="entry-date">Thursday, Mar 27 · 10:00</div>
+            <div class="entry-detail">Flexibility improved. Hip mobility much better than week 1.</div>
+            <div class="entry-tag">38 min</div>
+          </div>
+        </div>
+
+        <div class="journal-entry">
+          <div class="entry-dot">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.3)" stroke-width="2"><path d="M6 4v16M18 4v16M6 12h12"/></svg>
+          </div>
+          <div class="entry-body">
+            <div class="entry-name">Leg Day</div>
+            <div class="entry-date">Tuesday, Mar 25 · 08:45</div>
+            <div class="entry-detail">Squats 100kg · Lunges · Leg press. Complained of soreness after.</div>
+            <div class="entry-tag">61 min</div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="bottom-nav">
+        <div class="nav-item active">
+          <div class="nav-icon active">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C4622D" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </div>
+          <div class="nav-label">Home</div>
+        </div>
+        <div class="nav-item">
+          <div class="nav-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.25)" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div class="nav-label">Chat</div>
+        </div>
+        <div class="nav-item">
+          <div class="nav-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.25)" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
+          </div>
+          <div class="nav-label">Exercises</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: AI CHAT -->
+  <div class="phone-wrapper">
+    <div class="screen-label">AI CHAT</div>
+    <div class="phone" style="position: relative;">
+      <div class="phone-notch"></div>
+
+      <div class="chat-header">
+        <div class="ai-avatar">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.8)" stroke-width="2"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73A2 2 0 0 1 10 4a2 2 0 0 1 2-2z"/></svg>
+        </div>
+        <div>
+          <div class="chat-title">Forge AI</div>
+          <div class="chat-sub">● Online · Your assistant</div>
+        </div>
+      </div>
+
+      <div class="chat-messages">
+        <div class="msg-date">Tuesday, April 1</div>
+
+        <div class="msg msg-ai">
+          Good morning! Artem had a strong session on Saturday — bench press up 12% from last month. He may be ready for a load increase this week.
+        </div>
+
+        <div class="msg msg-user">
+          Yeah I noticed. Should I push him to 85kg?
+        </div>
+
+        <div class="msg msg-ai">
+          His last 3 sessions show consistent rep quality at 80kg. I'd say yes — 85kg is safe. Want me to update his program automatically?
+        </div>
+      </div>
+
+      <div class="quick-replies">
+        <div class="qr">Yes, update it</div>
+        <div class="qr">Show me his data</div>
+      </div>
+
+      <div class="chat-input-area">
+        <input class="chat-input" placeholder="Ask about your clients..." readonly>
+        <button class="send-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+        </button>
+      </div>
+
+      <div class="bottom-nav">
+        <div class="nav-item">
+          <div class="nav-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.25)" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </div>
+          <div class="nav-label">Home</div>
+        </div>
+        <div class="nav-item active">
+          <div class="nav-icon active">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C4622D" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div class="nav-label">Chat</div>
+        </div>
+        <div class="nav-item">
+          <div class="nav-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(245,240,235,0.25)" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
+          </div>
+          <div class="nav-label">Exercises</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
