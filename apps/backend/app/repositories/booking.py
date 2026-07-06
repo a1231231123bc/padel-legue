@@ -71,6 +71,8 @@ class BookingRepository:
             code=code,
             court_id=data.court_id,
             organizer_id=organizer_id,
+            # A booking belongs to the same league as its court.
+            league_id=court.league_id,
             date=data.date,
             start_time=start,
             end_time=end,

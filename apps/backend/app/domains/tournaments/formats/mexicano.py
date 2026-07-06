@@ -103,7 +103,7 @@ class MexicanoFormat(RoundLadderFormatMixin):
 
     def normalize_settings(self, raw: dict) -> dict:
         return {
-            "participation_price_aed": participation_price(raw),
+            "participation_price": participation_price(raw),
             "rounds": _int(raw, "rounds", 6),
             "round_duration_minutes": _int(raw, "round_duration_minutes", 15),
             "rest_between_rounds_minutes": _int(raw, "rest_between_rounds_minutes", 3),

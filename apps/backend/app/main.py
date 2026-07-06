@@ -6,8 +6,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import scheduler
 from app.config import settings
+from app.domains.auth.routers import auth as auth_router
+from app.domains.leagues.routers import leagues as leagues_router
 from app.domains.payments.routers import payments as payments_router
 from app.domains.payments.routers import wallet as wallet_router
+from app.domains.seasons.routers import seasons as seasons_router
 from app.logging_setup import configure_logging, get_logger
 from app.middleware import RequestContextMiddleware
 from app.routers import (
@@ -99,6 +102,9 @@ class _AdminToolsCORS:
 
 app.add_middleware(_AdminToolsCORS)
 
+app.include_router(auth_router.router, prefix="/api/v1/auth", tags=["auth"])
+app.include_router(leagues_router.router, prefix="/api/v1/leagues", tags=["leagues"])
+app.include_router(seasons_router.router, prefix="/api/v1/seasons", tags=["seasons"])
 app.include_router(users.router, prefix="/api/v1/users", tags=["users"])
 app.include_router(courts.router, prefix="/api/v1/courts", tags=["courts"])
 app.include_router(bookings.router, prefix="/api/v1/bookings", tags=["bookings"])

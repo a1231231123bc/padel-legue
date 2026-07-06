@@ -37,7 +37,7 @@ class UserWallet(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(Integer, unique=True, nullable=False, index=True)
-    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="AED")
+    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="RUB")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

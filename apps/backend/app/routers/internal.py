@@ -177,8 +177,8 @@ async def join_from_callback(
 
     deep_link = tournament_deep_link(tournament.entry_code)
     tournament_price = (
-        (tournament.format_settings or {}).get("participation_price_aed")
-        or (tournament.format_settings or {}).get("participation_price")
+        (tournament.format_settings or {}).get("participation_price")
+        or (tournament.format_settings or {}).get("participation_price_aed")
     )
     has_price = isinstance(tournament_price, int | float) and tournament_price > 0
 
@@ -205,7 +205,7 @@ async def join_from_callback(
                 tournament_title=tournament.title,
                 date=tournament.date,
                 start_time=tournament.start_time or "",
-                price_aed=price,
+                price=price,
                 venue_name=tournament.venue_name,
                 venue_maps_url=venue_maps_url,
             )

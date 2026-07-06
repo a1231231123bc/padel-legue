@@ -63,18 +63,42 @@ def _verify_telegram_init_data(init_data: str) -> dict:
     return json.loads(user_json)
 
 
+async def _user_from_bearer(session: AsyncSession, authorization: str) -> User:
+    """Resolve a user from our own ``Authorization: Bearer <access-jwt>``."""
+    from app.domains.auth.services.tokens import TokenError, decode
+
+    token = authorization.split(" ", 1)[1].strip()
+    try:
+        user_id = decode(token, expected_type="access")
+    except TokenError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))
+    user = await session.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User is disabled")
+    return user
+
+
 async def get_current_user(
     x_init_data: str | None = Header(None, alias="X-Init-Data"),
+    authorization: str | None = Header(None),
     session: AsyncSession = Depends(get_db),
 ) -> User:
+    """Resolve the current user.
+
+    Precedence: our own JWT session (``Authorization: Bearer …``) → Telegram
+    ``X-Init-Data`` (legacy / dev). The Bearer path is what the PWA/native app
+    uses after ``/auth/login``; the initData path keeps the Telegram Mini App
+    working during the transition.
     """
-    Extract and verify Telegram user from X-Init-Data header.
-    Auto-creates user on first visit.
-    """
+    if authorization and authorization.lower().startswith("bearer "):
+        return await _user_from_bearer(session, authorization)
+
     if not x_init_data:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing Telegram initData. Open app from Telegram bot.",
+            detail="Missing credentials. Sign in via /auth/login or open from Telegram.",
         )
 
     # In development mode only, allow bypass with a test header.

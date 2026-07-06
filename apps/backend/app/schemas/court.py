@@ -33,7 +33,7 @@ class CourtCreate(BaseModel):
     court_type: str = "indoor"
     surface: str = "artificial_grass"
     price_per_hour: float = Field(gt=0)
-    currency: str = "AED"
+    currency: str = "RUB"
     capacity: int = Field(default=4, ge=2, le=10)
     amenities: list[str] = []
     image_url: str | None = None

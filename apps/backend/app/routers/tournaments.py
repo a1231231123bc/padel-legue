@@ -11,6 +11,8 @@ from app.dependencies import (
     require_organizer_or_admin,
     require_tournament_creator,
 )
+from app.domains.leagues.models.league import League
+from app.domains.leagues.services.tenant import get_current_league
 from app.models.tournament import MatchStatus, ParticipantStatus, TournamentStatus
 from app.models.user import User, UserRole
 from app.repositories.court import CourtRepository
@@ -126,9 +128,19 @@ def _can_moderate_tournament(current_user: User, tournament) -> bool:
     return current_user.role in {UserRole.admin.value, UserRole.superadmin.value}
 
 
-def _has_tournament_price(tournament) -> bool:
+def _tournament_price(tournament) -> int | float | None:
+    """Participation price from stored settings, currency-agnostic.
+
+    Reads the neutral ``participation_price`` key, falling back to the legacy
+    ``participation_price_aed`` for tournaments created before the de-AED
+    rename. Single source of truth for the price read in this module.
+    """
     settings = tournament.format_settings or {}
-    price = settings.get("participation_price_aed") or settings.get("participation_price")
+    return settings.get("participation_price") or settings.get("participation_price_aed")
+
+
+def _has_tournament_price(tournament) -> bool:
+    price = _tournament_price(tournament)
     return isinstance(price, int | float) and price > 0
 
 
@@ -154,11 +166,7 @@ async def _notify_promoted_from_waitlist(
     if tg_id <= 0:
         return
     if _has_tournament_price(tournament):
-        price = int(
-            (tournament.format_settings or {}).get("participation_price_aed")
-            or (tournament.format_settings or {}).get("participation_price")
-            or 0
-        )
+        price = int(_tournament_price(tournament) or 0)
         time_str = (tournament.start_time or "")[:5]
         venue_line = ""
         if (tournament.venue_name or "").strip():
@@ -173,7 +181,7 @@ async def _notify_promoted_from_waitlist(
             f"🎉 Место освободилось: {tournament.title}!\n\n"
             f"📅 {tournament.date} в {time_str}\n"
             f"{venue_line}"
-            f"💰 Участие: {price} AED\n\n"
+            f"💰 Участие: {price} ₽\n\n"
             "Оплатите в приложении, чтобы занять место.\n"
             "Если передумали — нажмите «Отказаться»."
         )
@@ -248,9 +256,14 @@ async def list_tournaments(
     all: bool = False,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    league: League = Depends(get_current_league),
 ):
     repo = TournamentRepository(db)
-    tournaments = await repo.list_all() if all else await repo.list_open()
+    tournaments = (
+        await repo.list_all(league_id=league.id)
+        if all
+        else await repo.list_open(league_id=league.id)
+    )
     return [_to_response(t) for t in tournaments]
 
 
@@ -262,6 +275,7 @@ async def create_tournament(
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_tournament_creator),
+    league: League = Depends(get_current_league),
 ):
     repo = TournamentRepository(db)
     try:
@@ -277,6 +291,7 @@ async def create_tournament(
             min_level=body.min_level,
             max_level=body.max_level,
             format_settings=body.format_settings or {},
+            league_id=league.id,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -506,18 +521,14 @@ async def join_tournament(
             )
         # Paid tournament: send pay-or-decline DM so we can edit it to "Оплачено" after payment
         if _has_tournament_price(tournament) and current_user.telegram_id and current_user.telegram_id > 0:
-            price = int(
-                (tournament.format_settings or {}).get("participation_price_aed")
-                or (tournament.format_settings or {}).get("participation_price")
-                or 0
-            )
+            price = int(_tournament_price(tournament) or 0)
             court = await court_repo.get_by_name(tournament.venue_name or "")
             venue_maps_url = court.maps_url if court else None
             dm_text = format_pay_or_decline_dm(
                 tournament_title=tournament.title,
                 date=tournament.date,
                 start_time=tournament.start_time or "",
-                price_aed=price,
+                price=price,
                 venue_name=tournament.venue_name,
                 venue_maps_url=venue_maps_url,
             )

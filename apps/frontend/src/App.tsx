@@ -34,6 +34,18 @@ const AdminTournamentDashboardPage = lazy(() => import('@/pages/AdminTournamentD
 const AdminUserDashboardPage = lazy(() => import('@/pages/AdminUserDashboardPage').then((m) => ({ default: m.AdminUserDashboardPage })))
 const AdminPaymentsPage = lazy(() => import('@/pages/AdminPaymentsPage').then((m) => ({ default: m.AdminPaymentsPage })))
 
+// Lazy: Padel League (phone/OAuth onboarding — separate design system, own chrome)
+const LeagueWelcomePage = lazy(() => import('@/pages/league/LeagueWelcomePage').then((m) => ({ default: m.LeagueWelcomePage })))
+const LeaguePhonePage = lazy(() => import('@/pages/league/LeaguePhonePage').then((m) => ({ default: m.LeaguePhonePage })))
+const LeagueOtpPage = lazy(() => import('@/pages/league/LeagueOtpPage').then((m) => ({ default: m.LeagueOtpPage })))
+const LeagueProfilePage = lazy(() => import('@/pages/league/LeagueProfilePage').then((m) => ({ default: m.LeagueProfilePage })))
+const LeagueRolePage = lazy(() => import('@/pages/league/LeagueRolePage').then((m) => ({ default: m.LeagueRolePage })))
+const LeagueLevelPage = lazy(() => import('@/pages/league/LeagueLevelPage').then((m) => ({ default: m.LeagueLevelPage })))
+const LeagueJoinPage = lazy(() => import('@/pages/league/LeagueJoinPage').then((m) => ({ default: m.LeagueJoinPage })))
+const LeagueDonePage = lazy(() => import('@/pages/league/LeagueDonePage').then((m) => ({ default: m.LeagueDonePage })))
+const LeagueSoonPage = lazy(() => import('@/pages/league/LeagueSoonPage').then((m) => ({ default: m.LeagueSoonPage })))
+const LeagueHomePage = lazy(() => import('@/pages/league/LeagueHomePage').then((m) => ({ default: m.LeagueHomePage })))
+
 // Lazy: payment result pages (only seen at the end of a payment flow)
 const PaymentSuccessPage = lazy(() => import('@/pages/PaymentSuccessPage').then((m) => ({ default: m.PaymentSuccessPage })))
 const PaymentCancelPage = lazy(() => import('@/pages/PaymentCancelPage').then((m) => ({ default: m.PaymentCancelPage })))
@@ -51,11 +63,15 @@ export default function App() {
   const [isBootstrapping, setIsBootstrapping] = useState(true)
   const [showOnboarding, setShowOnboarding] = useState(false)
 
+  // Padel League has its own auth/design system — skip the Telegram bootstrap,
+  // `me` query and onboarding gate entirely for these routes.
+  const isLeagueRoute = location.pathname === '/league' || location.pathname.startsWith('/league/')
+
   const { data: me } = useQuery({
     queryKey: ['me'],
     queryFn: usersApi.me,
     staleTime: 5 * 60_000,
-    enabled: !isBootstrapping,
+    enabled: !isBootstrapping && !isLeagueRoute,
   })
 
   useEffect(() => {
@@ -113,10 +129,21 @@ export default function App() {
   }, [location.pathname, navigate])
 
   useEffect(() => {
-    if (!isBootstrapping && me && !localStorage.getItem(ONBOARDED_KEY) && me.games_count === 0) {
+    if (!isLeagueRoute && !isBootstrapping && me && !localStorage.getItem(ONBOARDED_KEY) && me.games_count === 0) {
       setShowOnboarding(true)
     }
-  }, [isBootstrapping, me])
+  }, [isBootstrapping, me, isLeagueRoute])
+
+  // Padel League routes render immediately with their own shell.
+  if (isLeagueRoute) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<RouteSpinner />}>
+          <LeagueRoutes />
+        </Suspense>
+      </ErrorBoundary>
+    )
+  }
 
   if (isBootstrapping) {
     return (
@@ -157,6 +184,24 @@ function RouteSpinner() {
     <div className="flex min-h-[40vh] items-center justify-center">
       <div className="h-8 w-8 animate-spin rounded-full border-4 border-tg-accent/20 border-t-tg-accent" />
     </div>
+  )
+}
+
+function LeagueRoutes() {
+  return (
+    <Routes>
+      <Route path="/league" element={<LeagueWelcomePage />} />
+      <Route path="/league/phone" element={<LeaguePhonePage />} />
+      <Route path="/league/otp" element={<LeagueOtpPage />} />
+      <Route path="/league/profile" element={<LeagueProfilePage />} />
+      <Route path="/league/role" element={<LeagueRolePage />} />
+      <Route path="/league/level" element={<LeagueLevelPage />} />
+      <Route path="/league/join" element={<LeagueJoinPage />} />
+      <Route path="/league/done" element={<LeagueDonePage />} />
+      <Route path="/league/soon" element={<LeagueSoonPage />} />
+      <Route path="/league/home" element={<LeagueHomePage />} />
+      <Route path="*" element={<Navigate to="/league" replace />} />
+    </Routes>
   )
 }
 

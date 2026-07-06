@@ -67,7 +67,10 @@ def _int(d: dict, key: str, default: int) -> int:
 
 
 def participation_price(d: dict) -> int:
-    return _int(d, "participation_price_aed", 0)
+    # Neutral key is canonical since the 2026-07 de-AED rename. Fall back to
+    # the legacy ``participation_price_aed`` so tournaments created before the
+    # rename (and older clients) still resolve their price.
+    return _int(d, "participation_price", 0) or _int(d, "participation_price_aed", 0)
 
 
 class LeagueFormatMixin:

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -11,6 +11,11 @@ class Court(Base):
     __tablename__ = "courts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # Tenant. Nullable during the expand phase (migration 0027); tightened to
+    # NOT NULL once all court-creation paths set it.
+    league_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("leagues.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     maps_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
@@ -21,7 +26,7 @@ class Court(Base):
     surface: Mapped[str] = mapped_column(String(64), nullable=False, default="artificial_grass")
 
     price_per_hour: Mapped[float] = mapped_column(Float, nullable=False)
-    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="AED")
+    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="RUB")
     capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=4)
 
     rating: Mapped[float] = mapped_column(Float, nullable=False, default=5.0)

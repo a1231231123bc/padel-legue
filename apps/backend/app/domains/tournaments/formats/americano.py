@@ -28,7 +28,7 @@ class AmericanoFormat(LeagueFormatMixin):
 
     def normalize_settings(self, raw: dict) -> dict:
         return {
-            "participation_price_aed": participation_price(raw),
+            "participation_price": participation_price(raw),
             "rounds": _int(raw, "rounds", 6),
             "match_duration_minutes": _int(raw, "match_duration_minutes", 20),
             # Score we play to — also used by walkover to award 0:target.

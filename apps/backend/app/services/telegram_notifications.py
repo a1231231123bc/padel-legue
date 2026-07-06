@@ -174,9 +174,9 @@ def format_community_announcement(
 
     price = "Бесплатно"
     if tournament.format_settings:
-        p = tournament.format_settings.get("participation_price_aed") or tournament.format_settings.get("participation_price")
+        p = tournament.format_settings.get("participation_price") or tournament.format_settings.get("participation_price_aed")
         if isinstance(p, int | float) and p > 0:
-            price = f"{int(p)} AED"
+            price = f"{int(p)} ₽"
 
     filled = min(participants_count, max_p)
     bar_len = min(max_p, 12)
@@ -339,7 +339,7 @@ def format_pay_or_decline_dm(
     tournament_title: str,
     date: str,
     start_time: str,
-    price_aed: int | float,
+    price: int | float,
     venue_name: str | None = None,
     venue_maps_url: str | None = None,
 ) -> str:
@@ -357,7 +357,7 @@ def format_pay_or_decline_dm(
         else:
             lines.append(f"📍 {venue_escaped}")
     lines.extend([
-        f"💰 Участие: {int(price_aed)} AED",
+        f"💰 Участие: {int(price)} ₽",
         "",
         "Оплатите в приложении, чтобы занять место.",
         "Если передумали — нажмите «Отказаться».",

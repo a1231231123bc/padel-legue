@@ -27,7 +27,19 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    telegram_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False, index=True)
+    # Telegram is now one identity among several (auth_identities); nullable
+    # since 0029 so OAuth-only users (Apple/Google/VK) can exist.
+    telegram_id: Mapped[int | None] = mapped_column(
+        BigInteger, unique=True, nullable=True, index=True
+    )
+    # Phone identity (Padel League phone/SMS login). One phone → one account.
+    # Nullable + unique: legacy Telegram-only users keep NULL (Postgres allows
+    # many NULLs under a unique constraint).
+    phone: Mapped[str | None] = mapped_column(
+        String(20), unique=True, nullable=True, index=True
+    )
+    # Home city, collected in the onboarding profile step.
+    city: Mapped[str | None] = mapped_column(String(128), nullable=True)
     username: Mapped[str | None] = mapped_column(String(64), nullable=True)
     first_name: Mapped[str] = mapped_column(String(128), nullable=False)
     last_name: Mapped[str | None] = mapped_column(String(128), nullable=True)

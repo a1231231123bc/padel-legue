@@ -564,7 +564,7 @@ async def refund_to_card(
 class TournamentCheckoutBody(BaseModel):
     tournament_id: int
     amount: int
-    currency: str = "AED"
+    currency: str = "RUB"
     tournament_code: str = ""
 
 
@@ -603,13 +603,13 @@ async def _tournament_checkout_impl(
         raise HTTPException(status_code=404, detail="Tournament not found")
 
     fs = t_row["format_settings"] or {}
-    expected_price_aed = fs.get("participation_price_aed")
-    if expected_price_aed is not None:
-        expected_fils = int(expected_price_aed) * 100
-        if body.amount != expected_fils:
+    expected_price = fs.get("participation_price", fs.get("participation_price_aed"))
+    if expected_price is not None:
+        expected_minor = int(expected_price) * 100
+        if body.amount != expected_minor:
             raise HTTPException(
                 status_code=400,
-                detail=f"Amount mismatch: expected {expected_fils} fils, got {body.amount}",
+                detail=f"Amount mismatch: expected {expected_minor} minor units, got {body.amount}",
             )
 
     amount_fils = body.amount

@@ -7,8 +7,8 @@ from app.domains.payments.models.wallet import TransactionType
 
 class WalletResponse(BaseModel):
     user_id: int
-    balance: int = Field(description="Balance in fils (e.g. 15000 = 150 AED)")
-    balance_display: str = Field(description="Human-readable balance, e.g. '150.00 AED'")
+    balance: int = Field(description="Balance in minor units (e.g. 15000 = 150.00)")
+    balance_display: str = Field(description="Human-readable balance, e.g. '150.00 ₽'")
     currency: str
 
     model_config = {"from_attributes": True}

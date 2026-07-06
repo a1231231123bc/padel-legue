@@ -11,8 +11,10 @@ class CourtService:
     def __init__(self, session: AsyncSession) -> None:
         self._repo = CourtRepository(session)
 
-    async def list_courts(self, court_type: str | None = None) -> list[CourtOut]:
-        courts = await self._repo.list_active(court_type)
+    async def list_courts(
+        self, court_type: str | None = None, league_id: int | None = None
+    ) -> list[CourtOut]:
+        courts = await self._repo.list_active(court_type, league_id)
         return [CourtOut.model_validate(c) for c in courts]
 
     async def get_court(self, court_id: int) -> CourtOut:
@@ -21,8 +23,10 @@ class CourtService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Court not found")
         return CourtOut.model_validate(court)
 
-    async def create_court(self, data: CourtCreate) -> CourtOut:
-        court = await self._repo.create(data)
+    async def create_court(
+        self, data: CourtCreate, league_id: int | None = None
+    ) -> CourtOut:
+        court = await self._repo.create(data, league_id)
         return CourtOut.model_validate(court)
 
     async def list_all_courts(self) -> list[CourtOut]:

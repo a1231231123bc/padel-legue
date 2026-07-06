@@ -13,7 +13,7 @@ class CreatePaymentResponse(BaseModel):
     payment_id: int
     ziina_intent_id: str
     redirect_url: str
-    amount: int = Field(description="Amount in fils (e.g. 15000 = 150 AED)")
+    amount: int = Field(description="Amount in minor units (e.g. 15000 = 150.00)")
     currency: str
 
 

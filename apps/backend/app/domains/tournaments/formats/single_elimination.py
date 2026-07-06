@@ -31,7 +31,7 @@ class SingleEliminationFormat:
 
     def normalize_settings(self, raw: dict) -> dict:
         return {
-            "participation_price_aed": participation_price(raw),
+            "participation_price": participation_price(raw),
             "match_duration_minutes": _int(
                 raw, "match_duration_minutes", _DEFAULT_MATCH_DURATION
             ),

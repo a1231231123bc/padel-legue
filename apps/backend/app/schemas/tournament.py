@@ -74,7 +74,12 @@ class TournamentCreate(BaseModel):
                 raise ValueError(f'{key} must be between {minimum} and {maximum}')
             return value
 
-        _require_required_int('participation_price_aed', 1, 100_000)
+        # Price: accept the legacy AED-named key from older clients, normalize
+        # to the neutral currency-agnostic key so all stored data is uniform.
+        if 'participation_price' not in settings and 'participation_price_aed' in settings:
+            settings['participation_price'] = settings['participation_price_aed']
+        settings.pop('participation_price_aed', None)
+        _require_required_int('participation_price', 1, 100_000)
 
         if self.format == TournamentFormat.americano:
             _require_int('points_per_match', 8, 40, 24)

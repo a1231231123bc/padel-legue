@@ -85,6 +85,9 @@ class TournamentRepository:
         min_level: str,
         max_level: str,
         format_settings: dict,
+        league_id: int | None = None,
+        season_id: int | None = None,
+        division_id: int | None = None,
     ) -> Tournament:
         """Create a tournament. Organizer books courts offline; we just store venue + count."""
         if courts_count < 1:
@@ -100,6 +103,9 @@ class TournamentRepository:
             date=booking_date,
             start_time=start_time,
             organizer_id=organizer_id,
+            league_id=league_id,
+            season_id=season_id,
+            division_id=division_id,
             venue_name=venue_name,
             courts_count=courts_count,
             min_level=min_level,
@@ -211,8 +217,8 @@ class TournamentRepository:
         participants = list(result.scalars().all())
         return [p.user.full_name for p in participants if p.user]
 
-    async def list_open(self) -> list[Tournament]:
-        result = await self._db.execute(
+    async def list_open(self, league_id: int | None = None) -> list[Tournament]:
+        stmt = (
             select(Tournament)
             .options(
                 selectinload(Tournament.organizer),
@@ -231,10 +237,13 @@ class TournamentRepository:
             )
             .order_by(Tournament.date.asc())
         )
+        if league_id is not None:
+            stmt = stmt.where(Tournament.league_id == league_id)
+        result = await self._db.execute(stmt)
         return list(result.scalars().all())
 
-    async def list_all(self) -> list[Tournament]:
-        result = await self._db.execute(
+    async def list_all(self, league_id: int | None = None) -> list[Tournament]:
+        stmt = (
             select(Tournament)
             .options(
                 selectinload(Tournament.organizer),
@@ -245,6 +254,9 @@ class TournamentRepository:
             )
             .order_by(Tournament.date.desc())
         )
+        if league_id is not None:
+            stmt = stmt.where(Tournament.league_id == league_id)
+        result = await self._db.execute(stmt)
         return list(result.scalars().all())
 
     async def set_status(self, tournament: Tournament, status: TournamentStatus) -> Tournament:

@@ -62,6 +62,19 @@ class Tournament(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Tenant. Nullable during the expand phase (migration 0027); tightened to
+    # NOT NULL once all tournament-creation paths set it.
+    league_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey('leagues.id', ondelete='RESTRICT'), nullable=True, index=True
+    )
+    # A tournament linked to a season+division is a league "matchday" (0028);
+    # both null for a standalone one-off tournament.
+    season_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey('seasons.id', ondelete='SET NULL'), nullable=True, index=True
+    )
+    division_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey('divisions.id', ondelete='SET NULL'), nullable=True, index=True
+    )
     organizer_id: Mapped[int] = mapped_column(Integer, ForeignKey('users.id'), nullable=False)
     format: Mapped[TournamentFormat] = mapped_column(
         Enum(TournamentFormat, name='tournamentformat', create_type=False), nullable=False

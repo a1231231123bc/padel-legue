@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.dependencies import require_admin
+from app.domains.leagues.models.league import League
+from app.domains.leagues.services.tenant import get_current_league
 from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
 from app.schemas.court import (
@@ -71,6 +73,7 @@ async def create_court(
     payload: AdminCourtCreateRequest,
     db: AsyncSession = Depends(get_db),
     _: User = Depends(require_admin),
+    league: League = Depends(get_current_league),
 ) -> CourtOut:
     service = CourtService(db)
     return await service.create_court(
@@ -78,7 +81,8 @@ async def create_court(
             name=payload.name.strip(),
             maps_url=str(payload.maps_url),
             price_per_hour=1,
-        )
+        ),
+        league_id=league.id,
     )
 
 

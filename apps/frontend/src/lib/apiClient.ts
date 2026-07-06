@@ -9,6 +9,8 @@
  */
 import axios from 'axios'
 
+import { getAccessToken } from '@/lib/leagueSession'
+
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
 export function getInitData(): string {
@@ -30,6 +32,13 @@ export const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
+  // Padel League session (phone/OAuth) takes precedence: the backend checks
+  // Bearer before Telegram initData. Falls back to initData for the legacy
+  // Telegram Mini App when no league session exists.
+  const token = getAccessToken()
+  if (token) {
+    config.headers['Authorization'] = `Bearer ${token}`
+  }
   const initData = getInitData()
   if (initData) {
     config.headers['X-Init-Data'] = initData

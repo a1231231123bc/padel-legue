@@ -42,7 +42,7 @@ class Payment(Base):
     wallet_debited_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="AED")
+    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="RUB")
 
     status: Mapped[PaymentStatus] = mapped_column(
         Enum(PaymentStatus, name="paymentstatus", create_type=True),

@@ -201,3 +201,65 @@ body {
     animation: payment-modal-in 0.2s ease-out forwards;
   }
 }
+
+/* ============================================================
+ * Padel League design system (dark + red, re-themeable brand)
+ * Scoped: every league screen is wrapped in `.pl-theme`, so these
+ * tokens never leak into the legacy PadelBook (`--tg-*`) surfaces.
+ * Source of truth: "Padel League - Design System" handoff.
+ * ============================================================ */
+.pl-theme {
+  --pl-bg: #0b0c0f;
+  --pl-surface: #15171c;
+  --pl-surface2: #1e2128;
+  --pl-surface3: #282c34;
+  --pl-line: rgba(255, 255, 255, 0.09);
+  --pl-line2: rgba(255, 255, 255, 0.14);
+  --pl-tx: #f4f5f7;
+  --pl-mut: #9297a0;
+  --pl-dim: #61666e;
+  --pl-ok: #35c88f;
+  --pl-warn: #e5a13a;
+  --pl-bad: #e5484d;
+  /* Brand token — per-league re-theming overrides only this one var. */
+  --pl-brand: #e5484d;
+  --pl-brand-2: #f0715f;
+
+  font-family: 'Manrope', system-ui, sans-serif;
+  color: var(--pl-tx);
+  background: var(--pl-bg);
+}
+
+/* Display / numeric typeface (scores, big headings). */
+.pl-display {
+  font-family: 'Oswald', 'Manrope', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+/* Brand hero gradient (logo tile, done screens). */
+.pl-brand-gradient {
+  background: linear-gradient(135deg, var(--pl-brand), var(--pl-brand-2));
+}
+
+/* Focused input ring, per design (0 0 0 3px brand @ 14%). */
+.pl-focus-ring {
+  border-color: var(--pl-brand) !important;
+  box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.14);
+}
+
+@keyframes pl-caret {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.pl-caret {
+  animation: pl-caret 1s step-end infinite;
+}
+
+@keyframes pl-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pl-fade-up {
+  animation: pl-fade-up 0.35s ease-out both;
+}

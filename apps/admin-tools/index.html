@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1115" />
+  <title>PadelBook · admin tools</title>
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E🛠%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --brand-accent-primary: #14b875;
+      --brand-accent-secondary: #0e98ba;
+      --brand-dark: #121438;
+
+      --tg-bg: #0f1115;
+      --tg-secondary: #1a1d24;
+      --tg-card: #1a1d24;
+      --tg-text: #ffffff;
+      --tg-muted: rgba(255, 255, 255, 0.6);
+      --tg-border: rgba(255, 255, 255, 0.08);
+
+      --tg-accent: var(--brand-accent-primary);
+      --tg-accent2: var(--brand-accent-secondary);
+      --tg-btn-text: var(--brand-dark);
+
+      --status-draft: 142, 142, 147;
+      --status-registration: 20, 184, 117;
+      --status-active: 14, 152, 186;
+      --status-completed: 52, 199, 89;
+      --status-cancelled: 255, 69, 58;
+
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-6: 24px;
+
+      --fs-page-title: 24px;
+      --fs-section-title: 16px;
+      --fs-body: 14px;
+      --fs-meta: 12px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--tg-bg);
+      color: var(--tg-text);
+      font-size: var(--fs-body);
+      line-height: 1.4;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { display: none; }
+
+    /* ── Layout ────────────────────────────────────────────────── */
+    .page { max-width: 480px; margin: 0 auto; padding: 0 var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px)); }
+
+    .page-header {
+      display: flex; align-items: center; gap: var(--space-3);
+      padding: var(--space-4) 0 var(--space-3);
+      position: sticky; top: 0; background: var(--tg-bg);
+      z-index: 5;
+      border-bottom: 1px solid transparent;
+    }
+    .page-header.scrolled { border-bottom-color: var(--tg-border); }
+    .page-header h1 {
+      flex: 1; font-size: 20px; font-weight: 800; line-height: 1.2;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .icon-btn {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--tg-border);
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--tg-muted);
+      cursor: pointer; transition: opacity .15s;
+      padding: 0;
+    }
+    .icon-btn:active { opacity: 0.7; }
+    .icon-btn svg { width: 16px; height: 16px; }
+
+    h2.section-title {
+      font-size: 13px; font-weight: 700; color: var(--tg-muted);
+      text-transform: uppercase; letter-spacing: 0.6px;
+      margin: var(--space-6) 0 var(--space-3);
+    }
+
+    /* ── Card ──────────────────────────────────────────────────── */
+    .card {
+      background: var(--tg-card);
+      border: 1px solid var(--tg-border);
+      border-radius: 16px;
+      padding: var(--space-4);
+      margin-bottom: var(--space-3);
+    }
+    .card.tap { cursor: pointer; transition: opacity .15s; }
+    .card.tap:active { opacity: 0.7; }
+
+    .row { display: flex; align-items: center; gap: var(--space-2); }
+    .row.wrap { flex-wrap: wrap; }
+    .col { display: flex; flex-direction: column; gap: var(--space-2); }
+    .grow { flex: 1; min-width: 0; }
+    .right { margin-left: auto; }
+
+    .muted { color: var(--tg-muted); }
+    .text-meta { font-size: var(--fs-meta); color: var(--tg-muted); }
+    .text-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* ── Pills ─────────────────────────────────────────────────── */
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+    .pill.draft         { background: rgba(var(--status-draft), 0.15);         color: rgb(var(--status-draft)); }
+    .pill.registration  { background: rgba(var(--status-registration), 0.15);  color: rgb(var(--status-registration)); }
+    .pill.active        { background: rgba(var(--status-active), 0.15);        color: rgb(var(--status-active)); }
+    .pill.completed     { background: rgba(var(--status-completed), 0.15);     color: rgb(var(--status-completed)); }
+    .pill.cancelled     { background: rgba(var(--status-cancelled), 0.15);     color: rgb(var(--status-cancelled)); }
+    .pill.scheduled     { background: rgba(var(--status-draft), 0.15);         color: rgb(var(--status-draft)); }
+    .pill.pending_confirmation { background: rgba(214, 166, 78, 0.15); color: #d6a64e; }
+    .pill.walkover      { background: rgba(214, 166, 78, 0.18); color: #f0c068; }
+
+    /* ── Buttons ───────────────────────────────────────────────── */
+    button {
+      font-family: inherit;
+      background: var(--tg-accent);
+      color: var(--tg-btn-text);
+      border: none;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-weight: 800; font-size: var(--fs-body);
+      cursor: pointer; transition: opacity .15s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button:active { opacity: 0.7; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.secondary { background: rgba(255, 255, 255, 0.07); color: var(--tg-text); border: 1px solid var(--tg-border); }
+    button.danger { background: rgba(255, 69, 58, 0.15); color: #ff453a; border: 1px solid rgba(255, 69, 58, 0.3); }
+    button.warn { background: rgba(214, 166, 78, 0.15); color: #f0c068; border: 1px solid rgba(214, 166, 78, 0.3); }
+    button.small { padding: 6px 12px; font-size: var(--fs-meta); border-radius: 999px; }
+    button.full { width: 100%; padding: 14px; font-size: 15px; border-radius: 24px; }
+    button svg { width: 14px; height: 14px; }
+
+    /* ── Inputs ────────────────────────────────────────────────── */
+    input, select {
+      font-family: inherit;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--tg-text);
+      border: 1px solid var(--tg-border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: var(--fs-body);
+      outline: none;
+      transition: border-color .15s;
+      width: 100%;
+    }
+    input:focus, select:focus { border-color: var(--tg-accent); }
+    input::placeholder { color: var(--tg-muted); }
+    .input-group { display: flex; flex-direction: column; gap: var(--space-2); }
+    .input-row { display: flex; gap: var(--space-2); align-items: center; }
+    .input-row > * { flex: 1; }
+    label.label-inline { font-size: var(--fs-meta); color: var(--tg-muted); margin-bottom: 4px; }
+
+    /* ── Match card ────────────────────────────────────────────── */
+    .match {
+      background: var(--tg-card);
+      border: 1px solid var(--tg-border);
+      border-radius: 16px;
+      padding: var(--space-3) var(--space-4);
+      margin-bottom: var(--space-2);
+    }
+    .match.mine { border: 2px solid var(--tg-accent); }
+    .team { padding: 8px 12px; border-radius: 10px; flex: 1; min-width: 0; transition: background .15s; }
+    .team .name { font-weight: 700; font-size: var(--fs-body); margin-bottom: 2px; }
+    .team .meta { font-size: 11px; color: var(--tg-muted); }
+    .team.win { background: rgba(20, 184, 117, 0.1); }
+    .vs { font-size: 11px; font-weight: 700; color: var(--tg-muted); padding: 0 6px; }
+
+    .score-input-row {
+      margin-top: var(--space-3);
+      padding-top: var(--space-3);
+      border-top: 1px dashed var(--tg-border);
+      display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2);
+    }
+    .score-input-row .full-row { grid-column: 1 / -1; display: flex; gap: var(--space-2); flex-wrap: wrap; }
+    .score-input-row .full-row > button { flex: 1; min-width: 80px; }
+    input.score {
+      text-align: center; font-family: ui-monospace, monospace; font-weight: 700;
+    }
+
+    /* ── Avatar ────────────────────────────────────────────────── */
+    .avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: var(--tg-accent);
+      color: var(--tg-btn-text);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 13px;
+      flex-shrink: 0;
+    }
+    .num-badge {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: rgba(255,255,255,0.04);
+      color: var(--tg-muted); font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* ── Empty / loading ───────────────────────────────────────── */
+    .empty { padding: 40px 0; text-align: center; color: var(--tg-muted); }
+    .empty .icon { width: 48px; height: 48px; margin: 0 auto var(--space-3); border-radius: 50%; border: 1px solid var(--tg-border); display: flex; align-items: center; justify-content: center; }
+    .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--tg-border); border-top-color: var(--tg-accent); border-radius: 50%; animation: spin .6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toast ─────────────────────────────────────────────────── */
+    #toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 100; pointer-events: none; }
+    .toast {
+      background: var(--tg-card); border: 1px solid var(--tg-border);
+      padding: 12px 18px; border-radius: 16px;
+      font-size: var(--fs-body); font-weight: 600;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      max-width: 90vw;
+    }
+    .toast.ok { color: var(--tg-accent); }
+    .toast.err { color: #ff6b6b; }
+
+    /* ── Login screen ──────────────────────────────────────────── */
+    .login-hero {
+      text-align: center; padding: 40px 0 var(--space-6);
+    }
+    .login-hero .logo {
+      width: 64px; height: 64px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, var(--tg-accent), var(--tg-accent2));
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 32px;
+      margin-bottom: var(--space-3);
+    }
+    .login-hero h1 { font-size: 26px; font-weight: 800; line-height: 1.15; }
+    .login-hero p { margin-top: 8px; color: var(--tg-muted); font-size: 13px; }
+
+    /* ── Misc ──────────────────────────────────────────────────── */
+    hr.sep { border: none; border-top: 1px dashed var(--tg-border); margin: var(--space-2) 0; }
+    .badge-num { font-size: 28px; font-weight: 800; color: rgba(255,255,255,0.06); width: 36px; line-height: 1; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div class="page" id="app"></div>
+  <div id="toast"></div>
+
+  <script>
+    // ── Config ──────────────────────────────────────────────────
+    const API_BASE = (location.hostname === 'localhost' || location.hostname.startsWith('127.'))
+      ? 'http://localhost:8000/api/v1/admin-tools'
+      : '/api/v1/admin-tools';
+    const SECRET_KEY = 'padelbook_admin_secret';
+    const ORG_TG_KEY = 'padelbook_admin_org_tg';
+
+    // ── lucide-style inline SVG icons ───────────────────────────
+    const ICON = {
+      back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
+      logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
+      plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
+      play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+      ban: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M4.93 4.93l14.14 14.14"/></svg>',
+      trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+      reset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>',
+      userX: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M17 8l5 5M22 8l-5 5"/></svg>',
+      trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>',
+      menu: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
+    };
+
+    // ── DOM helpers ─────────────────────────────────────────────
+    const $ = (q, r = document) => r.querySelector(q);
+    const h = (tag, attrs = {}, ...kids) => {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs || {})) {
+        if (k === 'class') el.className = v;
+        else if (k === 'html') el.innerHTML = v;
+        else if (k === 'style') el.style.cssText = v;
+        else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+        else if (v === false || v == null) {} else el.setAttribute(k, v);
+      }
+      for (const k of kids.flat()) {
+        if (k == null || k === false) continue;
+        el.append(typeof k === 'string' ? document.createTextNode(k) : k);
+      }
+      return el;
+    };
+    const icon = (name) => {
+      const span = document.createElement('span');
+      span.innerHTML = ICON[name] || '';
+      span.style.cssText = 'display:inline-flex;align-items:center';
+      return span.firstChild;
+    };
+
+    const toast = (msg, kind = 'ok') => {
+      const t = $('#toast');
+      t.innerHTML = '';
+      const box = h('div', { class: `toast ${kind}` }, msg);
+      t.append(box);
+      clearTimeout(window.__toastT);
+      window.__toastT = setTimeout(() => { t.innerHTML = ''; }, 3500);
+    };
+
+    // ── API ──────────────────────────────────────────────────────
+    async function api(path, opts = {}) {
+      const secret = localStorage.getItem(SECRET_KEY);
+      if (!secret) throw new Error('Не авторизован');
+      const res = await fetch(API_BASE + path, {
+        ...opts,
+        headers: {
+          'X-Admin-Secret': secret,
+          'Content-Type': 'application/json',
+          ...(opts.headers || {}),
+        },
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+      });
+      const text = await res.text();
+      let data;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!res.ok) {
+        const detail = (data && data.detail) || res.statusText;
+        throw new Error(`${res.status}: ${detail}`);
+      }
+      return data;
+    }
+
+    // ── Login ───────────────────────────────────────────────────
+    function renderLogin() {
+      const app = $('#app');
+      app.innerHTML = '';
+      app.append(
+        h('div', { class: 'login-hero' },
+          h('div', { class: 'logo' }, '🛠'),
+          h('h1', {}, 'PadelBook admin'),
+          h('p', {}, 'Введи секрет и свой Telegram ID организатора'),
+        ),
+        h('div', { class: 'card' },
+          h('div', { class: 'input-group' },
+            h('div', {},
+              h('label', { class: 'label-inline' }, 'BOT_SECRET'),
+              h('input', {
+                id: 'secret', type: 'password', placeholder: 'Длинный hex секрет',
+                value: localStorage.getItem(SECRET_KEY) || '',
+                autocomplete: 'off',
+              }),
+            ),
+            h('div', {},
+              h('label', { class: 'label-inline' }, 'Твой telegram_id'),
+              h('input', {
+                id: 'org_tg', type: 'number',
+                value: localStorage.getItem(ORG_TG_KEY) || '150148208',
+              }),
+            ),
+            h('button', { class: 'full', onclick: doLogin }, 'Войти'),
+          ),
+        ),
+      );
+    }
+
+    async function doLogin() {
+      const secret = $('#secret').value.trim();
+      const orgTg = $('#org_tg').value.trim();
+      if (!secret) return toast('Введи секрет', 'err');
+      localStorage.setItem(SECRET_KEY, secret);
+      localStorage.setItem(ORG_TG_KEY, orgTg);
+      try {
+        await api('/ping');
+        toast('Готово', 'ok');
+        renderList();
+      } catch (e) {
+        localStorage.removeItem(SECRET_KEY);
+        toast(e.message, 'err');
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem(SECRET_KEY);
+      renderLogin();
+    }
+
+    // ── List ────────────────────────────────────────────────────
+    async function renderList() {
+      const app = $('#app');
+      app.innerHTML = '';
+      app.append(
+        h('header', { class: 'page-header' },
+          h('h1', {}, 'Турниры'),
+          h('button', { class: 'icon-btn', onclick: logout, title: 'Выйти' }, icon('logout')),
+        ),
+        h('div', { class: 'card' },
+          h('div', { class: 'col' },
+            h('div', { class: 'row', style: 'gap:10px' },
+              icon('plus'),
+              h('span', { style: 'font-weight:700' }, 'Новый тестовый турнир'),
+            ),
+            renderCreateForm(),
+          ),
+        ),
+        h('h2', { class: 'section-title' }, 'Все турниры'),
+        h('div', { id: 'list' }, h('div', { class: 'empty' }, h('span', { class: 'spin' }))),
+      );
+      try {
+        const list = await api('/tournaments');
+        const wrap = $('#list');
+        wrap.innerHTML = '';
+        if (list.length === 0) {
+          wrap.append(h('div', { class: 'empty' },
+            h('div', { class: 'icon' }, icon('trophy')),
+            h('div', {}, 'Пусто'),
+          ));
+          return;
+        }
+        for (const t of list) wrap.append(renderTournamentRow(t));
+      } catch (e) {
+        $('#list').innerHTML = '';
+        $('#list').append(h('div', { class: 'empty' }, h('span', { style: 'color:#ff6b6b' }, e.message)));
+      }
+    }
+
+    function renderCreateForm() {
+      const today30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+      return h('div', { class: 'input-group', style: 'margin-top:12px' },
+        h('input', { id: 'cf-title', placeholder: 'Название', value: '🧪 Test SE-8' }),
+        h('div', { class: 'input-row' },
+          h('select', { id: 'cf-format' },
+            ['single_elimination','round_robin','americano','mexicano','king_of_court','doubles_matches','social_games']
+              .map(f => h('option', { value: f, selected: f === 'single_elimination' || undefined }, f)),
+          ),
+        ),
+        h('div', { class: 'input-row' },
+          h('input', { id: 'cf-date', type: 'date', value: today30 }),
+          h('input', { id: 'cf-time', type: 'time', value: '18:00' }),
+        ),
+        h('div', { class: 'input-row' },
+          h('input', { id: 'cf-max', type: 'number', placeholder: 'участников', value: '8', min: 4, max: 32 }),
+          h('input', { id: 'cf-courts', type: 'number', placeholder: 'кортов', value: '2', min: 1, max: 8 }),
+          h('input', { id: 'cf-bots', type: 'number', placeholder: 'фейков', value: '8', min: 0, max: 32 }),
+        ),
+        h('button', { class: 'full', onclick: doCreate }, 'Создать + наполнить'),
+      );
+    }
+
+    async function doCreate() {
+      try {
+        const orgTg = Number(localStorage.getItem(ORG_TG_KEY) || '150148208');
+        const fillBots = Math.max(0, Number($('#cf-bots').value) - 1);
+        const body = {
+          title: $('#cf-title').value.trim(),
+          format: $('#cf-format').value,
+          date: $('#cf-date').value,
+          start_time: $('#cf-time').value,
+          courts_count: Number($('#cf-courts').value),
+          max_participants: Number($('#cf-max').value),
+          fill_with_bots: fillBots,
+          organizer_telegram_id: orgTg,
+          venue_name: 'Demo court',
+        };
+        const res = await api('/tournaments', { method: 'POST', body });
+        toast(`Создан · ${res.entry_code}`, 'ok');
+        renderTournament(res.id);
+      } catch (e) {
+        toast(e.message, 'err');
+      }
+    }
+
+    function pill(s) { return h('span', { class: `pill ${s}` }, ruStatus(s)); }
+
+    function ruStatus(s) {
+      return ({
+        draft: 'Черновик', registration: 'Регистрация', active: 'Активен',
+        completed: 'Завершён', cancelled: 'Отменён',
+        scheduled: 'Запланирован', pending_confirmation: 'Ожидает',
+        walkover: 'Walkover',
+      })[s] || s;
+    }
+
+    function ruFormat(f) {
+      return ({
+        round_robin: 'Круговой', single_elimination: 'Олимпийка',
+        americano: 'Американо', mexicano: 'Мексикано',
+        king_of_court: 'Король корта', doubles_matches: 'Парные',
+        social_games: 'Social Games',
+      })[f] || f;
+    }
+
+    function fmtDate(d) {
+      try {
+        const [y, m, day] = d.split('-');
+        return `${day}.${m}.${y}`;
+      } catch { return d; }
+    }
+
+    function renderTournamentRow(t) {
+      return h('div', { class: 'card tap', onclick: () => renderTournament(t.id) },
+        h('div', { class: 'row', style: 'gap:12px' },
+          h('div', { class: 'grow col', style: 'gap:4px' },
+            h('div', { class: 'row', style: 'gap:8px' },
+              h('span', { class: 'truncate', style: 'font-weight:700; font-size:15px' }, t.title),
+            ),
+            h('div', { class: 'text-meta' },
+              `${ruFormat(t.format)} · ${fmtDate(t.date)} · ${t.confirmed_count}/${t.max_participants} · матчей: ${t.matches_count}`,
+            ),
+          ),
+          pill(t.status),
+        ),
+      );
+    }
+
+    // ── Tournament detail ───────────────────────────────────────
+    async function renderTournament(id) {
+      const app = $('#app');
+      app.innerHTML = '';
+      app.append(
+        h('header', { class: 'page-header' },
+          h('button', { class: 'icon-btn', onclick: renderList, title: 'Назад' }, icon('back')),
+          h('h1', {}, `Турнир #${id}`),
+        ),
+        h('div', { id: 'detail' }, h('div', { class: 'empty' }, h('span', { class: 'spin' }))),
+      );
+      try {
+        const t = await api(`/tournaments/${id}`);
+        renderTournamentDetail(t);
+      } catch (e) {
+        $('#detail').innerHTML = '';
+        $('#detail').append(h('div', { class: 'empty' }, h('span', { style: 'color:#ff6b6b' }, e.message)));
+      }
+    }
+
+    function renderTournamentDetail(t) {
+      const wrap = $('#detail');
+      wrap.innerHTML = '';
+
+      // Header card
+      wrap.append(
+        h('div', { class: 'card' },
+          h('div', { class: 'row', style: 'gap:10px; margin-bottom:8px' },
+            h('div', { class: 'grow', style: 'min-width:0' },
+              h('div', { style: 'font-weight:800; font-size:18px; margin-bottom:4px' }, t.title),
+              h('div', { class: 'text-meta' },
+                `${ruFormat(t.format)} · ${fmtDate(t.date)} ${t.start_time?.slice(0,5)||''}`),
+              t.organizer ? h('div', { class: 'text-meta', style: 'margin-top:2px' },
+                `орг.: ${t.organizer.first_name} ${t.organizer.last_name||''}`) : null,
+              h('div', { class: 'text-meta text-mono', style: 'margin-top:2px' }, `code: ${t.entry_code}`),
+            ),
+            pill(t.status),
+          ),
+          t.champion_user_ids ? h('div', {
+            style: 'margin-top:12px; padding:10px 12px; border-radius:12px; background: rgba(20,184,117,0.08); border:1px solid rgba(20,184,117,0.25); color: var(--tg-accent); font-weight:700; display:flex; align-items:center; gap:8px',
+          }, icon('trophy'), `Champions: ${t.champion_user_ids.join(', ')}`) : null,
+          h('div', { class: 'row wrap', style: 'gap:6px; margin-top:12px' },
+            t.status === 'registration' ? h('button', { class: 'small', onclick: () => doStart(t.id) }, icon('play'), 'Запустить') : null,
+            t.status !== 'cancelled' && t.status !== 'completed'
+              ? h('button', { class: 'small warn', onclick: () => doCancel(t.id) }, icon('ban'), 'Отменить') : null,
+            h('button', { class: 'small danger', onclick: () => doDelete(t.id) }, icon('trash'), 'Удалить'),
+          ),
+        ),
+      );
+
+      // Participants
+      wrap.append(
+        h('h2', { class: 'section-title' }, `Участники · ${t.participants.length}`),
+        h('div', { class: 'card' },
+          t.participants.length === 0
+            ? h('div', { class: 'text-meta', style: 'text-align:center; padding:8px' }, 'Никого нет')
+            : h('div', {}, t.participants.map((p, i) => h('div', {
+                class: 'row',
+                style: `padding:10px 0; ${i < t.participants.length - 1 ? 'border-bottom: 1px solid var(--tg-border);' : ''}`,
+              },
+                h('span', { class: 'num-badge' }, String(i + 1).padStart(2, '0')),
+                h('div', { class: 'grow col', style: 'gap:2px; margin-left:10px' },
+                  h('div', { class: 'truncate', style: 'font-weight:600' },
+                    p.user ? `${p.user.first_name} ${p.user.last_name || ''}`.trim() : '—',
+                    p.user ? h('span', { class: 'text-meta', style: 'margin-left:8px' }, p.user.level) : null,
+                  ),
+                  p.partner ? h('div', { class: 'text-meta' }, `+ ${p.partner.first_name}`) : null,
+                ),
+                h('span', { class: `pill ${p.status === 'confirmed' ? 'registration' : p.status}` }, ruStatus(p.status)),
+              ))),
+        ),
+      );
+
+      // Matches grouped by round
+      const byRound = new Map();
+      for (const m of t.matches) {
+        if (!byRound.has(m.round)) byRound.set(m.round, []);
+        byRound.get(m.round).push(m);
+      }
+      const rounds = [...byRound.keys()].sort((a, b) => a - b);
+      const totalRounds = rounds.length;
+
+      wrap.append(h('h2', { class: 'section-title' }, `Матчи · ${t.matches.length}`));
+      if (t.matches.length === 0) {
+        wrap.append(h('div', { class: 'card' },
+          h('div', { class: 'text-meta', style: 'text-align:center; padding:8px' }, 'Сетка не сгенерирована'),
+        ));
+      } else {
+        for (const r of rounds) {
+          const ms = byRound.get(r).sort((a, b) => a.match_number - b.match_number);
+          wrap.append(
+            h('div', { class: 'row', style: 'margin: 16px 0 8px' },
+              h('span', { style: 'font-weight:800; font-size:14px' }, roundLabel(r, totalRounds)),
+              h('span', { class: 'text-meta', style: 'margin-left:auto' },
+                `${ms.filter(m => m.status === 'completed').length}/${ms.length}`),
+            ),
+          );
+          for (const m of ms) wrap.append(renderMatchCard(t.id, m));
+        }
+      }
+    }
+
+    function roundLabel(r, total) {
+      if (r === total) return 'Финал';
+      if (r === total - 1) return 'Полуфинал';
+      if (r === total - 2) return 'Четвертьфинал';
+      return `Раунд ${r}`;
+    }
+
+    function teamLabel(p1, p2) {
+      const a = p1 ? p1.first_name : '—';
+      const b = p2 ? p2.first_name : '—';
+      return `${a} & ${b}`;
+    }
+
+    function renderMatchCard(tournamentId, m) {
+      const t1won = m.winner_team === 1;
+      const t2won = m.winner_team === 2;
+      return h('div', { class: 'match' },
+        h('div', { class: 'row', style: 'gap:8px; margin-bottom:8px' },
+          h('span', { class: 'text-meta' },
+            `Корт ${m.court_number ?? m.match_number} · ${m.scheduled_time?.slice(0,5) || ''}`,
+          ),
+          h('span', { class: 'right' },
+            m.is_walkover ? pill('walkover') : pill(m.status),
+          ),
+        ),
+        h('div', { class: 'row' },
+          h('div', { class: 'team' + (t1won ? ' win' : '') },
+            h('div', { class: 'name truncate' }, teamLabel(m.team1_player1, m.team1_player2)),
+            h('div', { class: 'meta' }, `${m.team1_player1?.level || '—'} · ${m.team1_player2?.level || '—'}`),
+          ),
+          h('span', { class: 'vs' }, 'VS'),
+          h('div', { class: 'team' + (t2won ? ' win' : '') },
+            h('div', { class: 'name truncate' }, teamLabel(m.team2_player1, m.team2_player2)),
+            h('div', { class: 'meta' }, `${m.team2_player1?.level || '—'} · ${m.team2_player2?.level || '—'}`),
+          ),
+        ),
+        m.status === 'completed' && !m.is_walkover
+          ? h('div', { class: 'text-mono', style: 'margin-top:8px; text-align:center; color: var(--tg-accent); font-weight:700' },
+              `${m.score_team1}  :  ${m.score_team2}`)
+          : null,
+        m.status !== 'completed'
+          ? h('div', { class: 'score-input-row' },
+              h('input', { class: 'score', id: `s1-${m.id}`, placeholder: '6-2, 6-3' }),
+              h('input', { class: 'score', id: `s2-${m.id}`, placeholder: '2-6, 3-6' }),
+              h('div', { class: 'full-row' },
+                h('button', { class: 'small', onclick: () => doScore(tournamentId, m.id, 1) }, 'T1 победила'),
+                h('button', { class: 'small', onclick: () => doScore(tournamentId, m.id, 2) }, 'T2 победила'),
+              ),
+              h('div', { class: 'full-row' },
+                h('button', { class: 'small warn', onclick: () => doWalkover(tournamentId, m.id, 1) }, icon('userX'), 'WO T1'),
+                h('button', { class: 'small warn', onclick: () => doWalkover(tournamentId, m.id, 2) }, icon('userX'), 'WO T2'),
+              ),
+            )
+          : h('div', { class: 'row', style: 'margin-top:10px; justify-content:flex-end' },
+              h('button', { class: 'small danger', onclick: () => doResetScore(tournamentId, m.id) }, icon('reset'), 'Сбросить'),
+            ),
+      );
+    }
+
+    // ── Mutations ───────────────────────────────────────────────
+    async function doStart(id) {
+      try {
+        const r = await api(`/tournaments/${id}/start`, { method: 'POST' });
+        toast(`Старт · ${r.matches} матчей`, 'ok');
+        renderTournament(id);
+      } catch (e) { toast(e.message, 'err'); }
+    }
+    async function doCancel(id) {
+      if (!confirm('Точно отменить турнир?')) return;
+      try { await api(`/tournaments/${id}/cancel`, { method: 'POST' }); toast('Отменён', 'ok'); renderTournament(id); }
+      catch (e) { toast(e.message, 'err'); }
+    }
+    async function doDelete(id) {
+      if (!confirm('УДАЛИТЬ турнир и все матчи? Необратимо.')) return;
+      try { await api(`/tournaments/${id}`, { method: 'DELETE' }); toast('Удалён', 'ok'); renderList(); }
+      catch (e) { toast(e.message, 'err'); }
+    }
+    async function doScore(tid, mid, winnerTeam) {
+      try {
+        const s1 = $(`#s1-${mid}`).value.trim() || (winnerTeam === 1 ? '6-2, 6-3' : '2-6, 3-6');
+        const s2 = $(`#s2-${mid}`).value.trim() || (winnerTeam === 1 ? '2-6, 3-6' : '6-2, 6-3');
+        await api(`/matches/${mid}/score`, { method: 'POST', body: { score_team1: s1, score_team2: s2, winner_team: winnerTeam } });
+        toast(`T${winnerTeam} победила`, 'ok');
+        renderTournament(tid);
+      } catch (e) { toast(e.message, 'err'); }
+    }
+    async function doWalkover(tid, mid, winnerTeam) {
+      if (!confirm(`Walkover: T${winnerTeam} проходит без счёта?`)) return;
+      try {
+        await api(`/matches/${mid}/walkover`, { method: 'POST', body: { winner_team: winnerTeam } });
+        toast(`Walkover · T${winnerTeam}`, 'ok');
+        renderTournament(tid);
+      } catch (e) { toast(e.message, 'err'); }
+    }
+    async function doResetScore(tid, mid) {
+      if (!confirm('Сбросить счёт матча? (Матчи следующего раунда останутся.)')) return;
+      try {
+        await api(`/tournaments/${tid}/matches/${mid}/score`, { method: 'DELETE' });
+        toast('Счёт сброшен', 'ok');
+        renderTournament(tid);
+      } catch (e) { toast(e.message, 'err'); }
+    }
+
+    // ── Sticky header on scroll ────────────────────────────────
+    document.addEventListener('scroll', () => {
+      const hdr = document.querySelector('.page-header');
+      if (hdr) hdr.classList.toggle('scrolled', window.scrollY > 4);
+    });
+
+    // ── Boot ────────────────────────────────────────────────────
+    if (localStorage.getItem(SECRET_KEY)) {
+      api('/ping').then(renderList).catch(() => renderLogin());
+    } else {
+      renderLogin();
+    }
+  </script>
+</body>
+</html>

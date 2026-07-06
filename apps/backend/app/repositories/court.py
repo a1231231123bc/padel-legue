@@ -25,10 +25,14 @@ class CourtRepository:
         )
         return result.scalar_one_or_none()
 
-    async def list_active(self, court_type: str | None = None) -> list[Court]:
+    async def list_active(
+        self, court_type: str | None = None, league_id: int | None = None
+    ) -> list[Court]:
         q = select(Court).where(Court.is_active == True)  # noqa: E712
         if court_type:
             q = q.where(Court.court_type == court_type)
+        if league_id is not None:
+            q = q.where(Court.league_id == league_id)
         result = await self._session.execute(q.order_by(Court.rating.desc()))
         return list(result.scalars().all())
 
@@ -36,8 +40,8 @@ class CourtRepository:
         result = await self._session.execute(select(Court).order_by(Court.id))
         return list(result.scalars().all())
 
-    async def create(self, data: CourtCreate) -> Court:
-        court = Court(**data.model_dump())
+    async def create(self, data: CourtCreate, league_id: int | None = None) -> Court:
+        court = Court(**data.model_dump(), league_id=league_id)
         self._session.add(court)
         await self._session.flush()
         await self._session.refresh(court)

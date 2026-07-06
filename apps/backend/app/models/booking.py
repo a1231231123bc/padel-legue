@@ -36,6 +36,11 @@ class Booking(Base):
     # Human-readable code like PDB-4821
     code: Mapped[str] = mapped_column(String(16), unique=True, nullable=False, index=True)
 
+    # Tenant. Nullable during the expand phase (migration 0027); tightened to
+    # NOT NULL once all booking-creation paths set it.
+    league_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("leagues.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
     court_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("courts.id", ondelete="RESTRICT"), nullable=False, index=True
     )
@@ -53,7 +58,7 @@ class Booking(Base):
     )
 
     total_price: Mapped[float] = mapped_column(Float, nullable=False)
-    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="AED")
+    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="RUB")
 
     # Payment info
     payment_method: Mapped[str | None] = mapped_column(String(32), nullable=True)
