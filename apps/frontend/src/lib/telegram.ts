@@ -22,6 +22,10 @@ declare global {
         openTelegramLink?: (url: string) => void
         openLink?: (url: string) => void
         setBottomBarColor?: (color: string) => void
+        CloudStorage?: {
+          getItem: (key: string, cb: (err: unknown, value?: string) => void) => void
+          setItem: (key: string, value: string, cb?: (err: unknown, ok?: boolean) => void) => void
+        }
         MainButton: {
           text: string
           show: () => void
@@ -130,5 +134,31 @@ export async function shareTournamentInvite(
     return true
   } catch {
     return false
+  }
+}
+
+/** Telegram CloudStorage: per user and bot, survives device changes and cleared WebView storage. */
+export function cloudGet(key: string, timeoutMs = 1500): Promise<string | null> {
+  const storage = tg()?.CloudStorage
+  if (!storage || typeof storage.getItem !== 'function') return Promise.resolve(null)
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs)
+    try {
+      storage.getItem(key, (err, value) => {
+        clearTimeout(timer)
+        resolve(err ? null : value ?? null)
+      })
+    } catch {
+      clearTimeout(timer)
+      resolve(null)
+    }
+  })
+}
+
+export function cloudSet(key: string, value: string) {
+  try {
+    tg()?.CloudStorage?.setItem(key, value)
+  } catch {
+    /* ignore */
   }
 }

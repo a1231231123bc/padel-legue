@@ -41,7 +41,7 @@ const PaymentSuccessPage = lazy(() => import('@/pages/PaymentSuccessPage').then(
 const PaymentCancelPage = lazy(() => import('@/pages/PaymentCancelPage').then((m) => ({ default: m.PaymentCancelPage })))
 const PaymentFailurePage = lazy(() => import('@/pages/PaymentFailurePage').then((m) => ({ default: m.PaymentFailurePage })))
 const PaymentZiinaRedirectPage = lazy(() => import('@/pages/PaymentZiinaRedirectPage').then((m) => ({ default: m.PaymentZiinaRedirectPage })))
-import { getTgStartParam, initTelegram } from '@/lib/telegram'
+import { cloudGet, cloudSet, getTgStartParam, initTelegram } from '@/lib/telegram'
 import { tournamentsApi, usersApi } from '@/lib/api'
 import { BRAND_NAME, isBloom } from '@/lib/theme'
 
@@ -53,6 +53,9 @@ export default function App() {
   const deepLinkHandledRef = useRef(false)
   const [isBootstrapping, setIsBootstrapping] = useState(true)
   const [showOnboarding, setShowOnboarding] = useState(false)
+  // Bloom: 'gender' = level already chosen earlier, only ask for gender.
+  const [onboardingMode, setOnboardingMode] = useState<'full' | 'gender'>('full')
+  const onboardingCheckedRef = useRef(false)
 
   const { data: me } = useQuery({
     queryKey: ['me'],
@@ -116,9 +119,30 @@ export default function App() {
   }, [location.pathname, navigate])
 
   useEffect(() => {
+    if (isBloom) return
     if (!isBootstrapping && me && !localStorage.getItem(ONBOARDED_KEY) && me.games_count === 0) {
       setShowOnboarding(true)
     }
+  }, [isBootstrapping, me])
+
+  // Bloom: the "level chosen" flag also lives in Telegram CloudStorage, so a new
+  // device or a cleared WebView doesn't ask for the level again. Gender comes
+  // from the server: players without it get a gender-only step.
+  useEffect(() => {
+    if (!isBloom || isBootstrapping || !me || onboardingCheckedRef.current) return
+    onboardingCheckedRef.current = true
+    void (async () => {
+      let levelDone = Boolean(localStorage.getItem(ONBOARDED_KEY)) || me.games_count > 0
+      if (!levelDone) levelDone = (await cloudGet(ONBOARDED_KEY)) === '1'
+      if (levelDone) {
+        localStorage.setItem(ONBOARDED_KEY, '1')
+        cloudSet(ONBOARDED_KEY, '1')
+      }
+      if (!levelDone || !me.gender) {
+        setOnboardingMode(levelDone ? 'gender' : 'full')
+        setShowOnboarding(true)
+      }
+    })()
   }, [isBootstrapping, me])
 
   if (isBootstrapping) {
@@ -138,8 +162,15 @@ export default function App() {
   if (showOnboarding) {
     return (
       <OnboardingPage
+        mode={onboardingMode}
+        askGender={isBloom && !me?.gender}
+        onLevelSaved={() => {
+          localStorage.setItem(ONBOARDED_KEY, '1')
+          if (isBloom) cloudSet(ONBOARDED_KEY, '1')
+        }}
         onComplete={() => {
           localStorage.setItem(ONBOARDED_KEY, '1')
+          if (isBloom) cloudSet(ONBOARDED_KEY, '1')
           setShowOnboarding(false)
         }}
       />

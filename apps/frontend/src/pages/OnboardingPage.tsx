@@ -5,6 +5,7 @@ import { tg } from '@/lib/telegram'
 import { cn } from '@/lib/utils'
 import { BRAND_NAME, isBloom } from '@/lib/theme'
 import { BloomLogo } from '@/components/bloom/Ornaments'
+import { GenderPicker, type Gender } from '@/components/bloom/MixedRegistration'
 
 function useBackButton(onBack: () => void, show: boolean) {
   useEffect(() => {
@@ -32,7 +33,7 @@ function useBackButton(onBack: () => void, show: boolean) {
 }
 
 type Level = 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
-type Step = 'welcome' | 'pick' | 'survey' | 'result'
+type Step = 'welcome' | 'pick' | 'survey' | 'result' | 'gender'
 
 const LEVEL_OPTIONS: { level: Level; short: string }[] = [
   { level: 'D-', short: 'Никогда не играл' },
@@ -52,15 +53,38 @@ const SURVEY_OPTIONS: { level: Level; text: string }[] = [
   { level: 'C+', text: 'Могу сделать дропшот у сетки. Вибора — любимый атакующий удар. Контролирую вращение мяча. Перестал играть на деньги.' },
 ]
 
-export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
+export function OnboardingPage({
+  onComplete,
+  onLevelSaved,
+  mode = 'full',
+  askGender = false,
+}: {
+  onComplete: () => void
+  onLevelSaved?: () => void
+  /** 'gender': level was chosen before, only the gender step is shown (Bloom). */
+  mode?: 'full' | 'gender'
+  askGender?: boolean
+}) {
   const queryClient = useQueryClient()
-  const [step, setStep] = useState<Step>('welcome')
+  const [step, setStep] = useState<Step>(mode === 'gender' ? 'gender' : 'welcome')
   const [selected, setSelected] = useState<Level | null>(null)
   const goWelcome = useCallback(() => setStep('welcome'), [])
   const goSurvey = useCallback(() => setStep('survey'), [])
 
   const { mutate: saveLevel, isPending } = useMutation({
     mutationFn: (level: Level) => usersApi.updateMe({ level }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+      if (askGender) {
+        onLevelSaved?.()
+        setStep('gender')
+      } else {
+        onComplete()
+      }
+    },
+  })
+  const { mutate: saveGender, isPending: isSavingGender } = useMutation({
+    mutationFn: (gender: Gender) => usersApi.updateMe({ gender }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['me'] })
       onComplete()
@@ -91,6 +115,7 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
           onContinue={() => setStep('result')}
         />
       )}
+      {step === 'gender' && <GenderStep onSave={(g) => saveGender(g)} isPending={isSavingGender} />}
       {step === 'result' && (
         <ResultStep
           level={selected!}
@@ -282,6 +307,33 @@ function ResultStep({
           Пройти опрос заново
         </button>
       </div>
+    </div>
+  )
+}
+
+function GenderStep({ onSave, isPending }: { onSave: (g: Gender) => void; isPending: boolean }) {
+  const [gender, setGender] = useState<Gender | null>(null)
+  return (
+    <div className="flex-1 flex flex-col px-6 pt-16 pb-8">
+      {isBloom && (
+        <div className="flex justify-center -mt-6">
+          <BloomLogo width={210} />
+        </div>
+      )}
+      <div className="flex-1 flex flex-col justify-center">
+        <h1 className="text-tg-text font-extrabold text-[28px] leading-tight mb-3">Укажите пол</h1>
+        <p className="text-tg-muted text-sm leading-relaxed mb-6">
+          Нужен для турниров с микс-парами, где в каждой паре девушка и парень. Изменить можно в профиле.
+        </p>
+        <GenderPicker value={gender} onChange={setGender} disabled={isPending} />
+      </div>
+      <button
+        onClick={() => gender && onSave(gender)}
+        disabled={!gender || isPending}
+        className="w-full bg-tg-accent text-tg-btn-text font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mt-8"
+      >
+        {isPending ? 'Сохранение...' : 'Готово'}
+      </button>
     </div>
   )
 }
