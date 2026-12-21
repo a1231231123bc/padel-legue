@@ -20,6 +20,7 @@ import {
 import { PageHeader } from '@/components/ui/PageHeader'
 import { BloomButton } from '@/components/bloom/BloomActionBar'
 import { Spinner } from '@/components/ui/Spinner'
+import { tr, getLang } from '@/i18n'
 
 const FORMATS: Array<[TournamentFormat, string]> = [
   ['americano', 'Американо'],
@@ -31,18 +32,20 @@ const FORMATS: Array<[TournamentFormat, string]> = [
 function errorText(e: unknown): string {
   const detail = (e as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
   if (typeof detail === 'string') return detail
-  return 'Не получилось. Попробуйте ещё раз'
+  return tr('Не получилось. Попробуйте ещё раз')
 }
 
 function women(n: number): string {
   const m10 = n % 10
   const m = n % 100
+  if (getLang() === 'en') return `${n} ${n === 1 ? 'woman' : 'women'}`
   if (m10 === 1 && m !== 11) return `${n} девушки`
   return `${n} девушек`
 }
 function men(n: number): string {
   const m10 = n % 10
   const m = n % 100
+  if (getLang() === 'en') return `${n} ${n === 1 ? 'man' : 'men'}`
   if (m10 === 1 && m !== 11) return `${n} парня`
   return `${n} парней`
 }
@@ -117,12 +120,12 @@ export function TournamentStartPage() {
   if (c) {
     const diff = c.men - c.women
     if (diff > 0) {
-      warning = `Не хватает ${women(diff)}. Смените формат или выключите микс-пары, тогда в турнир попадут парни из листа ожидания.`
+      warning = tr('Не хватает {who}. Смените формат или выключите микс-пары, тогда в турнир попадут парни из листа ожидания.', { who: women(diff) })
     } else if (diff < 0) {
-      warning = `Не хватает ${men(-diff)}. Смените формат или выключите микс-пары, тогда в турнир попадут девушки из листа ожидания.`
+      warning = tr('Не хватает {who}. Смените формат или выключите микс-пары, тогда в турнир попадут девушки из листа ожидания.', { who: men(-diff) })
     }
   }
-  if (!warning && confirmed < 4) warning = 'Для старта нужно минимум 4 участника.'
+  if (!warning && confirmed < 4) warning = tr('Для старта нужно минимум 4 участника.')
 
   return (
     <div className="flex flex-col min-h-full px-4 pb-8">
@@ -132,39 +135,39 @@ export function TournamentStartPage() {
           type="button"
           onClick={() => navigate(`/tournaments/${id}`)}
           className="w-9 h-9 rounded-full border border-tg-border inline-flex items-center justify-center text-tg-text active:opacity-70"
-          aria-label="Назад"
+          aria-label={tr('Назад')}
         >
           <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
         </button>
-        <h1 className="bloom-title text-tg-text">Запуск турнира</h1>
+        <h1 className="bloom-title text-tg-text">{tr('Запуск турнира')}</h1>
       </div>
       <p className="mt-2 text-[13px] text-tg-muted">
         {t.title} — {formatDate(t.date)}, {t.start_time.slice(0, 5)}
       </p>
 
-      <BloomCard label="Перед стартом" className="mt-6">
+      <BloomCard label={tr('Перед стартом')} className="mt-6">
         <div className="flex flex-col gap-2.5">
           <div className="flex items-baseline justify-between">
-            <span className="text-tg-text font-semibold text-[15px]">Записались</span>
+            <span className="text-tg-text font-semibold text-[15px]">{tr('Записались')}</span>
             <span className="text-tg-text tabular-nums">
               <span className="text-[22px] font-medium">{confirmed}</span>
-              <span className="text-[13px] text-tg-muted"> из {t.max_participants}</span>
+              <span className="text-[13px] text-tg-muted"> {tr('из')} {t.max_participants}</span>
             </span>
           </div>
           {c && (
             <>
               <div className="flex items-baseline justify-between text-[14px]">
-                <span className="text-tg-muted">Девушки</span>
+                <span className="text-tg-muted">{tr('Девушки')}</span>
                 <span className="text-tg-text font-semibold">
-                  {c.women} из {c.half}
-                  {c.womenWaiting > 0 ? ` · ${c.womenWaiting} в ожидании` : ''}
+                  {tr('{a} из {b}', { a: c.women, b: c.half })}
+                  {c.womenWaiting > 0 ? ` · ${c.womenWaiting} ${tr('в ожидании')}` : ''}
                 </span>
               </div>
               <div className="flex items-baseline justify-between text-[14px]">
-                <span className="text-tg-muted">Парни</span>
+                <span className="text-tg-muted">{tr('Парни')}</span>
                 <span className="text-tg-text font-semibold">
-                  {c.men} из {c.half}
-                  {c.menWaiting > 0 ? ` · ${c.menWaiting} в ожидании` : ''}
+                  {tr('{a} из {b}', { a: c.men, b: c.half })}
+                  {c.menWaiting > 0 ? ` · ${c.menWaiting} ${tr('в ожидании')}` : ''}
                 </span>
               </div>
             </>
@@ -178,7 +181,7 @@ export function TournamentStartPage() {
         </div>
       </BloomCard>
 
-      <p className="ui-label mt-6 mb-2">Формат</p>
+      <p className="ui-label mt-6 mb-2">{tr('Формат')}</p>
       <div className="flex flex-wrap gap-2">
         {FORMATS.map(([value, label]) => (
           <button
@@ -191,7 +194,7 @@ export function TournamentStartPage() {
               t.format === value ? 'bg-tg-accent text-tg-btn-text border-transparent' : 'border-tg-border text-tg-text',
             )}
           >
-            {label}
+            {tr(label)}
           </button>
         ))}
       </div>
@@ -202,7 +205,7 @@ export function TournamentStartPage() {
           maxParticipants={t.max_participants}
           onChange={(v) => {
             if (busy || !isModerator) return
-            if (!v && !window.confirm('Выключить микс-пары? Свободные места займут игроки из листа ожидания.')) return
+            if (!v && !window.confirm(tr('Выключить микс-пары? Свободные места займут игроки из листа ожидания.'))) return
             save.mutate({ mixed: v })
           }}
         />
@@ -218,10 +221,10 @@ export function TournamentStartPage() {
           disabled={busy || !isModerator || t.status !== 'registration'}
           onClick={() => start.mutate()}
         >
-          {start.isPending ? 'Запускаем…' : 'Запустить турнир'}
+          {start.isPending ? tr('Запускаем…') : tr('Запустить турнир')}
         </BloomButton>
         <BloomButton tone="secondary" onClick={() => navigate(`/tournaments/${id}`)}>
-          Подождать ещё
+          {tr('Подождать ещё')}
         </BloomButton>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { adminApi, usersApi } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { tr } from '@/i18n'
 
 type GrantRole = 'organizer' | 'admin'
 
@@ -31,12 +32,12 @@ export function AdminAccessPage() {
     }),
     onSuccess: (user) => {
       setResult(
-        `Готово: tg ${user.telegram_id} → ${user.role}${user.role === 'organizer' ? (user.organizer_approved ? ' (approved)' : ' (pending)') : ''}`
+        `${tr('Готово')}: tg ${user.telegram_id} → ${user.role}${user.role === 'organizer' ? (user.organizer_approved ? ' (approved)' : ' (pending)') : ''}`
       )
       setTelegramId('')
     },
     onError: () => {
-      setResult('Не удалось выдать права. Проверь Telegram ID и попробуй снова.')
+      setResult(tr('Не удалось выдать права. Проверь Telegram ID и попробуй снова.'))
     },
   })
   const { mutate: createCourt, isPending: isCourtCreating } = useMutation({
@@ -45,12 +46,12 @@ export function AdminAccessPage() {
       maps_url: courtMapsUrl.trim(),
     }),
     onSuccess: (court) => {
-      setCourtResult(`Корт добавлен: ${court.name}`)
+      setCourtResult(`${tr('Корт добавлен')}: ${court.name}`)
       setCourtName('')
       setCourtMapsUrl('')
     },
     onError: () => {
-      setCourtResult('Не удалось добавить корт. Проверь название и ссылку на карты.')
+      setCourtResult(tr('Не удалось добавить корт. Проверь название и ссылку на карты.'))
     },
   })
 
@@ -58,9 +59,9 @@ export function AdminAccessPage() {
   if (!me || (me.role !== 'admin' && me.role !== 'superadmin')) {
     return (
       <div className="p-4 text-tg-muted text-sm">
-        Доступ запрещен
+        {tr('Доступ запрещен')}
         <button onClick={() => navigate('/profile')} className="block mt-3 text-tg-accent text-sm font-bold">
-          В профиль
+          {tr('В профиль')}
         </button>
       </div>
     )
@@ -68,7 +69,7 @@ export function AdminAccessPage() {
 
   return (
     <div className="pb-6">
-      <PageHeader title="Админ: доступы" backTo="/profile" />
+      <PageHeader title={tr('Админ: доступы')} backTo="/profile" />
 
       <div className="px-4">
         <div className="bg-tg-card rounded-tg p-4 mb-3">
@@ -78,13 +79,13 @@ export function AdminAccessPage() {
             inputMode="numeric"
             value={telegramId}
             onChange={(e) => setTelegramId(e.target.value.replace(/[^\d]/g, ''))}
-            placeholder="например 123456789"
+            placeholder={tr('например 123456789')}
             className="w-full bg-white/5 border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50"
           />
         </div>
 
         <div className="bg-tg-card rounded-tg p-4 mb-3">
-          <p className="ui-label mb-2">Роль</p>
+          <p className="ui-label mb-2">{tr('Роль')}</p>
           <div className="flex gap-2 mb-3">
             {(['organizer', 'admin'] as GrantRole[]).map((r) => (
               <button
@@ -92,7 +93,7 @@ export function AdminAccessPage() {
                 onClick={() => setRole(r)}
                 className={`text-xs font-bold px-3.5 py-1.5 rounded-full ${role === r ? 'bg-tg-accent text-tg-btn-text' : 'bg-white/5 text-tg-muted'}`}
               >
-                {r === 'organizer' ? 'Организатор' : 'Админ'}
+                {r === 'organizer' ? tr('Организатор') : tr('Админ')}
               </button>
             ))}
           </div>
@@ -105,7 +106,7 @@ export function AdminAccessPage() {
                 onChange={(e) => setOrganizerApproved(e.target.checked)}
                 className="accent-[#4de8b0]"
               />
-              Аппрувнутый организатор
+              {tr('Аппрувнутый организатор')}
             </label>
           )}
         </div>
@@ -115,7 +116,7 @@ export function AdminAccessPage() {
           disabled={telegramId.length < 5 || isPending}
           className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
         >
-          {isPending ? 'Сохраняем...' : 'Выдать права'}
+          {isPending ? tr('Сохраняем...') : tr('Выдать права')}
         </button>
 
         {result && (
@@ -129,23 +130,23 @@ export function AdminAccessPage() {
           onClick={() => navigate('/admin/courts')}
           className="w-full text-left bg-tg-card rounded-tg p-4 mb-3 active:opacity-70"
         >
-          <p className="ui-body-strong">Корты</p>
-          <p className="text-tg-muted text-xs mt-0.5">Список, редактирование, удаление</p>
+          <p className="ui-body-strong">{tr('Корты')}</p>
+          <p className="text-tg-muted text-xs mt-0.5">{tr('Список, редактирование, удаление')}</p>
         </button>
 
         <div className="bg-tg-card rounded-tg p-4 mt-4">
-          <p className="ui-body-strong mb-3">Добавить корт</p>
+          <p className="ui-body-strong mb-3">{tr('Добавить корт')}</p>
 
-          <p className="ui-label mb-2">Название</p>
+          <p className="ui-label mb-2">{tr('Название')}</p>
           <input
             type="text"
             value={courtName}
             onChange={(e) => setCourtName(e.target.value)}
-            placeholder="например Padel X"
+            placeholder={tr('например Padel X')}
             className="w-full bg-white/5 border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 mb-3"
           />
 
-          <p className="ui-label mb-2">Ссылка на карты</p>
+          <p className="ui-label mb-2">{tr('Ссылка на карты')}</p>
           <input
             type="url"
             value={courtMapsUrl}
@@ -159,7 +160,7 @@ export function AdminAccessPage() {
             disabled={courtName.trim().length < 2 || courtMapsUrl.trim().length < 10 || isCourtCreating}
             className="w-full mt-3 bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70 disabled:opacity-60"
           >
-            {isCourtCreating ? 'Сохраняем...' : 'Добавить корт'}
+            {isCourtCreating ? tr('Сохраняем...') : tr('Добавить корт')}
           </button>
 
           {courtResult && (

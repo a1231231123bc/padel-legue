@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import type { Tournament, TournamentParticipant } from '@/lib/api'
 import { cn, LEVEL_RANK } from '@/lib/utils'
 import { isBloom } from '@/lib/theme'
+import { tr } from '@/i18n'
 
 interface Props {
   tournament: Tournament
@@ -44,8 +45,8 @@ export function ParticipantsSection({
     <div className="flex flex-col">
       {isInvited && (
         <div className="mb-3 p-3 rounded-tg bg-tg-accent/10 border border-tg-accent/30">
-          <p className="text-tg-text text-sm font-semibold">Место освободилось! Вы приглашены.</p>
-          <p className="text-tg-muted text-xs mt-1">Нажмите кнопку внизу экрана, чтобы подтвердить участие.</p>
+          <p className="text-tg-text text-sm font-semibold">{tr('Место освободилось! Вы приглашены.')}</p>
+          <p className="text-tg-muted text-xs mt-1">{tr('Нажмите кнопку внизу экрана, чтобы подтвердить участие.')}</p>
         </div>
       )}
 
@@ -74,10 +75,10 @@ export function ParticipantsSection({
                     {p.user.first_name} {p.user.last_name ?? ''}
                     <span className={isBloom ? 'text-tg-muted font-semibold' : 'text-tg-muted font-extrabold opacity-90'}> · {p.user.level}</span>
                     {p.status === 'invited' && (
-                      <span className="text-tg-accent text-xs ml-1.5">приглашён</span>
+                      <span className="text-tg-accent text-xs ml-1.5">{tr('приглашён')}</span>
                     )}
                     {isOrganizer && hasTournamentPrice && p.paid === false && (
-                      <span className="text-amber-500 ml-1.5" title="Ожидает оплаты">
+                      <span className="text-amber-500 ml-1.5" title={tr('Ожидает оплаты')}>
                         <Clock className="h-3.5 w-3.5 inline" strokeWidth={2.5} />
                       </span>
                     )}
@@ -85,10 +86,10 @@ export function ParticipantsSection({
                   {p.user.id === tournament.organizer.id && (
                     <p
                       className={isBloom ? 'text-[#F5689B] text-[13px] mt-0.5 inline-flex items-center gap-1' : 'text-tg-muted text-[11px] mt-px inline-flex items-center gap-0.5'}
-                      title="Организатор"
+                      title={tr('Организатор')}
                     >
                       <Crown className={isBloom ? 'h-3.5 w-3.5' : 'h-3 w-3'} strokeWidth={2} />
-                      организатор
+                      {tr('организатор')}
                     </p>
                   )}
                 </div>
@@ -107,13 +108,13 @@ export function ParticipantsSection({
                         className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
                         aria-label={
                           p.user.id === tournament.organizer.id
-                            ? 'Выйти из турнира'
-                            : 'Удалить участника'
+                            ? tr('Выйти из турнира')
+                            : tr('Удалить участника')
                         }
                         title={
                           p.user.id === tournament.organizer.id
-                            ? 'Выйти из турнира'
-                            : 'Удалить участника'
+                            ? tr('Выйти из турнира')
+                            : tr('Удалить участника')
                         }
                       >
                         <X className="h-6 w-6" strokeWidth={2.5} />
@@ -128,14 +129,14 @@ export function ParticipantsSection({
             </div>
           ))
       ) : (
-        <p className="text-tg-muted text-sm text-center py-4">Нет участников</p>
+        <p className="text-tg-muted text-sm text-center py-4">{tr('Нет участников')}</p>
       )}
 
       {waitlisted.length > 0 && (
         <>
           <div className="mt-4 mb-2 flex items-center gap-2">
             <Clock className="h-4 w-4 text-tg-muted" strokeWidth={2} />
-            <h3 className="text-tg-muted text-sm font-semibold">Лист ожидания</h3>
+            <h3 className="text-tg-muted text-sm font-semibold">{tr('Лист ожидания')}</h3>
           </div>
           {waitlisted.map((p, idx) => (
             <div key={p.id}>
@@ -149,10 +150,10 @@ export function ParticipantsSection({
                   {p.user.id === tournament.organizer.id && (
                     <p
                       className="text-tg-muted text-[10px] mt-px inline-flex items-center gap-0.5 opacity-80"
-                      title="Организатор"
+                      title={tr('Организатор')}
                     >
                       <Crown className="h-2.5 w-2.5" strokeWidth={2} />
-                      организатор
+                      {tr('организатор')}
                     </p>
                   )}
                 </div>
@@ -166,7 +167,7 @@ export function ParticipantsSection({
                         onClick={() => onKickParticipant(p.user.id, p.user.first_name)}
                         disabled={isKickingParticipant}
                         className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
-                        aria-label="Удалить из ожидания"
+                        aria-label={tr('Удалить из ожидания')}
                       >
                         <X className="h-5 w-5" strokeWidth={2.5} />
                       </button>
@@ -199,11 +200,11 @@ function MessageButton({
       onClick={() => onOpen(username)}
       disabled={!hasUsername}
       className="inline-flex items-center gap-1 rounded-full bg-tg-accent/10 px-2.5 py-1 text-[13px] font-semibold text-tg-accent active:opacity-70 disabled:bg-transparent disabled:text-tg-muted disabled:opacity-40 disabled:cursor-not-allowed"
-      aria-label="Написать участнику в Telegram"
-      title={hasUsername ? 'Написать в Telegram' : 'У участника нет username в Telegram'}
+      aria-label={tr('Написать участнику в Telegram')}
+      title={hasUsername ? tr('Написать в Telegram') : tr('У участника нет username в Telegram')}
     >
       <MessageCircle className="h-4 w-4" strokeWidth={2} />
-      Написать
+      {tr('Написать')}
     </button>
   )
 }

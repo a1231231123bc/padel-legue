@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { adminApi, type AdminTournamentDashboard } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { tr, locale } from '@/i18n'
 
 const PAY_METHOD_LABELS: Record<string, { label: string; color: string }> = {
   card: { label: 'Карта', color: '#0e98ba' },
@@ -48,10 +49,10 @@ export function AdminTournamentDashboardPage() {
     const detail = axErr?.response?.data?.detail ?? axErr?.message ?? ''
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 gap-4">
-        <p className="text-red-400 font-semibold">Ошибка загрузки</p>
+        <p className="text-red-400 font-semibold">{tr('Ошибка загрузки')}</p>
         {detail && <p className="text-tg-muted text-xs text-center max-w-xs break-all">{detail}</p>}
-        <button onClick={() => refetch()} className="text-tg-accent font-bold text-sm">Попробовать снова</button>
-        <button onClick={() => navigate(-1)} className="text-tg-muted text-sm">Назад</button>
+        <button onClick={() => refetch()} className="text-tg-accent font-bold text-sm">{tr('Попробовать снова')}</button>
+        <button onClick={() => navigate(-1)} className="text-tg-muted text-sm">{tr('Назад')}</button>
       </div>
     )
   }
@@ -106,7 +107,7 @@ function TournamentInfoCard({ tournament: t }: { tournament: AdminTournamentDash
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Trophy className="w-4 h-4 text-tg-accent" strokeWidth={2} />
-          <span className="text-tg-text text-sm font-bold">Информация</span>
+          <span className="text-tg-text text-sm font-bold">{tr('Информация')}</span>
         </div>
         <span
           className="text-[10px] font-bold px-2.5 py-1 rounded-full"
@@ -119,12 +120,12 @@ function TournamentInfoCard({ tournament: t }: { tournament: AdminTournamentDash
         </span>
       </div>
       <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-sm">
-        <InfoRow icon={Users} label="Организатор" value={t.organizer_name} />
-        <InfoRow icon={MapPin} label="Площадка" value={t.venue_name || '—'} />
-        <InfoRow icon={Clock} label="Формат" value={t.format} />
-        <InfoRow icon={Users} label="Макс. участников" value={String(t.max_participants)} />
-        <InfoRow icon={Trophy} label="Уровни" value={`${t.min_level} – ${t.max_level}`} />
-        <InfoRow icon={CreditCard} label="Цена" value={price ? `${price} AED` : 'Бесплатно'} />
+        <InfoRow icon={Users} label={tr('Организатор')} value={t.organizer_name} />
+        <InfoRow icon={MapPin} label={tr('Площадка')} value={t.venue_name || '—'} />
+        <InfoRow icon={Clock} label={tr('Формат')} value={t.format} />
+        <InfoRow icon={Users} label={tr('Макс. участников')} value={String(t.max_participants)} />
+        <InfoRow icon={Trophy} label={tr('Уровни')} value={`${t.min_level} – ${t.max_level}`} />
+        <InfoRow icon={CreditCard} label={tr('Цена')} value={price ? `${price} AED` : tr('Бесплатно')} />
       </div>
     </div>
   )
@@ -144,10 +145,10 @@ function InfoRow({ icon: Icon, label, value }: { icon: React.ElementType; label:
 
 function SummaryCards({ summary: s }: { summary: AdminTournamentDashboard['summary'] }) {
   const kpis = [
-    { icon: Users, label: 'Всего', value: s.total_participants, color: '#14b875' },
-    { icon: UserCheck, label: 'Подтв.', value: s.confirmed, color: '#0e98ba' },
-    { icon: UserX, label: 'Ожидание', value: s.waitlisted, color: '#f59e0b' },
-    { icon: Percent, label: 'Заполнение', value: `${s.fill_rate}%`, color: '#8b5cf6' },
+    { icon: Users, label: tr('Всего'), value: s.total_participants, color: '#14b875' },
+    { icon: UserCheck, label: tr('Подтв.'), value: s.confirmed, color: '#0e98ba' },
+    { icon: UserX, label: tr('Ожидание'), value: s.waitlisted, color: '#f59e0b' },
+    { icon: Percent, label: tr('Заполнение'), value: `${s.fill_rate}%`, color: '#8b5cf6' },
   ]
 
   return (
@@ -166,9 +167,9 @@ function SummaryCards({ summary: s }: { summary: AdminTournamentDashboard['summa
 function PaymentBreakdown({ summary: s }: { summary: AdminTournamentDashboard['summary'] }) {
   const total = s.total_participants || 1
   const segments = [
-    { label: 'Карта', count: s.paid_card, color: '#0e98ba' },
-    { label: 'Кошелёк', count: s.paid_wallet, color: '#8b5cf6' },
-    { label: 'Не оплачено', count: s.unpaid, color: '#ef4444' },
+    { label: tr('Карта'), count: s.paid_card, color: '#0e98ba' },
+    { label: tr('Кошелёк'), count: s.paid_wallet, color: '#8b5cf6' },
+    { label: tr('Не оплачено'), count: s.unpaid, color: '#ef4444' },
   ]
 
   return (
@@ -176,7 +177,7 @@ function PaymentBreakdown({ summary: s }: { summary: AdminTournamentDashboard['s
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <CreditCard className="w-4 h-4 text-tg-accent" strokeWidth={2} />
-          <span className="text-tg-text text-sm font-bold">Оплата</span>
+          <span className="text-tg-text text-sm font-bold">{tr('Оплата')}</span>
         </div>
         <span className="text-tg-accent text-sm font-extrabold">{formatFils(s.total_revenue)}</span>
       </div>
@@ -213,7 +214,7 @@ function ParticipantsList({ participants }: { participants: AdminTournamentDashb
   if (!participants.length) {
     return (
       <div className="bg-tg-card border border-tg-border rounded-tg p-6 text-center">
-        <p className="text-tg-muted text-sm">Нет участников</p>
+        <p className="text-tg-muted text-sm">{tr('Нет участников')}</p>
       </div>
     )
   }
@@ -222,7 +223,7 @@ function ParticipantsList({ participants }: { participants: AdminTournamentDashb
     <div className="bg-tg-card border border-tg-border rounded-tg overflow-hidden">
       <div className="px-4 py-3 border-b border-tg-border flex items-center gap-2">
         <Users className="w-4 h-4 text-tg-accent" strokeWidth={2} />
-        <span className="text-tg-text text-sm font-bold">Участники ({participants.length})</span>
+        <span className="text-tg-text text-sm font-bold">{tr('Участники')} ({participants.length})</span>
       </div>
       <div className="divide-y divide-tg-border">
         {participants.map((p, i) => (
@@ -253,7 +254,7 @@ function ParticipantRow({ participant: p, index }: { participant: AdminTournamen
         </div>
         <div className="flex items-center gap-2 mt-0.5">
           {p.username && <span className="text-tg-muted text-[10px]">@{p.username}</span>}
-          <span className="text-tg-muted text-[10px]">{p.games_count} игр · {p.wins_count} побед</span>
+          <span className="text-tg-muted text-[10px]">{p.games_count} {tr('игр')} · {p.wins_count} {tr('побед')}</span>
         </div>
         {/* Payment detail */}
         <div className="flex items-center gap-2 mt-1">
@@ -266,7 +267,7 @@ function ParticipantRow({ participant: p, index }: { participant: AdminTournamen
             ) : (
               <CheckCircle2 className="w-2.5 h-2.5" strokeWidth={2.5} />
             )}
-            {payInfo.label}
+            {tr(payInfo.label)}
           </span>
           {p.payment && (
             <span className="text-tg-muted text-[9px]">
@@ -298,7 +299,7 @@ function ParticipantRow({ participant: p, index }: { participant: AdminTournamen
         </span>
         {p.payment?.paid_at && (
           <span className="text-tg-muted text-[8px]">
-            {new Date(p.payment.paid_at).toLocaleDateString('ru')}
+            {new Date(p.payment.paid_at).toLocaleDateString(locale())}
           </span>
         )}
       </div>
