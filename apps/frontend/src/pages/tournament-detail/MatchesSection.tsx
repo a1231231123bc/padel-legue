@@ -12,6 +12,7 @@ import { cn, formatTime } from '@/lib/utils'
 import { BracketView } from './BracketView'
 import { LadderView } from './LadderView'
 import { isBloom } from '@/lib/theme'
+import { BloomButton } from '@/components/bloom/BloomActionBar'
 
 interface Props {
   tournament: Tournament
@@ -176,14 +177,10 @@ export function MatchesSection({
         return (
           <div className="order-last flex flex-col items-center gap-1.5 mt-1">
             {mine && !canModerate && (
-              <button
-                type="button"
-                onClick={() => goToScore(mine.id)}
-                className="w-full h-[46px] rounded-full border border-[#D2BCBC] text-tg-text text-[15px] font-bold inline-flex items-center justify-center gap-2 active:opacity-70"
-              >
+              <BloomButton tone="secondary" size="md" onClick={() => goToScore(mine.id)}>
                 <Pencil className="h-4 w-4" strokeWidth={2} />
                 Ввести счёт моего матча
-              </button>
+              </BloomButton>
             )}
             <p className="text-[12px] text-tg-muted text-center">
               {participantsEnterScores

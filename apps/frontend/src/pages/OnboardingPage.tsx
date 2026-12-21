@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { BRAND_NAME, isBloom } from '@/lib/theme'
 import { BloomLogo } from '@/components/bloom/Ornaments'
 import { GenderPicker, type Gender } from '@/components/bloom/MixedRegistration'
+import { BloomButton } from '@/components/bloom/BloomActionBar'
 
 function useBackButton(onBack: () => void, show: boolean) {
   useEffect(() => {
@@ -327,13 +328,9 @@ function GenderStep({ onSave, isPending }: { onSave: (g: Gender) => void; isPend
         </p>
         <GenderPicker value={gender} onChange={setGender} disabled={isPending} />
       </div>
-      <button
-        onClick={() => gender && onSave(gender)}
-        disabled={!gender || isPending}
-        className="w-full bg-tg-accent text-tg-btn-text font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mt-8"
-      >
+      <BloomButton onClick={() => gender && onSave(gender)} disabled={!gender || isPending} className="mt-8">
         {isPending ? 'Сохранение...' : 'Готово'}
-      </button>
+      </BloomButton>
     </div>
   )
 }

@@ -18,6 +18,7 @@ import {
   type ScoreEntry,
 } from '@/components/bloom/TournamentOptions'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { BloomButton } from '@/components/bloom/BloomActionBar'
 import { Spinner } from '@/components/ui/Spinner'
 
 const FORMATS: Array<[TournamentFormat, string]> = [
@@ -213,21 +214,15 @@ export function TournamentStartPage() {
       {error && <p className="mt-4 text-[13px] text-red-400 text-center">{error}</p>}
 
       <div className="mt-auto pt-8 flex flex-col gap-3">
-        <button
-          type="button"
+        <BloomButton
           disabled={busy || !isModerator || t.status !== 'registration'}
           onClick={() => start.mutate()}
-          className="h-[52px] rounded-full bg-tg-accent text-tg-btn-text font-bold text-[16px] disabled:opacity-60 active:opacity-80"
         >
           {start.isPending ? 'Запускаем…' : 'Запустить турнир'}
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate(`/tournaments/${id}`)}
-          className="h-[52px] rounded-full border border-[#D2BCBC] text-tg-text font-bold text-[16px] active:opacity-80"
-        >
+        </BloomButton>
+        <BloomButton tone="secondary" onClick={() => navigate(`/tournaments/${id}`)}>
           Подождать ещё
-        </button>
+        </BloomButton>
       </div>
     </div>
   )

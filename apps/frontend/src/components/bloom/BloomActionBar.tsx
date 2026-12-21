@@ -1,14 +1,31 @@
-import type { ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-/** Canvas buttons: filled berry pill (primary) or cream outlined pill (secondary). */
+/**
+ * The one Bloom button (canvas): filled berry pill or cream outlined pill.
+ * Styles live in index.css (.bloom-btn-primary / .bloom-btn-secondary); the
+ * same rules also restyle every generic accent/outlined button in the Bloom
+ * build, so all buttons share one look.
+ */
 export function bloomButtonClass(tone: 'accent' | 'secondary', size: 'lg' | 'md' = 'lg') {
   return cn(
-    'w-full flex items-center justify-center gap-2 rounded-full font-bold tracking-[0.02em] active:opacity-80 disabled:opacity-50',
+    'bloom-btn w-full',
+    tone === 'accent' ? 'bloom-btn-primary' : 'bloom-btn-secondary',
     size === 'lg' ? 'h-[52px] text-[16px]' : 'h-[46px] text-[15px]',
-    tone === 'accent'
-      ? 'bg-[#8F2752] text-[#FFF3EE] border-[1.5px] border-[#C4587F]'
-      : 'bg-transparent text-[#F0DFD8] border border-[#D2BCBC]',
+  )
+}
+
+export function BloomButton({
+  tone = 'accent',
+  size = 'lg',
+  className,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'accent' | 'secondary'; size?: 'lg' | 'md' }) {
+  return (
+    <button type="button" {...rest} className={cn(bloomButtonClass(tone, size), className)}>
+      {children}
+    </button>
   )
 }
 
@@ -36,13 +53,13 @@ export function BloomActionBar({
         className="fixed left-0 right-0 bottom-0 z-[60] max-w-md mx-auto px-5 pt-3 bg-[linear-gradient(to_top,#421826_70%,rgba(66,24,38,0))]"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 14px)' }}
       >
-        <button type="button" onClick={onClick} disabled={disabled} className={bloomButtonClass(tone)}>
+        <BloomButton tone={tone} onClick={onClick} disabled={disabled}>
           {disabled ? '...' : label}
-        </button>
+        </BloomButton>
         {secondary ? (
-          <button type="button" onClick={secondary.onClick} disabled={secondary.disabled} className={cn(bloomButtonClass('secondary'), 'mt-2.5')}>
+          <BloomButton tone="secondary" onClick={secondary.onClick} disabled={secondary.disabled} className="mt-2.5">
             {secondary.disabled ? '...' : secondary.label}
-          </button>
+          </BloomButton>
         ) : null}
         {note ? <p className="mt-2 text-center text-[13px] text-[#D2BCBC]">{note}</p> : null}
       </div>

@@ -382,3 +382,46 @@ body {
 .theme-bloom button.bg-red-500 { border-radius: 999px; border: 1.5px solid #D9768A; }
 .theme-bloom button.rounded-tg-sm.py-3,
 .theme-bloom button.rounded-tg.py-3 { border-radius: 999px; }
+
+/* ── The one Bloom button ─────────────────────────────────────────────
+   Canvas: primary = berry pill with rose border, secondary = cream outline.
+   BloomButton uses .bloom-btn-*; the selectors after them map every generic
+   accent/outlined pill button of the shared code to exactly the same look. */
+.bloom-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.bloom-btn:active { opacity: 0.8; }
+.bloom-btn:disabled { opacity: 0.5; }
+.bloom-btn-primary,
+.theme-bloom .btn-primary,
+.theme-bloom button.bg-tg-accent,
+.theme-bloom a.bg-tg-accent {
+  background-color: #8F2752 !important;
+  color: #FFF3EE !important;
+  border: 1.5px solid #C4587F !important;
+  box-shadow: none !important;
+}
+.bloom-btn-secondary,
+.theme-bloom .btn-outline,
+.theme-bloom .btn-ghost,
+.theme-bloom button.rounded-3xl.bg-transparent,
+.theme-bloom button.rounded-3xl.border-tg-accent:not(.bg-tg-accent),
+.theme-bloom button.rounded-full.border-tg-accent.text-tg-accent:not(.bg-tg-accent) {
+  background-color: transparent !important;
+  color: #F0DFD8 !important;
+  border: 1px solid #D2BCBC !important;
+  box-shadow: none !important;
+}
+/* Disabled primary pills of the shared code (grey card look) → primary at half opacity. */
+.theme-bloom button.rounded-3xl.bg-tg-card.cursor-not-allowed {
+  background-color: #8F2752 !important;
+  color: #FFF3EE !important;
+  border: 1.5px solid #C4587F !important;
+  opacity: 0.5;
+}

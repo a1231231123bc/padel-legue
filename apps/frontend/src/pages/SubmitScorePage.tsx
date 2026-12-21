@@ -8,7 +8,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
 import { isBloom } from '@/lib/theme'
 import { BloomCard } from '@/components/bloom/Ornaments'
-import { bloomButtonClass } from '@/components/bloom/BloomActionBar'
+import { BloomButton } from '@/components/bloom/BloomActionBar'
 
 export function SubmitScorePage() {
   const { tournamentId, matchId } = useParams<{ tournamentId: string; matchId: string }>()
@@ -132,15 +132,10 @@ export function SubmitScorePage() {
             <p className="text-[#F2A08F] text-sm text-center">Не удалось сохранить. Проверьте, что вы участник матча и формат счёта вроде 6-4.</p>
           )}
 
-          <button
-            type="button"
-            onClick={() => submit()}
-            disabled={!canSubmit || isPending}
-            className={cn(bloomButtonClass('accent'), 'mt-auto')}
-          >
+          <BloomButton onClick={() => submit()} disabled={!canSubmit || isPending} className="mt-auto">
             {isPending && <Spinner className="w-5 h-5" />}
             Отправить результат
-          </button>
+          </BloomButton>
         </div>
       </div>
     )
