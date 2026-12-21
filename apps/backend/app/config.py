@@ -12,11 +12,26 @@ class Settings(BaseSettings):
     telegram_app_short_name: str = ""
     webapp_url: str = ""
     secret_key: str
-    environment: str = "development"
+    # Fail-safe default: a deployment that forgets ENVIRONMENT must NOT get the
+    # dev-only shortcuts (``X-Init-Data: dev:<id>`` login, OTP echo, /docs).
+    # Local development sets ENVIRONMENT=development in .env explicitly.
+    environment: str = "production"
     log_level: str = "info"
     cors_origins: str = "http://localhost:5173"
     admin_telegram_ids: str = ""
     bot_secret: str = ""
+    # Separate secret for the /admin-tools API. Deliberately NOT the bot secret:
+    # the bot only needs the narrow /internal endpoints, while admin-tools can
+    # create tournaments and rewrite scores. Empty = admin-tools disabled.
+    admin_tools_secret: str = ""
+    # IANA timezone the tournament date/start_time strings are written in
+    # (they are stored without an offset).
+    tournament_timezone: str = "Asia/Dubai"
+    # Currency of participation prices and wallet balances. Server-side only —
+    # the client can no longer choose the currency of a payment.
+    default_currency: str = "RUB"
+    # Court booking is switched off until it is rebuilt (see docs/review).
+    bookings_enabled: bool = False
     # NOTE: payments_url retained for backward-compat with old envs but
     # unused since payments was merged into backend (2026-05).
     payments_url: str = ""
@@ -46,7 +61,8 @@ class Settings(BaseSettings):
     # Ziina (payments domain)
     ziina_api_key: str = ""
     ziina_webhook_secret: str = ""
-    ziina_test_mode: bool = True
+    # Test mode accepts Ziina test cards — must be opted into explicitly.
+    ziina_test_mode: bool = False
     ziina_base_url: str = "https://api-v2.ziina.com/api"
 
     # Sentry (errors). Empty DSN = disabled.
@@ -64,6 +80,10 @@ class Settings(BaseSettings):
                 import json
                 return json.loads(v)
         return v
+
+    @property
+    def is_development(self) -> bool:
+        return self.environment.strip().lower() == "development"
 
     @property
     def cors_origins_list(self) -> list[str]:

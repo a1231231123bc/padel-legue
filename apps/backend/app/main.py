@@ -44,8 +44,10 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="PadelBook API",
     version="1.0.0",
-    docs_url="/docs" if settings.environment == "development" else None,
+    docs_url="/docs" if settings.is_development else None,
     redoc_url=None,
+    # The schema lists every endpoint incl. admin ones — dev only.
+    openapi_url="/openapi.json" if settings.is_development else None,
     lifespan=_lifespan,
 )
 
@@ -107,7 +109,10 @@ app.include_router(leagues_router.router, prefix="/api/v1/leagues", tags=["leagu
 app.include_router(seasons_router.router, prefix="/api/v1/seasons", tags=["seasons"])
 app.include_router(users.router, prefix="/api/v1/users", tags=["users"])
 app.include_router(courts.router, prefix="/api/v1/courts", tags=["courts"])
-app.include_router(bookings.router, prefix="/api/v1/bookings", tags=["bookings"])
+# Court booking is not a finished feature (creating a booking fails, there
+# are no overlap / status checks) — it stays off unless explicitly enabled.
+if settings.bookings_enabled:
+    app.include_router(bookings.router, prefix="/api/v1/bookings", tags=["bookings"])
 app.include_router(tournaments.router, prefix="/api/v1/tournaments", tags=["tournaments"])
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["notifications"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["admin"])
