@@ -6,8 +6,11 @@ import { courtsApi, tournamentsApi, type TournamentFormat } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
+import { isBloom } from '@/lib/theme'
 
-const DEFAULT_FORMAT: TournamentFormat = 'social_games'
+// Bloom Padel offers only the formats its players know (+ «Король корта»).
+const BLOOM_FORMATS: TournamentFormat[] = ['americano', 'mexicano', 'king_of_court', 'round_robin']
+const DEFAULT_FORMAT: TournamentFormat = isBloom ? 'americano' : 'social_games'
 
 type FormatOption = {
   value: TournamentFormat
@@ -265,7 +268,7 @@ export function CreateTournamentPage() {
                 Формат турнира *
               </label>
               <div className="grid grid-cols-2 gap-2">
-                {FORMAT_OPTIONS.map((opt) => {
+                {FORMAT_OPTIONS.filter((opt) => !isBloom || BLOOM_FORMATS.includes(opt.value) || opt.value === format).map((opt) => {
                   const isSelected = opt.value === format
                   return (
                     <button

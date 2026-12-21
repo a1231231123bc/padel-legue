@@ -1,3 +1,4 @@
+import { BRAND_NAME } from './theme'
 // Telegram WebApp SDK helpers
 
 declare global {
@@ -66,6 +67,10 @@ export function initTelegram() {
     document.documentElement.classList.add('tg-webapp')
     webapp.ready()
     webapp.expand()
+    // Re-apply instance colours once Telegram is ready (header/background).
+    if (document.documentElement.classList.contains('theme-bloom')) {
+      void import('./theme').then((m) => m.applyTheme())
+    }
   }
 }
 
@@ -105,7 +110,7 @@ export async function shareTournamentInvite(
   const startAppUrl = appShortName
     ? `https://t.me/${botUsername}/${appShortName}?startapp=${startParam}`
     : `https://t.me/${botUsername}?startapp=${startParam}`
-  const text = `${params.title}\nДата: ${params.date} ${params.startTime.slice(0, 5)}\nКод: ${params.entryCode}\nПрисоединяйся к турниру в PadelBook`
+  const text = `${params.title}\nДата: ${params.date} ${params.startTime.slice(0, 5)}\nКод: ${params.entryCode}\nПрисоединяйся к турниру в ${BRAND_NAME}`
 
   const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(startAppUrl)}&text=${encodeURIComponent(text)}`
   const webapp = tg()
@@ -117,7 +122,7 @@ export async function shareTournamentInvite(
     }
 
     if (navigator.share) {
-      await navigator.share({ title: 'Турнир PadelBook', text, url: startAppUrl })
+      await navigator.share({ title: `Турнир ${BRAND_NAME}`, text, url: startAppUrl })
       return true
     }
 

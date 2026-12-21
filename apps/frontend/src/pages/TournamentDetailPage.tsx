@@ -23,6 +23,7 @@ import { ParticipantsSection } from './tournament-detail/ParticipantsSection'
 import { MatchesSection } from './tournament-detail/MatchesSection'
 import { LeaderboardSection } from './tournament-detail/LeaderboardSection'
 import { ChampionBanner } from './tournament-detail/ChampionBanner'
+import { isBloom } from '@/lib/theme'
 
 export function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -659,7 +660,7 @@ export function TournamentDetailPage() {
             <div className="flex items-start gap-3">
               <div className="flex-1 min-w-0">
                 <h1
-                  className="text-tg-text font-semibold text-[35px] leading-[1.14] pb-1 overflow-hidden [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
+                  className="bloom-title text-tg-text font-semibold text-[35px] leading-[1.14] pb-1 overflow-hidden [display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical]"
                 >
                   {currentTournament.title}
                 </h1>
@@ -684,9 +685,15 @@ export function TournamentDetailPage() {
               </div>
             </div>
 
+            {isBloom ? (
+              <span className="inline-block mt-2 px-3 py-1 rounded-full bg-[#5E2A3C] text-tg-text text-[13px] font-semibold">
+                {statusLabel}
+              </span>
+            ) : (
             <p className={cn('text-[16px] font-semibold leading-tight mt-2', statusTextClass)}>
               {statusLabel}
             </p>
+            )}
             <p className="text-[16px] text-tg-muted leading-tight mt-1">
               {currentTournament.participant_count} / {currentTournament.max_participants} участников
               {currentTournament.waitlist_count > 0 && (

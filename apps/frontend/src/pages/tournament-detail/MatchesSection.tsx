@@ -11,6 +11,7 @@ import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
 import { BracketView } from './BracketView'
 import { LadderView } from './LadderView'
+import { isBloom } from '@/lib/theme'
 
 interface Props {
   tournament: Tournament
@@ -77,8 +78,17 @@ export function MatchesSection({
     return m
   }, [matches])
 
-  const rounds = useMemo(() => [...byRound.keys()].sort((a, b) => a - b), [byRound])
-  const totalRounds = rounds.length
+  const allRounds = useMemo(() => [...byRound.keys()].sort((a, b) => a - b), [byRound])
+  const totalRounds = allRounds.length
+  // Bloom: show only rounds already played plus the current one (the first
+  // round that still has unfinished matches); future rounds stay hidden.
+  const rounds = useMemo(() => {
+    if (!isBloom) return allRounds
+    const current = allRounds.find((r) => (byRound.get(r) ?? []).some((x) => x.status !== 'completed'))
+    return current === undefined ? allRounds : allRounds.filter((r) => r <= current)
+  }, [allRounds, byRound])
+  const [pickedRound, setPickedRound] = useState<number | null>(null)
+  const bloomRound = pickedRound !== null && rounds.includes(pickedRound) ? pickedRound : rounds[rounds.length - 1]
 
   // Default: latest round expanded; earlier rounds collapsed (shows progression)
   const [expanded, setExpanded] = useState<Set<number>>(() => {
@@ -125,17 +135,37 @@ export function MatchesSection({
 
   return (
     <div className="flex flex-col gap-3">
-      {tournament.format !== 'social_games' && (
+      {isBloom && rounds.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {rounds.map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setPickedRound(r)}
+              className={cn(
+                'px-4 py-1.5 rounded-full border text-sm font-semibold whitespace-nowrap',
+                r === bloomRound
+                  ? 'bg-tg-accent text-tg-btn-text border-tg-accent'
+                  : 'border-tg-border text-tg-text',
+              )}
+            >
+              Раунд {r}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!isBloom && tournament.format !== 'social_games' && (
         <p className="text-tg-muted text-sm">
           Победители проходят дальше. Тапните на раунд, чтобы свернуть/раскрыть.
         </p>
       )}
 
-      {rounds.map((roundNo) => {
+      {(isBloom ? [bloomRound] : rounds).map((roundNo) => {
         const roundMatches = byRound.get(roundNo) ?? []
-        const isOpen = expanded.has(roundNo)
+        const isOpen = isBloom || expanded.has(roundNo)
         const completed = roundMatches.filter((m) => m.status === 'completed').length
-        const label = roundLabel(roundNo, totalRounds)
+        const label = isBloom ? `Раунд ${roundNo} из ${totalRounds}` : roundLabel(roundNo, totalRounds)
 
         return (
           <div key={roundNo} className="rounded-tg border border-tg-border overflow-hidden">
@@ -206,13 +236,13 @@ export function MatchesSection({
                             t1Won && 'font-semibold',
                           )}
                         >
-                          <p className="text-tg-text text-sm truncate">
+                          <p className="text-tg-text text-sm truncate player-name">
                             {playerLabel(m.team1_player1)}
                             <span className="text-tg-muted text-xs ml-1">
                               {m.team1_player1?.level ?? '—'}
                             </span>
                           </p>
-                          <p className="text-tg-text text-sm truncate">
+                          <p className="text-tg-text text-sm truncate player-name">
                             {playerLabel(m.team1_player2)}
                             <span className="text-tg-muted text-xs ml-1">
                               {m.team1_player2?.level ?? '—'}
@@ -239,13 +269,13 @@ export function MatchesSection({
                             t2Won && 'font-semibold',
                           )}
                         >
-                          <p className="text-tg-text text-sm truncate">
+                          <p className="text-tg-text text-sm truncate player-name">
                             {playerLabel(m.team2_player1)}
                             <span className="text-tg-muted text-xs ml-1">
                               {m.team2_player1?.level ?? '—'}
                             </span>
                           </p>
-                          <p className="text-tg-text text-sm truncate">
+                          <p className="text-tg-text text-sm truncate player-name">
                             {playerLabel(m.team2_player2)}
                             <span className="text-tg-muted text-xs ml-1">
                               {m.team2_player2?.level ?? '—'}

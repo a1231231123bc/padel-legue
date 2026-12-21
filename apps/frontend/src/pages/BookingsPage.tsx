@@ -108,7 +108,7 @@ export function BookingsPage() {
   return (
     <div>
       <div className="px-4 pt-4 pb-2">
-        <p className="text-tg-text font-extrabold text-lg mb-3">Мои брони</p>
+        <p className="bloom-title text-tg-text font-extrabold text-lg mb-3">Мои брони</p>
 
         {/* Tabs */}
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">

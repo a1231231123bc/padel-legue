@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { usersApi } from '@/lib/api'
 import { tg } from '@/lib/telegram'
 import { cn } from '@/lib/utils'
+import { BRAND_NAME, isBloom } from '@/lib/theme'
+import { BloomLogo } from '@/components/bloom/Ornaments'
 
 function useBackButton(onBack: () => void, show: boolean) {
   useEffect(() => {
@@ -104,9 +106,14 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
 function WelcomeStep({ onKnow, onHelp }: { onKnow: () => void; onHelp: () => void }) {
   return (
     <div className="flex-1 flex flex-col px-6 pt-16 pb-8">
+      {isBloom && (
+        <div className="flex justify-center -mt-6">
+          <BloomLogo width={210} />
+        </div>
+      )}
       <div className="flex-1 flex flex-col justify-center">
-        <p className="text-tg-muted text-sm font-semibold mb-2">Добро пожаловать в PadelBook</p>
-        <h1 className="text-tg-text font-extrabold text-[28px] leading-tight mb-3">Какой у вас уровень игры?</h1>
+        <p className="text-tg-muted text-sm font-semibold mb-2">Добро пожаловать в {BRAND_NAME}</p>
+        <h1 className="bloom-title text-tg-text font-extrabold text-[28px] leading-tight mb-3">Какой у вас уровень игры?</h1>
         <p className="text-tg-muted text-sm leading-relaxed">
           Уровень нужен для подбора турниров и партнёров. Вы сможете изменить его позже в профиле.
         </p>
@@ -145,7 +152,7 @@ function PickStep({
   useBackButton(onBack, true)
   return (
     <div className="flex-1 flex flex-col px-6 pt-8 pb-8">
-      <h1 className="text-tg-text font-extrabold text-2xl leading-tight mb-6">Выберите уровень</h1>
+      <h1 className="bloom-title text-tg-text font-extrabold text-2xl leading-tight mb-6">Выберите уровень</h1>
       <div className="flex flex-col flex-1">
         {LEVEL_OPTIONS.map((opt, idx) => (
           <div key={opt.level}>

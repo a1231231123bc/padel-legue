@@ -4,10 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { initSentry } from './lib/sentry'
+import { applyTheme } from './lib/theme'
 import './index.css'
 
 // No-op when VITE_SENTRY_DSN is not set
 initSentry()
+applyTheme()
 
 const queryClient = new QueryClient({
   defaultOptions: {
