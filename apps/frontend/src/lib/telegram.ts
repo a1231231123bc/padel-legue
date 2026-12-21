@@ -85,10 +85,21 @@ export function haptic(type: 'light' | 'medium' | 'success' | 'error' = 'light')
   else webapp.HapticFeedback.impactOccurred(type)
 }
 
+/**
+ * Username of the instance's Telegram bot (without @). Each instance
+ * (PadelBook, Bloom Padel, ...) sets it at build time. VITE_TG_BOT_USERNAME
+ * is the older name of the same setting and is still honoured.
+ */
+export const TELEGRAM_BOT_USERNAME = (
+  import.meta.env.VITE_TELEGRAM_BOT_USERNAME ||
+  import.meta.env.VITE_TG_BOT_USERNAME ||
+  'PadelBooking66_bot'
+).replace('@', '')
+
 export async function shareTournamentInvite(
   params: { title: string; entryCode: string; date: string; startTime: string }
 ): Promise<boolean> {
-  const botUsername = (import.meta.env.VITE_TELEGRAM_BOT_USERNAME ?? 'PadelBooking66_bot').replace('@', '')
+  const botUsername = TELEGRAM_BOT_USERNAME
   const appShortName = (import.meta.env.VITE_TELEGRAM_APP_SHORT_NAME ?? '').trim()
   const startParam = encodeURIComponent(`tournament_${params.entryCode}`)
   const startAppUrl = appShortName

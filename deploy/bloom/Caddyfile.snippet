@@ -1,0 +1,26 @@
+# Append to the host Caddyfile (/etc/caddy/Caddyfile), then:
+#   caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+# Caddy gets the Let's Encrypt certificate for this name automatically.
+
+bloom.161-35-16-55.sslip.io {
+	encode gzip
+
+	# API + health → backend container (bound to localhost only)
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8100
+	}
+	handle /health {
+		reverse_proxy 127.0.0.1:8100
+	}
+
+	# Static SPA
+	handle {
+		root * /opt/bloom-padel/frontend
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@html not path /assets/*
+		header @html Cache-Control "no-cache, must-revalidate"
+		try_files {path} /index.html
+		file_server
+	}
+}

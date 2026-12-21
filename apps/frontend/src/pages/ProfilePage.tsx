@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Bell, Check, ChevronRight, CircleHelp, Info, MessageCircle, Pencil, PencilLine, Shield, Trash2, Wallet, X } from 'lucide-react'
 import { notificationsApi, paymentsApiClient, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
-import { getTgUser } from '@/lib/telegram'
+import { getTgUser, TELEGRAM_BOT_USERNAME } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 
@@ -22,7 +22,7 @@ const ADMIN_MENU_ITEMS: MenuItem[] = [
   { icon: 'info', label: 'О приложении', to: '/about' },
 ]
 const BASE_MENU_ITEMS: MenuItem[] = [
-  { icon: 'support', label: 'Поддержка', href: 'https://t.me/PadelBooking66_bot' },
+  { icon: 'support', label: 'Поддержка', href: `https://t.me/${TELEGRAM_BOT_USERNAME}` },
 ]
 
 export function ProfilePage() {

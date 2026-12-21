@@ -1,0 +1,105 @@
+# Bloom Padel — a separate PadelBook instance on the shared DigitalOcean
+# droplet (aifc-prod, 161.35.16.55). Lives in /opt/bloom-padel.
+#
+# The droplet also runs Forge, Delovo and Supabase, so this stack:
+#   - never publishes Postgres/Redis, and binds the backend to 127.0.0.1 only;
+#   - has hard memory limits (whole stack ≤ ~800 MB);
+#   - is fronted by the host Caddy (ports 80/443 are Caddy's), which also
+#     serves the static frontend from /opt/bloom-padel/frontend.
+#
+# Usage on the server:  cd /opt/bloom-padel && docker compose up -d --build
+name: bloom-padel
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bloom
+      POSTGRES_USER: bloom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    command: >
+      postgres -c shared_buffers=64MB -c work_mem=4MB
+               -c maintenance_work_mem=32MB -c max_connections=40
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bloom -d bloom"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 48mb --maxmemory-policy allkeys-lru --save 300 10
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    mem_limit: 64m
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    build: ./src/apps/backend
+    image: bloom-padel/backend:latest
+    command: alembic upgrade head
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://bloom:${POSTGRES_PASSWORD}@postgres:5432/bloom
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+    restart: "no"
+    logging: *logging
+
+  backend:
+    image: bloom-padel/backend:latest
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips="*"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://bloom:${POSTGRES_PASSWORD}@postgres:5432/bloom
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: production
+    ports:
+      - "127.0.0.1:8100:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 320m
+    restart: unless-stopped
+    logging: *logging
+
+  bot:
+    build: ./src/apps/bot
+    image: bloom-padel/bot:latest
+    env_file: .env
+    environment:
+      BACKEND_URL: http://backend:8000
+      REDIS_URL: redis://redis:6379/1
+    depends_on:
+      - backend
+      - redis
+    mem_limit: 160m
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  pg_data:
+  redis_data:

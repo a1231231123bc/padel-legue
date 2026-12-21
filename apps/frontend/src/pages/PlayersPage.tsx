@@ -6,6 +6,7 @@ import { type User } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/utils'
+import { TELEGRAM_BOT_USERNAME } from '@/lib/telegram'
 
 // Mock frequent partners — in prod these come from a real API endpoint
 const MOCK_PARTNERS: User[] = [
@@ -141,7 +142,7 @@ export function PlayersPage() {
       {/* Invite via Telegram */}
       <div className="px-4 mb-4 mt-3">
         <a
-          href="https://t.me/share/url?url=https://t.me/PadelBooking66_bot&text=Присоединяйся к игре в падел!"
+          href={`https://t.me/share/url?url=https://t.me/${TELEGRAM_BOT_USERNAME}&text=Присоединяйся к игре в падел!`}
           target="_blank"
           rel="noreferrer"
           className="flex items-center gap-3 bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 active:opacity-70"

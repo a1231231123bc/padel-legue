@@ -2,10 +2,10 @@ import { useEffect } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { XCircle } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { tg } from '@/lib/telegram'
+import { tg, TELEGRAM_BOT_USERNAME } from '@/lib/telegram'
 
 function buildMiniAppUrl(tournamentCode?: string | null): string {
-  const botUsername = (import.meta.env.VITE_TG_BOT_USERNAME ?? 'PadelBooking66_bot').replace('@', '')
+  const botUsername = TELEGRAM_BOT_USERNAME
   const appShortName = (import.meta.env.VITE_TELEGRAM_APP_SHORT_NAME ?? '').trim()
 
   if (tournamentCode) {
