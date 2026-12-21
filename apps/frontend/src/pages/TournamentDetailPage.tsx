@@ -1043,6 +1043,24 @@ export function TournamentDetailPage() {
               )}
             </button>
 
+            {isParticipant ? (
+              <p className="text-tg-muted text-xs text-center mb-3">
+                Вы уже записаны. Оплатить можно наличными на месте.
+              </p>
+            ) : (
+              <button
+                onClick={() => {
+                  setShowPaymentModal(false)
+                  join()
+                }}
+                disabled={isJoining}
+                className="w-full bg-tg-card border border-tg-accent text-tg-accent font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2"
+              >
+                <UserPlus className="h-5 w-5" />
+                Записаться, оплачу на месте
+              </button>
+            )}
+
             <button
               onClick={() => setShowPaymentModal(false)}
               className="w-full bg-tg-card text-tg-text font-bold text-sm py-3 rounded-3xl active:opacity-70"
