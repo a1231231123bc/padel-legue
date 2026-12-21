@@ -373,6 +373,59 @@ async def _fetch_participants_paid(db: AsyncSession, tournament_id: int, user_id
         return {}
 
 
+# Declared before '/{tournament_id}' so "champions" is not parsed as an id.
+@router.get('/champions')
+async def list_champions(
+    limit: int = 20,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Recently completed tournaments with their champions.
+
+    Returns lightweight rows for the Hall of Fame ribbon: tournament title,
+    date, format, champion player names. Sorted newest first.
+    """
+    result = await db.execute(
+        text("""
+        SELECT t.id, t.title, t.format::text, t.date, t.completed_at,
+               t.champion_user_ids,
+               t.entry_code
+        FROM tournaments t
+        WHERE t.status = 'completed' AND t.champion_user_ids IS NOT NULL
+        ORDER BY t.completed_at DESC NULLS LAST
+        LIMIT :lim
+        """),
+        {'lim': max(1, min(100, limit))},
+    )
+    rows = result.mappings().all()
+    if not rows:
+        return []
+
+    user_ids: set[int] = set()
+    for r in rows:
+        for uid in (r['champion_user_ids'] or []):
+            user_ids.add(int(uid))
+    users_result = await db.execute(
+        text('SELECT id, first_name, last_name, username, photo_url, level FROM users WHERE id = ANY(:ids)'),
+        {'ids': list(user_ids)},
+    )
+    users_by_id = {u['id']: dict(u) for u in users_result.mappings().all()}
+
+    out = []
+    for r in rows:
+        champs = [users_by_id.get(int(uid)) for uid in (r['champion_user_ids'] or []) if int(uid) in users_by_id]
+        out.append({
+            'tournament_id': r['id'],
+            'title': r['title'],
+            'format': r['format'],
+            'date': r['date'],
+            'completed_at': r['completed_at'].isoformat() if r['completed_at'] else None,
+            'entry_code': r['entry_code'],
+            'champions': champs,
+        })
+    return out
+
+
 @router.get('/{tournament_id}', response_model=TournamentDetailResponse)
 async def get_tournament(
     tournament_id: int,
@@ -1188,58 +1241,6 @@ async def submit_score(
 
 
 # ── Hall of fame & H2H ────────────────────────────────────────────────────────
-
-
-@router.get('/champions')
-async def list_champions(
-    limit: int = 20,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Recently completed tournaments with their champions.
-
-    Returns lightweight rows for the Hall of Fame ribbon: tournament title,
-    date, format, champion player names. Sorted newest first.
-    """
-    result = await db.execute(
-        text("""
-        SELECT t.id, t.title, t.format::text, t.date, t.completed_at,
-               t.champion_user_ids,
-               t.entry_code
-        FROM tournaments t
-        WHERE t.status = 'completed' AND t.champion_user_ids IS NOT NULL
-        ORDER BY t.completed_at DESC NULLS LAST
-        LIMIT :lim
-        """),
-        {'lim': max(1, min(100, limit))},
-    )
-    rows = result.mappings().all()
-    if not rows:
-        return []
-
-    user_ids: set[int] = set()
-    for r in rows:
-        for uid in (r['champion_user_ids'] or []):
-            user_ids.add(int(uid))
-    users_result = await db.execute(
-        text('SELECT id, first_name, last_name, username, photo_url, level FROM users WHERE id = ANY(:ids)'),
-        {'ids': list(user_ids)},
-    )
-    users_by_id = {u['id']: dict(u) for u in users_result.mappings().all()}
-
-    out = []
-    for r in rows:
-        champs = [users_by_id.get(int(uid)) for uid in (r['champion_user_ids'] or []) if int(uid) in users_by_id]
-        out.append({
-            'tournament_id': r['id'],
-            'title': r['title'],
-            'format': r['format'],
-            'date': r['date'],
-            'completed_at': r['completed_at'].isoformat() if r['completed_at'] else None,
-            'entry_code': r['entry_code'],
-            'champions': champs,
-        })
-    return out
 
 
 @router.get('/h2h/{user_id}', response_model=dict)
