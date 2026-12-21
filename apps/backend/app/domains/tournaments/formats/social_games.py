@@ -4,7 +4,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.tournaments.formats._scheduler import fmt_clock, parse_start_minutes
+from app.domains.tournaments.formats._scoring import bye_counts, pick_byes
 from app.domains.tournaments.formats.base import _int, participation_price
+from app.domains.tournaments.score import parse_pairs
 from app.models.tournament import (
     MatchStatus,
     Tournament,
@@ -45,8 +47,11 @@ class SocialGamesFormat:
 
         sorted_parts = sorted(
             participants,
-            key=lambda p: LEVEL_RANK.get(p.user.level if p.user else "C", 4),
-            reverse=True,
+            key=lambda p: (
+                -LEVEL_RANK.get(p.user.level if p.user else "C", 4),
+                -(p.user.rating if p.user and p.user.rating is not None else 0.0),
+                p.user_id,
+            ),
         )
         player_ids = [p.user_id for p in sorted_parts if p.user_id]
         if len(player_ids) < 4:
@@ -121,31 +126,46 @@ class SocialGamesFormat:
         if already is not None:
             return None
 
-        # Score each player by accumulated +1 per win across all completed matches
+        # Rank everybody: wins, then game difference, then declared level.
         all_matches = (await db.execute(
-            select(TournamentMatch).where(
-                TournamentMatch.tournament_id == tournament.id,
-                TournamentMatch.status == MatchStatus.completed,
-            )
+            select(TournamentMatch).where(TournamentMatch.tournament_id == tournament.id)
         )).scalars().all()
 
-        score: dict[int, int] = {}
+        confirmed = [
+            p for p in tournament.participants
+            if p.status == "confirmed" and p.user_id
+        ]
+        level_of = {
+            p.user_id: LEVEL_RANK.get(p.user.level if p.user else "C", 4) for p in confirmed
+        }
+        ids = [p.user_id for p in confirmed]
+        wins = dict.fromkeys(ids, 0)
+        diff = dict.fromkeys(ids, 0)
         for m in all_matches:
+            if m.status != MatchStatus.completed:
+                continue
             t1 = [pid for pid in (m.team1_player1_id, m.team1_player2_id) if pid]
             t2 = [pid for pid in (m.team2_player1_id, m.team2_player2_id) if pid]
-            for pid in t1 + t2:
-                score.setdefault(pid, 0)
-            if m.winner_team == 1:
-                for pid in t1:
-                    score[pid] = score.get(pid, 0) + 1
-            elif m.winner_team == 2:
-                for pid in t2:
-                    score[pid] = score.get(pid, 0) + 1
+            g1 = sum(a for a, _ in parse_pairs(m.score_team1))
+            g2 = sum(b for _, b in parse_pairs(m.score_team1))
+            for pid in t1:
+                if pid in wins:
+                    wins[pid] += 1 if m.winner_team == 1 else 0
+                    diff[pid] += g1 - g2
+            for pid in t2:
+                if pid in wins:
+                    wins[pid] += 1 if m.winner_team == 2 else 0
+                    diff[pid] += g2 - g1
 
-        # Sort players by score desc, then re-bucket into groups of 4
-        sorted_pids = sorted(score.keys(), key=lambda pid: -score[pid])
+        ranked = sorted(ids, key=lambda pid: (-wins[pid], -diff[pid], -level_of[pid], pid))
         n_courts = max(1, tournament.courts_count)
         numbers = self._court_numbers(tournament.court_numbers, n_courts)
+        seats = min(len(ranked) // 4, n_courts) * 4
+        # With a head count that is not a multiple of 4 somebody sits out —
+        # in turn, not the same people every round.
+        sorted_pids, _sitting = pick_byes(
+            ranked, seats=seats, byes_so_far=bye_counts(list(all_matches), ids)
+        )
 
         latest_min = max(
             (parse_start_minutes(m.scheduled_time) if m.scheduled_time else 0)

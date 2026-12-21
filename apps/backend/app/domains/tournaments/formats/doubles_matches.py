@@ -34,4 +34,5 @@ class DoublesMatchesFormat(LeagueFormatMixin):
             start_time=tournament.start_time,
             match_duration_minutes=settings["match_duration_minutes"],
             match_limit=None,
+            court_numbers=court_numbers,
         )

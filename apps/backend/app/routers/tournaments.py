@@ -759,23 +759,14 @@ async def cancel_tournament(
     if tournament.status in (TournamentStatus.completed, TournamentStatus.cancelled):
         raise HTTPException(status_code=400, detail='Tournament cannot be cancelled')
 
-    tournament = await repo.set_status(tournament, TournamentStatus.cancelled)
+    # Status change and refunds are one transaction: either the tournament
+    # is cancelled and everybody has their money back, or nothing happened.
+    try:
+        tournament, refunded = await repo.cancel(tournament)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    logger.info("Tournament %s cancelled: refunded %s payment(s)", tournament.id, refunded)
     deep_link = tournament_deep_link(tournament.entry_code)
-
-    # Refund paid participants to wallet — direct call now that payments
-    # lives in this same service. Same DB transaction, no HTTP roundtrip.
-    if _has_tournament_price(tournament):
-        try:
-            from app.routers.internal import refund_tournament_on_cancel_inline
-            credited = await refund_tournament_on_cancel_inline(db, tournament.id)
-            logger.info(
-                "Tournament %s cancelled: refunded %s participants",
-                tournament.id, credited,
-            )
-        except Exception:
-            logger.exception(
-                "refund-tournament-on-cancel failed for tournament %s", tournament.id
-            )
 
     body_msg = (
         "Если вы оплачивали участие — средства возвращены на баланс в приложении."
@@ -844,7 +835,7 @@ async def complete_tournament(
     if any(match.status != MatchStatus.completed for match in playable_matches):
         raise HTTPException(status_code=400, detail='Not all matches are completed yet')
 
-    tournament = await repo.set_status(tournament, TournamentStatus.completed)
+    tournament = await repo.complete(tournament)
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,

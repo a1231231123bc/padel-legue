@@ -71,7 +71,9 @@ def americano_rotation(
         )
         bye_count_this_round = dict.fromkeys(player_ids, 1)  # 1 = bye unless picked
 
-        available = list(priority)
+        # Only as many players as there are seats take part in this round;
+        # the rest (those who have sat out the least) get the bye.
+        available = list(priority[: matches_per_round * 4])
         round_matches: list[tuple[int, int, int, int]] = []
 
         for _court in range(matches_per_round):

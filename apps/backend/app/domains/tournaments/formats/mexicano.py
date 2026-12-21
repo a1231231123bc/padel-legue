@@ -19,7 +19,11 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.tournaments.formats._scheduler import fmt_clock, parse_start_minutes
-from app.domains.tournaments.formats._scoring import player_points_from_matches
+from app.domains.tournaments.formats._scoring import (
+    bye_counts,
+    pick_byes,
+    player_points_with_bye_credit,
+)
 from app.domains.tournaments.formats.base import (
     RoundLadderFormatMixin,
     _int,
@@ -51,6 +55,7 @@ def _build_court_matches(
     round_no: int,
     scheduled_time: str,
     courts_count: int,
+    court_numbers: list[int] | None = None,
 ) -> list[TournamentMatch]:
     """Group players into 4s and emit `(1st+4th) vs (2nd+3rd)` matches.
 
@@ -66,7 +71,10 @@ def _build_court_matches(
         matches.append(TournamentMatch(
             tournament_id=tournament_id,
             court_id=None,
-            court_number=idx + 1,  # court 1 = top group, descending
+            # first court in the list = top group, descending
+            court_number=(
+                court_numbers[idx] if court_numbers and idx < len(court_numbers) else idx + 1
+            ),
             round=round_no,
             match_number=idx + 1,
             scheduled_time=scheduled_time,
@@ -119,7 +127,7 @@ class MexicanoFormat(RoundLadderFormatMixin):
         tournament: Tournament,
         teams: list[tuple[int, int]],  # noqa: ARG002 — needs_partners=False
         participants: list[TournamentParticipant],
-        court_numbers: list[int],  # noqa: ARG002 — Mexicano labels by group rank
+        court_numbers: list[int],
     ) -> None:
         s = self.normalize_settings(tournament.format_settings or {})
         ordered = _seed_initial(participants)
@@ -134,6 +142,7 @@ class MexicanoFormat(RoundLadderFormatMixin):
             round_no=1,
             scheduled_time=clock,
             courts_count=max(1, tournament.courts_count),
+            court_numbers=court_numbers,
         ):
             db.add(m)
 
@@ -143,11 +152,13 @@ class MexicanoFormat(RoundLadderFormatMixin):
         s = self.normalize_settings(tournament.format_settings or {})
         next_round = completed_round + 1
 
-        points = player_points_from_matches(list(tournament.matches))
         confirmed = [
             p for p in tournament.participants
             if p.status == "confirmed" and p.user is not None
         ]
+        all_ids = [p.user_id for p in confirmed]
+        matches = list(tournament.matches)
+        points = player_points_with_bye_credit(matches, all_ids)
         confirmed.sort(
             key=lambda p: (
                 -points.get(p.user_id, 0),
@@ -155,7 +166,17 @@ class MexicanoFormat(RoundLadderFormatMixin):
                 p.user_id,
             )
         )
-        ordered = [p.user_id for p in confirmed]
+        courts_count = max(1, tournament.courts_count)
+        seats = min(len(confirmed) // 4, courts_count) * 4
+        # Sitting out rotates: nobody misses a second round before everyone
+        # else has missed one.
+        ordered, _sitting = pick_byes(
+            [p.user_id for p in confirmed],
+            seats=seats,
+            byes_so_far=bye_counts(matches, all_ids),
+        )
+        nums = tournament.court_numbers
+        court_numbers = nums if nums and len(nums) == courts_count else None
 
         clock = _round_clock(
             tournament.start_time, completed_round,
@@ -167,6 +188,7 @@ class MexicanoFormat(RoundLadderFormatMixin):
             ordered_player_ids=ordered,
             round_no=next_round,
             scheduled_time=clock,
-            courts_count=max(1, tournament.courts_count),
+            courts_count=courts_count,
+            court_numbers=court_numbers,
         ):
             db.add(m)

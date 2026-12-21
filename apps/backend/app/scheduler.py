@@ -18,11 +18,14 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, text
 
+from app.config import settings
 from app.database import AsyncSessionFactory
+from app.domains.tournaments.timeutil import is_overdue
 from app.models.tournament import (
     Tournament,
     TournamentStatus,
 )
+from app.repositories.tournament import TournamentRepository
 
 # Importing this module registers Telegram dispatch handlers.
 from app.services import outbox_handlers  # noqa: F401
@@ -34,7 +37,6 @@ logger = logging.getLogger(__name__)
 
 _OUTBOX_TICK_SECONDS = 5
 _TOURNAMENTS_TICK_SECONDS = 60
-_TOURNAMENT_GRACE_HOURS = 2
 _REMINDERS_TICK_SECONDS = 60
 
 
@@ -55,30 +57,25 @@ async def _outbox_loop() -> None:
 
 
 async def _auto_complete_tournaments() -> None:
-    """Mark active tournaments as completed if they're past their start + grace.
+    """Close active tournaments that started long ago and were never finished.
 
-    Replaces the old ``maybe_auto_complete_if_overdue`` lazy check that only
-    fired when a user opened the tournament page.
+    The start time is the venue's local time (``TOURNAMENT_TIMEZONE``). The
+    grace period is generous on purpose: closing a tournament that is still
+    being played would stop the organiser from entering results.
     """
-    cutoff = datetime.now(UTC) - timedelta(hours=_TOURNAMENT_GRACE_HOURS)
     async with AsyncSessionFactory() as db:
         rows = (await db.execute(
-            select(Tournament).where(Tournament.status == TournamentStatus.active)
-        )).scalars().all()
+            select(Tournament.id, Tournament.date, Tournament.start_time)
+            .where(Tournament.status == TournamentStatus.active)
+        )).all()
+        overdue = [r.id for r in rows if is_overdue(r.date, r.start_time)]
         completed = 0
-        for t in rows:
-            try:
-                dt_str = f"{t.date}T{t.start_time}"
-                start_dt = datetime.fromisoformat(dt_str.replace("Z", "+00:00"))
-                if start_dt.tzinfo is None:
-                    start_dt = start_dt.replace(tzinfo=UTC)
-            except (ValueError, TypeError):
-                continue
-            if start_dt <= cutoff:
-                t.status = TournamentStatus.completed
+        repo = TournamentRepository(db)
+        for tournament_id in overdue:
+            tournament = await repo.get(tournament_id)
+            if tournament is not None and await repo.maybe_auto_complete_if_overdue(tournament):
                 completed += 1
         if completed:
-            await db.commit()
             logger.info("scheduler: auto-completed %d tournament(s)", completed)
 
 
@@ -118,9 +115,14 @@ async def _send_match_reminders() -> None:
               AND m.status = 'scheduled'
               AND m.scheduled_time IS NOT NULL
               AND m.reminder_sent_at IS NULL
-              AND ((t.date || ' ' || m.scheduled_time)::timestamp at time zone 'UTC')
+              AND ((t.date || ' ' || m.scheduled_time)::timestamp at time zone :tz)
                   BETWEEN :ws AND :we
-        """), {"ws": window_start, "we": window_end})).mappings().all()
+        """), {
+            "ws": window_start,
+            "we": window_end,
+            # date + time are the venue's wall clock, not UTC
+            "tz": settings.tournament_timezone,
+        })).mappings().all()
 
         if not rows:
             return
