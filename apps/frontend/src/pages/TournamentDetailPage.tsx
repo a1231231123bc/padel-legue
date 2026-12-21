@@ -482,8 +482,9 @@ export function TournamentDetailPage() {
       }
 
       const styles = getComputedStyle(document.documentElement)
-      const accentLight = '#14B875'
-      const accentDark = '#8EEFA4'
+      // Telegram's MainButton is native, CSS variables don't reach it.
+      const accentLight = isBloom ? BLOOM.accent : '#14B875'
+      const accentDark = isBloom ? BLOOM.accent : '#8EEFA4'
       const fallbackDark = '#121438'
       const colorScheme = webapp?.colorScheme ?? 'dark'
       const primaryColor = isBloom ? BLOOM.fill : colorScheme === 'dark' ? accentDark : accentLight

@@ -41,6 +41,21 @@ def community_announcement_reply_markup(entry_code: str) -> dict:
     return {"inline_keyboard": [[{"text": "Записаться", "callback_data": callback_data}]]}
 
 
+def card_payments_enabled() -> bool:
+    """Online card payments work only when a Ziina key is configured.
+
+    Without it (e.g. the Bloom instance, cash only) messages must not ask the
+    player to pay in the app or show an «Оплатить» button that would fail.
+    """
+    return bool(settings.ziina_api_key.strip())
+
+
+def pay_instruction() -> str:
+    if card_payments_enabled():
+        return "Оплатите в приложении, чтобы занять место."
+    return "Место за вами, оплата наличными на месте."
+
+
 def _web_app_url(entry_code: str, pay: bool = False) -> str:
     """Build Mini App URL with start param. Using web_app (not t.me url) ensures initData is passed for payments."""
     base = settings.webapp_url.rstrip("/")
@@ -359,15 +374,30 @@ def format_pay_or_decline_dm(
     lines.extend([
         f"💰 Участие: {int(price_aed)} AED",
         "",
-        "Оплатите в приложении, чтобы занять место.",
+        pay_instruction(),
         "Если передумали — нажмите «Отказаться».",
     ])
     return "\n".join(lines)
 
 
 def _pay_or_decline_reply_markup(entry_code: str) -> dict:
-    """Two buttons: Отказаться (callback) and Оплатить (web_app preferred for initData, else url)."""
-    if settings.webapp_url and settings.webapp_url.strip():
+    """Two buttons: Отказаться (callback) and Оплатить (web_app preferred for initData, else url).
+
+    Cash-only instances get «Открыть турнир» instead of «Оплатить».
+    """
+    has_webapp = bool(settings.webapp_url and settings.webapp_url.strip())
+    if not card_payments_enabled():
+        open_btn = (
+            {"text": "Открыть турнир", "web_app": {"url": _web_app_url(entry_code)}}
+            if has_webapp
+            else {"text": "Открыть турнир", "url": tournament_deep_link(entry_code)}
+        )
+        return {
+            "inline_keyboard": [
+                [{"text": "Отказаться", "callback_data": f"decline:{entry_code}"[:64]}, open_btn],
+            ],
+        }
+    if has_webapp:
         pay_url = _web_app_url(entry_code, pay=True)
         pay_btn = {"text": "Оплатить", "web_app": {"url": pay_url}}
     else:
