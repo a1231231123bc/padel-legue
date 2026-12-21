@@ -17,6 +17,7 @@ import { ProfilePage } from '@/pages/ProfilePage'
 import { TournamentsPage } from '@/pages/TournamentsPage'
 import { TournamentDetailPage } from '@/pages/TournamentDetailPage'
 import { OnboardingPage } from '@/pages/OnboardingPage'
+import { RatingPage } from '@/pages/RatingPage'
 
 // Lazy: secondary flows. Each becomes its own bundle, fetched on demand.
 const CreateTournamentPage = lazy(() => import('@/pages/CreateTournamentPage').then((m) => ({ default: m.CreateTournamentPage })))
@@ -174,6 +175,7 @@ function AppRoutes() {
         <Route path="/booking/success" element={<SuccessPage />} />
         <Route path="/bookings" element={<BookingsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/rating" element={<RatingPage />} />
         <Route path="/about" element={<AppInfoPage />} />
         <Route path="/admin/access" element={<AdminAccessPage />} />
         <Route path="/admin" element={<AdminLoginPage />} />

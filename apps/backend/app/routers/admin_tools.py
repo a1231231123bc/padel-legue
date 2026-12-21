@@ -32,6 +32,7 @@ from app.models.tournament import (
 )
 from app.models.user import User
 from app.repositories.tournament import TournamentRepository
+from app.services.rating import revert_match_rating
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -406,6 +407,7 @@ async def reset_match_score(
     m = await db.get(TournamentMatch, match_id)
     if not m or m.tournament_id != tournament_id:
         raise HTTPException(status_code=404, detail="Match not found")
+    await revert_match_rating(db, m.id)
     m.status = MatchStatus.scheduled
     m.score_team1 = None
     m.score_team2 = None

@@ -17,7 +17,34 @@ export interface User {
   rating: number
 }
 
+export type UserLevel = User['level']
+
+export interface RatingEntry {
+  /** null until the player has played a rated match */
+  rank: number | null
+  user_id: number
+  first_name: string
+  last_name: string | null
+  username: string | null
+  photo_url: string | null
+  level: UserLevel
+  /** Global rating on the 1.0–7.0 padel scale */
+  rating: number
+  games_count: number
+  wins_count: number
+  /** Rating change over the last 30 days */
+  delta_30d: number
+}
+
+export interface RatingBoard {
+  total: number
+  players: RatingEntry[]
+  me: RatingEntry | null
+}
+
 export const usersApi = {
+  rating: (params: { level?: UserLevel; limit?: number; offset?: number } = {}) =>
+    api.get<RatingBoard>('/users/rating', { params }).then((r) => r.data),
   me: () => api.get<User>('/users/me').then((r) => r.data),
   updateMe: (
     data: Partial<

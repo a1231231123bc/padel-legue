@@ -670,8 +670,12 @@ class TournamentRepository:
             tournament.completed_at = datetime.now(UTC)
 
     async def _update_leaderboard_stats(self, match: TournamentMatch) -> None:
-        """Update games_count and wins_count on User after match completes."""
+        """Update global rating, games_count and wins_count after a match completes."""
         from app.models.user import User
+        from app.services.rating import apply_match_rating
+
+        # Rating first: its K-factor depends on games played *before* this match.
+        await apply_match_rating(self._db, match)
 
         winner_ids: list[int] = []
         loser_ids: list[int] = []
