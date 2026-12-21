@@ -23,7 +23,9 @@ import { ParticipantsSection } from './tournament-detail/ParticipantsSection'
 import { MatchesSection } from './tournament-detail/MatchesSection'
 import { LeaderboardSection } from './tournament-detail/LeaderboardSection'
 import { ChampionBanner } from './tournament-detail/ChampionBanner'
-import { isBloom } from '@/lib/theme'
+import { BLOOM, isBloom } from '@/lib/theme'
+import { readBloomOptions } from '@/components/bloom/TournamentOptions'
+import { GenderPicker, MixedRegistrationCard, mixedCounts, type Gender } from '@/components/bloom/MixedRegistration'
 
 // Online card payments (Ziina). An instance without a Ziina account builds
 // with VITE_CARD_PAYMENTS=off: players then sign up and pay cash on site.
@@ -38,6 +40,9 @@ export function TournamentDetailPage() {
   const [actionsOpen, setActionsOpen] = useState(false)
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
+  // Bloom mixed pairs: ask for gender before joining when it isn't set.
+  const [genderPromptOpen, setGenderPromptOpen] = useState(false)
+  const [savingGender, setSavingGender] = useState(false)
   const [isRedirectingToPayment, setIsRedirectingToPayment] = useState(false)
   const [showAddParticipantModal, setShowAddParticipantModal] = useState(false)
   const [addParticipantInput, setAddParticipantInput] = useState('')
@@ -246,7 +251,20 @@ export function TournamentDetailPage() {
   const isParticipant = !!myParticipant
   const isWaitlisted = myParticipant?.status === 'waitlisted'
   const isInvited = myParticipant?.status === 'invited'
-  const isFull = currentTournament ? currentTournament.participant_count >= currentTournament.max_participants : false
+  const bloomOptions = readBloomOptions(currentTournament?.format_settings)
+  const isMixed = isBloom && bloomOptions.mixedPairs
+  const mixed = isMixed && currentTournament ? mixedCounts(currentTournament) : null
+  const myGender = (me?.gender ?? null) as Gender | null
+  // Mixed pairs: «full» means full for the viewer's own gender.
+  const isFull = currentTournament
+    ? mixed
+      ? myGender === 'female'
+        ? mixed.women >= mixed.half
+        : myGender === 'male'
+          ? mixed.men >= mixed.half
+          : false
+      : currentTournament.participant_count >= currentTournament.max_participants
+    : false
   const statusLabel = STATUS_LABEL[currentTournament?.status ?? 'draft'] ?? STATUS_LABEL.draft
   const statusTextClass = STATUS_TEXT_CLASS[currentTournament?.status ?? 'draft'] ?? 'text-tg-muted'
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
@@ -287,6 +305,16 @@ export function TournamentDetailPage() {
         icon: Play,
         onClick: () => openReg(),
         disabled: isOpening,
+        tone: 'accent' as const,
+      }
+    }
+
+    if (isBloom && (isOrganizer || isAdmin) && currentTournament.status === 'registration') {
+      return {
+        label: 'Запуск турнира',
+        icon: Play,
+        onClick: () => navigate(`/tournaments/${id}/start`),
+        disabled: false,
         tone: 'accent' as const,
       }
     }
@@ -344,6 +372,10 @@ export function TournamentDetailPage() {
         label: 'Присоединиться',
         icon: UserPlus,
         onClick: () => {
+          if (isMixed && !myGender) {
+            setGenderPromptOpen(true)
+            return
+          }
           if (hasTournamentPrice) {
             try { tg()?.MainButton?.hide?.() } catch { /* ignore */ }
             requestAnimationFrame(() => setShowPaymentModal(true))
@@ -358,7 +390,7 @@ export function TournamentDetailPage() {
 
     if (currentTournament.status === 'registration' && !isParticipant && isFull) {
       return {
-        label: 'В лист ожидания',
+        label: isBloom ? 'Встать в лист ожидания' : 'В лист ожидания',
         icon: Clock,
         onClick: () => join(),
         disabled: isJoining,
@@ -413,6 +445,9 @@ export function TournamentDetailPage() {
     closeRegistration,
     isJoining,
     isLeaving,
+    isAdmin,
+    isMixed,
+    myGender,
     navigate,
     openReg,
     closeRegistration,
@@ -441,7 +476,7 @@ export function TournamentDetailPage() {
         return
       }
 
-      if (!currentTournament || !primaryAction || showPaymentModal || showAddParticipantModal) {
+      if (!currentTournament || !primaryAction || showPaymentModal || showAddParticipantModal || genderPromptOpen) {
         mainButton.hide()
         return
       }
@@ -451,10 +486,11 @@ export function TournamentDetailPage() {
       const accentDark = '#8EEFA4'
       const fallbackDark = '#121438'
       const colorScheme = webapp?.colorScheme ?? 'dark'
-      const primaryColor = colorScheme === 'dark' ? accentDark : accentLight
+      const primaryColor = isBloom ? BLOOM.fill : colorScheme === 'dark' ? accentDark : accentLight
       const secondaryColor = styles.getPropertyValue('--tg-secondary').trim() || '#1a1d24'
-      const accentTextColor =
-        styles.getPropertyValue('--brand-dark').trim()
+      const accentTextColor = isBloom
+        ? BLOOM.onAccent
+        : styles.getPropertyValue('--brand-dark').trim()
         || styles.getPropertyValue('--tg-btn-text').trim()
         || fallbackDark
       const secondaryTextColor = styles.getPropertyValue('--tg-text').trim() || '#ffffff'
@@ -489,7 +525,7 @@ export function TournamentDetailPage() {
         // ignore Telegram client-specific MainButton errors
       }
     }
-  }, [currentTournament, primaryAction, showPaymentModal, showAddParticipantModal])
+  }, [currentTournament, primaryAction, showPaymentModal, showAddParticipantModal, genderPromptOpen])
 
   async function handleShareTournament() {
     if (!currentTournament) return
@@ -747,6 +783,16 @@ export function TournamentDetailPage() {
             </div>
           </div>
 
+          {isMixed && ['draft', 'registration'].includes(currentTournament.status) && (
+            <MixedRegistrationCard tournament={currentTournament} />
+          )}
+          {isMixed && currentTournament.status === 'registration' && !isParticipant && isFull && myGender && mixed && (
+            <p className="mt-2 text-center text-[13px] text-tg-muted">
+              Места для {myGender === 'female' ? 'девушек' : 'парней'} заняты. Вы будете{' '}
+              {(myGender === 'female' ? mixed.womenWaiting : mixed.menWaiting) + 1}-м в очереди
+            </p>
+          )}
+
           {currentTournament.description && (
             <div className="mt-4">
               <p
@@ -842,6 +888,7 @@ export function TournamentDetailPage() {
             tournament={currentTournament}
             myUserId={me?.id}
             canModerate={canModerateMatches}
+            participantsEnterScores={isBloom ? bloomOptions.scoreEntry === 'participants' : undefined}
             onWalkover={(matchId, winnerTeam) => {
               if (!window.confirm('Объявить walkover? Команда-победитель получит проход дальше без счёта.')) return
               walkoverMutation.mutate({ matchId, winnerTeam })
@@ -854,6 +901,43 @@ export function TournamentDetailPage() {
         )}
 
       </div>
+
+      {/* Bloom: gender prompt for mixed-pairs tournaments */}
+      {genderPromptOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={() => setGenderPromptOpen(false)}>
+          <div
+            className="payment-modal-panel w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8"
+            onClick={e => e.stopPropagation()}
+          >
+            <p className="text-tg-text font-semibold text-lg mb-1">В этом турнире микс-пары</p>
+            <p className="text-tg-muted text-sm mb-4">
+              В каждой паре девушка и парень, места делятся поровну. Укажите, за кого вы играете. Это сохранится в профиле.
+            </p>
+            <GenderPicker
+              value={myGender}
+              disabled={savingGender}
+              onChange={async (g) => {
+                setSavingGender(true)
+                try {
+                  await usersApi.updateMe({ gender: g })
+                  await queryClient.invalidateQueries({ queryKey: ['me'] })
+                  setGenderPromptOpen(false)
+                  if (hasTournamentPrice) {
+                    try { tg()?.MainButton?.hide?.() } catch { /* ignore */ }
+                    requestAnimationFrame(() => setShowPaymentModal(true))
+                  } else {
+                    join()
+                  }
+                } catch {
+                  alert('Не удалось сохранить. Попробуйте ещё раз')
+                } finally {
+                  setSavingGender(false)
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Add Participant Modal */}
       {showAddParticipantModal && (

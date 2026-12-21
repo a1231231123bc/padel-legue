@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -25,6 +26,7 @@ class UserUpdate(BaseModel):
     last_name: str | None = None
     photo_url: str | None = None
     level: UserLevel | None = None
+    gender: Literal["female", "male"] | None = None
 
     @field_validator("level", mode="before")
     @classmethod
@@ -47,6 +49,7 @@ class UserOut(UserBase):
 
     id: int
     role: UserRole
+    gender: str | None = None
     community_chat_id: int | None = None
     organizer_approved: bool
     is_active: bool

@@ -21,6 +21,11 @@ interface Props {
   canModerate: boolean
   /** Called when organizer clicks walkover for a side. */
   onWalkover?: (matchId: number, winnerTeam: 1 | 2) => void
+  /**
+   * Bloom: the organizer's «кто вносит счёт» setting. true = match players
+   * enter results, false = organizer only. undefined = default behaviour.
+   */
+  participantsEnterScores?: boolean
 }
 
 function playerLabel(u: { first_name: string; last_name?: string | null } | null): string {
@@ -50,6 +55,7 @@ export function MatchesSection({
   myUserId,
   canModerate,
   onWalkover,
+  participantsEnterScores,
 }: Props) {
   const navigate = useNavigate()
   const matches = tournament.matches ?? []
@@ -58,6 +64,7 @@ export function MatchesSection({
   const canEnterScore = (m: TournamentMatch): boolean => {
     if (m.status === 'completed') return false
     if (canModerate) return true
+    if (participantsEnterScores === false) return false
     return isMyMatch(m, myUserId)
   }
   const goToScore = (matchId: number) => {
@@ -160,6 +167,28 @@ export function MatchesSection({
           Победители проходят дальше. Тапните на раунд, чтобы свернуть/раскрыть.
         </p>
       )}
+
+      {isBloom && participantsEnterScores !== undefined && (() => {
+        const mine = (byRound.get(bloomRound) ?? []).find((m) => isMyMatch(m, myUserId) && canEnterScore(m))
+        return (
+          <div className="order-last flex flex-col items-center gap-1.5 mt-1">
+            {mine && !canModerate && (
+              <button
+                type="button"
+                onClick={() => goToScore(mine.id)}
+                className="w-full h-12 rounded-full border border-[#D2BCBC] text-tg-text font-semibold active:opacity-70"
+              >
+                Ввести счёт моего матча
+              </button>
+            )}
+            <p className="text-[12px] text-tg-muted text-center">
+              {participantsEnterScores
+                ? 'Организатор разрешил участникам вносить счёт'
+                : 'Счёт матчей вносит организатор'}
+            </p>
+          </div>
+        )
+      })()}
 
       {(isBloom ? [bloomRound] : rounds).map((roundNo) => {
         const roundMatches = byRound.get(roundNo) ?? []

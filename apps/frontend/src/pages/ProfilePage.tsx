@@ -10,6 +10,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { BRAND_NAME, isBloom } from '@/lib/theme'
 import { BloomCard, LeafSprig, LotusDivider } from '@/components/bloom/Ornaments'
+import { GenderPicker } from '@/components/bloom/MixedRegistration'
 
 type MenuItem = {
   icon: 'bell' | 'info' | 'support' | 'shield' | 'trash'
@@ -51,6 +52,10 @@ export function ProfilePage() {
   })
   const { mutate: updateLevel, isPending: isUpdatingLevel } = useMutation({
     mutationFn: (level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+') => usersApi.updateMe({ level }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
+  })
+  const { mutate: updateGender, isPending: isUpdatingGender } = useMutation({
+    mutationFn: (gender: 'female' | 'male') => usersApi.updateMe({ gender }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
   })
   const { mutate: unlinkCommunityChat, isPending: isUnlinkingChat } = useMutation({
@@ -199,6 +204,15 @@ export function ProfilePage() {
           ))}
         </div>
       </div>
+      )}
+
+      {isBloom && (
+        <div className="mx-4 mb-4">
+          <BloomCard label="Пол" style={{ padding: '22px 14px 14px' }}>
+            <GenderPicker value={user?.gender} onChange={(g) => updateGender(g)} disabled={isUpdatingGender} />
+            <p className="text-tg-muted text-xs mt-2.5 text-center">Нужен для турниров с микс-парами</p>
+          </BloomCard>
+        </div>
       )}
 
       {/* Community chat for organizers */}

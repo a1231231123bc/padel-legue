@@ -310,6 +310,7 @@ async def update_tournament(
     if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
         raise HTTPException(status_code=400, detail='Only draft or registration tournament can be edited')
 
+    was_mixed = bool((tournament.format_settings or {}).get('mixed_pairs'))
     try:
         updated = await repo.update(
             tournament,
@@ -326,7 +327,32 @@ async def update_tournament(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+    # Mixed pairs switched off before the start: the per-gender limit is
+    # gone, so people waiting in line take the free places right away.
+    if was_mixed and not (updated.format_settings or {}).get('mixed_pairs') \
+            and updated.status == TournamentStatus.registration:
+        promoted = await repo.fill_from_waitlist(updated)
+        for p in promoted:
+            if p.user:
+                await _notify(
+                    db=db,
+                    user_ids=[p.user.id],
+                    chat_ids=[p.user.telegram_id],
+                    type='tournament_joined',
+                    title=f'✅ Вы в турнире: {updated.title}',
+                    body=f'📅 {updated.date} {updated.start_time[:5]}\nМесто освободилось, вы переведены из листа ожидания.',
+                    link_url=tournament_deep_link(updated.entry_code),
+                    button_text='Открыть турнир',
+                )
+        if promoted:
+            updated = await repo.get(tournament_id)
     return _to_response(updated)
+
+
+def _participants_enter_scores(tournament) -> bool:
+    """Organizer allowed match participants to enter results themselves."""
+    return (tournament.format_settings or {}).get('score_entry') == 'participants'
 
 
 # ── Get detail ────────────────────────────────────────────────────────────────
@@ -1190,12 +1216,19 @@ async def submit_score(
     tournament = await repo.get(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    if not _can_moderate_tournament(current_user, tournament):
-        raise HTTPException(status_code=403, detail='Only organizer or admin can submit score')
-
     match = await repo.get_match(match_id)
     if not match or match.tournament_id != tournament_id:
         raise HTTPException(status_code=404, detail='Match not found')
+
+    is_moderator = _can_moderate_tournament(current_user, tournament)
+    match_player_ids = {
+        match.team1_player1_id, match.team1_player2_id,
+        match.team2_player1_id, match.team2_player2_id,
+    }
+    if not is_moderator and not (
+        _participants_enter_scores(tournament) and current_user.id in match_player_ids
+    ):
+        raise HTTPException(status_code=403, detail='Only organizer or admin can submit score')
 
     initial_status = tournament.status
     try:
@@ -1216,7 +1249,11 @@ async def submit_score(
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="match_completed",
-        title=f"✅ Организатор внес результат матча в турнире {tournament.title}",
+        title=(
+            f"✅ Организатор внес результат матча в турнире {tournament.title}"
+            if is_moderator
+            else f"✅ {current_user.full_name} внес(ла) результат матча в турнире {tournament.title}"
+        ),
         body=None,
         link_url=deep_link,
         button_text="Открыть турнир",

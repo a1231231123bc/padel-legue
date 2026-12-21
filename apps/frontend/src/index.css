@@ -215,8 +215,12 @@ body {
   --bloom-text: #F0DFD8;
   --bloom-muted: #D2BCBC;
   --bloom-faint: #BC9EA4;
-  --bloom-accent: #E48BAC;
-  --bloom-on-accent: #2E0F1A;
+  /* Accent for text, icons, active tab, key numbers. */
+  --bloom-accent: #F5689B;
+  /* Filled controls (primary buttons, selected chips, switches). */
+  --bloom-fill: #8F2752;
+  --bloom-fill-border: #C4587F;
+  --bloom-on-accent: #FFF3EE;
   --bloom-ornament: #C67C95;
 
   --brand-accent-primary: var(--bloom-accent);
@@ -231,11 +235,11 @@ body {
   --tg-border: var(--bloom-border);
   --tg-accent: var(--bloom-accent);
   --tg-accent2: var(--bloom-accent);
-  --tg-btn: var(--bloom-accent);
+  --tg-btn: var(--bloom-fill);
   --tg-btn-text: var(--bloom-on-accent);
 
   --status-draft-rgb: 188 158 164;
-  --status-registration-rgb: 228 139 172;
+  --status-registration-rgb: 245 104 155;
   --status-active-rgb: 240 223 216;
   --status-completed-rgb: 210 188 188;
   --status-cancelled-rgb: 242 160 143;
@@ -278,9 +282,9 @@ body {
 
 /* Buttons: filled accent pill + outlined cream secondary. */
 .theme-bloom .btn-primary {
-  background: var(--bloom-accent);
+  background: var(--bloom-fill);
   color: var(--bloom-on-accent);
-  border-color: var(--bloom-accent);
+  border: 1.5px solid var(--bloom-fill-border);
   border-radius: 999px;
   font-weight: 600;
 }
@@ -340,3 +344,16 @@ body {
   text-overflow: clip;
   overflow-wrap: anywhere;
 }
+
+/* Filled accent surfaces → berry fill with rose ring and light text. */
+.theme-bloom .bg-tg-accent {
+  background-color: var(--bloom-fill);
+  box-shadow: inset 0 0 0 1.5px var(--bloom-fill-border);
+}
+.theme-bloom .text-tg-btn-text { color: var(--bloom-on-accent); }
+.theme-bloom .border-tg-accent.bg-tg-accent { border-color: var(--bloom-fill-border); }
+
+/* Bloom: no leftovers of the green PadelBook palette */
+:root.theme-bloom, .theme-bloom input[type="checkbox"], .theme-bloom input[type="radio"] { accent-color: var(--bloom-fill) !important; }
+.theme-bloom .text-emerald-500,
+.theme-bloom .text-green-400 { color: var(--bloom-accent); }

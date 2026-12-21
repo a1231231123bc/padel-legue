@@ -15,6 +15,8 @@ export interface User {
   games_count: number
   wins_count: number
   rating: number
+  /** 'female' | 'male' | null — used by mixed-pairs tournaments */
+  gender?: 'female' | 'male' | null
 }
 
 export type UserLevel = User['level']
@@ -48,7 +50,7 @@ export const usersApi = {
   me: () => api.get<User>('/users/me').then((r) => r.data),
   updateMe: (
     data: Partial<
-      Pick<User, 'first_name' | 'last_name' | 'username' | 'photo_url' | 'level' | 'community_chat_id'>
+      Pick<User, 'first_name' | 'last_name' | 'username' | 'photo_url' | 'level' | 'community_chat_id' | 'gender'>
     >,
   ) => api.patch<User>('/users/me', data).then((r) => r.data),
   deleteMe: () => api.delete('/users/me'),

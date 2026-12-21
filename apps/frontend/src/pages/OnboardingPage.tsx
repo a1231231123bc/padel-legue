@@ -113,7 +113,7 @@ function WelcomeStep({ onKnow, onHelp }: { onKnow: () => void; onHelp: () => voi
       )}
       <div className="flex-1 flex flex-col justify-center">
         <p className="text-tg-muted text-sm font-semibold mb-2">Добро пожаловать в {BRAND_NAME}</p>
-        <h1 className="bloom-title text-tg-text font-extrabold text-[28px] leading-tight mb-3">Какой у вас уровень игры?</h1>
+        <h1 className="text-tg-text font-extrabold text-[28px] leading-tight mb-3">Какой у вас уровень игры?</h1>
         <p className="text-tg-muted text-sm leading-relaxed">
           Уровень нужен для подбора турниров и партнёров. Вы сможете изменить его позже в профиле.
         </p>

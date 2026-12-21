@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
 import { isBloom } from '@/lib/theme'
+import { MixedPairsOption, ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
 
 // Bloom Padel offers only the formats its players know (+ «Король корта»).
 const BLOOM_FORMATS: TournamentFormat[] = ['americano', 'mexicano', 'king_of_court', 'round_robin']
@@ -61,6 +62,9 @@ export function CreateTournamentPage() {
   const [minLevel, setMinLevel] = useState<PlayerLevel>('D-')
   const [maxLevel, setMaxLevel] = useState<PlayerLevel>('C+')
   const [participationPriceAed, setParticipationPriceAed] = useState('')
+  // Bloom-only options (stored in format_settings)
+  const [mixedPairs, setMixedPairs] = useState(false)
+  const [scoreEntry, setScoreEntry] = useState<ScoreEntry>('participants')
 
   // Step 2 — venue & courts
   const [date, setDate] = useState('')
@@ -83,6 +87,11 @@ export function CreateTournamentPage() {
     queryFn: () => courtsApi.list(),
     staleTime: 60_000,
   })
+  // No courts in the catalogue (e.g. the Bloom instance): only a custom venue is possible.
+  const hasNoCourts = !isCourtsLoading && (availableCourts?.length ?? 0) === 0
+  useEffect(() => {
+    if (hasNoCourts) setVenueSource('custom')
+  }, [hasNoCourts])
   const { data: editingTournament, isLoading: isLoadingEditingTournament } = useQuery({
     queryKey: ['tournament', editTournamentId, 'edit-form'],
     queryFn: () => tournamentsApi.get(editTournamentId),
@@ -119,6 +128,11 @@ export function CreateTournamentPage() {
     setMaxLevel(editingTournament.max_level as PlayerLevel)
     const price = editingTournament.format_settings?.participation_price_aed
     setParticipationPriceAed(typeof price === 'number' ? String(price) : '')
+    if (isBloom) {
+      const opts = readBloomOptions(editingTournament.format_settings)
+      setMixedPairs(opts.mixedPairs)
+      setScoreEntry(opts.scoreEntry)
+    }
 
     setDate(editingTournament.date)
     setStartTime(editingTournament.start_time.slice(0, 5))
@@ -140,6 +154,17 @@ export function CreateTournamentPage() {
     setIsFormHydrated(true)
   }, [isEditMode, editingTournament, availableCourts, isFormHydrated])
 
+  function buildFormatSettings(): Record<string, number | string | boolean> {
+    if (!isBloom) return { participation_price_aed: normalizedPriceAed }
+    // Keep the tournament's other settings (rounds etc.) when editing.
+    return {
+      ...(isEditMode ? editingTournament?.format_settings ?? {} : {}),
+      participation_price_aed: normalizedPriceAed,
+      mixed_pairs: mixedPairs,
+      score_entry: scoreEntry,
+    }
+  }
+
   const { mutate: saveTournament, isPending, isError, error } = useMutation({
     mutationFn: () =>
       (isEditMode
@@ -147,7 +172,7 @@ export function CreateTournamentPage() {
           title,
           description: description || undefined,
           format,
-          format_settings: { participation_price_aed: normalizedPriceAed },
+          format_settings: buildFormatSettings(),
           date,
           start_time: startTime,
           venue_name: finalVenueName,
@@ -159,7 +184,7 @@ export function CreateTournamentPage() {
           title,
           description: description || undefined,
           format,
-          format_settings: { participation_price_aed: normalizedPriceAed },
+          format_settings: buildFormatSettings(),
           date,
           start_time: startTime,
           venue_name: finalVenueName,
@@ -383,6 +408,13 @@ export function CreateTournamentPage() {
                 )}
               </div>
 
+              {isBloom && (
+                <>
+                  <MixedPairsOption value={mixedPairs} onChange={setMixedPairs} />
+                  <ScoreEntryOption value={scoreEntry} onChange={setScoreEntry} />
+                </>
+              )}
+
             </div>
 
             <button
@@ -428,7 +460,7 @@ export function CreateTournamentPage() {
                 <label className="ui-label block mb-1.5">
                   Место проведения *
                 </label>
-                <div className="flex items-center gap-5 mb-2">
+                <div className={cn('flex items-center gap-5 mb-2', hasNoCourts && 'hidden')}>
                   <button
                     type="button"
                     onClick={() => setVenueSource('court')}
@@ -548,6 +580,10 @@ export function CreateTournamentPage() {
               <Row label="Формат" value={selectedFormatOption?.label ?? format} />
               <Row label="Уровни" value={`${minLevel} - ${maxLevel}`} />
               <Row label="Цена участия" value={`${normalizedPriceAed} AED`} />
+              {isBloom && <Row label="Микс-пары" value={mixedPairs ? 'Да' : 'Нет'} />}
+              {isBloom && (
+                <Row label="Счёт вносят" value={scoreEntry === 'participants' ? 'Участники матча' : 'Только организатор'} />
+              )}
               <Row label="Дата" value={`${date ? formatDate(date) : ''} · ${startTime}`} />
               <Row label="Место" value={finalVenueName} />
               <Row label="Кортов" value={`${effectiveCourtsCount} шт.`} />

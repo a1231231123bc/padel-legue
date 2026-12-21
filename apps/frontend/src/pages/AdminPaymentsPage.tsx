@@ -7,9 +7,13 @@ import {
 } from 'lucide-react'
 import { adminApi, type AdminPaymentItem } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { BLOOM, isBloom } from '@/lib/theme'
+
+// Success / positive colour: PadelBook green, Bloom accent.
+const OK_COLOR = isBloom ? BLOOM.accent : '#14b875'
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.ElementType }> = {
-  completed: { label: 'Оплачено', color: '#14b875', icon: CheckCircle2 },
+  completed: { label: 'Оплачено', color: OK_COLOR, icon: CheckCircle2 },
   refunded: { label: 'Возврат', color: '#8b5cf6', icon: ArrowDownCircle },
   failed: { label: 'Ошибка', color: '#ef4444', icon: XCircle },
   cancelled: { label: 'Отменён', color: '#6b7280', icon: XCircle },
@@ -21,7 +25,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.
 
 const METHOD_LABELS: Record<string, { label: string; color: string }> = {
   card: { label: 'Карта', color: '#0e98ba' },
-  wallet: { label: 'Кошелёк', color: '#14b875' },
+  wallet: { label: 'Кошелёк', color: OK_COLOR },
   'wallet+card': { label: 'Кошелёк+Карта', color: '#8b5cf6' },
 }
 
@@ -97,7 +101,7 @@ export function AdminPaymentsPage() {
       <div className="px-4 space-y-4">
         {/* Summary KPIs */}
         <div className="grid grid-cols-3 gap-2">
-          <KpiCard icon={DollarSign} label="GMV" value={formatFils(s.gmv)} color="#14b875" />
+          <KpiCard icon={DollarSign} label="GMV" value={formatFils(s.gmv)} color={OK_COLOR} />
           <KpiCard icon={ArrowDownCircle} label="Возвраты" value={formatFils(s.refunded_sum)} color="#8b5cf6" />
           <KpiCard icon={XCircle} label="Ошибки" value={String(s.failed_count)} color="#ef4444" />
         </div>

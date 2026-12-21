@@ -277,6 +277,15 @@ export function TournamentsPage() {
               <p className="bloom-title text-tg-text font-semibold text-[35px] leading-[1.14] inline-flex items-center gap-2">
                 Турниры
               </p>
+              {isBloom && canCreateTournament && (
+                <button
+                  onClick={() => navigate('/tournaments/create')}
+                  className="ml-auto mr-2 w-9 h-9 rounded-full bg-tg-accent text-tg-btn-text inline-flex items-center justify-center active:opacity-70"
+                  aria-label="Создать турнир"
+                >
+                  <Plus className="h-5 w-5" strokeWidth={2.2} />
+                </button>
+              )}
               <button
                 onClick={() => setActionsOpen((prev) => !prev)}
                 className="w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"

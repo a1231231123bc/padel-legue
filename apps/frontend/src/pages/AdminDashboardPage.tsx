@@ -11,20 +11,24 @@ import {
 } from 'recharts'
 import { adminApi, type AdminDashboardData } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { BLOOM, BRAND_NAME, isBloom } from '@/lib/theme'
+
+// Success / positive colour: PadelBook green, Bloom accent.
+const OK_COLOR = isBloom ? BLOOM.accent : '#14b875'
 
 const ACCENT_COLORS = [
-  '#14b875', '#0e98ba', '#f59e0b', '#ef4444', '#8b5cf6',
+  OK_COLOR, '#0e98ba', '#f59e0b', '#ef4444', '#8b5cf6',
   '#ec4899', '#06b6d4', '#84cc16',
 ]
 
 const STATUS_COLORS: Record<string, string> = {
-  completed: '#14b875',
+  completed: OK_COLOR,
   active: '#0e98ba',
   registration: '#f59e0b',
   draft: '#6b7280',
   cancelled: '#ef4444',
   pending: '#f59e0b',
-  confirmed: '#14b875',
+  confirmed: OK_COLOR,
   failed: '#ef4444',
   refunded: '#8b5cf6',
   created: '#6b7280',
@@ -92,7 +96,7 @@ function Header({ onLogout, onRefresh, isFetching }: { onLogout: () => void; onR
     <div className="px-4 pt-5 pb-4 flex items-center justify-between">
       <div>
         <h1 className="text-tg-text text-xl font-extrabold">Dashboard</h1>
-        <p className="text-tg-muted text-xs font-medium">PadelBook Analytics</p>
+        <p className="text-tg-muted text-xs font-medium">{BRAND_NAME} Analytics</p>
       </div>
       <div className="flex items-center gap-2">
         <button
@@ -114,7 +118,7 @@ function Header({ onLogout, onRefresh, isFetching }: { onLogout: () => void; onR
 
 function KpiCards({ data }: { data: AdminDashboardData }) {
   const kpis = [
-    { icon: Users, label: 'Пользователи', value: data.users.total, sub: `+${data.users.new_week} за неделю`, color: '#14b875' },
+    { icon: Users, label: 'Пользователи', value: data.users.total, sub: `+${data.users.new_week} за неделю`, color: OK_COLOR },
     { icon: Trophy, label: 'Турниры', value: data.tournaments.total, sub: `${data.tournaments.by_status.active ?? 0} активных`, color: '#0e98ba' },
     { icon: CreditCard, label: 'Платежи', value: data.payments.total, sub: `GMV ${formatAmount(data.payments.gmv)}`, color: '#f59e0b' },
     { icon: Wallet, label: 'Кошельки', value: data.payments.wallets_total, sub: `Баланс ${formatAmount(data.payments.wallets_balance_sum)}`, color: '#8b5cf6' },
@@ -152,14 +156,14 @@ function UserGrowthChart({ data }: { data: Array<{ date: string; count: number }
         <AreaChart data={cumulative} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
           <defs>
             <linearGradient id="userGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#14b875" stopOpacity={0.3} />
-              <stop offset="100%" stopColor="#14b875" stopOpacity={0} />
+              <stop offset="0%" stopColor={OK_COLOR} stopOpacity={0.3} />
+              <stop offset="100%" stopColor={OK_COLOR} stopOpacity={0} />
             </linearGradient>
           </defs>
           <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#8b8b8b' }} axisLine={false} tickLine={false} />
           <YAxis tick={{ fontSize: 10, fill: '#8b8b8b' }} axisLine={false} tickLine={false} />
           <Tooltip contentStyle={{ background: '#1a1d24', border: '1px solid #2a2d34', borderRadius: 10, fontSize: 12 }} labelStyle={{ color: '#8b8b8b' }} />
-          <Area type="monotone" dataKey="total" stroke="#14b875" strokeWidth={2} fill="url(#userGrad)" />
+          <Area type="monotone" dataKey="total" stroke={OK_COLOR} strokeWidth={2} fill="url(#userGrad)" />
         </AreaChart>
       </ResponsiveContainer>
     </ChartCard>
@@ -277,7 +281,7 @@ function LevelDistribution({ data }: { data: Record<string, number> }) {
 
 function PaymentsOverview({ data }: { data: AdminDashboardData['payments'] }) {
   const stats = [
-    { label: 'GMV', value: formatAmount(data.gmv), icon: DollarSign, color: '#14b875' },
+    { label: 'GMV', value: formatAmount(data.gmv), icon: DollarSign, color: OK_COLOR },
     { label: 'Средний чек', value: formatAmount(data.avg_amount), icon: Zap, color: '#0e98ba' },
     { label: 'Рефанды', value: `${data.refunds_count} (${formatAmount(data.refunds_sum)})`, icon: RefreshCw, color: '#ef4444' },
     { label: 'Комиссия', value: `${data.total_fees.toFixed(2)} AED`, icon: CreditCard, color: '#f59e0b' },

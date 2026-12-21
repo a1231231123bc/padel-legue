@@ -34,6 +34,8 @@ class User(Base):
     photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     level: Mapped[str] = mapped_column(String(4), nullable=False, default=UserLevel.c.value)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default=UserRole.user.value)
+    # 'female' | 'male' | None (not set). Used by mixed-pairs tournaments.
+    gender: Mapped[str | None] = mapped_column(String(8), nullable=True)
     organizer_approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     community_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     community_chat_thread_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

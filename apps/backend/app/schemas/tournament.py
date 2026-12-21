@@ -18,6 +18,7 @@ class UserSnippet(BaseModel):
     photo_url: str | None = None
     level: UserLevel
     rating: float
+    gender: str | None = None
 
     model_config = {'from_attributes': True}
 

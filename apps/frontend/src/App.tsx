@@ -21,6 +21,7 @@ import { RatingPage } from '@/pages/RatingPage'
 
 // Lazy: secondary flows. Each becomes its own bundle, fetched on demand.
 const CreateTournamentPage = lazy(() => import('@/pages/CreateTournamentPage').then((m) => ({ default: m.CreateTournamentPage })))
+const TournamentStartPage = lazy(() => import('@/pages/TournamentStartPage').then((m) => ({ default: m.TournamentStartPage })))
 const TournamentConfirmInvitePage = lazy(() => import('@/pages/TournamentConfirmInvitePage').then((m) => ({ default: m.TournamentConfirmInvitePage })))
 const SubmitScorePage = lazy(() => import('@/pages/SubmitScorePage').then((m) => ({ default: m.SubmitScorePage })))
 const NotificationsPage = lazy(() => import('@/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
@@ -42,7 +43,7 @@ const PaymentFailurePage = lazy(() => import('@/pages/PaymentFailurePage').then(
 const PaymentZiinaRedirectPage = lazy(() => import('@/pages/PaymentZiinaRedirectPage').then((m) => ({ default: m.PaymentZiinaRedirectPage })))
 import { getTgStartParam, initTelegram } from '@/lib/telegram'
 import { tournamentsApi, usersApi } from '@/lib/api'
-import { BRAND_NAME } from '@/lib/theme'
+import { BRAND_NAME, isBloom } from '@/lib/theme'
 
 const ONBOARDED_KEY = 'padelbook_onboarded'
 
@@ -214,6 +215,7 @@ function AppRoutes() {
         <Route path="/tournaments/create" element={<CreateTournamentPage />} />
         <Route path="/tournaments/:id/edit" element={<CreateTournamentPage />} />
         <Route path="/tournaments/:id/confirm-invite" element={<TournamentConfirmInvitePage />} />
+        {isBloom && <Route path="/tournaments/:id/start" element={<TournamentStartPage />} />}
         <Route path="/tournaments/:id" element={<TournamentDetailPage />} />
         <Route path="/tournaments/:tournamentId/matches/:matchId/score" element={<SubmitScorePage />} />
       </Route>

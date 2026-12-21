@@ -6,6 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.domains.tournaments.formats import get_format
+from app.domains.tournaments.formats._mixed import (
+    GENDERS,
+    is_mixed,
+    mixed_pairs_random,
+)
 from app.models.tournament import (
     MatchStatus,
     ParticipantStatus,
@@ -330,7 +335,16 @@ class TournamentRepository:
         if await self._find_participant_fresh(tournament.id, user_id) is not None:
             raise ValueError('Already registered')
 
-        is_full = await self._confirmed_count_fresh(tournament.id) >= locked.max_participants
+        if is_mixed(locked):
+            # Mixed pairs: half the places for women, half for men; each
+            # gender has its own wait list.
+            gender = await self._user_gender(user_id)
+            if gender not in GENDERS:
+                raise ValueError('Укажите пол в профиле: в этом турнире микс-пары')
+            per_gender = locked.max_participants // 2
+            is_full = await self._confirmed_count_by_gender(tournament.id, gender) >= per_gender
+        else:
+            is_full = await self._confirmed_count_fresh(tournament.id) >= locked.max_participants
         if is_full:
             participant = TournamentParticipant(
                 tournament_id=tournament.id,
@@ -361,11 +375,12 @@ class TournamentRepository:
         if not participant:
             raise ValueError('You are not registered in this tournament')
         was_confirmed = participant.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
+        freed_gender = await self._user_gender(user_id) if is_mixed(locked) else None
         await self._db.delete(participant)
         await self._db.flush()
         promoted = None
         if was_confirmed:
-            promoted = await self._promote_next_waitlisted(tournament)
+            promoted = await self._promote_next_waitlisted(tournament, gender=freed_gender)
         await self._db.commit()
         return promoted
 
@@ -379,11 +394,12 @@ class TournamentRepository:
         if not participant:
             raise ValueError('Participant not found')
         was_confirmed = participant.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
+        freed_gender = await self._user_gender(user_id) if is_mixed(locked) else None
         await self._db.delete(participant)
         await self._db.flush()
         promoted = None
         if was_confirmed:
-            promoted = await self._promote_next_waitlisted(tournament)
+            promoted = await self._promote_next_waitlisted(tournament, gender=freed_gender)
         await self._db.commit()
         return promoted
 
@@ -413,6 +429,12 @@ class TournamentRepository:
             raise ValueError('Tournament not found')
         if await self._confirmed_count_fresh(tournament.id) >= locked.max_participants:
             raise ValueError('Tournament is full')
+        if is_mixed(locked):
+            gender = await self._user_gender(user_id)
+            if gender in GENDERS and (
+                await self._confirmed_count_by_gender(tournament.id, gender) >= locked.max_participants // 2
+            ):
+                raise ValueError('Места для этого пола заняты (микс-пары)')
         if await self._find_participant_fresh(tournament.id, user_id) is not None:
             raise ValueError('Participant is already in tournament')
 
@@ -427,17 +449,26 @@ class TournamentRepository:
 
     # ── Waitlist ──────────────────────────────────────────────────────────────
 
-    async def _promote_next_waitlisted(self, tournament: Tournament) -> TournamentParticipant | None:
-        """Find first waitlisted participant (by waitlisted_at) and set status to invited."""
-        result = await self._db.execute(
+    async def _promote_next_waitlisted(
+        self, tournament: Tournament, gender: str | None = None
+    ) -> TournamentParticipant | None:
+        """Find first waitlisted participant (by waitlisted_at) and set status to invited.
+
+        ``gender`` (mixed pairs only): the freed place belongs to that
+        gender, so only that gender's wait list moves up.
+        """
+        query = (
             select(TournamentParticipant)
             .options(selectinload(TournamentParticipant.user))
             .where(
                 TournamentParticipant.tournament_id == tournament.id,
                 TournamentParticipant.status == ParticipantStatus.waitlisted.value,
             )
-            .order_by(TournamentParticipant.waitlisted_at.asc())
-            .limit(1)
+        )
+        if gender is not None:
+            query = query.join(User, User.id == TournamentParticipant.user_id).where(User.gender == gender)
+        result = await self._db.execute(
+            query.order_by(TournamentParticipant.waitlisted_at.asc()).limit(1)
         )
         next_in_line = result.scalar_one_or_none()
         if next_in_line:
@@ -468,9 +499,10 @@ class TournamentRepository:
             raise ValueError('You are not in this tournament')
         if participant.status != ParticipantStatus.invited.value:
             raise ValueError('No pending invitation')
+        freed_gender = await self._user_gender(user_id) if is_mixed(tournament) else None
         await self._db.delete(participant)
         await self._db.flush()
-        promoted = await self._promote_next_waitlisted(tournament)
+        promoted = await self._promote_next_waitlisted(tournament, gender=freed_gender)
         await self._db.commit()
         return promoted
 
@@ -485,6 +517,17 @@ class TournamentRepository:
             raise ValueError('Need at least 4 participants to start')
 
         strategy = get_format(tournament.format)
+        mixed = is_mixed(tournament)
+        if mixed:
+            women = [p for p in participants if p.user is not None and p.user.gender == 'female']
+            men = [p for p in participants if p.user is not None and p.user.gender == 'male']
+            if len(women) + len(men) != len(participants):
+                raise ValueError('Микс-пары: не у всех участников указан пол')
+            if len(women) != len(men):
+                raise ValueError(
+                    f'Микс-пары: нужно поровну девушек и парней (сейчас {len(women)} и {len(men)}). '
+                    'Выключите микс-пары или дождитесь участников'
+                )
         # Pair-based formats need an even player count; solo formats
         # (Americano, Mexicano, King of Court) can run with odd counts —
         # the leftover sits out the round and gets the average score.
@@ -498,7 +541,15 @@ class TournamentRepository:
             # Otherwise (Single Elimination's "register solo, get paired
             # randomly at start" flow) assign random pairs.
             all_partnered = all(p.partner_id is not None for p in participants)
-            if not all_partnered:
+            if mixed and not all_partnered:
+                by_id = {p.user_id: p for p in participants}
+                for w_id, m_id in mixed_pairs_random(
+                    [p.user_id for p in women], [p.user_id for p in men]
+                ):
+                    by_id[w_id].partner_id = m_id
+                    by_id[m_id].partner_id = w_id
+                await self._db.flush()
+            elif not all_partnered:
                 shuffled = participants.copy()
                 random.shuffle(shuffled)
                 for i in range(0, len(shuffled) - 1, 2):
@@ -987,5 +1038,62 @@ class TournamentRepository:
         return leaderboard
 
     def _normalize_format_settings(self, tournament_format: TournamentFormat, raw: dict) -> dict:
-        """Delegate to the format strategy registry."""
-        return get_format(tournament_format).normalize_settings(raw or {})
+        """Delegate to the format strategy registry, then keep the settings
+        shared by every format (mixed pairs, who enters scores)."""
+        raw = raw or {}
+        settings = get_format(tournament_format).normalize_settings(raw)
+        if raw.get('mixed_pairs'):
+            settings['mixed_pairs'] = True
+        if raw.get('score_entry') in ('participants', 'organizer'):
+            settings['score_entry'] = raw['score_entry']
+        return settings
+
+    # ── Mixed pairs helpers ──────────────────────────────────────────────────
+
+    async def _user_gender(self, user_id: int) -> str | None:
+        result = await self._db.execute(select(User.gender).where(User.id == user_id))
+        return result.scalar_one_or_none()
+
+    async def _confirmed_count_by_gender(self, tournament_id: int, gender: str) -> int:
+        result = await self._db.execute(
+            select(func.count(TournamentParticipant.id))
+            .join(User, User.id == TournamentParticipant.user_id)
+            .where(
+                TournamentParticipant.tournament_id == tournament_id,
+                TournamentParticipant.status.in_([
+                    ParticipantStatus.confirmed.value,
+                    ParticipantStatus.invited.value,
+                ]),
+                User.gender == gender,
+            )
+        )
+        return int(result.scalar_one())
+
+    async def fill_from_waitlist(self, tournament: Tournament) -> list[TournamentParticipant]:
+        """Confirm waitlisted players into free slots, oldest first.
+
+        Used when the organizer switches mixed pairs off before the start:
+        the per-gender limit disappears and the people already waiting get
+        the free places straight away.
+        """
+        if await self._lock_tournament(tournament.id) is None:
+            raise ValueError('Tournament not found')
+        free = tournament.max_participants - await self._confirmed_count_fresh(tournament.id)
+        promoted: list[TournamentParticipant] = []
+        if free > 0:
+            result = await self._db.execute(
+                select(TournamentParticipant)
+                .options(selectinload(TournamentParticipant.user))
+                .where(
+                    TournamentParticipant.tournament_id == tournament.id,
+                    TournamentParticipant.status == ParticipantStatus.waitlisted.value,
+                )
+                .order_by(TournamentParticipant.waitlisted_at.asc())
+                .limit(free)
+            )
+            for p in result.scalars().all():
+                p.status = ParticipantStatus.confirmed.value
+                p.waitlisted_at = None
+                promoted.append(p)
+        await self._db.commit()
+        return promoted

@@ -22,6 +22,7 @@ export interface UserSnippet {
   photo_url: string | null
   level: Level
   rating: number
+  gender?: 'female' | 'male' | null
 }
 
 export interface TournamentParticipant {
