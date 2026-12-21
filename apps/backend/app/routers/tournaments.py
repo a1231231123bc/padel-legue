@@ -1243,6 +1243,43 @@ async def submit_score(
     return match
 
 
+@router.put('/{tournament_id}/matches/{match_id}/score', response_model=MatchResponse)
+async def correct_score(
+    tournament_id: int,
+    match_id: int,
+    body: SubmitScoreRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Fix a result that was entered wrong (organiser or admin).
+
+    The old result's effect on the global rating and on games / wins is
+    taken back and the new one applied. If the winner changes and the next
+    round was drawn from this result, that round is redrawn — as long as
+    nobody has played in it yet.
+    """
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Only organizer or admin can correct score')
+    match = await repo.get_match(match_id)
+    if not match or match.tournament_id != tournament_id:
+        raise HTTPException(status_code=404, detail='Match not found')
+    try:
+        match = await repo.correct_score(
+            match,
+            submitter_id=current_user.id,
+            score_team1=body.score_team1,
+            score_team2=body.score_team2,
+            winner_team=body.winner_team,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return match
+
+
 # ── Hall of fame & H2H ────────────────────────────────────────────────────────
 
 

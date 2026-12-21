@@ -78,6 +78,8 @@ async def send_telegram_message(
     message_thread_id: int | None = None,
     parse_mode: str | None = None,
 ) -> int | None:
+    if not settings.bot_token:
+        return None  # bot not configured (local run, tests)
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
     payload: dict[str, object] = {
         "chat_id": chat_id,
@@ -123,6 +125,8 @@ async def edit_telegram_message(
     parse_mode: str | None = None,
     reply_markup: dict | None = None,
 ) -> None:
+    if not settings.bot_token:
+        return None  # bot not configured (local run, tests)
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/editMessageText"
     payload: dict[str, object] = {
         "chat_id": chat_id,
@@ -405,6 +409,8 @@ async def send_pay_or_decline_message(
     entry_code: str,
 ) -> int | None:
     """Send message with two buttons: Отказаться and Оплатить. Returns message_id if successful."""
+    if not settings.bot_token:
+        return None  # bot not configured (local run, tests)
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
     payload: dict[str, object] = {
         "chat_id": chat_id,

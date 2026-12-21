@@ -1,4 +1,6 @@
+from datetime import date as _date
 from datetime import datetime
+from datetime import time as _time
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -36,11 +38,26 @@ class TournamentCreate(BaseModel):
     max_level: UserLevel = UserLevel.c_plus
     format_settings: dict | None = None
 
+    @field_validator('date')
+    @classmethod
+    def check_date(cls, v: str) -> str:
+        # Stored as text and later parsed by the scheduler and reminders —
+        # a malformed value would silently switch those off.
+        try:
+            return _date.fromisoformat(v.strip()).isoformat()
+        except ValueError as exc:
+            raise ValueError('date must be YYYY-MM-DD') from exc
+
     @field_validator('start_time')
     @classmethod
     def normalise_time(cls, v: str) -> str:
+        v = v.strip()
         if len(v) == 5:
-            return v + ':00'
+            v = v + ':00'
+        try:
+            _time.fromisoformat(v)
+        except ValueError as exc:
+            raise ValueError('start_time must be HH:MM') from exc
         return v
 
     @model_validator(mode='after')

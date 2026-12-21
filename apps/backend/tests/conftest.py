@@ -123,3 +123,49 @@ _TG_COUNTER = {"i": 1_000_000}
 def _next_tg_id() -> int:
     _TG_COUNTER["i"] += 1
     return _TG_COUNTER["i"]
+
+
+@pytest_asyncio.fixture
+async def api(engine, session_factory, monkeypatch) -> AsyncIterator:
+    """HTTP client against the real FastAPI app, wired to the test database.
+
+    Requests authenticate like the local dev app: ``X-Init-Data: dev:<tg_id>``
+    (see ``as_user``). The default league row is created because every
+    tournament request resolves it.
+    """
+    import httpx
+
+    from app.config import settings
+    from app.database import get_db
+    from app.domains.leagues.models.league import League
+    from app.domains.leagues.services.tenant import DEFAULT_LEAGUE_SLUG
+    from app.main import app
+
+    monkeypatch.setattr(settings, "environment", "development")
+    monkeypatch.setattr(settings, "bot_token", "")
+
+    async with session_factory() as s:
+        s.add(League(slug=DEFAULT_LEAGUE_SLUG, name="PadelBook", status="active", is_public=True))
+        await s.commit()
+
+    async def _get_db():
+        async with session_factory() as session:
+            try:
+                yield session
+                await session.commit()
+            except Exception:
+                await session.rollback()
+                raise
+
+    app.dependency_overrides[get_db] = _get_db
+    transport = httpx.ASGITransport(app=app)
+    try:
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            yield client
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def as_user(user) -> dict[str, str]:
+    """Auth header for a user created with ``make_user``."""
+    return {"X-Init-Data": f"dev:{user.telegram_id}"}
