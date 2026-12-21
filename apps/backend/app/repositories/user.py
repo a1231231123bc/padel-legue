@@ -1,4 +1,5 @@
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User, UserLevel, UserRole
@@ -52,7 +53,17 @@ class UserRepository:
             if changed:
                 await self._session.flush()
             return user, False
-        user = await self.create(data)
+        # The Mini App fires several requests at once on first open; each may
+        # try to create the same user. Insert inside a savepoint and fall back
+        # to the row the concurrent request created.
+        try:
+            async with self._session.begin_nested():
+                user = await self.create(data)
+        except IntegrityError:
+            user = await self.get_by_telegram_id(data.telegram_id)
+            if user is None:
+                raise
+            return user, False
         return user, True
 
     async def update(self, user: User, data: UserUpdate) -> User:

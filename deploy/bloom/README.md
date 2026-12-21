@@ -12,7 +12,7 @@ Forge, Delovo and Supabase. Everything lives in `/opt/bloom-padel`.
 |---|---|
 | Postgres 16, Redis 7 | compose, not published, 256 MB / 64 MB limits |
 | Backend (FastAPI) | compose, `127.0.0.1:8100`, 320 MB limit |
-| Bot (aiogram) | compose, 160 MB limit |
+| Bot (aiogram) | compose, 256 MB limit (uses ~150 MB) |
 | Frontend | static files in `/opt/bloom-padel/frontend`, served by Caddy |
 | Backups | `backup.sh`, daily cron, 14 dumps in `/opt/bloom-padel/backups` |
 
