@@ -56,8 +56,11 @@ export default function App() {
   // Bloom: 'gender' = level already chosen earlier, only ask for gender.
   const [onboardingMode, setOnboardingMode] = useState<'full' | 'gender'>('full')
   const onboardingCheckedRef = useRef(false)
+  // Bloom: keep the loading screen until we know whether to show onboarding,
+  // so the home screen doesn't flash and jump before the survey.
+  const [onboardingResolved, setOnboardingResolved] = useState(!isBloom)
 
-  const { data: me } = useQuery({
+  const { data: me, isError: meFailed } = useQuery({
     queryKey: ['me'],
     queryFn: usersApi.me,
     staleTime: 5 * 60_000,
@@ -142,10 +145,15 @@ export default function App() {
         setOnboardingMode(levelDone ? 'gender' : 'full')
         setShowOnboarding(true)
       }
+      setOnboardingResolved(true)
     })()
   }, [isBootstrapping, me])
 
-  if (isBootstrapping) {
+  useEffect(() => {
+    if (meFailed) setOnboardingResolved(true)
+  }, [meFailed])
+
+  if (isBootstrapping || !onboardingResolved) {
     return (
       <div className="min-h-screen bg-tg-bg max-w-md mx-auto flex items-center justify-center px-6">
         <div className="flex flex-col items-center gap-4">

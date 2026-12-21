@@ -110,5 +110,7 @@ export function BloomCard({
 export function BloomLogo({ variant = 'lockup', width, className }: { variant?: 'lockup' | 'logo'; width: number; className?: string }) {
   const base = import.meta.env.BASE_URL || '/'
   const src = `${base}bloom/${variant === 'lockup' ? 'bloom-lockup.svg' : 'bloom-logo.svg'}`
-  return <img src={src} width={width} alt="Bloom Padel" className={className} draggable={false} />
+  // Fixed height (from the SVG viewBox) so nothing shifts while the image loads.
+  const height = Math.round(variant === 'lockup' ? (width * 578) / 520 : width)
+  return <img src={src} width={width} height={height} alt="Bloom Padel" className={className} draggable={false} />
 }
