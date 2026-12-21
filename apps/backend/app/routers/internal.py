@@ -7,19 +7,15 @@ former payments service is gone — that flow is now invoked directly via
 a tournament is cancelled in the same DB transaction.
 """
 
+import hmac
 import logging
-from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
-from app.domains.payments.models.payment import Payment, PaymentStatus
-from app.domains.payments.models.wallet import TransactionType
-from app.domains.payments.services.wallet import credit_wallet
 from app.domains.payments.services.wallet_reconcile import (
     find_mismatches,
 )
@@ -80,7 +76,9 @@ class EditTournamentPayDmBody(BaseModel):
 def _verify_bot_secret(x_bot_secret: str | None = Header(None, alias="X-Bot-Secret")) -> None:
     if not settings.bot_secret:
         raise HTTPException(status_code=503, detail="Bot integration not configured")
-    if x_bot_secret != settings.bot_secret:
+    if not x_bot_secret or not hmac.compare_digest(
+        x_bot_secret.encode(), settings.bot_secret.encode()
+    ):
         raise HTTPException(status_code=401, detail="Invalid bot secret")
 
 
@@ -397,37 +395,6 @@ async def refund_tournament_on_cancel_inline(
 
     Returns count of refunded payments. Caller controls the transaction.
     """
-    payments = (
-        await db.execute(
-            select(Payment)
-            .where(
-                Payment.tournament_id == tournament_id,
-                Payment.status == PaymentStatus.completed,
-            )
-            .with_for_update()
-        )
-    ).scalars().all()
+    from app.domains.payments.services.refunds import refund_tournament_to_wallets
 
-    credited = 0
-    for payment in payments:
-        if not payment.user_id:
-            continue
-        await credit_wallet(
-            db,
-            payment.user_id,
-            payment.amount,
-            tx_type=TransactionType.tournament_refund_credit,
-            reference_type="tournament",
-            reference_id=tournament_id,
-            description=f"Турнир отменён — возврат за турнир #{tournament_id}",
-        )
-        payment.status = PaymentStatus.refunded
-        payment.refunded_at = datetime.now(UTC)
-        credited += 1
-        logger.info(
-            "Tournament %s cancelled: refunded %s fils to user %s",
-            tournament_id, payment.amount, payment.user_id,
-        )
-
-    await db.flush()
-    return credited
+    return await refund_tournament_to_wallets(db, tournament_id)

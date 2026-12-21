@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -16,11 +16,13 @@ async def delete_me(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> None:
-    """Delete current user and all associated data from the application."""
-    user_id = current_user.id
-    session.expunge(current_user)
+    """Close the caller's account: personal data is erased, shared history
+    (matches, tournaments, payments) stays under an anonymous name."""
     service = UserService(session)
-    await service.delete(user_id)
+    try:
+        await service.delete(current_user.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     await session.commit()
 
 

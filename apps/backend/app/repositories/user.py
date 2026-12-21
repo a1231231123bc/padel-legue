@@ -86,9 +86,8 @@ class UserRepository:
         if normalized_username:
             existing = await self.get_by_username(normalized_username)
             if existing:
-                if level and level in ('D-', 'D', 'D+', 'C-', 'C', 'C+'):
-                    existing.level = level
-                    await self._session.flush()
+                # A real account: its level is the player's own, an organiser
+                # adding them to a tournament must not rewrite it.
                 return existing, False
 
         display_name = (name or "").strip()
@@ -114,55 +113,62 @@ class UserRepository:
         return user, True
 
     async def delete(self, user_id: int) -> None:
-        """Delete user and all dependent records (FK cleanup)."""
-        # Nullify player refs in all tournament matches (no CASCADE on these FKs)
-        await self._session.execute(
-            text("""
-                UPDATE tournament_matches SET
-                    team1_player1_id = NULLIF(team1_player1_id, :uid),
-                    team1_player2_id = NULLIF(team1_player2_id, :uid),
-                    team2_player1_id = NULLIF(team2_player1_id, :uid),
-                    team2_player2_id = NULLIF(team2_player2_id, :uid),
-                    submitted_by_id = NULLIF(submitted_by_id, :uid)
-                WHERE team1_player1_id = :uid OR team1_player2_id = :uid
-                   OR team2_player1_id = :uid OR team2_player2_id = :uid
-                   OR submitted_by_id = :uid
-            """),
+        """Close an account.
+
+        The row is anonymised, not removed: matches, tournaments, payments
+        and rating history are shared with other players and must survive.
+        Personal data (name, username, photo, phone, Telegram link, sign-in
+        identities, notifications) is erased, the player is taken out of
+        tournaments that have not started (entry fee goes back to the
+        wallet first). Raises ``ValueError`` while the user still runs a
+        tournament that is open or in progress.
+        """
+        from app.repositories.tournament import TournamentRepository
+
+        user = await self.get_by_id(user_id)
+        if user is None:
+            return
+
+        live = (await self._session.execute(
+            text(
+                "SELECT count(*) FROM tournaments WHERE organizer_id = :uid "
+                "AND status::text IN ('registration', 'active')"
+            ),
             {"uid": user_id},
-        )
-        await self._session.execute(
-            text("UPDATE tournament_participants SET partner_id = NULL WHERE partner_id = :uid"),
+        )).scalar_one()
+        if live:
+            raise ValueError(
+                "Сначала завершите или отмените свои турниры — в них записаны игроки"
+            )
+
+        upcoming = (await self._session.execute(
+            text(
+                "SELECT tp.tournament_id FROM tournament_participants tp "
+                "JOIN tournaments t ON t.id = tp.tournament_id "
+                "WHERE tp.user_id = :uid AND t.status::text IN ('draft', 'registration')"
+            ),
             {"uid": user_id},
-        )
-        await self._session.execute(
-            text("DELETE FROM tournament_participants WHERE user_id = :uid"),
-            {"uid": user_id},
-        )
+        )).scalars().all()
+        tournaments = TournamentRepository(self._session)
+        for tournament_id in upcoming:
+            tournament = await tournaments.get(tournament_id)
+            if tournament is not None:
+                await tournaments.leave(tournament, user_id)  # refunds + promotes waitlist
+
         await self._session.execute(text("DELETE FROM notifications WHERE user_id = :uid"), {"uid": user_id})
-        await self._session.execute(text("DELETE FROM booking_players WHERE user_id = :uid"), {"uid": user_id})
-        await self._session.execute(text("DELETE FROM bookings WHERE organizer_id = :uid"), {"uid": user_id})
+        await self._session.execute(text("DELETE FROM auth_identities WHERE user_id = :uid"), {"uid": user_id})
+        await self._session.execute(text("DELETE FROM device_tokens WHERE user_id = :uid"), {"uid": user_id})
 
-        # For tournaments owned by this user: delete children first (no CASCADE on FK)
-        owned = await self._session.execute(
-            text("SELECT id FROM tournaments WHERE organizer_id = :uid"), {"uid": user_id}
-        )
-        owned_ids = [row[0] for row in owned.fetchall()]
-        if owned_ids:
-            await self._session.execute(
-                text("DELETE FROM tournament_matches WHERE tournament_id = ANY(:ids)"),
-                {"ids": owned_ids},
-            )
-            await self._session.execute(
-                text("UPDATE tournament_participants SET partner_id = NULL WHERE tournament_id = ANY(:ids)"),
-                {"ids": owned_ids},
-            )
-            await self._session.execute(
-                text("DELETE FROM tournament_participants WHERE tournament_id = ANY(:ids)"),
-                {"ids": owned_ids},
-            )
-            await self._session.execute(
-                text("DELETE FROM tournaments WHERE id = ANY(:ids)"),
-                {"ids": owned_ids},
-            )
-
-        await self._session.execute(text("DELETE FROM users WHERE id = :uid"), {"uid": user_id})
+        user.first_name = "Игрок удалён"
+        user.last_name = None
+        user.username = None
+        user.photo_url = None
+        user.phone = None
+        user.city = None
+        user.telegram_id = None
+        user.community_chat_id = None
+        user.community_chat_thread_id = None
+        user.role = UserRole.user.value
+        user.organizer_approved = False
+        user.is_active = False
+        await self._session.flush()
