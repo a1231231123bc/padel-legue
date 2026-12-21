@@ -17,6 +17,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Allow HTTPS tunnels (e.g. `cloudflared tunnel --url`) so the dev server
+    // can be opened as a Telegram Mini App.
+    allowedHosts: ['.trycloudflare.com', 'localhost'],
     proxy: {
       '/api': {
         target: 'http://localhost:8000',

@@ -8,6 +8,7 @@ from datetime import date, time, timedelta
 from sqlalchemy import select, text
 
 from app.database import AsyncSessionFactory
+from app.domains.leagues.services.tenant import DEFAULT_LEAGUE_SLUG
 from app.models import Booking, BookingPlayer, Court, User
 from app.models.booking import BookingStatus
 from app.models.tournament import (
@@ -348,6 +349,17 @@ async def seed() -> None:
                         status=ParticipantStatus.confirmed.value,
                     )
                 )
+
+        # Tournaments are league-scoped since migration 0027: attach seeded
+        # rows to the default league, otherwise the API filters them out.
+        await session.flush()
+        await session.execute(
+            text(
+                "UPDATE tournaments SET league_id = (SELECT id FROM leagues WHERE slug = :slug) "
+                "WHERE league_id IS NULL"
+            ),
+            {"slug": DEFAULT_LEAGUE_SLUG},
+        )
 
         await session.commit()
         print("✅ Seed complete!")
