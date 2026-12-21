@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import { Trophy, UserX } from 'lucide-react'
 import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
+import { tr } from '@/i18n'
 
 interface Props {
   tournament: Tournament
@@ -28,10 +29,10 @@ function isMyMatch(m: TournamentMatch, myId: number | undefined): boolean {
 }
 
 function roundLabel(roundNo: number, totalRounds: number): string {
-  if (roundNo === totalRounds) return 'Финал'
-  if (roundNo === totalRounds - 1) return 'Полуфинал'
-  if (roundNo === totalRounds - 2) return 'Четвертьфинал'
-  return `Раунд ${roundNo}`
+  if (roundNo === totalRounds) return tr('Финал')
+  if (roundNo === totalRounds - 1) return tr('Полуфинал')
+  if (roundNo === totalRounds - 2) return tr('Четвертьфинал')
+  return `${tr('Раунд')} ${roundNo}`
 }
 
 const MATCH_HEIGHT = 96 // px — keep in sync with .match-card height
@@ -50,7 +51,7 @@ export function BracketView({ tournament, myUserId, canModerate, onWalkover }: P
   const rounds = [...byRound.keys()].sort((a, b) => a - b)
   const totalRounds = rounds.length
   if (totalRounds === 0) {
-    return <p className="text-tg-muted text-sm text-center py-4">Сетка не сгенерирована</p>
+    return <p className="text-tg-muted text-sm text-center py-4">{tr('Сетка не сгенерирована')}</p>
   }
 
   const r1Matches = (byRound.get(rounds[0]) ?? []).length || 1
@@ -142,7 +143,7 @@ export function BracketView({ tournament, myUserId, canModerate, onWalkover }: P
                         >
                           <div className="flex items-center justify-between mb-1.5">
                             <span className="text-tg-muted text-[10px] font-semibold uppercase tracking-wide">
-                              Корт {m.court_number ?? m.match_number}
+                              {tr('Корт')} {m.court_number ?? m.match_number}
                             </span>
                             <div className="flex items-center gap-1.5">
                               {m.is_walkover && (
@@ -186,7 +187,7 @@ export function BracketView({ tournament, myUserId, canModerate, onWalkover }: P
                                   onWalkover?.(m.id, 1)
                                 }}
                                 className="flex-1 inline-flex items-center justify-center gap-1 text-[10px] text-amber-400 active:opacity-70 py-1 border border-amber-400/30 rounded-md"
-                                title="Команда 2 не пришла → проход T1"
+                                title={tr('Команда 2 не пришла → проход T1')}
                               >
                                 <UserX className="h-3 w-3" strokeWidth={2} />
                                 W/O T1
@@ -198,7 +199,7 @@ export function BracketView({ tournament, myUserId, canModerate, onWalkover }: P
                                   onWalkover?.(m.id, 2)
                                 }}
                                 className="flex-1 inline-flex items-center justify-center gap-1 text-[10px] text-amber-400 active:opacity-70 py-1 border border-amber-400/30 rounded-md"
-                                title="Команда 1 не пришла → проход T2"
+                                title={tr('Команда 1 не пришла → проход T2')}
                               >
                                 <UserX className="h-3 w-3" strokeWidth={2} />
                                 W/O T2

@@ -2,6 +2,7 @@
  * Shared constants and pure helpers for the Tournament Detail page.
  * Extracted from the monolithic page file in 2026-05.
  */
+import { tr } from '@/i18n'
 
 export const FORMAT_LABELS: Record<string, string> = {
   round_robin: 'Круговой',
@@ -96,5 +97,5 @@ export function formatParticipationPrice(
   if (typeof value === 'string' && value.trim()) {
     return value.trim()
   }
-  return 'Цена не указана'
+  return tr('Цена не указана')
 }
