@@ -206,7 +206,7 @@ export function ProfilePage() {
       </div>
       )}
 
-      {isBloom && (
+      {isBloom && user && !user.gender && (
         <div className="mx-4 mb-4">
           <BloomCard label="Пол" style={{ padding: '22px 14px 14px' }}>
             <GenderPicker value={user?.gender} onChange={(g) => updateGender(g)} disabled={isUpdatingGender} />

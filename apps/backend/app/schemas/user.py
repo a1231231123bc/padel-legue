@@ -44,6 +44,10 @@ class AdminUserGrantRequest(BaseModel):
     organizer_approved: bool = False
 
 
+class AdminUserGenderRequest(BaseModel):
+    gender: Literal["female", "male"] | None
+
+
 class UserOut(UserBase):
     model_config = ConfigDict(from_attributes=True)
 

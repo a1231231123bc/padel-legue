@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft, Trophy, Calendar, CreditCard, Wallet,
@@ -7,6 +7,8 @@ import {
 } from 'lucide-react'
 import { adminApi, type AdminUserDashboard } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { isBloom } from '@/lib/theme'
+import { GenderPicker } from '@/components/bloom/MixedRegistration'
 
 const STATUS_COLORS: Record<string, string> = {
   completed: '#14b875', active: '#0e98ba', registration: '#f59e0b',
@@ -108,6 +110,7 @@ function UserProfileCard({ user: u }: { user: AdminUserDashboard['user'] }) {
           </div>
         </div>
       </div>
+      {isBloom && <AdminGenderRow userId={u.id} gender={u.gender ?? null} />}
       {/* Level & rating bar */}
       <div className="mt-3 pt-3 border-t border-tg-border flex items-center gap-4">
         <div className="flex items-center gap-1.5">
@@ -313,6 +316,29 @@ function WalletTransactions({ transactions }: { transactions: AdminUserDashboard
           )
         })}
       </div>
+    </div>
+  )
+}
+
+/** Bloom: players set gender once; an admin can correct a wrong choice here. */
+function AdminGenderRow({ userId, gender }: { userId: number; gender: 'female' | 'male' | null }) {
+  const queryClient = useQueryClient()
+  const { mutate, isPending, error } = useMutation({
+    mutationFn: (g: 'female' | 'male' | null) => adminApi.setUserGender(userId, g),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-user-dashboard', userId] }),
+  })
+  return (
+    <div className="mt-3 pt-3 border-t border-tg-border">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-tg-muted text-xs font-semibold">Пол {gender ? '' : '· не указан'}</span>
+        {gender && (
+          <button onClick={() => mutate(null)} disabled={isPending} className="text-tg-muted text-xs active:opacity-70">
+            Сбросить
+          </button>
+        )}
+      </div>
+      <GenderPicker value={gender} onChange={(g) => mutate(g)} disabled={isPending} />
+      {error && <p className="text-red-400 text-xs mt-2">Не удалось сохранить</p>}
     </div>
   )
 }

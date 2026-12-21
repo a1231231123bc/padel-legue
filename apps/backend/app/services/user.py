@@ -28,6 +28,12 @@ class UserService:
 
     async def update(self, user_id: int, data: UserUpdate) -> UserOut:
         user = await self.get_by_id(user_id)
+        # Gender is chosen once by the player; later changes go through an admin.
+        if "gender" in data.model_fields_set and user.gender and data.gender != user.gender:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Пол уже указан. Чтобы изменить, напишите администратору.",
+            )
         updated = await self._repo.update(user, data)
         return UserOut.model_validate(updated)
 
