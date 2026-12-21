@@ -103,10 +103,10 @@ async def seed_league(db: AsyncSession, spec: dict, tg_base: int) -> None:
     await db.flush()
 
     uid = [m.user_id for m in pro_members]
-    for n, (w, l) in enumerate(FIXTURES, start=1):
+    for n, (w, lost) in enumerate(FIXTURES, start=1):
         db.add(TournamentMatch(
             tournament_id=matchday.id, round=1, match_number=n,
-            team1_player1_id=uid[w], team2_player1_id=uid[l],
+            team1_player1_id=uid[w], team2_player1_id=uid[lost],
             status=MatchStatus.completed, winner_team=1,
         ))
     await db.flush()
