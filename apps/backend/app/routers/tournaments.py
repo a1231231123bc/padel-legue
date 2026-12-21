@@ -29,6 +29,7 @@ from app.schemas.tournament import (
 )
 from app.services.notifications import enqueue_telegram_broadcast
 from app.services.telegram_notifications import (
+    card_payments_enabled,
     format_pay_or_decline_dm,
     send_community_announcement,
     send_pay_or_decline_message,
@@ -153,7 +154,9 @@ async def _notify_promoted_from_waitlist(
     tg_id = promoted_user.telegram_id or 0
     if tg_id <= 0:
         return
-    if _has_tournament_price(tournament):
+    # Cash-only instance: a priced tournament is confirmed like a free one
+    # (the player pays on site), so use the confirm flow below.
+    if _has_tournament_price(tournament) and card_payments_enabled():
         price = int(
             (tournament.format_settings or {}).get("participation_price_aed")
             or (tournament.format_settings or {}).get("participation_price")
