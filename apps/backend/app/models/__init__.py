@@ -24,6 +24,7 @@ from app.models.booking import Booking, BookingPlayer, BookingStatus
 from app.models.court import Court
 from app.models.notification import Notification
 from app.models.outbox import Outbox, OutboxStatus
+from app.models.rating import RatingChange
 from app.models.tournament import (
     MatchStatus,
     Tournament,
@@ -46,4 +47,5 @@ __all__ = [
     "LeagueMembership", "MembershipRole", "MembershipStatus",
     "Season", "SeasonStatus", "Division", "SeasonEntry", "Standing",
     "AuthIdentity", "DeviceToken", "PhoneOtp",
+    "RatingChange",
 ]

@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import Enum
 
 from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, func
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.database import Base
 
@@ -52,7 +52,9 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     games_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     wins_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    rating: Mapped[float] = mapped_column(default=5.0, nullable=False)
+    # Global rating on the 1.0–7.0 padel scale (see app/services/rating.py).
+    # Starts from the self-assessed level, then moves after every match.
+    rating: Mapped[float] = mapped_column(default=3.0, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -76,6 +78,15 @@ class User(Base):
     tournament_participations: Mapped[list["TournamentParticipant"]] = relationship(  # noqa: F821
         "TournamentParticipant", back_populates="user", foreign_keys="TournamentParticipant.user_id"
     )
+
+    @validates("level")
+    def _sync_rating_with_level(self, _key: str, value: str) -> str:
+        # Until the first match, the rating simply mirrors the chosen level.
+        from app.services.rating import rating_for_level
+
+        if not self.games_count:
+            self.rating = rating_for_level(value)
+        return value
 
     @property
     def full_name(self) -> str:

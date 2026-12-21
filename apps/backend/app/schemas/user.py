@@ -60,3 +60,23 @@ class UserOut(UserBase):
         if self.last_name:
             return f"{self.first_name} {self.last_name}"
         return self.first_name
+
+
+class RatingEntry(BaseModel):
+    rank: int | None  # None until the player has played a rated match
+    user_id: int
+    first_name: str
+    last_name: str | None = None
+    username: str | None = None
+    photo_url: str | None = None
+    level: str
+    rating: float
+    games_count: int
+    wins_count: int
+    delta_30d: float  # rating change over the last 30 days
+
+
+class RatingBoard(BaseModel):
+    total: int
+    players: list[RatingEntry]
+    me: RatingEntry | None = None
