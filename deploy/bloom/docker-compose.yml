@@ -3,7 +3,7 @@
 #
 # The droplet also runs Forge, Delovo and Supabase, so this stack:
 #   - never publishes Postgres/Redis, and binds the backend to 127.0.0.1 only;
-#   - has hard memory limits (whole stack ≤ ~800 MB);
+#   - has hard memory limits (whole stack ≤ ~900 MB);
 #   - is fronted by the host Caddy (ports 80/443 are Caddy's), which also
 #     serves the static frontend from /opt/bloom-padel/frontend.
 #
@@ -96,7 +96,7 @@ services:
     depends_on:
       - backend
       - redis
-    mem_limit: 160m
+    mem_limit: 256m
     restart: unless-stopped
     logging: *logging
 
