@@ -7,6 +7,7 @@
  * ladder so it's obvious who's playing on which court right now.
  */
 import { ChevronDown, ChevronUp, UserX } from 'lucide-react'
+import { matchScore } from '@/lib/score'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Tournament, TournamentMatch } from '@/lib/api'
@@ -86,10 +87,14 @@ export function LadderView({
   const activeRound = selectedRound ?? rounds[rounds.length - 1]
   const activeMatches = byRound.get(activeRound) ?? []
 
+  // Results are entered — and, if a typo slipped in, corrected — by the
+  // organiser or an admin only; the server refuses everybody else.
   const canEnterScore = (m: TournamentMatch): boolean => {
-    if (m.status === 'completed') return false
-    if (canModerate) return true
-    return isMyMatch(m, myUserId)
+    if (!canModerate) return false
+    if (tournament.status !== 'active' && tournament.status !== 'completed') return false
+    if (!m.team1_player1 || !m.team1_player2 || !m.team2_player1 || !m.team2_player2) return false
+    if (m.status === 'completed') return !m.is_walkover
+    return tournament.status === 'active'
   }
   const goToScore = (matchId: number) => {
     navigate(`/tournaments/${tournament.id}/matches/${matchId}/score`)
@@ -207,7 +212,7 @@ export function LadderView({
                     && m.score_team1 != null
                     && m.score_team2 != null && (
                       <span className="font-mono text-tg-accent text-xs mt-1 whitespace-nowrap">
-                        {m.score_team1} : {m.score_team2}
+                        {matchScore(m.score_team1, m.score_team2)}
                       </span>
                     )}
                 </div>
@@ -298,7 +303,7 @@ export function LadderView({
                           <span className="text-tg-text">{courtRank(m.court_number ?? 0, totalCourts)}:</span>{' '}
                           {playerLabel(m.team1_player1)} + {playerLabel(m.team1_player2)}{' '}
                           <span className="font-mono">
-                            {m.score_team1 ?? '?'}:{m.score_team2 ?? '?'}
+                            {matchScore(m.score_team1, m.score_team2) || '?'}
                           </span>{' '}
                           {playerLabel(m.team2_player1)} + {playerLabel(m.team2_player2)}
                           {m.is_walkover && <span className="text-amber-400 ml-1">W/O</span>}

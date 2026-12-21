@@ -186,6 +186,13 @@ export const tournamentsApi = {
     data: { score_team1: string; score_team2: string; winner_team: number },
   ) =>
     api.post<TournamentMatch>(`/tournaments/${tournamentId}/matches/${matchId}/score`, data).then((r) => r.data),
+  /** Replace an already recorded result (organiser / admin). */
+  correctScore: (
+    tournamentId: number,
+    matchId: number,
+    data: { score_team1: string; score_team2: string; winner_team: number },
+  ) =>
+    api.put<TournamentMatch>(`/tournaments/${tournamentId}/matches/${matchId}/score`, data).then((r) => r.data),
   walkover: (tournamentId: number, matchId: number, winnerTeam: 1 | 2) =>
     api
       .post<TournamentMatch>(

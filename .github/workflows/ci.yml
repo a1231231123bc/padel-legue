@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main, develop, staging]
+    branches: [main, develop, staging, feat/league-platform]
+  # Every pull request, whatever branch it targets: the repository has no
+  # `main`, so a branch filter here meant the checks never ran at all.
   pull_request:
-    branches: [main, staging]
 
 jobs:
   frontend:
@@ -24,6 +25,7 @@ jobs:
           run_install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm run type-check
+      - run: pnpm run lint
       - run: pnpm run build
 
   backend:

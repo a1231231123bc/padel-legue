@@ -5,6 +5,7 @@
  * Refactored from R1-only display in 2026-05.
  */
 import { ChevronDown, ChevronUp, UserX } from 'lucide-react'
+import { matchScore } from '@/lib/score'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Tournament, TournamentMatch } from '@/lib/api'
@@ -37,10 +38,9 @@ function isMyMatch(m: TournamentMatch, myId: number | undefined): boolean {
 }
 
 /** Round label: R1 → "Раунд 1", semifinal/final based on remaining matches. */
-function roundLabel(roundNo: number, totalRounds: number): string {
-  if (roundNo === totalRounds) return 'Финал'
-  if (roundNo === totalRounds - 1) return 'Полуфинал'
-  if (roundNo === totalRounds - 2) return 'Четвертьфинал'
+function roundLabel(roundNo: number, _totalRounds: number): string {
+  // This list is used for table formats (Americano, Mexicano, round robin…):
+  // the last round is just another round, not a final.
   return `Раунд ${roundNo}`
 }
 
@@ -52,12 +52,14 @@ export function MatchesSection({
 }: Props) {
   const navigate = useNavigate()
   const matches = tournament.matches ?? []
-  // Score entry is allowed for participants of a scheduled match, and for
-  // any moderator (organizer/admin) at any time before completion.
+  // Results are entered — and, if a typo slipped in, corrected — by the
+  // organiser or an admin only; the server refuses everybody else.
   const canEnterScore = (m: TournamentMatch): boolean => {
-    if (m.status === 'completed') return false
-    if (canModerate) return true
-    return isMyMatch(m, myUserId)
+    if (!canModerate) return false
+    if (tournament.status !== 'active' && tournament.status !== 'completed') return false
+    if (!m.team1_player1 || !m.team1_player2 || !m.team2_player1 || !m.team2_player2) return false
+    if (m.status === 'completed') return !m.is_walkover
+    return tournament.status === 'active'
   }
   const goToScore = (matchId: number) => {
     navigate(`/tournaments/${tournament.id}/matches/${matchId}/score`)
@@ -125,11 +127,10 @@ export function MatchesSection({
 
   return (
     <div className="flex flex-col gap-3">
-      {tournament.format !== 'social_games' && (
-        <p className="text-tg-muted text-sm">
-          Победители проходят дальше. Тапните на раунд, чтобы свернуть/раскрыть.
-        </p>
-      )}
+      <p className="text-tg-muted text-sm">
+        Тапните на раунд, чтобы свернуть или раскрыть.
+        {canModerate && ' Тап по матчу — внести или исправить счёт.'}
+      </p>
 
       {rounds.map((roundNo) => {
         const roundMatches = byRound.get(roundNo) ?? []
@@ -226,7 +227,7 @@ export function MatchesSection({
                             && m.score_team1 != null
                             && m.score_team2 != null && (
                               <span className="font-mono text-tg-accent text-xs mt-1 whitespace-nowrap">
-                                {m.score_team1} : {m.score_team2}
+                                {matchScore(m.score_team1, m.score_team2)}
                               </span>
                             )}
                           {m.is_walkover && (
