@@ -431,12 +431,40 @@ async def _open_card_payment(session_factory, t, user, *, wallet_part=0):
         return p.ziina_intent_id
 
 
+WEBHOOK_SECRET = "webhook-test-secret"
+
+
+@pytest.fixture
+def signed(monkeypatch):
+    """Send a webhook the way Ziina does: body signed with the shared secret."""
+    import hashlib
+    import hmac
+    import json
+
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ziina_webhook_secret", WEBHOOK_SECRET)
+
+    async def _send(api, intent_id, status, *, secret=WEBHOOK_SECRET):
+        body = json.dumps(
+            {"event": "payment_intent.status.updated", "data": {"id": intent_id, "status": status}}
+        ).encode()
+        signature = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+        return await api.post(
+            f"{API}/payments/webhook",
+            content=body,
+            headers={"Content-Type": "application/json", "X-Hmac-Signature": signature},
+        )
+
+    return _send
+
+
 def _event(intent_id, status):
     return {"event": "payment_intent.status.updated", "data": {"id": intent_id, "status": status}}
 
 
 @pytest.mark.asyncio
-async def test_card_payment_completes_and_takes_the_wallet_part_once(api, session_factory, people):
+async def test_card_payment_completes_and_takes_the_wallet_part_once(api, session_factory, people, signed):
     admin, players = people
     t = await _create(api, admin)
     await _join(api, t, players[:4])
@@ -444,7 +472,7 @@ async def test_card_payment_completes_and_takes_the_wallet_part_once(api, sessio
     intent = await _open_card_payment(session_factory, t, players[0], wallet_part=3000)
 
     for _ in range(2):  # Ziina repeats webhooks
-        r = await api.post(f"{API}/payments/webhook", json=_event(intent, "completed"))
+        r = await signed(api, intent, "completed")
         assert r.status_code == 200, r.text
     assert await _balance(session_factory, players[0]) == 0, "wallet part is debited exactly once"
     d = await _detail(api, t, admin)
@@ -453,7 +481,7 @@ async def test_card_payment_completes_and_takes_the_wallet_part_once(api, sessio
 
 
 @pytest.mark.asyncio
-async def test_late_card_payment_for_a_cancelled_tournament_goes_to_the_wallet(api, session_factory, people):
+async def test_late_card_payment_for_a_cancelled_tournament_goes_to_the_wallet(api, session_factory, people, signed):
     admin, players = people
     t = await _create(api, admin)
     await _join(api, t, players[:4])
@@ -463,7 +491,11 @@ async def test_late_card_payment_for_a_cancelled_tournament_goes_to_the_wallet(a
         row.status = "cancelled"
         await s.commit()
 
-    r = await api.post(f"{API}/payments/webhook", json=_event(intent, "completed"))
+    r = await signed(api, intent, "completed", secret="somebody-elses-secret")
+    assert r.status_code == 401, "a webhook signed with the wrong secret is refused"
+    assert await _balance(session_factory, players[0]) == 0
+
+    r = await signed(api, intent, "completed")
     assert r.status_code == 200, r.text
     assert r.json()["payment_status"] == "refunded"
     assert await _balance(session_factory, players[0]) == PRICE * 100
