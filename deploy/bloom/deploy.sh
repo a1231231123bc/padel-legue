@@ -16,9 +16,12 @@ REMOTE=/opt/bloom-padel
 BOT=$(ssh "$TARGET" "sed -n 's/^TELEGRAM_BOT_USERNAME=\\([A-Za-z0-9_]*\\).*/\\1/p' $REMOTE/.env" | tr -d '@ ')
 [ -n "$BOT" ] || { echo "TELEGRAM_BOT_USERNAME is empty in $REMOTE/.env"; exit 1; }
 echo "→ bot: @$BOT"
+# Card payments only when a Ziina key is configured; otherwise cash on site.
+if ssh "$TARGET" "grep -Eq '^ZIINA_API_KEY=[^[:space:]#]+' $REMOTE/.env"; then CARD=on; else CARD=off; fi
+echo "→ card payments: $CARD"
 
 # Bloom look (VITE_THEME=bloom), same-origin API (Caddy proxies /api), SPA at "/", this instance's bot.
-FRONT_ENV=(VITE_THEME=bloom VITE_API_URL= VITE_APP_BASE_PATH=/ VITE_TELEGRAM_BOT_USERNAME=$BOT VITE_TG_BOT_USERNAME=$BOT)
+FRONT_ENV=(VITE_THEME=bloom VITE_API_URL= VITE_APP_BASE_PATH=/ VITE_TELEGRAM_BOT_USERNAME=$BOT VITE_TG_BOT_USERNAME=$BOT VITE_CARD_PAYMENTS=$CARD)
 
 if command -v pnpm >/dev/null; then
   echo "→ building frontend locally"

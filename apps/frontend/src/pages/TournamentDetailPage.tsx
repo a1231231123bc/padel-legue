@@ -25,6 +25,10 @@ import { LeaderboardSection } from './tournament-detail/LeaderboardSection'
 import { ChampionBanner } from './tournament-detail/ChampionBanner'
 import { isBloom } from '@/lib/theme'
 
+// Online card payments (Ziina). An instance without a Ziina account builds
+// with VITE_CARD_PAYMENTS=off: players then sign up and pay cash on site.
+const CARD_PAYMENTS_ENABLED = import.meta.env.VITE_CARD_PAYMENTS !== 'off'
+
 export function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -1019,6 +1023,10 @@ export function TournamentDetailPage() {
               <p className="text-tg-accent text-sm font-semibold text-center mb-5">
                 Оплата будет списана с вашего баланса
               </p>
+            ) : !CARD_PAYMENTS_ENABLED ? (
+              <p className="text-tg-muted text-xs text-center mb-5">
+                Оплата наличными на месте, у организатора турнира
+              </p>
             ) : (
               <p className="text-tg-muted text-xs text-center mb-5">
                 {wallet && wallet.balance > 0
@@ -1027,28 +1035,48 @@ export function TournamentDetailPage() {
               </p>
             )}
 
-            <button
-              onClick={handlePayNow}
-              disabled={isRedirectingToPayment}
-              className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2"
-            >
-              {isRedirectingToPayment ? (
-                <>
-                  <div className="w-5 h-5 border-2 border-tg-btn-text/30 border-t-tg-btn-text rounded-full animate-spin" />
-                  Оплата и запись...
-                </>
-              ) : canPayFromWallet ? (
-                <>
-                  <Wallet className="h-5 w-5" strokeWidth={2} />
-                  Списать с баланса ({tournamentPrice} AED)
-                </>
-              ) : (
-                <>
-                  <CreditCard className="h-5 w-5" />
-                  Оплатить {payButtonAmount} AED
-                </>
-              )}
-            </button>
+            {(CARD_PAYMENTS_ENABLED || canPayFromWallet) && (
+              <button
+                onClick={handlePayNow}
+                disabled={isRedirectingToPayment}
+                className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2"
+              >
+                {isRedirectingToPayment ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-tg-btn-text/30 border-t-tg-btn-text rounded-full animate-spin" />
+                    Оплата и запись...
+                  </>
+                ) : canPayFromWallet ? (
+                  <>
+                    <Wallet className="h-5 w-5" strokeWidth={2} />
+                    Списать с баланса ({tournamentPrice} AED)
+                  </>
+                ) : (
+                  <>
+                    <CreditCard className="h-5 w-5" />
+                    Оплатить {payButtonAmount} AED
+                  </>
+                )}
+              </button>
+            )}
+
+            {isParticipant ? (
+              <p className="text-tg-muted text-xs text-center mb-3">
+                Вы уже записаны. Оплатить можно наличными на месте.
+              </p>
+            ) : (
+              <button
+                onClick={() => {
+                  setShowPaymentModal(false)
+                  join()
+                }}
+                disabled={isJoining}
+                className="w-full bg-tg-card border border-tg-accent text-tg-accent font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2"
+              >
+                <UserPlus className="h-5 w-5" />
+                Записаться, оплачу на месте
+              </button>
+            )}
 
             <button
               onClick={() => setShowPaymentModal(false)}
