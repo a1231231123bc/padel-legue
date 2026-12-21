@@ -23,7 +23,7 @@ import { ParticipantsSection } from './tournament-detail/ParticipantsSection'
 import { MatchesSection } from './tournament-detail/MatchesSection'
 import { LeaderboardSection } from './tournament-detail/LeaderboardSection'
 import { ChampionBanner } from './tournament-detail/ChampionBanner'
-import { isBloom } from '@/lib/theme'
+import { BLOOM, isBloom } from '@/lib/theme'
 
 // Online card payments (Ziina). An instance without a Ziina account builds
 // with VITE_CARD_PAYMENTS=off: players then sign up and pay cash on site.
@@ -447,8 +447,9 @@ export function TournamentDetailPage() {
       }
 
       const styles = getComputedStyle(document.documentElement)
-      const accentLight = '#14B875'
-      const accentDark = '#8EEFA4'
+      // Telegram's MainButton is native, CSS variables don't reach it.
+      const accentLight = isBloom ? BLOOM.accent : '#14B875'
+      const accentDark = isBloom ? BLOOM.accent : '#8EEFA4'
       const fallbackDark = '#121438'
       const colorScheme = webapp?.colorScheme ?? 'dark'
       const primaryColor = colorScheme === 'dark' ? accentDark : accentLight
