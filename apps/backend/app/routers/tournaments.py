@@ -1015,6 +1015,47 @@ async def complete_tournament(
     return _to_response(tournament)
 
 
+@router.post('/{tournament_id}/finish-after-round', response_model=TournamentDetailResponse)
+async def finish_after_current_round(
+    tournament_id: int,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    """Organizer ends the tournament early: the round being played now is the last."""
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    try:
+        tournament, last_round = await repo.finish_after_current_round(tournament)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=tr(str(exc)))
+
+    deep_link = tournament_deep_link(tournament.entry_code)
+    completed = tournament.status == TournamentStatus.completed
+    await _notify(
+        db=db,
+        user_ids=_participant_user_ids(tournament),
+        chat_ids=_participant_telegram_ids(tournament),
+        type="tournament_completed" if completed else "tournament_last_round",
+        title=(
+            Msg("🏁 Турнир завершен: {title}", title=tournament.title) if completed
+            else Msg("⏱ Последний раунд: {title}", title=tournament.title)
+        ),
+        body=(
+            Msg("Проверьте итоговую таблицу") if completed
+            else Msg("Организатор завершает турнир после раунда {n}", n=last_round)
+        ),
+        link_url=deep_link,
+        button_text=Msg("Открыть турнир"),
+    )
+    leaderboard = repo.compute_leaderboard(tournament)
+    return _to_response(tournament, leaderboard=leaderboard)
+
+
 @router.post('/{tournament_id}/participants/{user_id}/kick', response_model=TournamentResponse)
 async def kick_participant(
     tournament_id: int,
