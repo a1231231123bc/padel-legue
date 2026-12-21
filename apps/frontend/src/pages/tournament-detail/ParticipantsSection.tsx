@@ -11,6 +11,8 @@ interface Props {
   tournament: Tournament
   isInvited: boolean
   isOrganizer: boolean
+  /** Organizer or admin: may open a Telegram chat with a participant. */
+  canMessageParticipants: boolean
   hasTournamentPrice: boolean
   canModerateParticipants: boolean
   isKickingParticipant: boolean
@@ -24,6 +26,7 @@ export function ParticipantsSection({
   tournament,
   isInvited,
   isOrganizer,
+  canMessageParticipants,
   hasTournamentPrice,
   canModerateParticipants,
   isKickingParticipant,
@@ -82,18 +85,10 @@ export function ParticipantsSection({
                     </p>
                   )}
                 </div>
-                {(isOrganizer || canModerateParticipants) && (
-                  <div className="inline-flex items-center gap-4">
-                    {isOrganizer && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenParticipantChat(p.user.username)}
-                        disabled={!p.user.username}
-                        className="text-tg-muted active:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
-                        aria-label="Открыть чат в Telegram"
-                      >
-                        <MessageCircle className="h-6 w-6" strokeWidth={2} />
-                      </button>
+                {(canMessageParticipants || canModerateParticipants) && (
+                  <div className="inline-flex items-center gap-3 shrink-0">
+                    {canMessageParticipants && (
+                      <MessageButton username={p.user.username} onOpen={onOpenParticipantChat} />
                     )}
                     {canModerateParticipants && (
                       <button
@@ -137,9 +132,9 @@ export function ParticipantsSection({
           </div>
           {waitlisted.map((p, idx) => (
             <div key={p.id}>
-              <div className="flex items-center gap-4 py-2 min-h-[40px] opacity-60">
-                <span className="w-[40px] text-center text-tg-muted text-sm font-mono">{idx + 1}</span>
-                <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-4 py-2 min-h-[40px]">
+                <span className="w-[40px] text-center text-tg-muted text-sm font-mono opacity-60">{idx + 1}</span>
+                <div className="flex-1 min-w-0 opacity-60">
                   <p className="text-tg-text text-[14px] font-medium truncate whitespace-nowrap">
                     {p.user.first_name} {p.user.last_name ?? ''}
                     <span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
@@ -154,15 +149,22 @@ export function ParticipantsSection({
                     </p>
                   )}
                 </div>
-                {canModerateParticipants && p.user.id !== tournament.organizer.id && (
-                  <button
-                    onClick={() => onKickParticipant(p.user.id, p.user.first_name)}
-                    disabled={isKickingParticipant}
-                    className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
-                    aria-label="Удалить из ожидания"
-                  >
-                    <X className="h-5 w-5" strokeWidth={2.5} />
-                  </button>
+                {(canMessageParticipants || canModerateParticipants) && (
+                  <div className="inline-flex items-center gap-3 shrink-0">
+                    {canMessageParticipants && (
+                      <MessageButton username={p.user.username} onOpen={onOpenParticipantChat} />
+                    )}
+                    {canModerateParticipants && p.user.id !== tournament.organizer.id && (
+                      <button
+                        onClick={() => onKickParticipant(p.user.id, p.user.first_name)}
+                        disabled={isKickingParticipant}
+                        className="text-red-500 active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                        aria-label="Удалить из ожидания"
+                      >
+                        <X className="h-5 w-5" strokeWidth={2.5} />
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
               {idx < waitlisted.length - 1 && (
@@ -173,5 +175,28 @@ export function ParticipantsSection({
         </>
       )}
     </div>
+  )
+}
+
+function MessageButton({
+  username,
+  onOpen,
+}: {
+  username: string | null | undefined
+  onOpen: (username: string | null | undefined) => void
+}) {
+  const hasUsername = !!username?.trim()
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(username)}
+      disabled={!hasUsername}
+      className="inline-flex items-center gap-1 rounded-full bg-tg-accent/10 px-2.5 py-1 text-[13px] font-semibold text-tg-accent active:opacity-70 disabled:bg-transparent disabled:text-tg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+      aria-label="Написать участнику в Telegram"
+      title={hasUsername ? 'Написать в Telegram' : 'У участника нет username в Telegram'}
+    >
+      <MessageCircle className="h-4 w-4" strokeWidth={2} />
+      Написать
+    </button>
   )
 }

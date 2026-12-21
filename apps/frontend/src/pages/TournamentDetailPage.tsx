@@ -807,6 +807,7 @@ export function TournamentDetailPage() {
             tournament={currentTournament}
             isInvited={isInvited}
             isOrganizer={isOrganizer}
+            canMessageParticipants={isOrganizer || isAdmin}
             hasTournamentPrice={hasTournamentPrice}
             canModerateParticipants={canModerateParticipants}
             isKickingParticipant={isKickingParticipant}
