@@ -2,8 +2,10 @@
 
 Lets a separately-deployed admin SPA do organiser actions (start a
 tournament, submit scores, declare walkovers) without going through the
-Telegram WebApp initData flow. The single shared secret ``BOT_SECRET``
-gates everything.
+Telegram WebApp initData flow. Its own secret ``ADMIN_TOOLS_SECRET`` gates
+everything (deliberately not the bot's ``BOT_SECRET``: a leaked bot secret
+must not hand out tournament administration). Leave it empty to switch the
+admin tools off.
 
 CORS is permissive (`*`) for these paths because the admin SPA lives on a
 different origin (Vercel project) — the secret is the auth boundary, not
@@ -12,6 +14,7 @@ the origin.
 
 from __future__ import annotations
 
+import hmac
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -23,25 +26,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.models.tournament import (
-    MatchStatus,
     Tournament,
     TournamentFormat,
-    TournamentMatch,
     TournamentParticipant,
     TournamentStatus,
 )
 from app.models.user import User
 from app.repositories.tournament import TournamentRepository
-from app.services.rating import revert_match_rating
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
 def _verify(x_admin_secret: str | None = Header(None, alias="X-Admin-Secret")) -> None:
-    if not settings.bot_secret:
+    expected = settings.admin_tools_secret
+    if not expected:
         raise HTTPException(status_code=503, detail="Admin tools not configured")
-    if x_admin_secret != settings.bot_secret:
+    if not x_admin_secret or not hmac.compare_digest(
+        x_admin_secret.encode(), expected.encode()
+    ):
         raise HTTPException(status_code=401, detail="Invalid admin secret")
 
 
@@ -186,6 +189,9 @@ async def ensure_user(
     Used by the play_tournament.py CLI to set up an organizer + bots
     without going through the Telegram WebApp flow.
     """
+    # Admin rights are granted in the app by an existing admin, never here.
+    if body.role not in ("user", "organizer"):
+        raise HTTPException(status_code=422, detail="role must be 'user' or 'organizer'")
     existing = (await db.execute(
         select(User).where(User.telegram_id == body.telegram_id)
     )).scalar_one_or_none()
@@ -310,8 +316,11 @@ async def cancel_tournament(
     t = await repo.get(tournament_id)
     if not t:
         raise HTTPException(status_code=404, detail="Tournament not found")
-    await repo.set_status(t, TournamentStatus.cancelled)
-    return {"id": t.id, "status": "cancelled"}
+    try:
+        t, refunded = await repo.cancel(t)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"id": t.id, "status": "cancelled", "refunded": refunded}
 
 
 @router.delete("/tournaments/{tournament_id}")
@@ -324,8 +333,10 @@ async def delete_tournament(
     t = await repo.get(tournament_id)
     if not t:
         raise HTTPException(status_code=404, detail="Tournament not found")
-    # Manual cascade — the relationships are cascade='all, delete-orphan' so
-    # this should clean up.
+    # Only something that is over: deleting a live tournament would drop
+    # paid entries without a refund. Cancel it first (that refunds).
+    if t.status not in (TournamentStatus.draft, TournamentStatus.cancelled):
+        raise HTTPException(status_code=400, detail="Cancel the tournament before deleting it")
     await db.delete(t)
     await db.commit()
     return {"deleted": tournament_id}
@@ -398,21 +409,18 @@ async def reset_match_score(
     _: None = Depends(_verify),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Erase a completed match's score — useful when admin entered wrong result.
+    """Erase a match result — when a wrong one was entered.
 
-    Note: if the bracket already advanced (next round generated), those rows
-    stay; you'll need to reset them too. This is intentionally a low-level
-    tool, not an undo button.
+    Takes back the rating change and the games / wins counters, reopens a
+    tournament that this result had finished, and removes the next round if
+    it was built from this result and nobody has played in it yet.
     """
-    m = await db.get(TournamentMatch, match_id)
+    repo = TournamentRepository(db)
+    m = await repo.get_match(match_id)
     if not m or m.tournament_id != tournament_id:
         raise HTTPException(status_code=404, detail="Match not found")
-    await revert_match_rating(db, m.id)
-    m.status = MatchStatus.scheduled
-    m.score_team1 = None
-    m.score_team2 = None
-    m.winner_team = None
-    m.is_walkover = False
-    m.submitted_by_id = None
-    await db.commit()
+    try:
+        await repo.reset_match(m)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     return {"ok": True, "match_id": match_id}

@@ -114,7 +114,10 @@ export function CreateTournamentPage() {
     setDescription(editingTournament.description ?? '')
     setMinLevel(editingTournament.min_level as PlayerLevel)
     setMaxLevel(editingTournament.max_level as PlayerLevel)
-    const price = editingTournament.format_settings?.participation_price_aed
+    // "participation_price" is what the server stores; the *_aed name is
+    // only what older tournaments were saved with.
+    const price = editingTournament.format_settings?.participation_price
+      ?? editingTournament.format_settings?.participation_price_aed
     setParticipationPriceAed(typeof price === 'number' ? String(price) : '')
 
     setDate(editingTournament.date)

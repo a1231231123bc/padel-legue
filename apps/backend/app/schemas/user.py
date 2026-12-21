@@ -26,6 +26,16 @@ class UserUpdate(BaseModel):
     photo_url: str | None = None
     level: UserLevel | None = None
 
+    @field_validator("community_chat_id")
+    @classmethod
+    def only_unlink_chat(cls, value):
+        # A community chat is linked by the bot (it checks that the user is
+        # an admin of that chat). From the app it can only be unlinked —
+        # otherwise anyone could point announcements at a chat they don't own.
+        if value is not None:
+            raise ValueError("community_chat_id can only be cleared here; link a chat via the bot")
+        return value
+
     @field_validator("level", mode="before")
     @classmethod
     def normalize_level(cls, value):

@@ -1,11 +1,18 @@
 import random
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.domains.payments.services.refunds import (
+    refund_participant_to_wallet,
+    refund_tournament_to_wallets,
+    refund_unseated_payments,
+)
 from app.domains.tournaments.formats import get_format
+from app.domains.tournaments.score import normalize_score
+from app.domains.tournaments.timeutil import is_overdue
 from app.models.tournament import (
     MatchStatus,
     ParticipantStatus,
@@ -26,6 +33,17 @@ _SOLO_PER_GAME_FORMATS = {
     TournamentFormat.mexicano,
     TournamentFormat.king_of_court,
 }
+
+
+# A different winner changes who plays whom in the next round.
+_DRAW_DEPENDS_ON_WINNER = {
+    TournamentFormat.single_elimination,
+    TournamentFormat.king_of_court,
+    TournamentFormat.escalera,
+    TournamentFormat.social_games,
+}
+# The next round is seeded by points, so any score change matters.
+_DRAW_DEPENDS_ON_POINTS = {TournamentFormat.mexicano}
 
 
 def _court_numbers_for_start(tournament) -> list[int]:
@@ -156,12 +174,22 @@ class TournamentRepository:
         await self._db.commit()
         return await self.get(tournament.id)  # type: ignore[return-value]
 
-    async def get(self, tournament_id: int) -> Tournament | None:
-        result = await self._db.execute(
+    async def get(self, tournament_id: int, *, fresh: bool = True) -> Tournament | None:
+        """Load a tournament with participants and matches.
+
+        The session keeps objects after a commit (``expire_on_commit=False``),
+        so by default rows and collections already in it are re-read —
+        otherwise a response built right after a roster change or a new
+        round would show the state from before it.
+        """
+        stmt = (
             select(Tournament)
             .options(*self._load_opts())
             .where(Tournament.id == tournament_id)
         )
+        if fresh:
+            stmt = stmt.execution_options(populate_existing=True)
+        result = await self._db.execute(stmt)
         return result.scalar_one_or_none()
 
     async def get_by_code(self, code: str) -> Tournament | None:
@@ -169,6 +197,7 @@ class TournamentRepository:
             select(Tournament)
             .options(*self._load_opts())
             .where(Tournament.entry_code == code)
+            .execution_options(populate_existing=True)
         )
         return result.scalar_one_or_none()
 
@@ -265,24 +294,59 @@ class TournamentRepository:
         await self._db.refresh(tournament)
         return tournament
 
+    async def cancel(self, tournament: Tournament) -> tuple[Tournament, int]:
+        """Cancel a tournament and refund every paid entry to the wallets,
+        atomically. Returns the tournament and the number of refunds."""
+        locked = await self._lock_tournament(tournament.id)
+        if locked is None:
+            raise ValueError('Tournament not found')
+        if locked.status in (TournamentStatus.completed, TournamentStatus.cancelled):
+            raise ValueError('Tournament cannot be cancelled')
+        locked.status = TournamentStatus.cancelled
+        refunded = await refund_tournament_to_wallets(self._db, locked.id)
+        await self._db.commit()
+        return await self.get(locked.id), refunded  # type: ignore[return-value]
+
+    async def complete(self, tournament: Tournament) -> Tournament:
+        """Finish a tournament: status, completion time and champions."""
+        self._mark_completed(tournament)
+        await self._db.commit()
+        return await self.get(tournament.id, fresh=True)  # type: ignore[return-value]
+
+    def _mark_completed(self, tournament: Tournament, champion_ids: list[int] | None = None) -> None:
+        tournament.status = TournamentStatus.completed
+        if tournament.completed_at is None:
+            tournament.completed_at = datetime.now(UTC)
+        if champion_ids:
+            tournament.champion_user_ids = list(champion_ids)
+        elif not tournament.champion_user_ids:
+            tournament.champion_user_ids = self._champions_from_leaderboard(tournament)
+
+    def _champions_from_leaderboard(self, tournament: Tournament) -> list[int] | None:
+        """Winner(s) of a table-based format: the leader and, for fixed
+        pairs, their partner. Knock-out brackets get their champion from the
+        final instead, so an unfinished bracket has none."""
+        if tournament.format == TournamentFormat.single_elimination:
+            return None
+        leaderboard = self.compute_leaderboard(tournament)
+        if not leaderboard:
+            return None
+        top = leaderboard[0]
+        ids = [top.user.id]
+        if get_format(tournament.format).needs_partners and top.partner is not None:
+            ids.append(top.partner.id)
+        return ids
+
     async def maybe_auto_complete_if_overdue(self, tournament: Tournament) -> bool:
-        """If tournament is active and 2h past planned start, set to completed. Return True if updated."""
+        """Close an active tournament that started long ago. True if updated."""
         if tournament.status != TournamentStatus.active:
             return False
-        try:
-            dt_str = f"{tournament.date}T{tournament.start_time}"
-            start_dt = datetime.fromisoformat(dt_str.replace('Z', '+00:00'))
-            if start_dt.tzinfo is None:
-                start_dt = start_dt.replace(tzinfo=UTC)
-            cutoff = start_dt + timedelta(hours=2)
-            if datetime.now(UTC) >= cutoff:
-                tournament.status = TournamentStatus.completed
-                await self._db.commit()
-                await self._db.refresh(tournament)
-                return True
-        except (ValueError, TypeError):
-            pass
-        return False
+        if not is_overdue(tournament.date, tournament.start_time):
+            return False
+        self._mark_completed(tournament)
+        await self._db.commit()
+        await self._db.refresh(tournament)
+        return True
 
     async def delete(self, tournament: Tournament) -> None:
         await self._db.delete(tournament)
@@ -300,9 +364,36 @@ class TournamentRepository:
     async def _lock_tournament(self, tournament_id: int) -> Tournament | None:
         """Acquire a row-level lock on the tournament to serialize roster mutations."""
         result = await self._db.execute(
-            select(Tournament).where(Tournament.id == tournament_id).with_for_update()
+            select(Tournament)
+            .where(Tournament.id == tournament_id)
+            .with_for_update()
+            # The row is usually already in the session; re-read it so the
+            # status checks below see what the previous lock holder wrote.
+            .execution_options(populate_existing=True)
         )
         return result.scalar_one_or_none()
+
+    async def _lock_match(self, match_id: int) -> TournamentMatch | None:
+        result = await self._db.execute(
+            select(TournamentMatch)
+            .where(TournamentMatch.id == match_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()
+
+    async def _refund_if_not_started(
+        self, tournament: Tournament, user_id: int, description: str
+    ) -> None:
+        """Give the entry fee back to the wallet when a seat is released
+        before the tournament starts. Same transaction as the roster change."""
+        if tournament.status in (TournamentStatus.draft, TournamentStatus.registration):
+            await refund_participant_to_wallet(
+                self._db,
+                tournament_id=tournament.id,
+                user_id=user_id,
+                description=description,
+            )
 
     async def _confirmed_count_fresh(self, tournament_id: int) -> int:
         """Count confirmed+invited participants from DB (bypasses session cache)."""
@@ -368,6 +459,8 @@ class TournamentRepository:
         locked = await self._lock_tournament(tournament.id)
         if locked is None:
             raise ValueError('Tournament not found')
+        if locked.status not in {TournamentStatus.draft, TournamentStatus.registration}:
+            raise ValueError('Leaving is allowed only before tournament start')
 
         participant = await self._find_participant_fresh(tournament.id, user_id)
         if not participant:
@@ -375,6 +468,9 @@ class TournamentRepository:
         was_confirmed = participant.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
         await self._db.delete(participant)
         await self._db.flush()
+        await self._refund_if_not_started(
+            locked, user_id, f'Возврат за выход из турнира «{locked.title}»'
+        )
         promoted = None
         if was_confirmed:
             promoted = await self._promote_next_waitlisted(tournament)
@@ -393,6 +489,9 @@ class TournamentRepository:
         was_confirmed = participant.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
         await self._db.delete(participant)
         await self._db.flush()
+        await self._refund_if_not_started(
+            locked, user_id, f'Возврат: организатор снял вас с турнира «{locked.title}»'
+        )
         promoted = None
         if was_confirmed:
             promoted = await self._promote_next_waitlisted(tournament)
@@ -405,15 +504,29 @@ class TournamentRepository:
         old_user_id: int,
         new_user: User,
     ) -> None:
-        participant = next((p for p in tournament.participants if p.user_id == old_user_id), None)
+        locked = await self._lock_tournament(tournament.id)
+        if locked is None:
+            raise ValueError('Tournament not found')
+        participant = await self._find_participant_fresh(tournament.id, old_user_id)
         if not participant:
             raise ValueError('Participant not found')
-        if any(p.user_id == new_user.id for p in tournament.participants):
+        if await self._find_participant_fresh(tournament.id, new_user.id) is not None:
             raise ValueError('Replacement user is already in tournament')
 
+        # The partner (fixed-pair formats) must not keep pointing at the
+        # player who is gone.
+        if participant.partner_id is not None:
+            partner_row = await self._find_participant_fresh(tournament.id, participant.partner_id)
+            if partner_row is not None and partner_row.partner_id == old_user_id:
+                partner_row.partner_id = None
         participant.user_id = new_user.id
         participant.partner_id = None
         participant.seed = None
+        participant.pay_dm_message_id = None
+        await self._db.flush()
+        await self._refund_if_not_started(
+            locked, old_user_id, f'Возврат: вас заменили в турнире «{locked.title}»'
+        )
         await self._db.commit()
 
     async def add_participant_manual(self, tournament: Tournament, user_id: int) -> TournamentParticipant:
@@ -482,6 +595,12 @@ class TournamentRepository:
             raise ValueError('No pending invitation')
         await self._db.delete(participant)
         await self._db.flush()
+        await refund_participant_to_wallet(
+            self._db,
+            tournament_id=tournament.id,
+            user_id=user_id,
+            description='Возврат: вы отказались от места в турнире',
+        )
         promoted = await self._promote_next_waitlisted(tournament)
         await self._db.commit()
         return promoted
@@ -489,8 +608,12 @@ class TournamentRepository:
     # ── Start tournament ─────────────────────────────────────────────────────
 
     async def start(self, tournament: Tournament) -> Tournament:
-        if tournament.status != TournamentStatus.registration:
+        # Two organisers (or a double tap) must not both generate the draw:
+        # take the row lock, then re-check the status on fresh data.
+        locked = await self._lock_tournament(tournament.id)
+        if locked is None or locked.status != TournamentStatus.registration:
             raise ValueError('Tournament must be in registration status to start')
+        tournament = await self.get(tournament.id, fresh=True)  # type: ignore[assignment]
 
         participants = [p for p in tournament.participants if p.status == ParticipantStatus.confirmed.value]
         if len(participants) < 4:
@@ -536,11 +659,44 @@ class TournamentRepository:
             court_numbers=court_numbers,
         )
 
+        # Whoever paid but holds no confirmed seat (waiting list, an invite
+        # that was never accepted) gets the money back now.
+        await refund_unseated_payments(
+            self._db,
+            tournament_id=tournament.id,
+            seated_user_ids={p.user_id for p in participants},
+        )
+
         tournament.status = TournamentStatus.active
         await self._db.commit()
-        return await self.get(tournament.id)  # type: ignore[return-value]
+        return await self.get(tournament.id, fresh=True)  # type: ignore[return-value]
 
     # ── Score submission ──────────────────────────────────────────────────────
+
+    async def _lock_for_result(self, match: TournamentMatch) -> tuple[Tournament, TournamentMatch]:
+        """Serialise everything that records a result in one tournament.
+
+        Locks the tournament row first (the next round is generated from the
+        whole round, so two matches finishing at once must not both do it),
+        then the match row, and returns fresh copies of both.
+        """
+        if await self._lock_tournament(match.tournament_id) is None:
+            raise ValueError('Tournament not found')
+        locked_match = await self._lock_match(match.id)
+        if locked_match is None:
+            raise ValueError('Match not found')
+        tournament = await self.get(match.tournament_id, fresh=True)
+        if tournament is None:
+            raise ValueError('Tournament not found')
+        return tournament, locked_match
+
+    @staticmethod
+    def _require_full_match(match: TournamentMatch) -> None:
+        if not all((
+            match.team1_player1_id, match.team1_player2_id,
+            match.team2_player1_id, match.team2_player2_id,
+        )):
+            raise ValueError('В матче пока нет обеих команд')
 
     async def walkover(
         self, match: TournamentMatch, *, winner_team: int, submitter_id: int
@@ -558,21 +714,23 @@ class TournamentRepository:
         """
         if winner_team not in (1, 2):
             raise ValueError("winner_team must be 1 or 2")
+        tournament, match = await self._lock_for_result(match)
+        if tournament.status != TournamentStatus.active:
+            raise ValueError('Результаты можно вносить только в идущем турнире')
         if match.status == MatchStatus.completed:
             raise ValueError("Match already completed")
+        self._require_full_match(match)
 
         # Americano walkovers must encode a 0:target_games score so the
         # game-based leaderboard reflects the punishment.
         score1: str | None = None
         score2: str | None = None
-        if match.tournament_id is not None:
-            t = await self.get(match.tournament_id)
-            if t and t.format in _SOLO_PER_GAME_FORMATS:
-                target = int((t.format_settings or {}).get("target_games", 21))
-                if winner_team == 1:
-                    score1, score2 = f"{target}-0", f"0-{target}"
-                else:
-                    score1, score2 = f"0-{target}", f"{target}-0"
+        if tournament.format in _SOLO_PER_GAME_FORMATS:
+            target = int((tournament.format_settings or {}).get("target_games", 21))
+            if winner_team == 1:
+                score1, score2 = f"{target}-0", f"0-{target}"
+            else:
+                score1, score2 = f"0-{target}", f"{target}-0"
 
         match.score_team1 = score1
         match.score_team2 = score2
@@ -596,6 +754,9 @@ class TournamentRepository:
         winner_team: int,
         force_complete: bool = False,
     ) -> TournamentMatch:
+        tournament, match = await self._lock_for_result(match)
+        if tournament.status != TournamentStatus.active:
+            raise ValueError('Результаты можно вносить только в идущем турнире')
         player_ids = {
             match.team1_player1_id,
             match.team1_player2_id,
@@ -606,6 +767,11 @@ class TournamentRepository:
             raise ValueError('You are not a participant of this match')
         if match.status == MatchStatus.completed:
             raise ValueError('Match already completed')
+        self._require_full_match(match)
+        score_team1, score_team2 = normalize_score(
+            score_team1, score_team2, winner_team,
+            per_game=tournament.format in _SOLO_PER_GAME_FORMATS,
+        )
 
         if force_complete:
             match.score_team1 = score_team1
@@ -613,6 +779,7 @@ class TournamentRepository:
             match.winner_team = winner_team
             match.submitted_by_id = submitter_id
             match.status = MatchStatus.completed
+            match.is_walkover = False
             await self._update_leaderboard_stats(match)
             await self._after_match_completed(match)
         elif match.status == MatchStatus.scheduled:
@@ -627,7 +794,7 @@ class TournamentRepository:
             if match.winner_team == winner_team:
                 match.status = MatchStatus.completed
                 await self._update_leaderboard_stats(match)
-                await self._maybe_complete_tournament(match.tournament_id)
+                await self._after_match_completed(match)
             else:
                 # disagreement — reset
                 match.status = MatchStatus.scheduled
@@ -640,6 +807,139 @@ class TournamentRepository:
         await self._db.refresh(match)
         return match
 
+    # ── Correcting / erasing a recorded result ───────────────────────────────
+
+    async def _drop_later_rounds(self, tournament: Tournament, after_round: int) -> None:
+        """Remove rounds generated from a result that is being changed.
+
+        Allowed only while nobody has played in them; otherwise the caller
+        gets a ``ValueError`` and nothing changes.
+        """
+        later = [m for m in tournament.matches if m.round > after_round]
+        if not later:
+            return
+        if any(
+            m.status != MatchStatus.scheduled and not self._is_bye(m)
+            for m in later
+        ):
+            raise ValueError(
+                'Следующий раунд уже сыгран по этому результату — изменить победителя нельзя'
+            )
+        for m in later:
+            await self._db.delete(m)
+        await self._db.flush()
+
+    @staticmethod
+    def _is_bye(match: TournamentMatch) -> bool:
+        return not all((
+            match.team1_player1_id, match.team1_player2_id,
+            match.team2_player1_id, match.team2_player2_id,
+        ))
+
+    async def _undo_result_effects(self, match: TournamentMatch) -> None:
+        """Take back what a completed match gave the players: the global
+        rating change and the games / wins counters."""
+        from app.services.rating import revert_match_rating
+
+        if match.status != MatchStatus.completed or match.is_walkover:
+            return
+        await revert_match_rating(self._db, match.id)
+        t1 = [i for i in (match.team1_player1_id, match.team1_player2_id) if i]
+        t2 = [i for i in (match.team2_player1_id, match.team2_player2_id) if i]
+        winners = t1 if match.winner_team == 1 else t2
+        users = (
+            await self._db.execute(select(User).where(User.id.in_(t1 + t2)).with_for_update())
+        ).scalars().all()
+        for user in users:
+            user.games_count = max(0, user.games_count - 1)
+            if user.id in winners:
+                user.wins_count = max(0, user.wins_count - 1)
+
+    async def correct_score(
+        self,
+        match: TournamentMatch,
+        *,
+        submitter_id: int,
+        score_team1: str,
+        score_team2: str,
+        winner_team: int,
+    ) -> TournamentMatch:
+        """Replace the result of an already completed match (typo fix).
+
+        Rating and counters of the old result are reverted and the new one
+        applied. If the winner changes in a format where the next round was
+        built from this result, that round is rebuilt — unless somebody has
+        already played in it.
+        """
+        tournament, match = await self._lock_for_result(match)
+        if tournament.status not in (TournamentStatus.active, TournamentStatus.completed):
+            raise ValueError('Результат можно исправить только в идущем или завершённом турнире')
+        if match.status != MatchStatus.completed:
+            raise ValueError('У матча ещё нет результата')
+        self._require_full_match(match)
+        score_team1, score_team2 = normalize_score(
+            score_team1, score_team2, winner_team,
+            per_game=tournament.format in _SOLO_PER_GAME_FORMATS,
+        )
+
+        rebuilds_draw = tournament.format in _DRAW_DEPENDS_ON_WINNER or (
+            tournament.format in _DRAW_DEPENDS_ON_POINTS
+        )
+        result_changed = (
+            match.winner_team != winner_team
+            or (tournament.format in _DRAW_DEPENDS_ON_POINTS and match.score_team1 != score_team1)
+        )
+        if rebuilds_draw and result_changed:
+            await self._drop_later_rounds(tournament, match.round)
+
+        await self._undo_result_effects(match)
+        match.score_team1 = score_team1
+        match.score_team2 = score_team2
+        match.winner_team = winner_team
+        match.submitted_by_id = submitter_id
+        match.is_walkover = False
+        await self._db.flush()
+        await self._update_leaderboard_stats(match)
+
+        tournament = await self.get(tournament.id, fresh=True)  # type: ignore[assignment]
+        was_completed = tournament.status == TournamentStatus.completed
+        if was_completed:
+            # Let the format decide again whether this result ends the tournament.
+            tournament.status = TournamentStatus.active
+            tournament.champion_user_ids = None
+        await self._after_match_completed(match)
+        if was_completed and tournament.status != TournamentStatus.completed and not any(
+            m.status != MatchStatus.completed for m in tournament.matches if not self._is_bye(m)
+        ):
+            self._mark_completed(tournament)
+        await self._db.commit()
+        await self._db.refresh(match)
+        return match
+
+    async def reset_match(self, match: TournamentMatch) -> TournamentMatch:
+        """Erase a recorded result so the match can be played / entered again."""
+        tournament, match = await self._lock_for_result(match)
+        if match.status == MatchStatus.scheduled:
+            return match
+        self._require_full_match(match)
+        if tournament.format in _DRAW_DEPENDS_ON_WINNER or tournament.format in _DRAW_DEPENDS_ON_POINTS:
+            await self._drop_later_rounds(tournament, match.round)
+
+        await self._undo_result_effects(match)
+        match.status = MatchStatus.scheduled
+        match.score_team1 = None
+        match.score_team2 = None
+        match.winner_team = None
+        match.submitted_by_id = None
+        match.is_walkover = False
+        if tournament.status == TournamentStatus.completed:
+            tournament.status = TournamentStatus.active
+            tournament.champion_user_ids = None
+            tournament.completed_at = None
+        await self._db.commit()
+        await self._db.refresh(match)
+        return match
+
     async def _after_match_completed(self, match: TournamentMatch) -> None:
         """Advance the bracket / mark the tournament finished.
 
@@ -647,11 +947,10 @@ class TournamentRepository:
         bracket formats this generates the next round and (on the final)
         returns the champion's user-ids. For league formats the strategy
         is a no-op and we fall back to "all playable matches done →
-        completed".
+        completed", with the leaderboard leader as the champion.
         """
-        # Reload the tournament eagerly so we have ``format`` and the
-        # full match list available.
-        tournament = await self.get(match.tournament_id)
+        await self._db.flush()
+        tournament = await self.get(match.tournament_id, fresh=True)
         if tournament is None:
             return
 
@@ -661,9 +960,8 @@ class TournamentRepository:
         )
 
         if champion_ids:
-            tournament.champion_user_ids = list(champion_ids)
-            tournament.status = TournamentStatus.completed
-            tournament.completed_at = datetime.now(UTC)
+            tournament.champion_user_ids = None
+            self._mark_completed(tournament, list(champion_ids))
             return
 
         # League fallback: completed iff every fully-staffed match is done.
@@ -678,8 +976,8 @@ class TournamentRepository:
             )
         )
         if remaining_result.scalar_one() == 0 and tournament.status == TournamentStatus.active:
-            tournament.status = TournamentStatus.completed
-            tournament.completed_at = datetime.now(UTC)
+            tournament.champion_user_ids = None
+            self._mark_completed(tournament)
 
     async def _update_leaderboard_stats(self, match: TournamentMatch) -> None:
         """Update global rating, games_count and wins_count after a match completes."""
@@ -773,6 +1071,12 @@ class TournamentRepository:
             # match — "your team scored 21 games → you get 21 points".
             return max(0, team1_units), max(0, team2_units)
 
+        # King of Court: the ladder is as tall as the courts actually played
+        # on (6 players on 2 booked courts fill only one).
+        koc_courts = max(
+            (m.court_number or 1 for m in tournament.matches), default=max(1, tournament.courts_count)
+        )
+
         # Head-to-head: pid → other_pid → wins-against-other for tie-break
         h2h: dict[int, dict[int, int]] = {}
 
@@ -802,7 +1106,7 @@ class TournamentRepository:
                 if tournament_format == TournamentFormat.king_of_court:
                     # KoC scoring: court value = (courts_count - court_no + 1),
                     # winner gets full, loser gets half.
-                    courts = max(1, tournament.courts_count)
+                    courts = koc_courts
                     court_no = match.court_number or courts
                     court_value = max(1, courts - court_no + 1)
                     if match.winner_team == 1:

@@ -7,6 +7,7 @@
  * N+1. Horizontally-scrollable on narrow Telegram WebView.
  */
 import { useNavigate } from 'react-router-dom'
+import { sideScore } from '@/lib/score'
 import { Trophy, UserX } from 'lucide-react'
 import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
@@ -55,10 +56,14 @@ export function BracketView({ tournament, myUserId, canModerate, onWalkover }: P
 
   const r1Matches = (byRound.get(rounds[0]) ?? []).length || 1
 
+  // Results are entered — and, if a typo slipped in, corrected — by the
+  // organiser or an admin only; the server refuses everybody else.
   const canEnterScore = (m: TournamentMatch): boolean => {
-    if (m.status === 'completed') return false
-    if (canModerate) return true
-    return isMyMatch(m, myUserId)
+    if (!canModerate) return false
+    if (tournament.status !== 'active' && tournament.status !== 'completed') return false
+    if (!m.team1_player1 || !m.team1_player2 || !m.team2_player1 || !m.team2_player2) return false
+    if (m.status === 'completed') return !m.is_walkover
+    return tournament.status === 'active'
   }
   const goToScore = (matchId: number) => {
     navigate(`/tournaments/${tournament.id}/matches/${matchId}/score`)
@@ -159,7 +164,7 @@ export function BracketView({ tournament, myUserId, canModerate, onWalkover }: P
                           <TeamRow
                             p1={m.team1_player1}
                             p2={m.team1_player2}
-                            score={m.score_team1}
+                            score={sideScore(m.score_team1)}
                             won={t1Won}
                             walkover={!!m.is_walkover}
                           />
@@ -167,7 +172,7 @@ export function BracketView({ tournament, myUserId, canModerate, onWalkover }: P
                           <TeamRow
                             p1={m.team2_player1}
                             p2={m.team2_player2}
-                            score={m.score_team2}
+                            score={sideScore(m.score_team2)}
                             won={t2Won}
                             walkover={!!m.is_walkover}
                           />

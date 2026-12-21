@@ -181,10 +181,16 @@ class KingOfCourtFormat(RoundLadderFormatMixin):
     async def build_next_round(self, db, *, tournament, completed_round) -> None:
         s = self.normalize_settings(tournament.format_settings or {})
         next_round = completed_round + 1
-        num_courts = max(1, tournament.courts_count)
 
-        prev_matches = [m for m in tournament.matches if m.round == completed_round]
+        prev_matches = sorted(
+            (m for m in tournament.matches if m.round == completed_round),
+            key=lambda m: m.court_number or 1,
+        )
+        # The ladder has as many courts as are actually in play — with 6
+        # players on 2 booked courts only one court can be filled.
+        num_courts = max(1, len(prev_matches))
         new_courts = _redistribute(previous_round_matches=prev_matches, num_courts=num_courts)
+        self._rotate_bench(tournament, prev_matches, new_courts, num_courts)
 
         clock = _clock_for_round(
             tournament.start_time, completed_round, s["round_duration_minutes"]
@@ -192,10 +198,6 @@ class KingOfCourtFormat(RoundLadderFormatMixin):
         for court_no in sorted(new_courts):
             players = new_courts[court_no]
             if len(players) != 4:
-                # If a court doesn't have exactly 4 (would only happen
-                # with an odd player count or upstream bug), skip it for
-                # this round — those players get bye-averaging in the
-                # leaderboard.
                 continue
             t1p1, t1p2, t2p1, t2p2 = _pair_court(players)
             db.add(TournamentMatch(
@@ -211,3 +213,46 @@ class KingOfCourtFormat(RoundLadderFormatMixin):
                 team2_player2_id=t2p2,
                 status=MatchStatus.scheduled,
             ))
+
+    @staticmethod
+    def _rotate_bench(tournament, prev_matches, new_courts, num_courts) -> None:
+        """Players without a court (N not a multiple of 4) come in on the
+        bottom court in place of the pair that just lost there; whoever has
+        waited longest goes first. Mutates ``new_courts``."""
+        in_prev = {
+            pid
+            for m in prev_matches
+            for pid in (
+                m.team1_player1_id, m.team1_player2_id,
+                m.team2_player1_id, m.team2_player2_id,
+            )
+            if pid is not None
+        }
+        bench = [
+            p.user_id for p in tournament.participants
+            if p.status == "confirmed" and p.user_id not in in_prev
+        ]
+        if not bench or not prev_matches:
+            return
+        last_played: dict[int, int] = {}
+        games: dict[int, int] = {}
+        for m in tournament.matches:
+            for pid in (
+                m.team1_player1_id, m.team1_player2_id,
+                m.team2_player1_id, m.team2_player2_id,
+            ):
+                if pid is not None:
+                    last_played[pid] = max(last_played.get(pid, 0), m.round)
+                    games[pid] = games.get(pid, 0) + 1
+        bench.sort(key=lambda pid: (last_played.get(pid, 0), pid))
+
+        bottom_match = prev_matches[-1]
+        _, bottom_losers = _winners_losers(bottom_match)
+        # If only one player is waiting, the loser who has played more rests.
+        bottom_losers.sort(key=lambda pid: (-games.get(pid, 0), pid))
+        swaps = min(len(bench), len(bottom_losers))
+        leaving = set(bottom_losers[:swaps])
+        entering = bench[:swaps]
+        bottom = [entry for entry in new_courts[num_courts] if entry[0] not in leaving]
+        bottom.extend((pid, False) for pid in entering)
+        new_courts[num_courts] = bottom

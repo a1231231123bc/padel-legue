@@ -131,7 +131,6 @@ export function TournamentDetailPage() {
         result = await paymentsApiClient.tournamentCheckout({
           tournament_id: tournament.id,
           amount: amountFils,
-          currency: 'AED',
           tournament_code: tournament.entry_code,
         })
       } catch (payErr: unknown) {
@@ -171,16 +170,9 @@ export function TournamentDetailPage() {
     }
   }
   const { mutate: leave, isPending: isLeaving } = useMutation({
-    mutationFn: async () => {
-      if (hasTournamentPrice && tournament) {
-        try {
-          await paymentsApiClient.tournamentRefund(tournament.id)
-        } catch {
-          // refund is best-effort; don't block leave
-        }
-      }
-      return tournamentsApi.leave(Number(id))
-    },
+    // The server returns a paid entry fee to the wallet as part of leaving —
+    // one step, so "left but not refunded" (or the reverse) cannot happen.
+    mutationFn: () => tournamentsApi.leave(Number(id)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
@@ -815,6 +807,7 @@ export function TournamentDetailPage() {
             tournament={currentTournament}
             isInvited={isInvited}
             isOrganizer={isOrganizer}
+            canMessageParticipants={isOrganizer || isAdmin}
             hasTournamentPrice={hasTournamentPrice}
             canModerateParticipants={canModerateParticipants}
             isKickingParticipant={isKickingParticipant}
@@ -1041,6 +1034,24 @@ export function TournamentDetailPage() {
                 </>
               )}
             </button>
+
+            {isParticipant ? (
+              <p className="text-tg-muted text-xs text-center mb-3">
+                Вы уже записаны. Оплатить можно наличными на месте.
+              </p>
+            ) : (
+              <button
+                onClick={() => {
+                  setShowPaymentModal(false)
+                  join()
+                }}
+                disabled={isJoining}
+                className="w-full bg-tg-card border border-tg-accent text-tg-accent font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2"
+              >
+                <UserPlus className="h-5 w-5" />
+                Записаться, оплачу на месте
+              </button>
+            )}
 
             <button
               onClick={() => setShowPaymentModal(false)}

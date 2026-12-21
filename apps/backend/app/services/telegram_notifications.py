@@ -1,3 +1,4 @@
+import html
 import logging
 from collections.abc import Iterable
 from datetime import datetime
@@ -77,6 +78,8 @@ async def send_telegram_message(
     message_thread_id: int | None = None,
     parse_mode: str | None = None,
 ) -> int | None:
+    if not settings.bot_token:
+        return None  # bot not configured (local run, tests)
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
     payload: dict[str, object] = {
         "chat_id": chat_id,
@@ -122,6 +125,8 @@ async def edit_telegram_message(
     parse_mode: str | None = None,
     reply_markup: dict | None = None,
 ) -> None:
+    if not settings.bot_token:
+        return None  # bot not configured (local run, tests)
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/editMessageText"
     payload: dict[str, object] = {
         "chat_id": chat_id,
@@ -139,6 +144,21 @@ async def edit_telegram_message(
             response.raise_for_status()
     except Exception:
         logger.exception("Failed to edit Telegram message chat_id=%s msg_id=%s", chat_id, message_id)
+
+
+def _esc(value: object) -> str:
+    """Escape user-supplied text for Telegram's HTML parse mode."""
+    return html.escape(str(value), quote=True)
+
+
+def _safe_url(url: str | None) -> str | None:
+    """Only http(s) links go into an ``href``; anything else is dropped."""
+    if not url:
+        return None
+    url = url.strip()
+    if not url.lower().startswith(("https://", "http://")):
+        return None
+    return html.escape(url, quote=True)
 
 
 def format_community_announcement(
@@ -162,15 +182,15 @@ def format_community_announcement(
     when_line = f"{day_name}, {date_display} в {time_str}" if (day_name and time_str) else f"{date_display} в {time_str}" if time_str else date_display
 
     max_p = tournament.max_participants or (tournament.courts_count or 1) * 4
-    venue = tournament.venue_name or "Место уточняется"
-    venue_maps_url = venue_maps_url or (
-        tournament.format_settings or {}
-    ).get("venue_maps_url")
+    venue = _esc(tournament.venue_name or "Место уточняется")
+    venue_maps_url = _safe_url(
+        venue_maps_url or (tournament.format_settings or {}).get("venue_maps_url")
+    )
     venue_display = (
         f'<a href="{venue_maps_url}">{venue}</a>' if venue_maps_url else venue
     )
 
-    levels = f"{tournament.min_level or '—'} / {tournament.max_level or '—'}"
+    levels = _esc(f"{tournament.min_level or '—'} / {tournament.max_level or '—'}")
 
     price = "Бесплатно"
     if tournament.format_settings:
@@ -200,7 +220,7 @@ def format_community_announcement(
 
     if names:
         for i, name in enumerate(names, 1):
-            lines.append(f"{i}. 🎾 {name}")
+            lines.append(f"{i}. 🎾 {_esc(name)}")
         lines.append("")
     else:
         lines.append("Будь первым! 🏆")
@@ -210,12 +230,12 @@ def format_community_announcement(
     if waitlist:
         lines.append("<b>📋 Waiting list:</b>")
         for i, name in enumerate(waitlist, 1):
-            lines.append(f"{i}. 🎾 {name}")
+            lines.append(f"{i}. 🎾 {_esc(name)}")
         lines.append("")
 
     desc = (tournament.description or "").strip()
     if desc:
-        lines.append(desc.replace("<", "&lt;").replace(">", "&gt;"))
+        lines.append(_esc(desc))
         lines.append("")
 
     bot_mention = f"@{settings.telegram_bot_username.lstrip('@')}"
@@ -346,14 +366,14 @@ def format_pay_or_decline_dm(
     """User-friendly message when participant joined via callback and needs to pay."""
     time_str = (start_time or "")[:5]
     lines = [
-        f"🎾 Вы записались на турнир «{tournament_title}»!",
+        f"🎾 Вы записались на турнир «{_esc(tournament_title)}»!",
         "",
         f"📅 {date} в {time_str}",
     ]
     if venue_name and venue_name.strip():
-        venue_escaped = venue_name.strip().replace("<", "&lt;").replace(">", "&gt;")
-        if venue_maps_url and venue_maps_url.strip():
-            lines.append(f'📍 <a href="{venue_maps_url.strip()}">{venue_escaped}</a>')
+        venue_escaped = _esc(venue_name.strip())
+        if _safe_url(venue_maps_url):
+            lines.append(f'📍 <a href="{_safe_url(venue_maps_url)}">{venue_escaped}</a>')
         else:
             lines.append(f"📍 {venue_escaped}")
     lines.extend([
@@ -389,6 +409,8 @@ async def send_pay_or_decline_message(
     entry_code: str,
 ) -> int | None:
     """Send message with two buttons: Отказаться and Оплатить. Returns message_id if successful."""
+    if not settings.bot_token:
+        return None  # bot not configured (local run, tests)
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
     payload: dict[str, object] = {
         "chat_id": chat_id,
@@ -420,14 +442,14 @@ def format_paid_dm(
     """Message when participant has paid — show confirmation and Посмотреть детали button."""
     time_str = (start_time or "")[:5]
     lines = [
-        f"✅ Оплачено! Вы в турнире «{tournament_title}»",
+        f"✅ Оплачено! Вы в турнире «{_esc(tournament_title)}»",
         "",
         f"📅 {date} в {time_str}",
     ]
     if venue_name and venue_name.strip():
-        venue_escaped = venue_name.strip().replace("<", "&lt;").replace(">", "&gt;")
-        if venue_maps_url and venue_maps_url.strip():
-            lines.append(f'📍 <a href="{venue_maps_url.strip()}">{venue_escaped}</a>')
+        venue_escaped = _esc(venue_name.strip())
+        if _safe_url(venue_maps_url):
+            lines.append(f'📍 <a href="{_safe_url(venue_maps_url)}">{venue_escaped}</a>')
         else:
             lines.append(f"📍 {venue_escaped}")
     return "\n".join(lines)

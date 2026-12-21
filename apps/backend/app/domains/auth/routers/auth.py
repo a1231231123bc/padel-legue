@@ -7,7 +7,7 @@ Apple/Google/VK later = implementing their ``verify()`` — this router is done.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings

@@ -388,6 +388,60 @@ async def _fetch_participants_paid(db: AsyncSession, tournament_id: int, user_id
         return {}
 
 
+# NOTE: must be declared before '/{tournament_id}', otherwise FastAPI matches
+# 'champions' as a tournament id and returns 422.
+@router.get('/champions')
+async def list_champions(
+    limit: int = 20,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Recently completed tournaments with their champions.
+
+    Returns lightweight rows for the Hall of Fame ribbon: tournament title,
+    date, format, champion player names. Sorted newest first.
+    """
+    result = await db.execute(
+        text("""
+        SELECT t.id, t.title, t.format::text, t.date, t.completed_at,
+               t.champion_user_ids,
+               t.entry_code
+        FROM tournaments t
+        WHERE t.status = 'completed' AND t.champion_user_ids IS NOT NULL
+        ORDER BY t.completed_at DESC NULLS LAST
+        LIMIT :lim
+        """),
+        {'lim': max(1, min(100, limit))},
+    )
+    rows = result.mappings().all()
+    if not rows:
+        return []
+
+    user_ids: set[int] = set()
+    for r in rows:
+        for uid in (r['champion_user_ids'] or []):
+            user_ids.add(int(uid))
+    users_result = await db.execute(
+        text('SELECT id, first_name, last_name, username, photo_url, level FROM users WHERE id = ANY(:ids)'),
+        {'ids': list(user_ids)},
+    )
+    users_by_id = {u['id']: dict(u) for u in users_result.mappings().all()}
+
+    out = []
+    for r in rows:
+        champs = [users_by_id.get(int(uid)) for uid in (r['champion_user_ids'] or []) if int(uid) in users_by_id]
+        out.append({
+            'tournament_id': r['id'],
+            'title': r['title'],
+            'format': r['format'],
+            'date': r['date'],
+            'completed_at': r['completed_at'].isoformat() if r['completed_at'] else None,
+            'entry_code': r['entry_code'],
+            'champions': champs,
+        })
+    return out
+
+
 @router.get('/{tournament_id}', response_model=TournamentDetailResponse)
 async def get_tournament(
     tournament_id: int,
@@ -705,23 +759,14 @@ async def cancel_tournament(
     if tournament.status in (TournamentStatus.completed, TournamentStatus.cancelled):
         raise HTTPException(status_code=400, detail='Tournament cannot be cancelled')
 
-    tournament = await repo.set_status(tournament, TournamentStatus.cancelled)
+    # Status change and refunds are one transaction: either the tournament
+    # is cancelled and everybody has their money back, or nothing happened.
+    try:
+        tournament, refunded = await repo.cancel(tournament)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    logger.info("Tournament %s cancelled: refunded %s payment(s)", tournament.id, refunded)
     deep_link = tournament_deep_link(tournament.entry_code)
-
-    # Refund paid participants to wallet — direct call now that payments
-    # lives in this same service. Same DB transaction, no HTTP roundtrip.
-    if _has_tournament_price(tournament):
-        try:
-            from app.routers.internal import refund_tournament_on_cancel_inline
-            credited = await refund_tournament_on_cancel_inline(db, tournament.id)
-            logger.info(
-                "Tournament %s cancelled: refunded %s participants",
-                tournament.id, credited,
-            )
-        except Exception:
-            logger.exception(
-                "refund-tournament-on-cancel failed for tournament %s", tournament.id
-            )
 
     body_msg = (
         "Если вы оплачивали участие — средства возвращены на баланс в приложении."
@@ -790,7 +835,7 @@ async def complete_tournament(
     if any(match.status != MatchStatus.completed for match in playable_matches):
         raise HTTPException(status_code=400, detail='Not all matches are completed yet')
 
-    tournament = await repo.set_status(tournament, TournamentStatus.completed)
+    tournament = await repo.complete(tournament)
     deep_link = tournament_deep_link(tournament.entry_code)
     await _notify(
         db=db,
@@ -1198,59 +1243,44 @@ async def submit_score(
     return match
 
 
-# ── Hall of fame & H2H ────────────────────────────────────────────────────────
-
-
-@router.get('/champions')
-async def list_champions(
-    limit: int = 20,
+@router.put('/{tournament_id}/matches/{match_id}/score', response_model=MatchResponse)
+async def correct_score(
+    tournament_id: int,
+    match_id: int,
+    body: SubmitScoreRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Recently completed tournaments with their champions.
+    """Fix a result that was entered wrong (organiser or admin).
 
-    Returns lightweight rows for the Hall of Fame ribbon: tournament title,
-    date, format, champion player names. Sorted newest first.
+    The old result's effect on the global rating and on games / wins is
+    taken back and the new one applied. If the winner changes and the next
+    round was drawn from this result, that round is redrawn — as long as
+    nobody has played in it yet.
     """
-    result = await db.execute(
-        text("""
-        SELECT t.id, t.title, t.format::text, t.date, t.completed_at,
-               t.champion_user_ids,
-               t.entry_code
-        FROM tournaments t
-        WHERE t.status = 'completed' AND t.champion_user_ids IS NOT NULL
-        ORDER BY t.completed_at DESC NULLS LAST
-        LIMIT :lim
-        """),
-        {'lim': max(1, min(100, limit))},
-    )
-    rows = result.mappings().all()
-    if not rows:
-        return []
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Only organizer or admin can correct score')
+    match = await repo.get_match(match_id)
+    if not match or match.tournament_id != tournament_id:
+        raise HTTPException(status_code=404, detail='Match not found')
+    try:
+        match = await repo.correct_score(
+            match,
+            submitter_id=current_user.id,
+            score_team1=body.score_team1,
+            score_team2=body.score_team2,
+            winner_team=body.winner_team,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return match
 
-    user_ids: set[int] = set()
-    for r in rows:
-        for uid in (r['champion_user_ids'] or []):
-            user_ids.add(int(uid))
-    users_result = await db.execute(
-        text('SELECT id, first_name, last_name, username, photo_url, level FROM users WHERE id = ANY(:ids)'),
-        {'ids': list(user_ids)},
-    )
-    users_by_id = {u['id']: dict(u) for u in users_result.mappings().all()}
 
-    out = []
-    for r in rows:
-        champs = [users_by_id.get(int(uid)) for uid in (r['champion_user_ids'] or []) if int(uid) in users_by_id]
-        out.append({
-            'tournament_id': r['id'],
-            'title': r['title'],
-            'format': r['format'],
-            'date': r['date'],
-            'completed_at': r['completed_at'].isoformat() if r['completed_at'] else None,
-            'entry_code': r['entry_code'],
-            'champions': champs,
-        })
-    return out
+# ── Hall of fame & H2H ────────────────────────────────────────────────────────
 
 
 @router.get('/h2h/{user_id}', response_model=dict)

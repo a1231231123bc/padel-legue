@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import itertools
 import random
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +14,24 @@ from app.models.tournament import (
 )
 
 
+def round_robin_rounds(n_teams: int) -> list[list[tuple[int, int]]]:
+    """Circle method: every team meets every other once, and no team plays
+    twice in the same round. With an odd count one team rests per round."""
+    slots: list[int | None] = list(range(n_teams))
+    if len(slots) % 2:
+        slots.append(None)
+    rounds: list[list[tuple[int, int]]] = []
+    for _ in range(max(0, len(slots) - 1)):
+        pairs: list[tuple[int, int]] = []
+        for i in range(len(slots) // 2):
+            a, b = slots[i], slots[-1 - i]
+            if a is not None and b is not None:
+                pairs.append((a, b))
+        rounds.append(pairs)
+        slots = [slots[0], slots[-1], *slots[1:-1]]
+    return rounds
+
+
 async def generate_round_robin_matches(
     db: AsyncSession,
     *,
@@ -23,28 +40,42 @@ async def generate_round_robin_matches(
     start_time: str,
     match_duration_minutes: int,
     match_limit: int | None,
+    court_numbers: list[int] | None = None,
 ) -> None:
-    """Every team plays every other team once. Optional cap by `match_limit`."""
-    pairs = list(itertools.combinations(range(len(teams)), 2))
-    random.shuffle(pairs)
-    if match_limit is not None:
-        pairs = pairs[: max(0, match_limit)]
+    """Every team plays every other team once, laid out in rounds.
+
+    Matches of a round are spread over the available courts; if there are
+    more matches than courts the rest of the round follows in the next
+    time slot. ``match_limit`` optionally caps the total number of matches.
+    """
+    teams = list(teams)
+    random.shuffle(teams)
+    courts = court_numbers or [1]
 
     total_min = parse_start_minutes(start_time)
-    for match_num, (i, j) in enumerate(pairs):
-        db.add(TournamentMatch(
-            tournament_id=tournament_id,
-            court_id=None,
-            round=1,
-            match_number=match_num + 1,
-            scheduled_time=fmt_clock(total_min),
-            team1_player1_id=teams[i][0],
-            team1_player2_id=teams[i][1],
-            team2_player1_id=teams[j][0],
-            team2_player2_id=teams[j][1],
-            status=MatchStatus.scheduled,
-        ))
-        total_min += match_duration_minutes
+    created = 0
+    for round_idx, pairs in enumerate(round_robin_rounds(len(teams)), start=1):
+        slots_used = 0
+        for k, (i, j) in enumerate(pairs):
+            if match_limit is not None and created >= max(0, match_limit):
+                return
+            slot = k // len(courts)
+            slots_used = max(slots_used, slot + 1)
+            db.add(TournamentMatch(
+                tournament_id=tournament_id,
+                court_id=None,
+                court_number=courts[k % len(courts)],
+                round=round_idx,
+                match_number=k + 1,
+                scheduled_time=fmt_clock(total_min + slot * match_duration_minutes),
+                team1_player1_id=teams[i][0],
+                team1_player2_id=teams[i][1],
+                team2_player1_id=teams[j][0],
+                team2_player2_id=teams[j][1],
+                status=MatchStatus.scheduled,
+            ))
+            created += 1
+        total_min += slots_used * match_duration_minutes
 
 
 class RoundRobinFormat(LeagueFormatMixin):
@@ -74,4 +105,5 @@ class RoundRobinFormat(LeagueFormatMixin):
             start_time=tournament.start_time,
             match_duration_minutes=settings["match_duration_minutes"],
             match_limit=None,
+            court_numbers=court_numbers,
         )
