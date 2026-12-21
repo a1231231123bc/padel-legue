@@ -414,3 +414,70 @@ async def test_bookings_are_switched_off(api, people):
         headers=as_user(players[0]),
     )
     assert r.status_code == 404
+
+
+# ── Card payments (Ziina webhook) ────────────────────────────────────────────
+
+async def _open_card_payment(session_factory, t, user, *, wallet_part=0):
+    """A checkout that was sent to the card page and is waiting for the bank."""
+    async with session_factory() as s:
+        p = Payment(
+            tournament_id=t["id"], user_id=user.id, ziina_intent_id=f"intent-{t['id']}-{user.id}",
+            amount=PRICE * 100, wallet_amount=wallet_part, currency="RUB",
+            status=PaymentStatus.requires_payment,
+        )
+        s.add(p)
+        await s.commit()
+        return p.ziina_intent_id
+
+
+def _event(intent_id, status):
+    return {"event": "payment_intent.status.updated", "data": {"id": intent_id, "status": status}}
+
+
+@pytest.mark.asyncio
+async def test_card_payment_completes_and_takes_the_wallet_part_once(api, session_factory, people):
+    admin, players = people
+    t = await _create(api, admin)
+    await _join(api, t, players[:4])
+    await _topup(session_factory, players[0], 3000)
+    intent = await _open_card_payment(session_factory, t, players[0], wallet_part=3000)
+
+    for _ in range(2):  # Ziina repeats webhooks
+        r = await api.post(f"{API}/payments/webhook", json=_event(intent, "completed"))
+        assert r.status_code == 200, r.text
+    assert await _balance(session_factory, players[0]) == 0, "wallet part is debited exactly once"
+    d = await _detail(api, t, admin)
+    paid = {p["user"]["id"]: p.get("paid") for p in d["participants"]}
+    assert paid[players[0].id] is True
+
+
+@pytest.mark.asyncio
+async def test_late_card_payment_for_a_cancelled_tournament_goes_to_the_wallet(api, session_factory, people):
+    admin, players = people
+    t = await _create(api, admin)
+    await _join(api, t, players[:4])
+    intent = await _open_card_payment(session_factory, t, players[0])
+    async with session_factory() as s:  # the player paid on the bank page after the cancel
+        row = await s.get(Tournament, t["id"])
+        row.status = "cancelled"
+        await s.commit()
+
+    r = await api.post(f"{API}/payments/webhook", json=_event(intent, "completed"))
+    assert r.status_code == 200, r.text
+    assert r.json()["payment_status"] == "refunded"
+    assert await _balance(session_factory, players[0]) == PRICE * 100
+
+
+@pytest.mark.asyncio
+async def test_unsigned_webhook_is_refused_outside_development(api, session_factory, monkeypatch, people):
+    from app.config import settings
+
+    admin, players = people
+    t = await _create(api, admin)
+    await _join(api, t, players[:4])
+    intent = await _open_card_payment(session_factory, t, players[0])
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "ziina_webhook_secret", "")
+    r = await api.post(f"{API}/payments/webhook", json=_event(intent, "completed"))
+    assert r.status_code == 401, "anyone could mark a payment as paid"
