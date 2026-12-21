@@ -5,7 +5,8 @@
 import { Clock, Crown, MessageCircle, X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import type { Tournament, TournamentParticipant } from '@/lib/api'
-import { LEVEL_RANK } from '@/lib/utils'
+import { cn, LEVEL_RANK } from '@/lib/utils'
+import { isBloom } from '@/lib/theme'
 
 interface Props {
   tournament: Tournament
@@ -55,6 +56,11 @@ export function ParticipantsSection({
           .map(({ p, regNum }, idx, arr) => (
             <div key={p.id}>
               <div className="flex items-center gap-4 py-2.5 min-h-[44px]">
+                {isBloom ? (
+                  <span className="w-11 shrink-0 text-[30px] leading-none font-semibold text-[#F5689B] opacity-75 tabular-nums">
+                    {String(regNum).padStart(2, '0')}
+                  </span>
+                ) : (
                 <Avatar
                   firstName={p.user.first_name}
                   lastName={p.user.last_name}
@@ -62,10 +68,11 @@ export function ParticipantsSection({
                   registrationNumber={regNum}
                   size="md"
                 />
+                )}
                 <div className="flex-1 min-w-0">
-                  <p className="text-tg-text text-[15px] font-medium truncate whitespace-nowrap">
+                  <p className={cn('text-tg-text truncate whitespace-nowrap', isBloom ? 'text-[16px] font-semibold' : 'text-[15px] font-medium')}>
                     {p.user.first_name} {p.user.last_name ?? ''}
-                    <span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
+                    <span className={isBloom ? 'text-tg-muted font-semibold' : 'text-tg-muted font-extrabold opacity-90'}> · {p.user.level}</span>
                     {p.status === 'invited' && (
                       <span className="text-tg-accent text-xs ml-1.5">приглашён</span>
                     )}
@@ -77,10 +84,10 @@ export function ParticipantsSection({
                   </p>
                   {p.user.id === tournament.organizer.id && (
                     <p
-                      className="text-tg-muted text-[11px] mt-px inline-flex items-center gap-0.5"
+                      className={isBloom ? 'text-[#F5689B] text-[13px] mt-0.5 inline-flex items-center gap-1' : 'text-tg-muted text-[11px] mt-px inline-flex items-center gap-0.5'}
                       title="Организатор"
                     >
-                      <Crown className="h-3 w-3" strokeWidth={2} />
+                      <Crown className={isBloom ? 'h-3.5 w-3.5' : 'h-3 w-3'} strokeWidth={2} />
                       организатор
                     </p>
                   )}
@@ -116,7 +123,7 @@ export function ParticipantsSection({
                 )}
               </div>
               {idx < arr.length - 1 && (
-                <div className="ml-[56px] border-t border-[rgba(142,142,147,0.25)]" />
+                <div className={isBloom ? 'border-t border-[#6E3A4C]' : 'ml-[56px] border-t border-[rgba(142,142,147,0.25)]'} />
               )}
             </div>
           ))

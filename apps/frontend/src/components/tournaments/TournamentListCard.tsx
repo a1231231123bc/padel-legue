@@ -167,8 +167,8 @@ export function TournamentListCard(
   const bloomBody = chatList ? (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-tg-muted">{bloomDate}</p>
-        <p className={cn('text-[12px]', isParticipating ? 'text-tg-accent font-semibold' : 'text-tg-muted')}>
+        <p className="text-[12px] font-semibold tracking-[0.14em] uppercase text-tg-muted">{bloomDate}</p>
+        <p className={cn('text-[13px]', isParticipating || (t.status === 'registration' && spotsLeft > 0) ? 'text-tg-accent font-semibold' : 'text-tg-muted')}>
           {bloomStatus(t, spotsLeft, isParticipating)}
         </p>
       </div>

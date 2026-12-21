@@ -26,6 +26,8 @@ import { ChampionBanner } from './tournament-detail/ChampionBanner'
 import { BLOOM, isBloom } from '@/lib/theme'
 import { readBloomOptions } from '@/components/bloom/TournamentOptions'
 import { GenderPicker, MixedRegistrationCard, mixedCounts, type Gender } from '@/components/bloom/MixedRegistration'
+import { BloomActionBar } from '@/components/bloom/BloomActionBar'
+import { BloomTournamentInfoCard } from '@/components/bloom/TournamentInfoCard'
 
 // Online card payments (Ziina). An instance without a Ziina account builds
 // with VITE_CARD_PAYMENTS=off: players then sign up and pay cash on site.
@@ -394,7 +396,7 @@ export function TournamentDetailPage() {
         icon: Clock,
         onClick: () => join(),
         disabled: isJoining,
-        tone: 'accent' as const,
+        tone: isBloom ? ('secondary' as const) : ('accent' as const),
       }
     }
 
@@ -464,6 +466,11 @@ export function TournamentDetailPage() {
       webapp = tg()
       mainButton = webapp?.MainButton
       if (!webapp || !mainButton) return
+      // Bloom draws its own canvas-style button in the page.
+      if (isBloom) {
+        mainButton.hide?.()
+        return
+      }
 
       const canUseMainButton =
         typeof mainButton.setParams === 'function'
@@ -710,7 +717,7 @@ export function TournamentDetailPage() {
                 {currentTournament.status !== 'cancelled' && (
                   <button
                     onClick={handleShareTournament}
-                    className="w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+                    className={isBloom ? 'w-11 h-11 rounded-full border-[1.5px] border-[#6E3A4C] inline-flex items-center justify-center text-tg-text active:opacity-70' : 'w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70'}
                     aria-label="Поделиться турниром"
                   >
                     <Share2 className="h-4 w-4" strokeWidth={2} />
@@ -718,7 +725,7 @@ export function TournamentDetailPage() {
                 )}
                 <button
                   onClick={() => setActionsOpen((prev) => !prev)}
-                  className="w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+                  className={isBloom ? 'w-11 h-11 rounded-full border-[1.5px] border-[#6E3A4C] inline-flex items-center justify-center text-tg-text active:opacity-70' : 'w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70'}
                   aria-label="Действия турнира"
                 >
                   <EllipsisVertical className="h-4 w-4" strokeWidth={2} />
@@ -727,24 +734,43 @@ export function TournamentDetailPage() {
             </div>
 
             {isBloom ? (
-              <span className="inline-block mt-2 px-3 py-1 rounded-full bg-[#5E2A3C] text-tg-text text-[13px] font-semibold">
-                {statusLabel}
-              </span>
+              <div className="mt-2.5 flex items-center gap-3 flex-wrap">
+                <span className="inline-flex px-3.5 py-1 rounded-full bg-[#5E2A3C] text-tg-text text-[14px] font-semibold">
+                  {statusLabel}
+                </span>
+                <span className="text-[14px] text-tg-muted">
+                  {currentTournament.participant_count} / {currentTournament.max_participants} участников
+                  {currentTournament.waitlist_count > 0 && ` · ${currentTournament.waitlist_count} в ожидании`}
+                </span>
+              </div>
             ) : (
             <p className={cn('text-[16px] font-semibold leading-tight mt-2', statusTextClass)}>
               {statusLabel}
             </p>
             )}
+            {!isBloom && (
             <p className="text-[16px] text-tg-muted leading-tight mt-1">
               {currentTournament.participant_count} / {currentTournament.max_participants} участников
               {currentTournament.waitlist_count > 0 && (
                 <span className="ml-2 text-tg-accent font-semibold">+{currentTournament.waitlist_count} в ожидании</span>
               )}
             </p>
+            )}
 
             <ChampionBanner tournament={currentTournament} />
           </div>
 
+          {isBloom ? (
+            <BloomTournamentInfoCard
+              date={formatMetaDate(currentTournament.date).replace(/\//g, '.')}
+              time={currentTournament.start_time.slice(0, 5)}
+              format={FORMAT_LABELS[currentTournament.format]}
+              levels={`${currentTournament.min_level} / ${currentTournament.max_level}`}
+              venue={currentTournament.venue_name || 'Локация не указана'}
+              price={formatParticipationPrice(currentTournament.format_settings)}
+              onVenueClick={venueMapsUrl ? handleOpenVenueMap : undefined}
+            />
+          ) : (
           <div
             className="relative overflow-hidden rounded-[14px] p-4 mt-4"
             style={{
@@ -783,6 +809,7 @@ export function TournamentDetailPage() {
               )}
             </div>
           </div>
+          )}
 
           {isMixed && ['draft', 'registration'].includes(currentTournament.status) && (
             <MixedRegistrationCard tournament={currentTournament} />
@@ -819,17 +846,17 @@ export function TournamentDetailPage() {
         </div>
 
         {availableTabs.length > 1 ? (
-          <div className="px-4 mt-4 mb-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-5 min-w-0">
+          <div className={cn('px-4 mt-4 mb-3 flex items-center justify-between gap-3', isBloom && 'mx-4 px-0 mt-5 border-b border-[#6E3A4C]')}>
+            <div className={cn('flex items-center min-w-0', isBloom ? 'gap-[26px]' : 'gap-5')}>
               {availableTabs.map(t => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
                   className={cn(
-                    'text-base font-semibold pb-1 border-b-2 transition-colors',
+                    isBloom ? 'text-[18px] font-semibold py-2.5 -mb-px border-b-2 transition-colors' : 'text-base font-semibold pb-1 border-b-2 transition-colors',
                     tab === t
                       ? 'text-tg-accent border-tg-accent'
-                      : 'text-tg-text/75 border-transparent',
+                      : isBloom ? 'text-tg-muted border-transparent' : 'text-tg-text/75 border-transparent',
                   )}
                 >
                   {t === 'info' ? 'Участники' : t === 'matches' ? 'Матчи' : 'Лидерборд'}
@@ -850,7 +877,9 @@ export function TournamentDetailPage() {
           </div>
         ) : (
           <div className="px-4 mt-4 mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-[18px] font-semibold text-tg-text">Участники</h2>
+            <h2 className={isBloom ? 'text-[20px] font-bold text-tg-text' : 'text-[18px] font-semibold text-tg-text'}>
+              Участники{isBloom && currentTournament.participant_count > 0 ? ` · ${currentTournament.participant_count}` : ''}
+            </h2>
             {canAddManualParticipant && (
               <button
                 type="button"
@@ -904,6 +933,14 @@ export function TournamentDetailPage() {
       </div>
 
       {/* Bloom: gender prompt for mixed-pairs tournaments */}
+      {isBloom && primaryAction && !showPaymentModal && !showAddParticipantModal && !genderPromptOpen && (
+        <BloomActionBar
+          label={primaryAction.label}
+          tone={primaryAction.tone}
+          onClick={primaryAction.onClick}
+          disabled={primaryAction.disabled}
+        />
+      )}
       {genderPromptOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={() => setGenderPromptOpen(false)}>
           <div

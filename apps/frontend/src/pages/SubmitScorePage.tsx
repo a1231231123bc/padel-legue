@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Trophy } from 'lucide-react'
+import { Check, Info, Trophy } from 'lucide-react'
 import { tournamentsApi } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
 import { isBloom } from '@/lib/theme'
+import { BloomCard } from '@/components/bloom/Ornaments'
+import { bloomButtonClass } from '@/components/bloom/BloomActionBar'
 
 export function SubmitScorePage() {
   const { tournamentId, matchId } = useParams<{ tournamentId: string; matchId: string }>()
@@ -54,6 +56,95 @@ export function SubmitScorePage() {
 
   const team1Label = match ? teamLabel(match.team1_player1, match.team1_player2) : 'Команда 1'
   const team2Label = match ? teamLabel(match.team2_player1, match.team2_player2) : 'Команда 2'
+
+  if (isBloom) {
+    const lines = (label: string) => label.split('\n').map((l, i) => <span key={i} className="block">{l}</span>)
+    const pill = match ? `Корт ${match.court_number ?? match.match_number} · Раунд ${match.round}` : 'Матч'
+    return (
+      <div className="flex flex-col min-h-full">
+        <PageHeader title="Результат матча" backTo={`/tournaments/${tournamentId}`} />
+        <div className="px-5 flex flex-col gap-4 pb-6 flex-1">
+          <BloomCard label={pill} style={{ padding: '22px 10px 14px' }}>
+            <div className="flex items-center">
+              <div className="flex-1 text-center text-[15px] font-semibold leading-tight">{lines(team1Label)}</div>
+              <span className="text-[12px] text-tg-muted px-2">vs</span>
+              <div className="flex-1 text-center text-[15px] font-semibold leading-tight">{lines(team2Label)}</div>
+            </div>
+          </BloomCard>
+
+          <div>
+            <p className="ui-label mb-2.5">Победитель</p>
+            <div className="flex gap-3">
+              {([1, 2] as const).map((team) => {
+                const on = winnerTeam === team
+                return (
+                  <button
+                    key={team}
+                    type="button"
+                    onClick={() => setWinnerTeam(team)}
+                    aria-pressed={on}
+                    className={cn(
+                      'relative flex-1 rounded-[14px] border px-2 pt-6 pb-4 flex flex-col items-center gap-2 text-[14px] font-semibold leading-tight active:opacity-80',
+                      on ? 'bg-[#5E2A3C] border-[#C4587F] text-tg-text' : 'bg-[#4C2131] border-[#6E3A4C] text-tg-text',
+                    )}
+                  >
+                    {on && (
+                      <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#8F2752] border border-[#C4587F] flex items-center justify-center">
+                        <Check className="h-3 w-3 text-[#FFF3EE]" strokeWidth={3} />
+                      </span>
+                    )}
+                    <Trophy className="h-[18px] w-[18px] text-[#F5689B]" strokeWidth={1.8} />
+                    <span className="text-center">{lines(team === 1 ? team1Label : team2Label)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div>
+            <p className="ui-label mb-2.5">Счёт по сетам</p>
+            <div className="flex gap-2 items-end">
+              {([[team1Label, scoreTeam1, setScoreTeam1, '6-4, 7-5'], [team2Label, scoreTeam2, setScoreTeam2, '4-6, 5-7']] as const).map(([label, value, set, ph], i) => (
+                <div key={i} className="contents">
+                  {i === 1 && <span className="text-[12px] text-tg-muted pb-5">vs</span>}
+                  <div className="flex-1">
+                    <p className="text-tg-muted text-[12px] mb-1.5 text-center leading-tight">{lines(label)}</p>
+                    <input
+                      type="text"
+                      inputMode="text"
+                      value={value}
+                      onChange={(e) => set(e.target.value)}
+                      placeholder={ph}
+                      className="w-full h-[52px] bg-[#4C2131] border border-[#6E3A4C] rounded-[14px] px-3 text-tg-text text-[20px] font-semibold text-center outline-none placeholder:text-[#BC9EA4]/60 focus:border-[#C4587F]"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <p className="flex gap-2.5 text-[14px] text-tg-muted leading-snug">
+            <Info className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.8} />
+            Результат сразу попадёт в таблицу турнира.
+          </p>
+
+          {isError && (
+            <p className="text-[#F2A08F] text-sm text-center">Не удалось сохранить. Проверьте, что вы участник матча и формат счёта вроде 6-4.</p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => submit()}
+            disabled={!canSubmit || isPending}
+            className={cn(bloomButtonClass('accent'), 'mt-auto')}
+          >
+            {isPending && <Spinner className="w-5 h-5" />}
+            Отправить результат
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col">

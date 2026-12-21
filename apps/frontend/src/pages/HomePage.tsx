@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, MapPin, Trophy } from 'lucide-react'
+import { CalendarDays, CircleDot, MapPin, Trophy } from 'lucide-react'
 import { isBloom } from '@/lib/theme'
 import { BloomCard } from '@/components/bloom/Ornaments'
 import { tournamentsApi, usersApi } from '@/lib/api'
@@ -104,9 +104,9 @@ export function HomePage() {
     <div className="flex flex-col min-h-full">
       <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">
         <div className="min-w-0">
-          <p className="ui-text-secondary">Добро пожаловать</p>
-          <div className="mt-1 flex items-center min-w-0">
-            <p className="text-tg-text font-extrabold text-2xl leading-none truncate">{displayName}</p>
+          <p className={isBloom ? 'text-[11px] tracking-[0.18em] uppercase font-semibold text-tg-muted' : 'ui-text-secondary'}>Добро пожаловать</p>
+          <div className={isBloom ? 'mt-1.5 flex items-center min-w-0' : 'mt-1 flex items-center min-w-0'}>
+            <p className={isBloom ? 'text-tg-text font-semibold text-[26px] leading-none truncate' : 'text-tg-text font-extrabold text-2xl leading-none truncate'}>{displayName}</p>
           </div>
         </div>
         <button onClick={() => navigate('/profile')} className="active:opacity-70 self-stretch">
@@ -189,10 +189,11 @@ export function HomePage() {
 
       <div className="px-4 pb-4">
         <p className={isBloom
-          ? 'text-[19px] font-semibold text-tg-text mb-3 pb-2 border-b border-tg-border'
+          ? 'text-[20px] font-bold text-tg-text mb-3 pb-2.5 border-b border-tg-border flex items-center justify-between'
           : 'text-[18px] font-semibold text-tg-text mb-3'}
         >
           Ближайшие турниры
+          {isBloom && <CircleDot className="h-5 w-5 text-tg-text" strokeWidth={1.8} />}
         </p>
         {isLoading ? (
           <div className="flex flex-col">

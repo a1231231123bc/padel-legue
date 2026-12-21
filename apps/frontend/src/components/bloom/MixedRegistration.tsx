@@ -41,18 +41,18 @@ function placesLeft(n: number): string {
   return `Осталось ${n} мест`
 }
 
-function Row({ label, taken, half, waiting }: { label: string; taken: number; half: number; waiting: number }) {
+function Row({ label, taken, half, waiting, color }: { label: string; taken: number; half: number; waiting: number; color: string }) {
   const pct = half > 0 ? Math.min(100, Math.round((taken / half) * 100)) : 0
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <span className="text-tg-text font-semibold text-[15px]">{label}</span>
-        <span className="text-tg-text font-semibold text-[14px] tabular-nums">{taken} из {half}</span>
+        <span className="text-tg-text font-bold text-[15px]">{label}</span>
+        <span className="text-tg-text font-bold text-[14px] tabular-nums">{taken} из {half}</span>
       </div>
-      <div className="mt-2 h-1.5 rounded-full bg-[#5E2A3C] overflow-hidden">
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--bloom-accent, #F5689B)' }} />
+      <div className="mt-1.5 h-1.5 rounded-full bg-[#6E3A4C] overflow-hidden">
+        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
       </div>
-      <p className="mt-1.5 text-[12px] text-tg-muted">
+      <p className="mt-1.5 text-[13px] text-tg-muted">
         {placesLeft(half - taken)}
         {waiting > 0 ? ` · ${waiting} в листе ожидания` : ''}
       </p>
@@ -64,9 +64,9 @@ export function MixedRegistrationCard({ tournament }: { tournament: Tournament }
   const c = mixedCounts(tournament)
   return (
     <BloomCard label="Микс-пары" className="mt-6">
-      <div className="flex flex-col gap-4">
-        <Row label="Девушки" taken={c.women} half={c.half} waiting={c.womenWaiting} />
-        <Row label="Парни" taken={c.men} half={c.half} waiting={c.menWaiting} />
+      <div className="flex flex-col gap-3.5">
+        <Row label="Девушки" taken={c.women} half={c.half} waiting={c.womenWaiting} color="#F5689B" />
+        <Row label="Парни" taken={c.men} half={c.half} waiting={c.menWaiting} color="#BC9EA4" />
       </div>
     </BloomCard>
   )

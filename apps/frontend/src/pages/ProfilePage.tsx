@@ -111,18 +111,18 @@ export function ProfilePage() {
       key: 'rating',
       node: (
         <button type="button" className="w-full active:opacity-70" onClick={() => navigate('/rating')}>
-          <StatItem value={(user?.rating ?? 0).toFixed(2)} label="Рейтинг" />
+          <StatItem value={(user?.rating ?? 0).toFixed(2)} label={isBloom ? 'рейтинг' : 'Рейтинг'} />
         </button>
       ),
     },
     {
       key: 'games',
-      node: <StatItem value={user?.games_count ?? 0} label="Матчи" />,
+      node: <StatItem value={user?.games_count ?? 0} label={isBloom ? 'матчей' : 'Матчи'} />,
     },
     ...(showWins
       ? [{
           key: 'wins',
-          node: <StatItem value={user?.wins_count ?? 0} label="Победы" />,
+          node: <StatItem value={user?.wins_count ?? 0} label={isBloom ? 'побед' : 'Победы'} />,
         }]
       : []),
   ]
@@ -274,16 +274,16 @@ export function ProfilePage() {
       )}
 
       {/* Menu */}
-      <div className="mx-4 bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg overflow-hidden mb-4">
+      <div className={isBloom ? 'mx-4 bg-[#4C2131] border border-[#6E3A4C] rounded-[14px] overflow-hidden mb-4 px-4' : 'mx-4 bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg overflow-hidden mb-4'}>
         {menuItems.map((item, i) => {
           const isLast = i === menuItems.length - 1
           const isDestructive = !!item.action
           const inner = (
-            <div className="flex items-center gap-3 px-4 py-3.5">
-              <span className={`w-6 h-6 flex items-center justify-center ${isDestructive ? 'text-red-500' : 'text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]'}`}>
+            <div className={isBloom ? 'flex items-center gap-3.5 h-[54px]' : 'flex items-center gap-3 px-4 py-3.5'}>
+              <span className={`w-6 h-6 flex items-center justify-center ${isBloom ? 'text-[#F5689B]' : isDestructive ? 'text-red-500' : 'text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]'}`}>
                 <MenuIcon type={item.icon} />
               </span>
-              <span className={`flex-1 text-sm font-semibold ${isDestructive ? 'text-red-500' : 'text-tg-text'}`}>
+              <span className={`flex-1 ${isBloom ? 'text-[15px] font-semibold' : 'text-sm font-semibold'} ${isBloom ? (isDestructive ? 'text-[#F5689B]' : 'text-tg-text') : isDestructive ? 'text-red-500' : 'text-tg-text'}`}>
                 {item.label}
               </span>
               {item.to === '/notifications' && (unread?.count ?? 0) > 0 && (
@@ -292,7 +292,7 @@ export function ProfilePage() {
                 </span>
               )}
               {!item.action && (
-                <span className="text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]">
+                <span className={isBloom ? 'text-tg-text' : 'text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]'}>
                   <ChevronRightIcon />
                 </span>
               )}
@@ -305,7 +305,7 @@ export function ProfilePage() {
                 <button onClick={item.action} className="w-full text-left active:opacity-70">
                   {inner}
                 </button>
-                {!isLast && <div className="ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]" />}
+                {!isLast && <div className={isBloom ? 'border-t border-[#6E3A4C]' : 'ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]'} />}
               </div>
             )
           }
@@ -315,7 +315,7 @@ export function ProfilePage() {
                 <button onClick={() => navigate(item.to!)} className="w-full text-left active:opacity-70">
                   {inner}
                 </button>
-                {!isLast && <div className="ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]" />}
+                {!isLast && <div className={isBloom ? 'border-t border-[#6E3A4C]' : 'ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]'} />}
               </div>
             )
           }
@@ -324,7 +324,7 @@ export function ProfilePage() {
               <a href={item.href} target="_blank" rel="noreferrer" className="block active:opacity-70">
                 {inner}
               </a>
-              {!isLast && <div className="ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]" />}
+              {!isLast && <div className={isBloom ? 'border-t border-[#6E3A4C]' : 'ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]'} />}
             </div>
           )
         })}
@@ -429,8 +429,8 @@ export function ProfilePage() {
 function StatItem({ value, label }: { value: string | number; label: string }) {
   return (
     <div className="flex flex-col items-center gap-0.5">
-      <span className="text-[color:var(--tg-theme-text-color,#ffffff)] font-extrabold text-[24px] leading-none">{value}</span>
-      <span className="text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))] text-xs font-semibold">{label}</span>
+      <span className={isBloom ? 'text-tg-text font-semibold text-[26px] leading-none' : 'text-[color:var(--tg-theme-text-color,#ffffff)] font-extrabold text-[24px] leading-none'}>{value}</span>
+      <span className={isBloom ? 'text-tg-muted text-[12px] mt-1' : 'text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))] text-xs font-semibold'}>{label}</span>
     </div>
   )
 }
@@ -452,7 +452,7 @@ function LevelStatItem({
         value={value}
         onChange={(e) => onSelect(e.target.value as 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+')}
         disabled={disabled}
-        className="appearance-none bg-transparent text-tg-accent font-extrabold text-[24px] leading-none text-center outline-none disabled:opacity-60 cursor-pointer"
+        className={isBloom ? 'appearance-none bg-transparent text-tg-accent font-semibold text-[26px] leading-none text-center outline-none disabled:opacity-60 cursor-pointer' : 'appearance-none bg-transparent text-tg-accent font-extrabold text-[24px] leading-none text-center outline-none disabled:opacity-60 cursor-pointer'}
       >
         <option value="-" disabled>-</option>
         {levels.map((level) => (
@@ -461,8 +461,8 @@ function LevelStatItem({
           </option>
         ))}
       </select>
-      <span className="text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))] text-xs font-semibold inline-flex items-center gap-1">
-        Уровень
+      <span className={isBloom ? 'text-tg-muted text-[12px] mt-1 inline-flex items-center gap-1' : 'text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))] text-xs font-semibold inline-flex items-center gap-1'}>
+        {isBloom ? 'уровень' : 'Уровень'}
         <PencilLine className="w-3 h-3" strokeWidth={2} />
       </span>
     </label>

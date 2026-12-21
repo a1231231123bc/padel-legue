@@ -280,7 +280,7 @@ export function TournamentsPage() {
               {isBloom && canCreateTournament && (
                 <button
                   onClick={() => navigate('/tournaments/create')}
-                  className="ml-auto mr-2 w-9 h-9 rounded-full bg-tg-accent text-tg-btn-text inline-flex items-center justify-center active:opacity-70"
+                  className="ml-auto mr-2 w-11 h-11 rounded-full border-[1.5px] border-[#6E3A4C] text-tg-text inline-flex items-center justify-center active:opacity-70"
                   aria-label="Создать турнир"
                 >
                   <Plus className="h-5 w-5" strokeWidth={2.2} />
@@ -288,7 +288,7 @@ export function TournamentsPage() {
               )}
               <button
                 onClick={() => setActionsOpen((prev) => !prev)}
-                className="w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70"
+                className={isBloom ? 'w-11 h-11 rounded-full border-[1.5px] border-[#6E3A4C] inline-flex items-center justify-center text-tg-text active:opacity-70' : 'w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70'}
                 aria-label="Действия"
               >
                 <EllipsisVertical className="h-4 w-4" strokeWidth={2} />

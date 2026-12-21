@@ -38,7 +38,7 @@ function Delta({ value, className }: { value: number; className?: string }) {
     <span
       className={cn(
         'inline-flex items-center gap-0.5 text-[11px] font-semibold tabular-nums',
-        up ? 'text-emerald-500' : 'text-red-500',
+        isBloom ? (up ? 'text-[#F0DFD8] text-[12px] font-bold' : 'text-[#BC9EA4] text-[12px] font-bold') : up ? 'text-emerald-500' : 'text-red-500',
         className,
       )}
       title="Изменение за 30 дней"
@@ -50,9 +50,18 @@ function Delta({ value, className }: { value: number; className?: string }) {
   )
 }
 
-function RankBadge({ rank }: { rank: number | null }) {
+function RankBadge({ rank, highlight }: { rank: number | null; highlight?: boolean }) {
   if (rank == null) {
     return <span className="w-7 text-center text-tg-muted text-sm font-bold">—</span>
+  }
+  if (isBloom) {
+    if (highlight) {
+      return <span className="w-[26px] h-[26px] shrink-0 rounded-full border-[1.5px] border-[#C4587F] bg-[#8F2752] text-[#FFF3EE] flex items-center justify-center text-[14px] font-bold">{rank}</span>
+    }
+    if (rank <= 3) {
+      return <span className="w-[26px] h-[26px] shrink-0 rounded-full border-[1.5px] border-[#F5689B] text-[#F5689B] flex items-center justify-center text-[14px] font-bold">{rank}</span>
+    }
+    return <span className="w-[26px] shrink-0 text-center text-[#D2BCBC] text-[15px] font-semibold tabular-nums">{rank}</span>
   }
   const medal = MEDAL_CLASSES[rank]
   if (medal) {
@@ -70,24 +79,26 @@ function PlayerRow({ entry, highlight }: { entry: RatingEntry; highlight?: boole
   return (
     <div
       className={cn(
-        'flex items-center gap-3 px-3 py-2.5 rounded-tg',
-        highlight ? 'bg-tg-card border-2 border-tg-accent' : 'bg-tg-card border border-tg-border',
+        isBloom ? 'flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] border' : 'flex items-center gap-3 px-3 py-2.5 rounded-tg',
+        isBloom
+          ? highlight ? 'bg-[#5E2A3C] border-[#C4587F]' : 'bg-[#4C2131] border-[#6E3A4C]'
+          : highlight ? 'bg-tg-card border-2 border-tg-accent' : 'bg-tg-card border border-tg-border',
       )}
     >
-      <RankBadge rank={entry.rank} />
-      <Avatar firstName={entry.first_name} lastName={entry.last_name} photoUrl={entry.photo_url} />
+      <RankBadge rank={entry.rank} highlight={highlight} />
+      <Avatar firstName={entry.first_name} lastName={entry.last_name} photoUrl={entry.photo_url} className={isBloom ? '!w-10 !h-10' : undefined} />
       <div className="flex-1 min-w-0">
-        <p className="text-tg-text font-bold text-sm truncate">
+        <p className={isBloom ? 'text-tg-text font-semibold text-[16px] truncate' : 'text-tg-text font-bold text-sm truncate'}>
           {name}
-          {highlight && <span className="text-tg-accent font-semibold"> · вы</span>}
+          {highlight && <span className={isBloom ? 'text-[#F98BB1] text-[13px]' : 'text-tg-accent font-semibold'}> · вы</span>}
         </p>
-        <p className="text-tg-muted text-xs truncate">
+        <p className={isBloom ? 'text-tg-muted text-[12px] truncate mt-0.5' : 'text-tg-muted text-xs truncate'}>
           {entry.level} · {matchesLabel(entry.games_count)}
           {entry.games_count > 0 && ` · ${winRate(entry)}% побед`}
         </p>
       </div>
       <div className="flex flex-col items-end">
-        <span className="text-tg-text font-extrabold text-lg leading-tight tabular-nums">
+        <span className={isBloom ? 'text-tg-text font-semibold text-[20px] leading-tight tabular-nums' : 'text-tg-text font-extrabold text-lg leading-tight tabular-nums'}>
           {formatRating(entry.rating)}
         </span>
         <Delta value={entry.delta_30d} />
@@ -109,27 +120,27 @@ function MyCard({ me, total }: { me: RatingEntry; total: number }) {
         : 'bg-tg-bg rounded-[15px] p-4 flex items-center'}
       >
         <div className="flex-1 flex flex-col items-center gap-0.5">
-          <span className="text-tg-text font-extrabold text-[24px] leading-none tabular-nums">
+          <span className={isBloom ? 'text-[#F5689B] font-semibold text-[28px] leading-none tabular-nums' : 'text-tg-text font-extrabold text-[24px] leading-none tabular-nums'}>
             {formatRating(me.rating)}
           </span>
-          <span className="text-tg-muted text-xs font-semibold">Мой рейтинг</span>
+          <span className={isBloom ? 'text-tg-muted text-[12px] mt-1' : 'text-tg-muted text-xs font-semibold'}>{isBloom ? 'мой рейтинг' : 'Мой рейтинг'}</span>
           <Delta value={me.delta_30d} />
         </div>
-        <div className="w-px h-8 bg-[rgba(142,142,147,0.3)]" />
+        <div className={isBloom ? 'w-px self-stretch my-1.5 bg-[#6E3A4C]' : 'w-px h-8 bg-[rgba(142,142,147,0.3)]'} />
         <div className="flex-1 flex flex-col items-center gap-0.5">
-          <span className="text-tg-text font-extrabold text-[24px] leading-none tabular-nums">
+          <span className={isBloom ? 'text-tg-text font-semibold text-[28px] leading-none tabular-nums' : 'text-tg-text font-extrabold text-[24px] leading-none tabular-nums'}>
             {me.rank != null ? me.rank : '—'}
           </span>
-          <span className="text-tg-muted text-xs font-semibold">
+          <span className={isBloom ? 'text-tg-muted text-[12px] mt-1' : 'text-tg-muted text-xs font-semibold'}>
             {me.rank != null ? `место из ${total}` : 'ещё нет матчей'}
           </span>
         </div>
-        <div className="w-px h-8 bg-[rgba(142,142,147,0.3)]" />
+        <div className={isBloom ? 'w-px self-stretch my-1.5 bg-[#6E3A4C]' : 'w-px h-8 bg-[rgba(142,142,147,0.3)]'} />
         <div className="flex-1 flex flex-col items-center gap-0.5">
-          <span className="text-tg-text font-extrabold text-[24px] leading-none tabular-nums">
+          <span className={isBloom ? 'text-tg-text font-semibold text-[28px] leading-none tabular-nums' : 'text-tg-text font-extrabold text-[24px] leading-none tabular-nums'}>
             {winRate(me)}%
           </span>
-          <span className="text-tg-muted text-xs font-semibold">побед</span>
+          <span className={isBloom ? 'text-tg-muted text-[12px] mt-1' : 'text-tg-muted text-xs font-semibold'}>побед</span>
         </div>
       </div>
     </div>

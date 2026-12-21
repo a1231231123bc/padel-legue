@@ -4,7 +4,7 @@
  *
  * Refactored from R1-only display in 2026-05.
  */
-import { ChevronDown, ChevronUp, UserX } from 'lucide-react'
+import { ChevronDown, ChevronUp, Pencil, UserX } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Tournament, TournamentMatch } from '@/lib/api'
@@ -142,6 +142,9 @@ export function MatchesSection({
 
   return (
     <div className="flex flex-col gap-3">
+      {isBloom && (
+        <p className="text-[13px] text-tg-muted">Раунд {bloomRound} из {totalRounds}</p>
+      )}
       {isBloom && rounds.length > 1 && (
         <div className="flex gap-2 overflow-x-auto pb-1">
           {rounds.map((r) => (
@@ -150,10 +153,10 @@ export function MatchesSection({
               type="button"
               onClick={() => setPickedRound(r)}
               className={cn(
-                'px-4 py-1.5 rounded-full border text-sm font-semibold whitespace-nowrap',
+                'h-9 px-4 rounded-full border-[1.5px] text-sm font-semibold whitespace-nowrap',
                 r === bloomRound
-                  ? 'bg-tg-accent text-tg-btn-text border-tg-accent'
-                  : 'border-tg-border text-tg-text',
+                  ? 'bg-[#8F2752] text-[#FFF3EE] border-[#C4587F]'
+                  : 'border-[#6E3A4C] text-tg-text',
               )}
             >
               Раунд {r}
@@ -176,8 +179,9 @@ export function MatchesSection({
               <button
                 type="button"
                 onClick={() => goToScore(mine.id)}
-                className="w-full h-12 rounded-full border border-[#D2BCBC] text-tg-text font-semibold active:opacity-70"
+                className="w-full h-[46px] rounded-full border border-[#D2BCBC] text-tg-text text-[15px] font-bold inline-flex items-center justify-center gap-2 active:opacity-70"
               >
+                <Pencil className="h-4 w-4" strokeWidth={2} />
                 Ввести счёт моего матча
               </button>
             )}
@@ -190,7 +194,78 @@ export function MatchesSection({
         )
       })()}
 
-      {(isBloom ? [bloomRound] : rounds).map((roundNo) => {
+      {isBloom && (
+        <div className="flex flex-col gap-6 mt-3">
+          {(byRound.get(bloomRound) ?? []).map((m) => {
+            const isMine = isMyMatch(m, myUserId)
+            const clickable = canEnterScore(m)
+            const hasScore = m.status === 'completed' && !m.is_walkover && m.score_team1 != null && m.score_team2 != null
+            const team = (a: typeof m.team1_player1, b: typeof m.team1_player1, won: boolean) => (
+              <div className={cn('flex-1 flex flex-col items-center justify-center gap-0.5 text-center text-[15px] leading-tight min-w-0', won ? 'font-bold' : 'font-semibold')}>
+                <span className="player-name">{playerLabel(a)}</span>
+                <span className="player-name">{playerLabel(b)}</span>
+              </div>
+            )
+            return (
+              <div
+                key={m.id}
+                role={clickable ? 'button' : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                onClick={clickable ? () => goToScore(m.id) : undefined}
+                className={cn(
+                  'relative rounded-[14px] border bg-[#4C2131] px-2 pt-5 pb-3',
+                  isMine ? 'border-[#D2BCBC]' : 'border-[#6E3A4C]',
+                  clickable && 'active:opacity-70 cursor-pointer',
+                )}
+              >
+                <div className="absolute -top-[15px] left-1/2 -translate-x-1/2">
+                  <span className="bloom-pill">
+                    Корт {m.court_number ?? m.match_number}{isMine ? ' · вы' : ''}
+                  </span>
+                </div>
+                <div className="flex items-stretch">
+                  {team(m.team1_player1, m.team1_player2, m.winner_team === 1)}
+                  {hasScore ? (
+                    <div className="flex items-center px-1.5">
+                      <span className="px-2 py-0.5 rounded-full bg-[#8F2752] border border-[#C4587F] text-[#FFF3EE] text-[13px] font-bold whitespace-nowrap tabular-nums">
+                        {m.score_team1} : {m.score_team2}
+                      </span>
+                    </div>
+                  ) : m.is_walkover ? (
+                    <div className="flex items-center px-1.5 text-[12px] text-[#EBC2A6]">W/O</div>
+                  ) : (
+                    <div className="w-px bg-[#6E3A4C] mx-2" />
+                  )}
+                  {team(m.team2_player1, m.team2_player2, m.winner_team === 2)}
+                </div>
+                {canModerate
+                  && m.status === 'scheduled'
+                  && (m.team1_player1 || m.team1_player2)
+                  && (m.team2_player1 || m.team2_player2) && (
+                    <div className="mt-3 pt-2.5 border-t border-[#6E3A4C] flex gap-2 px-1">
+                      {([1, 2] as const).map((w) => (
+                        <button
+                          key={w}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onWalkover?.(m.id, w)
+                          }}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-full border border-[#6E3A4C] text-[12px] text-tg-muted active:opacity-70"
+                        >
+                          <UserX className="h-3.5 w-3.5" strokeWidth={2} />
+                          Команда {w === 1 ? 2 : 1} не пришла
+                        </button>
+                      ))}
+                    </div>
+                  )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {(isBloom ? [] : rounds).map((roundNo) => {
         const roundMatches = byRound.get(roundNo) ?? []
         const isOpen = isBloom || expanded.has(roundNo)
         const completed = roundMatches.filter((m) => m.status === 'completed').length
