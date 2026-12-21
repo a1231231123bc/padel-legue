@@ -101,8 +101,16 @@ export function ProfilePage() {
       ),
     },
     {
+      key: 'rating',
+      node: (
+        <button type="button" className="w-full active:opacity-70" onClick={() => navigate('/rating')}>
+          <StatItem value={(user?.rating ?? 0).toFixed(2)} label="Рейтинг" />
+        </button>
+      ),
+    },
+    {
       key: 'games',
-      node: <StatItem value={user?.games_count ?? 0} label="Турниры" />,
+      node: <StatItem value={user?.games_count ?? 0} label="Матчи" />,
     },
     ...(showWins
       ? [{

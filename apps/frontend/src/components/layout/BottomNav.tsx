@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { clsx } from 'clsx'
 import type { LucideIcon } from 'lucide-react'
-import { House, Trophy, UserRound } from 'lucide-react'
+import { ChartNoAxesColumn, House, Trophy, UserRound } from 'lucide-react'
 
 const navItems = [
   { to: '/home', icon: House, label: 'Главная' },
   { to: '/tournaments', icon: Trophy, label: 'Турниры' },
+  { to: '/rating', icon: ChartNoAxesColumn, label: 'Рейтинг' },
   { to: '/profile', icon: UserRound, label: 'Профиль' },
 ]
 
