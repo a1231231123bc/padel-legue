@@ -92,7 +92,7 @@ export function CourtsPage() {
   return (
     <div>
       <div className="px-4 pt-4 pb-2">
-        <p className="text-tg-text font-extrabold text-lg mb-3">Корты</p>
+        <p className="bloom-title text-tg-text font-extrabold text-lg mb-3">Корты</p>
         <div className="flex gap-2">
           {FILTERS.map((f) => (
             <button

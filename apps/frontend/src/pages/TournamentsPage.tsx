@@ -7,6 +7,7 @@ import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tournaments/TournamentListCard'
 import { ChampionsRibbon } from '@/components/tournaments/ChampionsRibbon'
 import { cn } from '@/lib/utils'
+import { isBloom } from '@/lib/theme'
 
 function withAlpha(color: string, alpha: number): string {
   const value = color.trim()
@@ -273,7 +274,7 @@ export function TournamentsPage() {
             }}
           >
             <div className="flex items-center justify-between">
-              <p className="text-tg-text font-semibold text-[35px] leading-[1.14] inline-flex items-center gap-2">
+              <p className="bloom-title text-tg-text font-semibold text-[35px] leading-[1.14] inline-flex items-center gap-2">
                 Турниры
               </p>
               <button
@@ -361,13 +362,15 @@ export function TournamentsPage() {
             <div key={t.id}>
               <TournamentListCard
                 t={t}
-                chatList
+                chatList={!isBloom}
                 canDelete={Boolean(me && t.organizer.id === me.id && ['draft', 'cancelled'].includes(t.status))}
                 deleting={deletingTournamentId === t.id}
                 onDelete={handleDeleteTournament}
                 isParticipating={!!me && (t.participants?.some((p) => p.user.id === me.id && p.status !== 'waitlisted') ?? false)}
               />
-              {index < visibleTournaments.length - 1 && <div className="mx-1 my-2 border-t border-[rgba(142,142,147,0.3)]" />}
+              {index < visibleTournaments.length - 1 && (
+                <div className={isBloom ? 'h-3' : 'mx-1 my-2 border-t border-[rgba(142,142,147,0.3)]'} />
+              )}
             </div>
           ))}
         </div>

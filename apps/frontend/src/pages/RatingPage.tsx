@@ -4,6 +4,7 @@ import { ChevronDown, TrendingDown, TrendingUp } from 'lucide-react'
 import { usersApi, type RatingEntry, type UserLevel } from '@/lib/api'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/utils'
+import { isBloom } from '@/lib/theme'
 
 const LEVELS: UserLevel[] = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
 
@@ -97,8 +98,16 @@ function PlayerRow({ entry, highlight }: { entry: RatingEntry; highlight?: boole
 
 function MyCard({ me, total }: { me: RatingEntry; total: number }) {
   return (
-    <div className="mx-4 mb-4 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))]">
-      <div className="bg-tg-bg rounded-[15px] p-4 flex items-center">
+    <div className={isBloom ? 'mx-4 mb-4 mt-4' : 'mx-4 mb-4 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))]'}>
+      {isBloom && (
+        <div className="relative z-[1] flex justify-center -mb-[14px]">
+          <span className="bloom-pill">Мой сезон</span>
+        </div>
+      )}
+      <div className={isBloom
+        ? 'rounded-[14px] border border-[#6E3A4C] bg-[#4C2131] px-4 pt-6 pb-4 flex items-center'
+        : 'bg-tg-bg rounded-[15px] p-4 flex items-center'}
+      >
         <div className="flex-1 flex flex-col items-center gap-0.5">
           <span className="text-tg-text font-extrabold text-[24px] leading-none tabular-nums">
             {formatRating(me.rating)}

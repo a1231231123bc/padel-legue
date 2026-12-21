@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Trophy } from 'lucide-react'
+import { CalendarDays, MapPin, Trophy } from 'lucide-react'
+import { isBloom } from '@/lib/theme'
+import { BloomCard } from '@/components/bloom/Ornaments'
 import { tournamentsApi, usersApi } from '@/lib/api'
 import { getTgUser } from '@/lib/telegram'
 import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tournaments/TournamentListCard'
@@ -117,7 +119,32 @@ export function HomePage() {
         </button>
       </div>
 
-      {myNextTournament ? (
+      {myNextTournament && isBloom ? (
+        <button
+          onClick={() => navigate(`/tournaments/${myNextTournament.id}`)}
+          className="mx-4 mt-4 mb-6 text-left active:opacity-80"
+        >
+          <BloomCard label="Мой следующий турнир">
+            <p className="text-tg-text font-semibold text-[19px] leading-tight">{myNextTournament.title}</p>
+            {myNextTournament.venue_name && (
+              <p className="mt-2 flex items-center gap-2 text-[14px] text-tg-muted">
+                <MapPin className="h-4 w-4 flex-shrink-0" strokeWidth={1.7} />
+                <span className="truncate">{myNextTournament.venue_name}</span>
+              </p>
+            )}
+            <p className="mt-1.5 flex items-center gap-2 text-[14px] text-tg-muted">
+              <CalendarDays className="h-4 w-4 flex-shrink-0" strokeWidth={1.7} />
+              <span>
+                {myNextTournament.date.split('-').reverse().join('.')} · {myNextTournament.start_time.slice(0, 5)} · {FORMAT_LABELS[myNextTournament.format] ?? myNextTournament.format}
+              </span>
+            </p>
+            <div className="mt-3 pt-3 border-t border-tg-border flex items-baseline justify-between">
+              <span className="text-[12px] text-tg-muted">До старта</span>
+              <span className="text-[20px] font-medium text-tg-accent tabular-nums">{nextTournamentCountdown}</span>
+            </div>
+          </BloomCard>
+        </button>
+      ) : myNextTournament ? (
         <button
           onClick={() => navigate(`/tournaments/${myNextTournament.id}`)}
           className="mx-4 mt-4 mb-8 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))] text-left active:opacity-80"
@@ -161,7 +188,12 @@ export function HomePage() {
       )}
 
       <div className="px-4 pb-4">
-        <p className="text-[18px] font-semibold text-tg-text mb-3">Ближайшие турниры</p>
+        <p className={isBloom
+          ? 'text-[19px] font-semibold text-tg-text mb-3 pb-2 border-b border-tg-border'
+          : 'text-[18px] font-semibold text-tg-text mb-3'}
+        >
+          Ближайшие турниры
+        </p>
         {isLoading ? (
           <div className="flex flex-col">
             {Array.from({ length: 3 }).map((_, index) => (
@@ -196,7 +228,7 @@ export function HomePage() {
             onClick={() => navigate('/tournaments')}
             className="mt-3 w-full rounded-tg-sm bg-transparent px-4 py-2.5 text-sm font-semibold text-tg-accent active:opacity-70"
           >
-            Все турниры
+            {isBloom ? 'Все турниры →' : 'Все турниры'}
           </button>
         )}
       </div>

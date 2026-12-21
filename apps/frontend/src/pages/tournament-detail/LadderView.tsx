@@ -187,13 +187,13 @@ export function LadderView({
                     t1Won && 'font-semibold',
                   )}
                 >
-                  <p className="text-tg-text text-sm truncate">
+                  <p className="text-tg-text text-sm truncate player-name">
                     {playerLabel(m.team1_player1)}
                     <span className="text-tg-muted text-xs ml-1">
                       {m.team1_player1?.level ?? '—'}
                     </span>
                   </p>
-                  <p className="text-tg-text text-sm truncate">
+                  <p className="text-tg-text text-sm truncate player-name">
                     {playerLabel(m.team1_player2)}
                     <span className="text-tg-muted text-xs ml-1">
                       {m.team1_player2?.level ?? '—'}
@@ -217,13 +217,13 @@ export function LadderView({
                     t2Won && 'font-semibold',
                   )}
                 >
-                  <p className="text-tg-text text-sm truncate">
+                  <p className="text-tg-text text-sm truncate player-name">
                     {playerLabel(m.team2_player1)}
                     <span className="text-tg-muted text-xs ml-1">
                       {m.team2_player1?.level ?? '—'}
                     </span>
                   </p>
-                  <p className="text-tg-text text-sm truncate">
+                  <p className="text-tg-text text-sm truncate player-name">
                     {playerLabel(m.team2_player2)}
                     <span className="text-tg-muted text-xs ml-1">
                       {m.team2_player2?.level ?? '—'}

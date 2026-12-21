@@ -6,6 +6,7 @@ import { tournamentsApi } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
+import { isBloom } from '@/lib/theme'
 
 export function SubmitScorePage() {
   const { tournamentId, matchId } = useParams<{ tournamentId: string; matchId: string }>()
@@ -40,9 +41,14 @@ export function SubmitScorePage() {
   const canSubmit = scoreTeam1.trim() && scoreTeam2.trim() && winnerTeam !== null
 
   function teamLabel(
-    p1: { first_name: string } | null,
-    p2: { first_name: string } | null,
+    p1: { first_name: string; last_name?: string | null } | null,
+    p2: { first_name: string; last_name?: string | null } | null,
   ) {
+    if (isBloom) {
+      // Full registered names, one player per line.
+      const full = (p: typeof p1) => (p ? `${p.first_name} ${p.last_name ?? ''}`.trim() : '?')
+      return `${full(p1)}\n${full(p2)}`
+    }
     return `${p1?.first_name ?? '?'} / ${p2?.first_name ?? '?'}`
   }
 
@@ -69,7 +75,7 @@ export function SubmitScorePage() {
                     : 'border-tg-border bg-tg-card text-tg-muted',
                 )}
               >
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 player-name">
                   <Trophy className="h-4 w-4" strokeWidth={2} />
                   {team === 1 ? team1Label : team2Label}
                 </span>
@@ -85,7 +91,7 @@ export function SubmitScorePage() {
           </p>
           <div className="flex gap-3 items-center">
             <div className="flex-1">
-              <p className="text-tg-muted text-[10px] mb-1 truncate">{team1Label}</p>
+              <p className="text-tg-muted text-[10px] mb-1 truncate player-name">{team1Label}</p>
               <input
                 type="text"
                 value={scoreTeam1}
@@ -96,7 +102,7 @@ export function SubmitScorePage() {
             </div>
             <span className="text-tg-muted font-bold mt-4">vs</span>
             <div className="flex-1">
-              <p className="text-tg-muted text-[10px] mb-1 truncate">{team2Label}</p>
+              <p className="text-tg-muted text-[10px] mb-1 truncate player-name">{team2Label}</p>
               <input
                 type="text"
                 value={scoreTeam2}

@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils'
 import { initials } from '@/lib/utils'
+import { isBloom } from '@/lib/theme'
 
 /** Muted "expensive" shades — work in both light and dark Telegram themes */
 const TEXT_AVATAR_COLORS = [
@@ -50,7 +51,9 @@ export function Avatar({
   const displayText = registrationNumber != null
     ? String(registrationNumber).padStart(2, '0')
     : init
-  const bgClass = textOnly
+  const bgClass = isBloom
+    ? 'bg-[#5E2A3C] border border-[#6E3A4C] !text-[#F0DFD8] !font-bold'
+    : textOnly
     ? TEXT_AVATAR_COLORS[
         registrationNumber != null
           ? (registrationNumber - 1) % TEXT_AVATAR_COLORS.length

@@ -42,6 +42,7 @@ const PaymentFailurePage = lazy(() => import('@/pages/PaymentFailurePage').then(
 const PaymentZiinaRedirectPage = lazy(() => import('@/pages/PaymentZiinaRedirectPage').then((m) => ({ default: m.PaymentZiinaRedirectPage })))
 import { getTgStartParam, initTelegram } from '@/lib/telegram'
 import { tournamentsApi, usersApi } from '@/lib/api'
+import { BRAND_NAME } from '@/lib/theme'
 
 const ONBOARDED_KEY = 'padelbook_onboarded'
 
@@ -127,7 +128,7 @@ export default function App() {
             <div className="absolute inset-0 rounded-full border-4 border-tg-accent/20 border-t-tg-accent animate-spin" />
             <div className="absolute inset-2 rounded-full bg-gradient-to-br from-tg-accent2 to-tg-accent" />
           </div>
-          <p className="text-tg-muted text-sm font-semibold">Загружаем PadelBook...</p>
+          <p className="text-tg-muted text-sm font-semibold">Загружаем {BRAND_NAME}...</p>
         </div>
       </div>
     )

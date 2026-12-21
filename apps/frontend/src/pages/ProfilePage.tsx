@@ -8,6 +8,8 @@ import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser, TELEGRAM_BOT_USERNAME } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { BRAND_NAME, isBloom } from '@/lib/theme'
+import { BloomCard, LeafSprig, LotusDivider } from '@/components/bloom/Ornaments'
 
 type MenuItem = {
   icon: 'bell' | 'info' | 'support' | 'shield' | 'trash'
@@ -133,15 +135,23 @@ export function ProfilePage() {
     <div className="flex flex-col pb-6">
       {/* Profile header */}
       <div className="px-4 pt-6 pb-3 flex flex-col items-center">
-        <Avatar
-          firstName={firstName}
-          lastName={lastName}
-          photoUrl={photoUrl}
-          size="lg"
-          className="mb-3"
-        />
+        <div className="relative">
+          {isBloom && (
+            <>
+              <LeafSprig size={64} style={{ left: -66, top: 18, opacity: 0.55, transform: 'rotate(-35deg) scaleX(-1)' }} />
+              <LeafSprig size={64} style={{ right: -66, top: 18, opacity: 0.55, transform: 'rotate(35deg)' }} />
+            </>
+          )}
+          <Avatar
+            firstName={firstName}
+            lastName={lastName}
+            photoUrl={photoUrl}
+            size="lg"
+            className={isBloom ? 'mb-3 !w-[88px] !h-[88px] !text-[30px]' : 'mb-3'}
+          />
+        </div>
         <div className="flex items-center gap-2">
-          <p className="text-tg-text font-extrabold text-xl">{displayName}</p>
+          <p className={isBloom ? 'bloom-title !text-[26px] text-tg-text' : 'text-tg-text font-extrabold text-xl'}>{displayName}</p>
           <button
             type="button"
             onClick={() => {
@@ -165,6 +175,20 @@ export function ProfilePage() {
       </div>
 
       {/* Stats */}
+      {isBloom ? (
+        <div className="mx-4 mb-4">
+          <BloomCard label="Bloom Padel Community" style={{ padding: '24px 8px 14px' }}>
+            <div className="flex items-center">
+              {statItems.map((item, index) => (
+                <div key={item.key} className="contents">
+                  <div className="flex-1">{item.node}</div>
+                  {index < statItems.length - 1 && <div className="w-px h-8 bg-[#6E3A4C]" />}
+                </div>
+              ))}
+            </div>
+          </BloomCard>
+        </div>
+      ) : (
       <div className="mx-4 mt-2 mb-4 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))]">
         <div className="bg-tg-bg rounded-[15px] p-4 flex items-center">
           {statItems.map((item, index) => (
@@ -175,6 +199,7 @@ export function ProfilePage() {
           ))}
         </div>
       </div>
+      )}
 
       {/* Community chat for organizers */}
       {(isOrganizerVerified || isAdmin) && (
@@ -292,7 +317,8 @@ export function ProfilePage() {
       </div>
 
       {/* Version */}
-      <p className="text-center ui-text-secondary opacity-50">PadelBook v{APP_VERSION}</p>
+      <LotusDivider className="mb-2" />
+      <p className="text-center ui-text-secondary opacity-50">{BRAND_NAME} v{APP_VERSION}</p>
 
       {showDeleteConfirmDialog && createPortal(
         <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-4">

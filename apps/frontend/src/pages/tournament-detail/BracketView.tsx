@@ -245,8 +245,8 @@ function TeamRow({
   return (
     <div className={cn('flex items-center gap-2', won && 'font-semibold')}>
       <div className="flex-1 min-w-0">
-        <p className="text-tg-text text-xs truncate">{playerLabel(p1)}</p>
-        <p className="text-tg-text text-xs truncate">{playerLabel(p2)}</p>
+        <p className="text-tg-text text-xs truncate player-name">{playerLabel(p1)}</p>
+        <p className="text-tg-text text-xs truncate player-name">{playerLabel(p2)}</p>
       </div>
       <div className="shrink-0 text-right">
         {won && !walkover && (
