@@ -298,6 +298,12 @@ export function TournamentDetailPage() {
   }, [currentTournament?.venue_name, courts])
   const hasLongDescription = (currentTournament?.description?.trim().length ?? 0) > 220
 
+  // Bloom: organizers and admins get «Запуск турнира» in addition to their own
+  // join/leave action, so they can still sign up for the tournament themselves.
+  const bloomStartAction = isBloom && (isOrganizer || isAdmin) && currentTournament?.status === 'registration'
+    ? { label: 'Запуск турнира', onClick: () => navigate(`/tournaments/${id}/start`) }
+    : null
+
   const primaryAction = useMemo(() => {
     if (!currentTournament) return null
 
@@ -307,16 +313,6 @@ export function TournamentDetailPage() {
         icon: Play,
         onClick: () => openReg(),
         disabled: isOpening,
-        tone: 'accent' as const,
-      }
-    }
-
-    if (isBloom && (isOrganizer || isAdmin) && currentTournament.status === 'registration') {
-      return {
-        label: 'Запуск турнира',
-        icon: Play,
-        onClick: () => navigate(`/tournaments/${id}/start`),
-        disabled: false,
         tone: 'accent' as const,
       }
     }
@@ -933,13 +929,26 @@ export function TournamentDetailPage() {
       </div>
 
       {/* Bloom: gender prompt for mixed-pairs tournaments */}
-      {isBloom && primaryAction && !showPaymentModal && !showAddParticipantModal && !genderPromptOpen && (
-        <BloomActionBar
-          label={primaryAction.label}
-          tone={primaryAction.tone}
-          onClick={primaryAction.onClick}
-          disabled={primaryAction.disabled}
-        />
+      {isBloom && (primaryAction || bloomStartAction) && !showPaymentModal && !showAddParticipantModal && !genderPromptOpen && (
+        bloomStartAction ? (
+          <BloomActionBar
+            label={bloomStartAction.label}
+            tone="accent"
+            onClick={bloomStartAction.onClick}
+            secondary={primaryAction && primaryAction.label !== 'Закрыть регистрацию' && primaryAction.label !== 'Запустить турнир' ? {
+              label: primaryAction.label,
+              onClick: primaryAction.onClick,
+              disabled: primaryAction.disabled,
+            } : undefined}
+          />
+        ) : primaryAction ? (
+          <BloomActionBar
+            label={primaryAction.label}
+            tone={primaryAction.tone}
+            onClick={primaryAction.onClick}
+            disabled={primaryAction.disabled}
+          />
+        ) : null
       )}
       {genderPromptOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={() => setGenderPromptOpen(false)}>

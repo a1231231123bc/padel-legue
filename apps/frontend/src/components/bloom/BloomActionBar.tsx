@@ -19,16 +19,19 @@ export function BloomActionBar({
   onClick,
   disabled,
   note,
+  secondary,
 }: {
   label: ReactNode
   tone: 'accent' | 'secondary'
   onClick: () => void
   disabled?: boolean
   note?: ReactNode
+  /** Optional outlined button under the main one. */
+  secondary?: { label: ReactNode; onClick: () => void; disabled?: boolean }
 }) {
   return (
     <>
-      <div className="h-28" aria-hidden />
+      <div className={secondary ? 'h-44' : 'h-28'} aria-hidden />
       <div
         className="fixed left-0 right-0 bottom-0 z-[60] max-w-md mx-auto px-5 pt-3 bg-[linear-gradient(to_top,#421826_70%,rgba(66,24,38,0))]"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 14px)' }}
@@ -36,6 +39,11 @@ export function BloomActionBar({
         <button type="button" onClick={onClick} disabled={disabled} className={bloomButtonClass(tone)}>
           {disabled ? '...' : label}
         </button>
+        {secondary ? (
+          <button type="button" onClick={secondary.onClick} disabled={secondary.disabled} className={cn(bloomButtonClass('secondary'), 'mt-2.5')}>
+            {secondary.disabled ? '...' : secondary.label}
+          </button>
+        ) : null}
         {note ? <p className="mt-2 text-center text-[13px] text-[#D2BCBC]">{note}</p> : null}
       </div>
     </>
