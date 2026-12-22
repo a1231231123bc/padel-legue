@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils'
+import { tr } from '@/i18n'
 
 export type ScoreEntry = 'participants' | 'organizer'
 
@@ -47,25 +48,25 @@ export function MixedPairsOption({
   return (
     <div className="rounded-[14px] border border-tg-border bg-tg-card px-4 py-3.5 flex items-center gap-3">
       <div className="flex-1 min-w-0">
-        <p className="text-tg-text font-semibold text-[15px]">Микс-пары</p>
+        <p className="text-tg-text font-semibold text-[15px]">{tr('Микс-пары')}</p>
         <p className="text-tg-muted text-[12px] leading-snug mt-0.5">
-          В каждой паре девушка и парень.
-          {half ? ` ${half} мест для девушек, ${half} для парней.` : ''} Можно выключить до старта
+          {tr('В каждой паре девушка и парень.')}
+          {half ? ` ${tr('{n} мест для девушек, {n} для парней.', { n: half })}` : ''} {tr('Можно выключить до старта')}
         </p>
       </div>
-      <BloomSwitch checked={value} onChange={onChange} label="Микс-пары" />
+      <BloomSwitch checked={value} onChange={onChange} label={tr('Микс-пары')} />
     </div>
   )
 }
 
 export function ScoreEntryOption({ value, onChange }: { value: ScoreEntry; onChange: (v: ScoreEntry) => void }) {
   const options: Array<[ScoreEntry, string]> = [
-    ['participants', 'Участники матча'],
-    ['organizer', 'Только организатор'],
+    ['participants', tr('Участники матча')],
+    ['organizer', tr('Только организатор')],
   ]
   return (
     <div>
-      <p className="ui-label mb-2">Кто вносит счёт</p>
+      <p className="ui-label mb-2">{tr('Кто вносит счёт')}</p>
       <div className="flex gap-1 p-1 rounded-[14px] border border-tg-border bg-tg-card">
         {options.map(([key, label]) => (
           <button

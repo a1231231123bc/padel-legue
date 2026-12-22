@@ -11,35 +11,38 @@ from html import escape
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.i18n import Msg, Text, join_lines, lang_of
 from app.models.tournament import Tournament, TournamentStatus
 from app.models.user import User
 from app.repositories.tournament import TournamentRepository
 from app.services.notifications import enqueue_telegram_message
 
 
-def joined_line(user: User, *, waitlisted: bool = False) -> str:
+def joined_line(user: User, *, waitlisted: bool = False) -> Msg:
     name = escape(user.full_name)
-    return f"⏳ В листе ожидания: <b>{name}</b>" if waitlisted else f"✅ Новая запись: <b>{name}</b>"
+    if waitlisted:
+        return Msg("⏳ В листе ожидания: <b>{name}</b>", name=name)
+    return Msg("✅ Новая запись: <b>{name}</b>", name=name)
 
 
-def left_line(user: User) -> str:
-    return f"❌ Запись отменена: <b>{escape(user.full_name)}</b>"
+def left_line(user: User) -> Msg:
+    return Msg("❌ Запись отменена: <b>{name}</b>", name=escape(user.full_name))
 
 
-def removed_line(user: User) -> str:
-    return f"⛔ Организатор убрал из состава: <b>{escape(user.full_name)}</b>"
+def removed_line(user: User) -> Msg:
+    return Msg("⛔ Организатор убрал из состава: <b>{name}</b>", name=escape(user.full_name))
 
 
-def replaced_line(old: User | None, new: User) -> str:
-    old_name = escape(old.full_name) if old else "участник"
-    return f"♻️ Замена: {old_name} → <b>{escape(new.full_name)}</b>"
+def replaced_line(old: User | None, new: User) -> Msg:
+    old_name: Text = escape(old.full_name) if old else Msg("участник")
+    return Msg("♻️ Замена: {old} → <b>{new}</b>", old=old_name, new=escape(new.full_name))
 
 
-def invited_line(user: User) -> str:
-    return f"🎉 Место предложено из листа ожидания: <b>{escape(user.full_name)}</b>"
+def invited_line(user: User) -> Msg:
+    return Msg("🎉 Место предложено из листа ожидания: <b>{name}</b>", name=escape(user.full_name))
 
 
-async def post_roster_notice(db: AsyncSession, tournament: Tournament, *lines: str) -> None:
+async def post_roster_notice(db: AsyncSession, tournament: Tournament, *lines: Text) -> None:
     """Post ``lines`` plus the current headcount to the linked chat."""
     # Drafts are not announced, so their roster is not public yet.
     if tournament.status != TournamentStatus.registration or not lines:
@@ -54,6 +57,7 @@ async def post_roster_notice(db: AsyncSession, tournament: Tournament, *lines: s
         db,
         chat_id=organizer.community_chat_id,
         message_thread_id=organizer.community_chat_thread_id,
-        text="\n".join([*lines, footer]),
+        # The group reads the organizer's language.
+        text=join_lines(lang_of(organizer), *lines, footer),
         parse_mode="HTML",
     )

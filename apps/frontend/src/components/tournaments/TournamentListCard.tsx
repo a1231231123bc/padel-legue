@@ -5,6 +5,7 @@ import { type Tournament } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { BLOOM, isBloom } from '@/lib/theme'
 import { formatLabel } from '@/pages/tournament-detail/utils'
+import { tr, getLang } from '@/i18n'
 
 const MAX_SWIPE_REVEAL = 92
 const SWIPE_OPEN_THRESHOLD = 56
@@ -34,20 +35,21 @@ function bloomMeta(t: Tournament): string {
 }
 
 function bloomStatus(t: Tournament, spotsLeft: number, isParticipating: boolean): string {
-  if (t.status === 'cancelled') return 'Отменён'
-  if (t.status === 'active') return 'Идёт'
-  if (t.status === 'completed') return 'Завершён'
-  if (t.status === 'draft') return 'Черновик'
-  if (isParticipating) return 'Участвую'
+  if (t.status === 'cancelled') return tr('Отменён')
+  if (t.status === 'active') return tr('Идёт')
+  if (t.status === 'completed') return tr('Завершён')
+  if (t.status === 'draft') return tr('Черновик')
+  if (isParticipating) return tr('Участвую')
   return spotsLabel(spotsLeft)
 }
 
 function placesWord(n: number): string {
   const m = n % 100
   const m10 = n % 10
-  if (m10 === 1 && m !== 11) return 'место'
-  if (m10 >= 2 && m10 <= 4 && (m < 10 || m >= 20)) return 'места'
-  return 'мест'
+  if (getLang() === 'en') return n === 1 ? 'spot' : 'spots'
+  if (m10 === 1 && m !== 11) return tr('место')
+  if (m10 >= 2 && m10 <= 4 && (m < 10 || m >= 20)) return tr('места')
+  return tr('мест')
 }
 
 function slotsTone(spotsLeft: number): string {
@@ -57,7 +59,8 @@ function slotsTone(spotsLeft: number): string {
 }
 
 function spotsLabel(spotsLeft: number): string {
-  if (spotsLeft <= 0) return 'Лист ожидания'
+  if (spotsLeft <= 0) return tr('Лист ожидания')
+  if (getLang() === 'en') return `${spotsLeft} ${spotsLeft === 1 ? 'spot' : 'spots'} left`
   const n = spotsLeft % 100
   const n10 = n % 10
   if (n10 === 1 && n !== 11) return `Осталось ${spotsLeft} место`
@@ -210,10 +213,10 @@ export function TournamentListCard(
             }}
             disabled={deleting}
             className="inline-flex flex-col items-center gap-1 text-red-300 active:opacity-70 disabled:opacity-50"
-            aria-label="Удалить турнир"
+            aria-label={tr('Удалить турнир')}
           >
             <Trash2 className="h-4 w-4" strokeWidth={2} />
-            <span className="text-[10px] font-bold">{deleting ? '...' : 'Удалить'}</span>
+            <span className="text-[10px] font-bold">{deleting ? '...' : tr('Удалить')}</span>
           </button>
         </div>
       )}
@@ -241,22 +244,22 @@ export function TournamentListCard(
             <p className="text-[16px] leading-snug text-tg-text">{formatMetaDateTime(t.date, t.start_time)}</p>
             {t.status === 'cancelled' ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-red-100 text-red-700 border-red-300 dark:bg-red-400/20 dark:text-red-400 dark:border-red-400/30">
-                Отменен
+                {tr('Отменён')}
               </span>
             ) : t.status === 'active' ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-400/20 dark:text-yellow-300 dark:border-yellow-300/30">
-                Активен
+                {tr('Идёт')}
               </span>
             ) : t.status === 'completed' ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-slate-200 text-slate-700 border-slate-300 dark:bg-white/10 dark:text-slate-300 dark:border-white/15">
-                Завершен
+                {tr('Завершён')}
               </span>
             ) : t.status !== 'draft' && (
               <p className={cn(
                 'text-[13px] font-semibold',
                 isParticipating ? 'text-tg-accent' : spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400',
               )}>
-                {isParticipating ? 'Участвую' : spotsLabel(spotsLeft)}
+                {isParticipating ? tr('Участвую') : spotsLabel(spotsLeft)}
               </p>
             )}
           </div>

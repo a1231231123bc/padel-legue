@@ -7,17 +7,18 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { Bell, CalendarClock, CircleCheck, CircleDot, Trophy, Users, Wallet } from 'lucide-react'
 import { isBloom } from '@/lib/theme'
 import { LotusDivider } from '@/components/bloom/Ornaments'
+import { tr } from '@/i18n'
 
 function relativeTime(value: string): string {
   const diff = Math.max(0, Date.now() - new Date(value).getTime())
   const min = Math.floor(diff / 60_000)
-  if (min < 1) return 'сейчас'
-  if (min < 60) return `${min} мин`
+  if (min < 1) return tr('сейчас')
+  if (min < 60) return tr('{n} мин', { n: min })
   const h = Math.floor(min / 60)
-  if (h < 24) return `${h} ч`
+  if (h < 24) return tr('{n} ч', { n: h })
   const d = Math.floor(h / 24)
-  if (d === 1) return 'вчера'
-  return `${d} дн`
+  if (d === 1) return tr('вчера')
+  return tr('{n} дн', { n: d })
 }
 
 function notificationIcon(type: string) {
@@ -123,11 +124,11 @@ export function NotificationsPage() {
     const unreadCount = (notifications ?? []).filter((n) => !n.is_read).length
     return (
       <div className="flex flex-col min-h-full">
-        <PageHeader title="Уведомления" backTo="/profile" />
+        <PageHeader title={tr('Уведомления')} backTo="/profile" />
         <div className="px-5 pb-6 flex flex-col">
           <div className="flex items-center justify-between">
             <span className="text-[11px] tracking-[0.18em] uppercase font-semibold text-[#F5689B]">
-              {unreadCount > 0 ? `Новые · ${unreadCount}` : 'Все прочитаны'}
+              {unreadCount > 0 ? `${tr('Новые')} · ${unreadCount}` : tr('Все прочитаны')}
             </span>
             {unreadCount > 0 && (
               <button
@@ -135,12 +136,12 @@ export function NotificationsPage() {
                 disabled={isMarkingAll}
                 className="text-[#F5689B] text-[14px] font-semibold py-2.5 active:opacity-70 disabled:opacity-60"
               >
-                {isMarkingAll ? '...' : 'Прочитать все'}
+                {isMarkingAll ? '...' : tr('Прочитать все')}
               </button>
             )}
           </div>
           {!notifications || notifications.length === 0 ? (
-            <p className="text-tg-muted text-sm text-center py-10">Пока уведомлений нет</p>
+            <p className="text-tg-muted text-sm text-center py-10">{tr('Пока уведомлений нет')}</p>
           ) : (
             notifications.map((item, idx) => (
               <button
@@ -172,7 +173,7 @@ export function NotificationsPage() {
 
   return (
     <div className="flex flex-col min-h-full">
-      <PageHeader title="Уведомления" backTo="/profile" />
+      <PageHeader title={tr('Уведомления')} backTo="/profile" />
 
       <div className="px-4 pb-6 flex flex-col gap-3">
         <button
@@ -180,12 +181,12 @@ export function NotificationsPage() {
           disabled={isMarkingAll}
           className="self-end bg-tg-card ui-text-secondary font-semibold px-3 py-1.5 rounded-full disabled:opacity-60"
         >
-          {isMarkingAll ? '...' : 'Прочитать все'}
+          {isMarkingAll ? '...' : tr('Прочитать все')}
         </button>
 
         {!notifications || notifications.length === 0 ? (
           <div className="bg-tg-card rounded-tg p-4 text-sm text-tg-muted text-center">
-            Пока уведомлений нет
+            {tr('Пока уведомлений нет')}
           </div>
         ) : (
           notifications.map((item) => (

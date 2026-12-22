@@ -13,6 +13,7 @@ import type {
   TournamentSetup,
 } from '@/lib/api'
 import { LEVEL_RANK } from '@/lib/utils'
+import { tr } from '@/i18n'
 
 export type GroupDraft = TournamentSetup['groups'][number]
 
@@ -80,7 +81,7 @@ export function splitByLevel(t: Tournament): TournamentSetup {
   const share = players.length ? Math.round((courts.length * d.length) / players.length) : 1
   const dCourts = Math.min(courts.length - 1, Math.max(1, share))
   const make = (no: number, user_ids: number[], court_numbers: number[]): GroupDraft => ({
-    name: `Группа ${no}`,
+    name: `${tr('Группа')} ${no}`,
     format: ROUNDS[t.format] ? t.format : 'americano',
     rounds: null,
     court_numbers,
@@ -92,10 +93,10 @@ export function splitByLevel(t: Tournament): TournamentSetup {
 
 /** Why this group can't start; null when it can. */
 export function groupProblem(format: TournamentFormat, courts: number, players: number): string | null {
-  if (players < 4) return `Нужно минимум 4 игрока, сейчас ${players}`
-  if (format === 'round_robin' && players % 2) return `Для фикс-пар нужно чётное число игроков, сейчас ${players}`
+  if (players < 4) return tr('Нужно минимум 4 игрока, сейчас {n}', { n: players })
+  if (format === 'round_robin' && players % 2) return tr('Для фикс-пар нужно чётное число игроков, сейчас {n}', { n: players })
   if (format === 'king_of_court' && players !== courts * 4) {
-    return `Для «Короля корта» нужно ровно 4 игрока на корт: ${courts * 4}, сейчас ${players}`
+    return tr('Для «Короля корта» нужно ровно 4 игрока на корт: {need}, сейчас {n}', { need: courts * 4, n: players })
   }
   return null
 }

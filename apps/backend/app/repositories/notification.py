@@ -1,7 +1,9 @@
 from sqlalchemy import Select, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.i18n import Msg, Text, render
 from app.models.notification import Notification
+from app.models.user import User
 
 
 class NotificationRepository:
@@ -33,19 +35,26 @@ class NotificationRepository:
         *,
         user_ids: list[int],
         type: str,
-        title: str,
-        body: str | None = None,
+        title: Text,
+        body: Text | None = None,
         link_url: str | None = None,
     ) -> None:
+        """One row per user. ``Msg`` texts are written in each user's language."""
         unique_user_ids = list({uid for uid in user_ids if uid})
         if not unique_user_ids:
             return
+        langs: dict[int, str | None] = {}
+        if isinstance(title, Msg) or isinstance(body, Msg):
+            rows = await self._session.execute(
+                select(User.id, User.language).where(User.id.in_(unique_user_ids))
+            )
+            langs = {uid: lang for uid, lang in rows.all()}
         self._session.add_all(
             Notification(
                 user_id=user_id,
                 type=type,
-                title=title,
-                body=body,
+                title=render(title, langs.get(user_id)),
+                body=render(body, langs.get(user_id)),
                 link_url=link_url,
             )
             for user_id in unique_user_ids
