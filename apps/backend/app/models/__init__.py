@@ -1,4 +1,4 @@
-from app.domains.accounting.models import AccountingBook, AccountingEntry, WebSession
+from app.domains.accounting.models import AccountingBook, AccountingEntry, LateLeave, WebSession
 from app.domains.assistant.models import AssistantClient, AssistantConnection, AssistantToken
 from app.domains.payments.models import (
     Payment,
@@ -33,6 +33,6 @@ __all__ = [
     "Payment", "PaymentStatus",
     "TransactionType", "UserWallet", "WalletTransaction",
     "RatingChange", "SiteText",
-    "AccountingBook", "AccountingEntry", "WebSession",
+    "AccountingBook", "AccountingEntry", "LateLeave", "WebSession",
     "AssistantClient", "AssistantConnection", "AssistantToken",
 ]

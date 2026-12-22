@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_user
+from app.domains.accounting.service import deletion_blocker
 from app.domains.payments.services.wallet import get_balance
 from app.i18n import tr
 from app.models.user import User, UserRole
@@ -26,7 +27,10 @@ async def delete_me(
             status_code=status.HTTP_409_CONFLICT,
             detail=tr("У вас есть деньги на балансе. Сначала заберите их у организатора."),
         )
-    session.expunge(current_user)
+    if reason := await deletion_blocker(session, user_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=tr(reason))
+    # The checks loaded the user's sign-ups too; the raw deletes must not meet them.
+    session.expunge_all()
     service = UserService(session)
     await service.delete(user_id)
     await session.commit()

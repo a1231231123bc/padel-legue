@@ -14,7 +14,7 @@ Forge, Delovo and Supabase. Everything lives in `/opt/bloom-padel`.
 | Backend (FastAPI) | compose, `127.0.0.1:8100`, 320 MB limit |
 | Bot (aiogram) | compose, 256 MB limit (uses ~150 MB) |
 | Frontend | static files in `/opt/bloom-padel/frontend`, served by Caddy |
-| Backups | `backup.sh`, daily cron, 14 dumps in `/opt/bloom-padel/backups` |
+| Backups | `backup.sh`, daily cron: the last 14 dumps in `/opt/bloom-padel/backups`, one per day for 30 days in `backups/daily` |
 
 ## First install (once)
 1. `mkdir -p /opt/bloom-padel` and create `/opt/bloom-padel/.env` from

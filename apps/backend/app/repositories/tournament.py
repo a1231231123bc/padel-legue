@@ -2,10 +2,11 @@ import random
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.domains.accounting.models import LateLeave
 from app.domains.tournaments import level_groups
 from app.domains.tournaments.formats import get_format
 from app.domains.tournaments.formats._mixed import (
@@ -368,6 +369,7 @@ class TournamentRepository:
         return False
 
     async def delete(self, tournament: Tournament) -> None:
+        await self._db.execute(delete(LateLeave).where(LateLeave.tournament_id == tournament.id))
         await self._db.delete(tournament)
         await self._db.commit()
 

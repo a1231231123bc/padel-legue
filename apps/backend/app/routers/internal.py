@@ -12,14 +12,12 @@ from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
-from app.domains.payments.models.payment import Payment, PaymentStatus
-from app.domains.payments.services.balance import refund_to_balance
-from app.domains.payments.services.leave_refund import refund_on_leave
+from app.domains.payments.services.balance import return_all_fees
+from app.domains.payments.services.leave_refund import leave_money_text, refund_on_leave
 from app.domains.payments.services.wallet_reconcile import (
     find_mismatches,
 )
@@ -33,7 +31,7 @@ from app.repositories.tournament import TournamentRepository
 from app.repositories.user import UserRepository
 from app.schemas.user import UserCreate
 from app.services.attendance import confirm_attendance
-from app.services.notifications import enqueue_telegram_broadcast
+from app.services.notifications import enqueue_telegram_broadcast, enqueue_telegram_message
 from app.services.roster_notices import (
     invited_line,
     joined_line,
@@ -349,7 +347,7 @@ async def leave_from_callback(
         raise HTTPException(status_code=404, detail="Tournament not found")
 
     try:
-        await refund_on_leave(db, tournament, user.id)
+        money = await refund_on_leave(db, tournament, user.id)
         promoted = await tournament_repo.leave(tournament, user.id)
     except ValueError as exc:
         if "not registered" in str(exc).lower():
@@ -361,8 +359,13 @@ async def leave_from_callback(
         user_ids=[user.id],
         type="tournament_left",
         title=Msg("↩️ Вы вышли из турнира: {title}", title=tournament.title),
+        body=(money_text := leave_money_text(money)),
         link_url=tournament_deep_link(tournament.entry_code),
     )
+    if money_text:
+        await enqueue_telegram_message(
+            db, chat_id=user.telegram_id, text=money_text.render(lang_of(user))
+        )
     lines = [left_line(user)]
     if promoted and promoted.user:
         lines.append(invited_line(promoted.user))
@@ -513,35 +516,14 @@ async def refund_tournament_on_cancel(
 
 
 async def refund_tournament_on_cancel_inline(
-    db: AsyncSession, tournament_id: int
+    db: AsyncSession, tournament_id: int, actor_id: int | None = None
 ) -> int:
-    """Refund all completed tournament payments back to participants' wallets.
+    """Return every fee, cash ones included, to the participants' balances.
 
     Returns count of refunded payments. Caller controls the transaction.
     """
-    payments = (
-        await db.execute(
-            select(Payment)
-            .where(
-                Payment.tournament_id == tournament_id,
-                Payment.status == PaymentStatus.completed,
-            )
-            .with_for_update()
-        )
-    ).scalars().all()
-
-    credited = 0
-    for payment in payments:
-        if not payment.user_id:
-            continue
-        await refund_to_balance(
-            db, payment, f"Турнир отменён — возврат за турнир #{tournament_id}"
-        )
-        credited += 1
-        logger.info(
-            "Tournament %s cancelled: refunded %s fils to user %s",
-            tournament_id, payment.amount, payment.user_id,
-        )
-
+    credited = await return_all_fees(
+        db, tournament_id, f"Турнир отменён — возврат за турнир #{tournament_id}", actor_id
+    )
     await db.flush()
     return credited

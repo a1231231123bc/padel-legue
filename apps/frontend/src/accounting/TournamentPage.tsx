@@ -185,7 +185,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
                 <small className={clsx(!p.fee && t.started && 'acc-warn')}>
                   {p.fee
                     ? <><CheckIcon size={14} aria-hidden /> {p.fee.amount ? `${aed(p.fee.amount)}, ${day(p.fee.occurred_on)}${p.fee.from_balance ? ', с баланса' : ''}` : 'взнос не берём'}{p.left && ', снялся с турнира'}</>
-                    : <><Clock size={14} aria-hidden /> ждём{t.price > 0 && ` ${aed(t.price)}`}{p.balance > 0 && `, на балансе ${money(p.balance)}`}</>}
+                    : <><Clock size={14} aria-hidden /> ждём{t.price > 0 && ` ${aed(t.price)}`}{p.balance > 0 && `, на балансе ${money(p.balance)}`}{p.left && ', снялся позже срока'}</>}
                 </small>
               </span>
               {!locked && (p.fee ? (

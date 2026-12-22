@@ -11,8 +11,9 @@ from app.dependencies import (
     require_organizer_or_admin,
     require_tournament_creator,
 )
-from app.domains.accounting.service import has_entries
+from app.domains.accounting.service import has_entries, lock_book
 from app.domains.payments.services.leave_refund import (
+    leave_money_text,
     refund_deadline_hours,
     refund_on_leave,
     refund_until,
@@ -723,7 +724,7 @@ async def leave_tournament(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
-        await refund_on_leave(db, tournament, current_user.id)
+        money = await refund_on_leave(db, tournament, current_user.id)
         promoted = await repo.leave(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -738,7 +739,7 @@ async def leave_tournament(
         chat_ids=[current_user.telegram_id],
         type="tournament_left",
         title=Msg("↩️ Вы вышли из турнира: {title}", title=tournament.title),
-        body=None,
+        body=leave_money_text(money),
         link_url=deep_link,
         button_text=Msg("Открыть турнир"),
     )
@@ -881,27 +882,16 @@ async def cancel_tournament(
     if tournament.status in (TournamentStatus.completed, TournamentStatus.cancelled):
         raise HTTPException(status_code=400, detail='Tournament cannot be cancelled')
 
+    # One transaction: if the money can't be returned, the game is not cancelled.
+    from app.routers.internal import refund_tournament_on_cancel_inline
+    credited = await refund_tournament_on_cancel_inline(db, tournament.id, current_user.id)
     tournament = await repo.set_status(tournament, TournamentStatus.cancelled)
+    logger.info("Tournament %s cancelled: returned %s fees", tournament.id, credited)
     deep_link = tournament_deep_link(tournament.entry_code)
-
-    # Refund paid participants to wallet — direct call now that payments
-    # lives in this same service. Same DB transaction, no HTTP roundtrip.
-    if _has_tournament_price(tournament):
-        try:
-            from app.routers.internal import refund_tournament_on_cancel_inline
-            credited = await refund_tournament_on_cancel_inline(db, tournament.id)
-            logger.info(
-                "Tournament %s cancelled: refunded %s participants",
-                tournament.id, credited,
-            )
-        except Exception:
-            logger.exception(
-                "refund-tournament-on-cancel failed for tournament %s", tournament.id
-            )
 
     body_msg = (
         Msg("Если вы оплачивали участие — средства возвращены на баланс в приложении.")
-        if _has_tournament_price(tournament)
+        if credited
         else None
     )
     await _notify(
@@ -930,6 +920,7 @@ async def delete_tournament(
     Everything happens in one transaction: a failed refund keeps the tournament.
     """
     repo = TournamentRepository(db)
+    await lock_book(db, tournament_id)  # before the game itself, as when a player leaves
     tournament = await repo.get_for_update(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
@@ -1081,7 +1072,7 @@ async def kick_participant(
     removed_user = participant.user
 
     try:
-        await refund_on_leave(db, tournament, user_id, removed_by=current_user.id)
+        money = await refund_on_leave(db, tournament, user_id, removed_by=current_user.id)
         promoted = await repo.kick_participant(tournament, user_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -1097,7 +1088,7 @@ async def kick_participant(
             chat_ids=[removed_user.telegram_id],
             type="tournament_participant_kicked",
             title=Msg("⛔ Вы исключены из турнира: {title}", title=tournament.title),
-            body=None,
+            body=leave_money_text(money),
             link_url=deep_link,
             button_text=Msg("Открыть турнир"),
         )
@@ -1296,7 +1287,7 @@ async def decline_waitlist(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
-        await refund_on_leave(db, tournament, current_user.id)
+        money = await refund_on_leave(db, tournament, current_user.id)
         promoted = await repo.decline_waitlist(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -1311,7 +1302,7 @@ async def decline_waitlist(
         chat_ids=[current_user.telegram_id],
         type="tournament_left",
         title=Msg("↩️ Вы отклонили приглашение: {title}", title=tournament.title),
-        body=None,
+        body=leave_money_text(money),
         link_url=deep_link,
         button_text=Msg("Открыть турнир"),
     )

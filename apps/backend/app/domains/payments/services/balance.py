@@ -57,6 +57,14 @@ async def _fee_entry(db: AsyncSession, tournament_id: int, user_id: int) -> Acco
     )
 
 
+async def fee_is_settled(db: AsyncSession, tournament_id: int, user_id: int) -> bool:
+    """Paid in any way, or waived."""
+    return (
+        await _completed_payment(db, tournament_id, user_id) is not None
+        or await _fee_entry(db, tournament_id, user_id) is not None
+    )
+
+
 async def pay_fee_from_balance(
     db: AsyncSession, *, tournament_id: int, player: User, amount: int, actor_id: int,
     currency: str = "AED",
@@ -127,6 +135,77 @@ async def refund_to_balance(
         entry.deleted_at = now
         entry.deleted_by_id = actor_id or payment.user_id
     await db.flush()
+
+
+async def cash_fee_to_balance(
+    db: AsyncSession, *, tournament_id: int, player: User, description: str, actor_id: int
+) -> int:
+    """Return a fee handed over in cash: the money stays in the box, now as the
+    player's own. Returns the amount. The caller holds the tournament's book.
+    """
+    fee = await _fee_entry(db, tournament_id, player.id)
+    if fee is None or fee.from_balance or not fee.amount:
+        return 0
+    fee.deleted_at = datetime.now(UTC)
+    fee.deleted_by_id = actor_id
+    db.add(AccountingEntry(
+        kind=EntryKind.deposit.value,
+        category="other",
+        title=player.full_name,
+        amount=fee.amount,
+        player_id=player.id,
+        is_paid=True,
+        occurred_on=fee.occurred_on,  # the day the cash came in
+        created_by_id=actor_id,
+    ))
+    await credit_wallet(
+        db, player.id, fee.amount,
+        tx_type=TransactionType.tournament_refund_credit,
+        reference_type="tournament",
+        reference_id=tournament_id,
+        description=description,
+    )
+    return fee.amount
+
+
+async def return_all_fees(
+    db: AsyncSession, tournament_id: int, description: str, actor_id: int | None = None
+) -> int:
+    """The game is off: everything paid for it goes to the players' balances.
+
+    Returns how many payments were returned; the caller commits.
+    """
+    await lock_book(db, tournament_id)
+    payments = (await db.scalars(
+        select(Payment)
+        .where(
+            Payment.tournament_id == tournament_id,
+            Payment.status == PaymentStatus.completed,
+            Payment.user_id.is_not(None),
+        )
+        .order_by(Payment.id)
+        .with_for_update()
+    )).all()
+    for payment in payments:
+        await refund_to_balance(db, payment, description, actor_id)
+    players = (await db.scalars(
+        select(User)
+        .join(AccountingEntry, AccountingEntry.player_id == User.id)
+        .where(
+            AccountingEntry.tournament_id == tournament_id,
+            AccountingEntry.kind == EntryKind.fee.value,
+            AccountingEntry.from_balance.is_(False),
+            AccountingEntry.amount > 0,
+            AccountingEntry.deleted_at.is_(None),
+        )
+        .order_by(User.id)
+    )).all()
+    for player in players:
+        await cash_fee_to_balance(
+            db, tournament_id=tournament_id, player=player, description=description,
+            actor_id=actor_id or player.id,
+        )
+    return len(payments) + len(players)
 
 
 async def move_cash(

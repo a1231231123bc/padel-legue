@@ -802,7 +802,10 @@ async def _tournament_refund_impl(
     """Kept for app versions that ask for the refund before leaving; the leave
     endpoint does it itself now."""
     tournament = await db.get(Tournament, body.tournament_id)
-    credited = await refund_on_leave(db, tournament, current_user.id) if tournament else 0
+    credited = (
+        (await refund_on_leave(db, tournament, current_user.id, leaving=False)).credited
+        if tournament else 0
+    )
     return {
         "status": "refunded_to_wallet" if credited else "no_refund",
         "credited": credited,
