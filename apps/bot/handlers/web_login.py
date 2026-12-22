@@ -5,8 +5,12 @@ import logging
 import httpx
 from aiogram import Router
 from aiogram.filters import CommandObject, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
-
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
 from config import bot_settings
 
 logger = logging.getLogger(__name__)
