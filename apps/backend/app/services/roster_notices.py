@@ -1,20 +1,22 @@
-"""Short messages to the organizer's community chat about roster changes.
+"""Messages to the organizer about roster changes: "X signed up", "X left".
 
-"X signed up", "X left" and so on. The chat is the one the organizer linked
-with /link; without it nothing is sent. Messages go through the outbox, in
-the caller's transaction.
+They go only to the organizer, as a DM and an in-app notification. The
+community chat gets nothing but the announcement of a new game.
 """
 
 from __future__ import annotations
 
-from html import escape
+import re
+from html import escape, unescape
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.tournament import Tournament, TournamentStatus
+from app.models.tournament import Tournament
 from app.models.user import User
+from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.services.notifications import enqueue_telegram_message
+from app.services.telegram_notifications import tournament_deep_link
 
 
 def joined_line(user: User, *, waitlisted: bool = False) -> str:
@@ -27,7 +29,7 @@ def left_line(user: User) -> str:
 
 
 def removed_line(user: User) -> str:
-    return f"⛔ Организатор убрал из состава: <b>{escape(user.full_name)}</b>"
+    return f"⛔ Админ убрал из состава: <b>{escape(user.full_name)}</b>"
 
 
 def replaced_line(old: User | None, new: User) -> str:
@@ -39,21 +41,38 @@ def invited_line(user: User) -> str:
     return f"🎉 Место предложено из листа ожидания: <b>{escape(user.full_name)}</b>"
 
 
-async def post_roster_notice(db: AsyncSession, tournament: Tournament, *lines: str) -> None:
-    """Post ``lines`` plus the current headcount to the linked chat."""
-    # Drafts are not announced, so their roster is not public yet.
-    if tournament.status != TournamentStatus.registration or not lines:
-        return
+def _plain(line: str) -> str:
+    return unescape(re.sub(r"<[^>]+>", "", line))
+
+
+async def notify_organizer(
+    db: AsyncSession, tournament: Tournament, *lines: str, actor_id: int | None = None
+) -> None:
+    """Send ``lines`` plus the current headcount to the organizer.
+
+    ``actor_id`` is whoever made the change: organizers are not told about
+    their own actions.
+    """
     organizer = tournament.organizer
-    if organizer is None or not organizer.community_chat_id:
+    if not lines or organizer is None or organizer.id == actor_id:
         return
     # Fresh count: ``tournament.participants`` may still hold a removed row.
     count = await TournamentRepository(db).count_participants(tournament.id)
     footer = f"🎾 {escape(tournament.title)} · {count}/{tournament.max_participants}"
-    await enqueue_telegram_message(
-        db,
-        chat_id=organizer.community_chat_id,
-        message_thread_id=organizer.community_chat_thread_id,
-        text="\n".join([*lines, footer]),
-        parse_mode="HTML",
+    link = tournament_deep_link(tournament.entry_code)
+    await NotificationRepository(db).create_many(
+        user_ids=[organizer.id],
+        type="tournament_roster_changed",
+        title=_plain(lines[0])[:200],
+        body="\n".join(_plain(line) for line in [*lines[1:], footer]),
+        link_url=link,
     )
+    if organizer.telegram_id and organizer.telegram_id > 0:
+        await enqueue_telegram_message(
+            db,
+            chat_id=organizer.telegram_id,
+            text="\n".join([*lines, footer]),
+            parse_mode="HTML",
+            button_text="Открыть турнир",
+            button_url=link,
+        )

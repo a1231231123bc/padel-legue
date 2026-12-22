@@ -4,8 +4,7 @@
    "Буду" / "Не смогу". Anyone who signs up after that moment counts as
    confirmed: they have just said they are coming.
 2. ``attendance_report_hours`` before the start the players who have not
-   answered are listed in the organizer's community chat (with the same
-   buttons, for those the bot can't DM) and in a DM to the organizer.
+   answered are listed in a DM to the organizer. The community chat gets nothing.
 
 Nobody is removed automatically: that decision stays with the organizer.
 Neither message is sent at night, see ``ask_at`` and ``report_at``.
@@ -147,22 +146,6 @@ async def _report(db: AsyncSession, tournament: Tournament, start: datetime, now
     tournament.attendance_reported_at = now
     organizer = tournament.organizer
     header = f"⚠️ <b>{escape(tournament.title)}</b>, {_when(tournament)}"
-
-    if reachable and organizer and organizer.community_chat_id:
-        await enqueue_telegram_message(
-            db,
-            chat_id=organizer.community_chat_id,
-            message_thread_id=organizer.community_chat_thread_id,
-            text="\n".join([
-                header,
-                "Ещё не подтвердили участие:",
-                *(f"• {_mention(p.user)}" for p in reachable),
-                "",
-                "Ответьте кнопкой ниже.",
-            ]),
-            parse_mode="HTML",
-            reply_markup=attendance_keyboard(tournament.entry_code),
-        )
 
     by_hand = [p for p in pending if p.user and not _has_chat(p.user)]
     if (reachable or by_hand) and _has_chat(organizer):

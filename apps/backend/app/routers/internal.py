@@ -38,7 +38,7 @@ from app.services.roster_notices import (
     invited_line,
     joined_line,
     left_line,
-    post_roster_notice,
+    notify_organizer,
 )
 from app.services.telegram_notifications import (
     community_announcement_reply_markup,
@@ -195,7 +195,9 @@ async def join_from_callback(
     has_price = isinstance(tournament_price, int | float) and tournament_price > 0
 
     if not already_registered:
-        await post_roster_notice(db, tournament, joined_line(user, waitlisted=is_waitlisted))
+        await notify_organizer(
+            db, tournament, joined_line(user, waitlisted=is_waitlisted), actor_id=user.id
+        )
         notif_repo = NotificationRepository(db)
         if is_waitlisted:
             await notif_repo.create_many(
@@ -296,7 +298,7 @@ async def leave_from_callback(
         await _notify_promoted_from_waitlist(
             db=db, promoted_user=promoted.user, tournament=tournament
         )
-    await post_roster_notice(db, tournament, *lines)
+    await notify_organizer(db, tournament, *lines, actor_id=user.id)
     await db.commit()
     await refresh_community_announcement_for_tournament(db, tournament.id)
     return {"ok": True}

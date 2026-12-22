@@ -172,6 +172,9 @@ export const tournamentsApi = {
     api.post<Tournament>('/tournaments/', data).then((r) => r.data),
   update: (id: number, data: TournamentCreate) =>
     api.patch<Tournament>(`/tournaments/${id}`, data).then((r) => r.data),
+  /** Standard group announcement for these settings, as editable plain text. */
+  announcementText: (data: TournamentCreate) =>
+    api.post<{ text: string }>('/tournaments/announcement-text', data).then((r) => r.data.text),
   open: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/open`).then((r) => r.data),
   join: (entryCode: string) =>

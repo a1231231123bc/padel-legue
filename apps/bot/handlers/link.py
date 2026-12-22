@@ -50,8 +50,8 @@ async def cmd_link(message: Message) -> None:
             if resp.status_code == 200:
                 where = "в эту тему" if thread_id else "сюда"
                 await message.reply(
-                    f"✅ Готово! Анонсы ваших турниров, новые записи и отмены "
-                    f"будут приходить {where}."
+                    f"✅ Готово! Анонсы ваших новых игр будут приходить {where}. "
+                    f"Кто записался и кто снялся, напишу только вам в личные сообщения."
                 )
             elif resp.status_code == 403:
                 await message.reply(

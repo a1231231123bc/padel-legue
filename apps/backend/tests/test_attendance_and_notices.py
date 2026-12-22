@@ -1,4 +1,4 @@
-"""Group notices about roster changes and attendance confirmation."""
+"""Organizer notices about roster changes, attendance, group announcement."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.domains.tournaments.timeutil import tournament_start_utc
 from app.main import app
+from app.models.notification import Notification
 from app.models.outbox import Outbox
 from app.models.tournament import Tournament, TournamentFormat, TournamentStatus
 from app.repositories.tournament import TournamentRepository
@@ -78,7 +79,7 @@ async def client(session_factory):
     app.dependency_overrides.clear()
 
 
-async def _sent(session_factory, chat_id=CHAT) -> list[dict]:
+async def _sent(session_factory, chat_id) -> list[dict]:
     async with session_factory() as s:
         rows = (await s.execute(select(Outbox).order_by(Outbox.id))).scalars().all()
         return [r.payload for r in rows if r.payload["chat_id"] == chat_id]
@@ -97,8 +98,8 @@ async def _join(session_factory, t, user):
         return await repo.join(await repo.get(t.id), user.id)
 
 
-async def test_group_hears_about_join_waitlist_leave(
-    client, session_factory, make_tournament, make_user
+async def test_organizer_hears_about_join_waitlist_leave_and_group_does_not(
+    client, organizer, session_factory, make_tournament, make_user
 ):
     t = await make_tournament(places=1)
     anna, boris = await make_user(first_name="Анна <3"), await make_user(first_name="Борис")
@@ -108,19 +109,25 @@ async def test_group_hears_about_join_waitlist_leave(
     # Used to be a 500 whenever somebody was on the wait list.
     assert (await client.post(f"/tournaments/{t.id}/leave")).status_code == 200
 
-    joined, waiting, left = await _sent(session_factory)
+    joined, waiting, left = await _sent(session_factory, organizer.telegram_id)
     assert joined["text"] == "✅ Новая запись: <b>Анна &lt;3</b>\n🎾 Кубок &lt;A&gt; · 1/1"
-    assert joined["message_thread_id"] == THREAD
     assert "В листе ожидания: <b>Борис</b>" in waiting["text"]
     assert "Запись отменена: <b>Анна" in left["text"]
     assert "Место предложено из листа ожидания: <b>Борис</b>" in left["text"]
+    # In-app copies are plain text.
+    async with session_factory() as s:
+        rows = (await s.execute(
+            select(Notification).where(Notification.user_id == organizer.id).order_by(Notification.id)
+        )).scalars().all()
+    assert rows[0].title == "✅ Новая запись: Анна <3"
     # ...and Boris himself is told.
     assert any("Место освободилось" in p["text"]
                for p in await _sent(session_factory, boris.telegram_id))
+    assert not await _sent(session_factory, CHAT)
 
 
-async def test_bot_decline_notifies_group_and_next_in_line(
-    client, session_factory, make_tournament, make_user
+async def test_bot_decline_notifies_organizer_and_next_in_line(
+    client, organizer, session_factory, make_tournament, make_user
 ):
     t = await make_tournament(places=1)
     anna, boris = await make_user(first_name="Анна"), await make_user(first_name="Борис")
@@ -132,20 +139,86 @@ async def test_bot_decline_notifies_group_and_next_in_line(
         headers={"X-Bot-Secret": "s3cret"},
     )
     assert resp.status_code == 200
-    (notice,) = await _sent(session_factory)
+    (notice,) = await _sent(session_factory, organizer.telegram_id)
     assert "Анна" in notice["text"] and "Борис" in notice["text"]
     assert await _sent(session_factory, boris.telegram_id)
+    assert not await _sent(session_factory, CHAT)
 
 
-async def test_no_notice_without_linked_chat(
-    client, db, organizer, session_factory, make_tournament, make_user
+async def test_roster_edits_reach_the_organizer_only(
+    client, organizer, session_factory, make_tournament, make_user
 ):
-    organizer.community_chat_id = None
-    await db.commit()
     t = await make_tournament()
-    client.user = await make_user()
-    assert (await client.post(f"/tournaments/join/{t.entry_code}")).status_code == 200
-    assert not await _sent(session_factory)
+    bystander, anna = await make_user(first_name="Зритель"), await make_user(first_name="Анна")
+    boris = await make_user(first_name="Борис")
+    await _join(session_factory, t, bystander)
+    client.user = await make_user(first_name="Admin2", role="admin")
+    base = f"/tournaments/{t.id}/participants"
+    assert (await client.post(f"{base}/manual", json={"user_id": anna.id})).status_code == 200
+    r = await client.post(f"{base}/{anna.id}/replace", json={"new_user_id": boris.id})
+    assert r.status_code == 200
+    assert (await client.post(f"{base}/{boris.id}/kick")).status_code == 200
+
+    texts = [p["text"] for p in await _sent(session_factory, organizer.telegram_id)]
+    assert [x.split(":")[0] for x in texts] == [
+        "✅ Новая запись", "♻️ Замена", "⛔ Админ убрал из состава",
+    ]
+    assert not await _sent(session_factory, bystander.telegram_id)
+    assert not await _sent(session_factory, CHAT)
+
+    client.user = organizer  # no message about one's own action
+    assert (await client.post(f"{base}/manual", json={"user_id": anna.id})).status_code == 200
+    assert len(await _sent(session_factory, organizer.telegram_id)) == 3
+
+
+def _form(**overrides) -> dict:
+    return {
+        "title": "Игра", "format": "americano", "date": DATE, "start_time": "19:00",
+        "venue_name": "Bloom <1>", "courts_count": 1, "min_level": "D-", "max_level": "C+",
+        "description": "Мячи & вода",
+        "format_settings": {"participation_price_aed": 120, **overrides},
+    }
+
+
+async def test_announcement_text_can_be_edited(
+    client, organizer, session_factory, make_tournament, make_user, monkeypatch
+):
+    posted, edited = [], []
+
+    async def _send(**kwargs):
+        posted.append(kwargs)
+        return 77
+
+    async def _edit(**kwargs):
+        edited.append(kwargs)
+
+    monkeypatch.setattr(telegram_notifications, "send_telegram_message", _send)
+    monkeypatch.setattr(telegram_notifications, "edit_telegram_message", _edit)
+    client.user = organizer
+
+    standard = (await client.post("/tournaments/announcement-text", json=_form())).json()["text"]
+    for part in ("Среда, 10 марта в 19:00", "Bloom <1>", "120 AED", "D- / C+", "Мячи & вода"):
+        assert part in standard
+
+    mine = "Играем <вечером>!"
+    r = await client.post("/tournaments/", json=_form(announcement_text=f"  {mine} "))
+    assert r.json()["format_settings"]["announcement_text"] == mine
+    tid = r.json()["id"]
+    assert (await client.post(f"/tournaments/{tid}/open")).status_code == 200
+    (post,) = posted
+    assert post["chat_id"] == CHAT and post["message_thread_id"] == THREAD
+    assert post["button_text"] == "Записаться"
+    assert post["text"].startswith("Играем &lt;вечером&gt;!\n\n<b>[□□□□] 0/4</b>")
+    assert "120 AED" not in post["text"]
+
+    # Editing the game updates the post in place; blank brings the standard text back.
+    r = await client.patch(f"/tournaments/{tid}", json=_form(announcement_text=""))
+    assert r.status_code == 200 and "announcement_text" not in r.json()["format_settings"]
+    assert len(posted) == 1 and edited[-1]["message_id"] == 77
+    assert "120 AED" in edited[-1]["text"] and "Bloom &lt;1&gt;" in edited[-1]["text"]
+
+    r = await client.post("/tournaments/", json=_form(announcement_text="я" * 1501))
+    assert r.status_code == 422
 
 
 async def test_ask_once_then_report_only_silent_players(
@@ -175,33 +248,32 @@ async def test_ask_once_then_report_only_silent_players(
 
     for _ in range(2):  # the second tick must not repeat the list
         await _tick(session_factory, START - timedelta(hours=3))
-    (group,) = await _sent(session_factory)
-    assert f'tg://user?id={silent.telegram_id}">Молчун' in group["text"]
-    assert "Да</a>" not in group["text"] and "Гость" not in group["text"]
     (org_dm,) = await _sent(session_factory, organizer.telegram_id)
-    assert "Молчун" in org_dm["text"] and "Гость" in org_dm["text"]
+    assert f'tg://user?id={silent.telegram_id}">Молчун' in org_dm["text"]
+    assert "Да</a>" not in org_dm["text"] and "Гость" in org_dm["text"]
+    assert not await _sent(session_factory, CHAT)
 
 
-async def test_late_signup_counts_as_confirmed(session_factory, make_tournament, make_user):
+async def test_late_signup_counts_as_confirmed(organizer, session_factory, make_tournament, make_user):
     soon = datetime.now(UTC) + timedelta(hours=1)
     local = soon.astimezone(ZoneInfo("Asia/Dubai"))
     t = await make_tournament(date=local.strftime("%Y-%m-%d"), start_time=local.strftime("%H:%M:%S"))
     p = await _join(session_factory, t, await make_user())
     assert p.attendance_confirmed_at is not None
     assert await _tick(session_factory, datetime.now(UTC)) == 0
-    assert not await _sent(session_factory)
+    assert not await _sent(session_factory, organizer.telegram_id)
 
 
 async def test_freshly_asked_players_get_time_to_answer(
-    session_factory, make_tournament, make_user
+    organizer, session_factory, make_tournament, make_user
 ):
     t = await make_tournament()
     await _join(session_factory, t, await make_user())
     now = START - timedelta(hours=2)  # e.g. the server was down at the 10 hour mark
     assert await _tick(session_factory, now) == 1
-    assert not await _sent(session_factory)
+    assert not await _sent(session_factory, organizer.telegram_id)
     await _tick(session_factory, now + timedelta(minutes=31))
-    assert len(await _sent(session_factory)) == 1
+    assert len(await _sent(session_factory, organizer.telegram_id)) == 1
 
 
 async def test_moved_start_asks_again(session_factory, make_tournament, make_user):

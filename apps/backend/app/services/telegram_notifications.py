@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Iterable
 from datetime import datetime
+from html import escape
 from urllib.parse import quote
 
 import httpx
@@ -156,6 +157,58 @@ async def edit_telegram_message(
         logger.exception("Failed to edit Telegram message chat_id=%s msg_id=%s", chat_id, message_id)
 
 
+def _announcement_facts(tournament) -> tuple[str, str, str]:
+    """(when, price, levels) lines of the announcement."""
+    try:
+        dt = datetime.strptime(tournament.date, "%Y-%m-%d")
+        day_name = WEEKDAY_RU[dt.weekday()]
+        date_display = f"{dt.day} {MONTH_GEN_RU[dt.month - 1]}"
+    except ValueError:
+        day_name = ""
+        date_display = tournament.date
+    time_str = (tournament.start_time or "")[:5]
+    when = f"{day_name}, {date_display}" if day_name and time_str else date_display
+    if time_str:
+        when += f" в {time_str}"
+
+    price = "Бесплатно"
+    fs = tournament.format_settings or {}
+    p = fs.get("participation_price_aed") or fs.get("participation_price")
+    if isinstance(p, int | float) and p > 0:
+        price = f"{int(p)} AED"
+
+    # Plain values: a request body holds enum members, the ORM row strings.
+    levels = [getattr(v, "value", v) or "—" for v in (tournament.min_level, tournament.max_level)]
+    return when, price, " / ".join(levels)
+
+
+def _bot_reminder() -> str:
+    return (
+        f"‼️ Обязательно запусти бот @{settings.telegram_bot_username.lstrip('@')} для получения "
+        "уведомлений, оплаты, редактирования профиля (имя, уровень) и управления записями."
+    )
+
+
+def default_announcement_intro(tournament, venue_maps_url: str | None = None) -> str:
+    """Standard announcement as plain text: what the organizer starts editing from."""
+    when, price, levels = _announcement_facts(tournament)
+    maps_url = venue_maps_url or (tournament.format_settings or {}).get("venue_maps_url")
+    lines = [
+        "🎾 Открыта запись на игру!",
+        "",
+        f"🗓 {when}",
+        f"📍 {tournament.venue_name or 'Место уточняется'}",
+        *([maps_url] if maps_url else []),
+        f"💰 {price}",
+        f"📈 {levels}",
+        "",
+    ]
+    if desc := (tournament.description or "").strip():
+        lines += [desc, ""]
+    lines.append(_bot_reminder())
+    return "\n".join(lines)
+
+
 def format_community_announcement(
     tournament,
     participants_count: int = 0,
@@ -163,81 +216,50 @@ def format_community_announcement(
     participant_names: list[str] | None = None,
     waitlist_names: list[str] | None = None,
 ) -> str:
-    """Format tournament announcement for community chat."""
-    try:
-        dt = datetime.strptime(tournament.date, "%Y-%m-%d")
-        day_name = WEEKDAY_RU[dt.weekday()]
-        month_gen = MONTH_GEN_RU[dt.month - 1] if 1 <= dt.month <= 12 else ""
-        date_display = f"{dt.day} {month_gen}"
-    except (ValueError, IndexError):
-        day_name = ""
-        date_display = tournament.date
+    """Announcement for the community chat (HTML).
 
-    time_str = (tournament.start_time or "")[:5]
-    when_line = f"{day_name}, {date_display} в {time_str}" if (day_name and time_str) else f"{date_display} в {time_str}" if time_str else date_display
-
+    ``format_settings.announcement_text`` replaces everything except the
+    live roster and the call to sign up.
+    """
     max_p = tournament.max_participants or (tournament.courts_count or 1) * 4
-    venue = tournament.venue_name or "Место уточняется"
-    venue_maps_url = venue_maps_url or (
-        tournament.format_settings or {}
-    ).get("venue_maps_url")
-    venue_display = (
-        f'<a href="{venue_maps_url}">{venue}</a>' if venue_maps_url else venue
-    )
-
-    levels = f"{tournament.min_level or '—'} / {tournament.max_level or '—'}"
-
-    price = "Бесплатно"
-    if tournament.format_settings:
-        p = tournament.format_settings.get("participation_price_aed") or tournament.format_settings.get("participation_price")
-        if isinstance(p, int | float) and p > 0:
-            price = f"{int(p)} AED"
-
     filled = min(participants_count, max_p)
     bar_len = min(max_p, 12)
     bar_filled = int(round(filled / max_p * bar_len)) if max_p else 0
     progress_bar = "■" * bar_filled + "□" * (bar_len - bar_filled)
 
-    names = participant_names or []
+    roster = [f"<b>[{progress_bar}] {participants_count}/{max_p}</b>", "", "<b>👥 Участники:</b>"]
+    if participant_names:
+        roster += [f"{i}. 🎾 {escape(name)}" for i, name in enumerate(participant_names, 1)]
+    else:
+        roster.append("Будь первым! 🏆")
+    roster.append("")
+    if waitlist_names:
+        roster.append("<b>📋 Waiting list:</b>")
+        roster += [f"{i}. 🎾 {escape(name)}" for i, name in enumerate(waitlist_names, 1)]
+        roster.append("")
+    call_to_action = "<b>👇 Чтобы занять место, нажмите кнопку «Записаться»</b>"
 
+    fs = tournament.format_settings or {}
+    if custom := (fs.get("announcement_text") or "").strip():
+        return "\n".join([escape(custom, quote=False), "", *roster, call_to_action])
+
+    when, price, levels = _announcement_facts(tournament)
+    venue = escape(tournament.venue_name or "Место уточняется")
+    if maps_url := venue_maps_url or fs.get("venue_maps_url"):
+        venue = f'<a href="{escape(maps_url)}">{venue}</a>'
     lines = [
         "<b>🎾 Открыта запись на игру!</b>",
         "",
-        f"<b>🗓 {when_line}</b>",
-        f"<b>📍 {venue_display}</b>",
+        f"<b>🗓 {when}</b>",
+        f"<b>📍 {venue}</b>",
         f"<b>💰 {price}</b>",
         f"<b>📈 {levels}</b>",
         "",
-        f"<b>[{progress_bar}] {participants_count}/{max_p}</b>",
-        "",
-        "<b>👥 Участники:</b>",
+        *roster,
     ]
-
-    if names:
-        for i, name in enumerate(names, 1):
-            lines.append(f"{i}. 🎾 {name}")
-        lines.append("")
-    else:
-        lines.append("Будь первым! 🏆")
-        lines.append("")
-
-    waitlist = waitlist_names or []
-    if waitlist:
-        lines.append("<b>📋 Waiting list:</b>")
-        for i, name in enumerate(waitlist, 1):
-            lines.append(f"{i}. 🎾 {name}")
-        lines.append("")
-
-    desc = (tournament.description or "").strip()
-    if desc:
-        lines.append(desc.replace("<", "&lt;").replace(">", "&gt;"))
-        lines.append("")
-
-    bot_mention = f"@{settings.telegram_bot_username.lstrip('@')}"
-    lines.append(f"<b>‼️ Обязательно запусти бот {bot_mention} для получения уведомлений, оплаты, редактирования профиля (имя, уровень) и управления записями.</b>")
-    lines.append("")
-    lines.append("<b>👇 Чтобы занять место, нажмите кнопку «Записаться»</b>")
-
+    if desc := (tournament.description or "").strip():
+        lines += [escape(desc, quote=False), ""]
+    lines += [f"<b>{_bot_reminder()}</b>", "", call_to_action]
     return "\n".join(lines)
 
 

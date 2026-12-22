@@ -6,6 +6,9 @@ from app.models.tournament import MatchStatus, TournamentFormat, TournamentStatu
 from app.models.user import UserLevel
 
 LEVEL_ORDER = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
+# Leaves room for the roster within Telegram's 4096 characters.
+ANNOUNCEMENT_MAX_LENGTH = 1500
+
 LEVEL_RANK = {level: idx for idx, level in enumerate(LEVEL_ORDER)}
 
 # ── Shared user snippet ──────────────────────────────────────────────────────
@@ -75,6 +78,15 @@ class TournamentCreate(BaseModel):
                 raise ValueError(f'{key} must be between {minimum} and {maximum}')
             return value
 
+        # The organizer's own announcement text; blank means the standard one.
+        announcement = settings.get('announcement_text')
+        if announcement is not None:
+            if not isinstance(announcement, str) or len(announcement.strip()) > ANNOUNCEMENT_MAX_LENGTH:
+                raise ValueError(
+                    f'announcement_text must be a text of up to {ANNOUNCEMENT_MAX_LENGTH} characters'
+                )
+            settings['announcement_text'] = announcement.strip()
+
         _require_required_int('participation_price_aed', 1, 100_000)
 
         if self.format == TournamentFormat.americano:
@@ -101,6 +113,10 @@ class TournamentCreate(BaseModel):
         self.format_settings = settings
 
         return self
+
+
+class AnnouncementTextResponse(BaseModel):
+    text: str
 
 
 class TournamentResponse(BaseModel):

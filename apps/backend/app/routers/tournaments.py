@@ -19,6 +19,7 @@ from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.repositories.user import UserRepository
 from app.schemas.tournament import (
+    AnnouncementTextResponse,
     ManualParticipantAddRequest,
     MatchResponse,
     ReplaceParticipantRequest,
@@ -34,12 +35,13 @@ from app.services.roster_notices import (
     invited_line,
     joined_line,
     left_line,
-    post_roster_notice,
+    notify_organizer,
     removed_line,
     replaced_line,
 )
 from app.services.telegram_notifications import (
     card_payments_enabled,
+    default_announcement_intro,
     format_pay_or_decline_dm,
     send_community_announcement,
     send_pay_or_decline_message,
@@ -223,12 +225,14 @@ async def _notify_promoted_from_waitlist(
         )
 
 
-async def _post_departure(db: AsyncSession, tournament, line: str, promoted) -> None:
-    """Tell the group who left and, if a place was offered on, to whom."""
+async def _post_departure(
+    db: AsyncSession, tournament, line: str, promoted, actor_id: int
+) -> None:
+    """Tell the organizer who left and, if a place was offered on, to whom."""
     lines = [line]
     if promoted and promoted.user:
         lines.append(invited_line(promoted.user))
-    await post_roster_notice(db, tournament, *lines)
+    await notify_organizer(db, tournament, *lines, actor_id=actor_id)
 
 
 async def _notify(
@@ -367,12 +371,24 @@ async def update_tournament(
                     link_url=tournament_deep_link(updated.entry_code),
                     button_text='Открыть турнир',
                 )
-        await post_roster_notice(
+        await notify_organizer(
             db, updated, *(joined_line(p.user) for p in promoted if p.user)
         )
         if promoted:
             updated = await repo.get(tournament_id)
+    await _refresh_community_announcement_if_exists(db, updated)
     return _to_response(updated)
+
+
+@router.post('/announcement-text', response_model=AnnouncementTextResponse)
+async def default_announcement_text(
+    body: TournamentCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_tournament_creator),
+):
+    """Standard group announcement for these settings, to edit before saving."""
+    court = await CourtRepository(db).get_by_name(body.venue_name or '')
+    return {'text': default_announcement_intro(body, court.maps_url if court else None)}
 
 
 def _participants_enter_scores(tournament) -> bool:
@@ -580,7 +596,6 @@ async def join_tournament(
     tournament = await repo.get(tournament.id)  # type: ignore[arg-type]
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    participants_count = await repo.count_participants(tournament.id)
 
     deep_link = tournament_deep_link(tournament.entry_code)
     is_waitlisted = participant.status == ParticipantStatus.waitlisted.value
@@ -597,17 +612,6 @@ async def join_tournament(
             button_text="Открыть турнир",
         )
     else:
-        if current_user.id != tournament.organizer.id:
-            await _notify(
-                db=db,
-                user_ids=[tournament.organizer.id],
-                chat_ids=[tournament.organizer.telegram_id],
-                type="tournament_participant_joined",
-                title=f"✅ Новый участник: {current_user.first_name}",
-                body=f"Турнир: {tournament.title}\n👥 {participants_count}/{tournament.max_participants}",
-                link_url=deep_link,
-                button_text="Открыть турнир",
-            )
         # Paid tournament: send pay-or-decline DM so we can edit it to "Оплачено" after payment
         if _has_tournament_price(tournament) and current_user.telegram_id and current_user.telegram_id > 0:
             price = int(
@@ -650,7 +654,7 @@ async def join_tournament(
                 link_url=deep_link,
                 button_text="Открыть турнир",
             )
-    await post_roster_notice(db, tournament, joined_line(current_user, waitlisted=is_waitlisted))
+    await notify_organizer(db, tournament, joined_line(current_user, waitlisted=is_waitlisted), actor_id=current_user.id)
     await _refresh_community_announcement_if_exists(db, tournament)
     return _to_response(tournament)
 
@@ -685,7 +689,7 @@ async def leave_tournament(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
-    await _post_departure(db, tournament, left_line(current_user), promoted)
+    await _post_departure(db, tournament, left_line(current_user), promoted, current_user.id)
     if promoted and promoted.user and promoted.user.telegram_id:
         await _notify_promoted_from_waitlist(
             db=db,
@@ -969,18 +973,8 @@ async def kick_participant(
             button_text="Открыть турнир",
         )
 
-    await _notify(
-        db=db,
-        user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
-        type="tournament_participant_kicked",
-        title="🛡️ Состав турнира изменен",
-        body=f"Участник удален: {removed_user.first_name if removed_user else user_id}",
-        link_url=deep_link,
-        button_text="Открыть турнир",
-    )
     if removed_user:
-        await _post_departure(db, tournament, removed_line(removed_user), promoted)
+        await _post_departure(db, tournament, removed_line(removed_user), promoted, current_user.id)
     if promoted and promoted.user and promoted.user.telegram_id:
         await _notify_promoted_from_waitlist(
             db=db,
@@ -1060,17 +1054,7 @@ async def replace_participant(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
-    await _notify(
-        db=db,
-        user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
-        type="tournament_participant_replaced",
-        title="🛡️ Состав турнира изменен",
-        body=f"{old_user.first_name if old_user else user_id} → {replacement_user.first_name}",
-        link_url=deep_link,
-        button_text="Открыть турнир",
-    )
-    await post_roster_notice(db, tournament, replaced_line(old_user, replacement_user))
+    await notify_organizer(db, tournament, replaced_line(old_user, replacement_user), actor_id=current_user.id)
     await _refresh_community_announcement_if_exists(db, tournament)
     return _to_response(tournament)
 
@@ -1115,18 +1099,7 @@ async def add_manual_participant(
         raise HTTPException(status_code=404, detail='Tournament not found')
 
     deep_link = tournament_deep_link(tournament.entry_code)
-    await _notify(
-        db=db,
-        user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
-        type="tournament_participant_added_manual",
-        title="🛡️ Состав турнира изменен",
-        body=f"Добавлен участник: {manual_user.first_name}",
-        link_url=deep_link,
-        button_text="Открыть турнир",
-    )
-
-    await post_roster_notice(db, tournament, joined_line(manual_user))
+    await notify_organizer(db, tournament, joined_line(manual_user), actor_id=current_user.id)
 
     if manual_user.telegram_id > 0:
         await _notify(
@@ -1176,7 +1149,7 @@ async def confirm_waitlist(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
-    await post_roster_notice(db, tournament, joined_line(current_user))
+    await notify_organizer(db, tournament, joined_line(current_user), actor_id=current_user.id)
     await _refresh_community_announcement_if_exists(db, tournament)
     return _to_response(tournament)
 
@@ -1211,7 +1184,7 @@ async def decline_waitlist(
         link_url=deep_link,
         button_text="Открыть турнир",
     )
-    await _post_departure(db, tournament, left_line(current_user), promoted)
+    await _post_departure(db, tournament, left_line(current_user), promoted, current_user.id)
     if promoted and promoted.user and promoted.user.telegram_id:
         await _notify_promoted_from_waitlist(
             db=db,
