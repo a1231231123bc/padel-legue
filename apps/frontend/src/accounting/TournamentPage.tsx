@@ -1,0 +1,343 @@
+import { useState } from 'react'
+import { Link, NavLink, useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { Check as CheckIcon, ChevronLeft, Clock } from 'lucide-react'
+import clsx from 'clsx'
+import { CATEGORIES, FORMATS, acc, aed, day, httpStatus, money, parseAmount, planCost, players } from './api'
+import type { Category, TournamentDetail } from './api'
+import { EntryDialog } from './EntryDialog'
+import { EntryList } from './EntryList'
+import { PlanTab } from './PlanTab'
+import { Button, Card, CategoryBars, Check, Chips, Confirm, Dialog, ErrorNote, Field, Kpi, Loading, Progress, useSave } from './ui'
+
+const TABS = [['plan', 'Смета'], ['fees', 'Взносы'], ['money', 'Расходы'], ['result', 'Итог']] as const
+
+export function TournamentPage({ today }: { today: string }) {
+  const params = useParams()
+  const id = Number(params.id)
+  const query = useQuery({
+    queryKey: ['acc', 'tournament', id],
+    queryFn: () => acc.tournament(id),
+    retry: (count, error) => !httpStatus(error) && count < 2,
+  })
+  const t = query.data
+  if (!t) {
+    return httpStatus(query.error) === 404 ? (
+      <Card>
+        <p className="acc-text">Такого турнира нет, возможно, его удалили.</p>
+        <Link className="acc-btn acc-btn-secondary" to="/accounting">К обзору</Link>
+      </Card>
+    ) : <Loading error={query.error} retry={() => void query.refetch()} />
+  }
+  const tab = TABS.some(([key]) => key === params.tab) ? params.tab : t.started ? 'fees' : 'plan'
+  return (
+    <>
+      <header className="acc-head acc-head-t">
+        <Link to="/accounting" className="acc-back" aria-label="Назад к обзору"><ChevronLeft size={24} /></Link>
+        <div>
+          <h1>{t.title}</h1>
+          <p className="acc-muted">
+            {day(t.date, true)}, {FORMATS[t.format] ?? t.format}, {players(t.players)}
+            {t.price > 0 ? `, взнос ${aed(t.price)}` : ', взнос не указан'}
+          </p>
+        </div>
+      </header>
+      <nav className="acc-tabs" aria-label="Разделы турнира">
+        {TABS.map(([key, label]) => (
+          <NavLink key={key} to={`/accounting/t/${id}/${key}`} className={clsx(key === tab && 'active')} aria-current={key === tab ? 'page' : undefined}>
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+      {t.closed_at && tab !== 'result' && (
+        <p className="acc-note">Турнир закрыт, записи менять нельзя. Открыть его снова можно на вкладке «Итог».</p>
+      )}
+      {tab === 'plan' && <PlanTab key={id} t={t} />}
+      {tab === 'fees' && <FeesTab key={id} t={t} />}
+      {tab === 'money' && <MoneyTab t={t} today={today} />}
+      {tab === 'result' && <ResultTab t={t} />}
+    </>
+  )
+}
+
+const REMIND_PAUSE = 12 * 3600_000
+
+function FeesTab({ t }: { t: TournamentDetail }) {
+  const [filter, setFilter] = useState<'all' | 'paid' | 'wait'>('all')
+  const [custom, setCustom] = useState<{ id: number; name: string } | null>(null)
+  const [asking, setAsking] = useState(false)
+  const [sent, setSent] = useState<string | null>(null)
+  const record = useSave((playerId: number) => acc.recordFee(t.id, playerId))
+  const undo = useSave((feeId: number) => acc.remove(feeId))
+  const remind = useSave(
+    () => acc.remind(t.id),
+    (r) => {
+      setAsking(false)
+      setSent(
+        `Отправили: ${players(r.sent)}.` +
+          (r.unreachable ? ` Без Telegram: ${r.unreachable}, им напомните сами.` : ''),
+      )
+    },
+  )
+
+  const waiting = t.roster.filter((p) => !p.fee)
+  const paid = t.roster.filter((p) => p.fee)
+  const left = t.price * waiting.length
+  const rows = filter === 'paid' ? paid : filter === 'wait' ? waiting : [...waiting, ...paid]
+  const locked = Boolean(t.closed_at)
+  const recently = t.reminded_at !== null && Date.now() - Date.parse(t.reminded_at) < REMIND_PAUSE
+
+  if (!t.roster.length) return <Card><p className="acc-muted">На турнир пока никто не записался.</p></Card>
+  return (
+    <>
+      <Card>
+        <div className="acc-fees-top">
+          <span className="acc-kpi-hero acc-kpi">
+            <span className="acc-muted">Сдали {paid.length} из {t.roster.length}</span>
+            <strong>{aed(t.fees_received)}</strong>
+          </span>
+          {t.price > 0 && (
+            <span className="acc-kpi acc-right">
+              <span className="acc-muted">Ещё ждём</span>
+              <strong>{aed(left)}</strong>
+            </span>
+          )}
+        </div>
+        <Progress value={paid.length} max={t.roster.length} />
+      </Card>
+      <div className="acc-row">
+        <Chips
+          label="Показать"
+          value={filter}
+          options={[['all', `Все ${t.roster.length}`], ['paid', `Сдали ${paid.length}`], ['wait', `Ждём ${waiting.length}`]]}
+          onChange={setFilter}
+        />
+        {!locked && t.debt > 0 && (
+          <Button disabled={recently} onClick={() => setAsking(true)}>
+            {recently ? 'Напоминание отправлено' : 'Напомнить в Telegram'}
+          </Button>
+        )}
+      </div>
+      {sent && <p className="acc-note" role="status">{sent}</p>}
+      <ErrorNote error={record.error ?? undo.error} />
+      <Card>
+        <ul className="acc-list">
+          {rows.map((p) => (
+            <li key={p.id}>
+              <span className="acc-list-text">
+                <b>{p.name}</b>
+                <small className={clsx(!p.fee && t.started && 'acc-warn')}>
+                  {p.fee
+                    ? <><CheckIcon size={14} aria-hidden /> {p.fee.amount ? `${aed(p.fee.amount)}, ${day(p.fee.occurred_on)}` : 'взнос не берём'}{p.left && ', снялся с турнира'}</>
+                    : <><Clock size={14} aria-hidden /> ждём{t.price > 0 && ` ${aed(t.price)}`}</>}
+                </small>
+              </span>
+              {!locked && (p.fee ? (
+                <Button variant="quiet" disabled={undo.isPending} onClick={() => undo.mutate(p.fee!.id)}>Отменить</Button>
+              ) : (
+                <span className="acc-pay">
+                  {t.price > 0 && <Button variant="quiet" onClick={() => setCustom(p)}>Другая сумма</Button>}
+                  <Button
+                    variant="primary"
+                    disabled={record.isPending}
+                    onClick={() => (t.price > 0 ? record.mutate(p.id) : setCustom(p))}
+                  >
+                    Сдал взнос
+                  </Button>
+                </span>
+              ))}
+            </li>
+          ))}
+          {!rows.length && <li className="acc-muted">Здесь никого нет.</li>}
+        </ul>
+      </Card>
+      {custom && <CustomFee t={t} player={custom} onClose={() => setCustom(null)} />}
+      {asking && (
+        <Confirm
+          title="Напомнить о взносе?"
+          text={`Бот напишет каждому, кто не сдал (${players(t.debtors)}): «Напоминаем про взнос за турнир ${t.title}: ${aed(t.price)}. Передайте его организатору.» Повторить можно через 12 часов.`}
+          action="Отправить"
+          busy={remind.isPending}
+          error={remind.error}
+          onConfirm={() => remind.mutate(undefined)}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
+  )
+}
+
+function CustomFee({ t, player, onClose }: {
+  t: TournamentDetail
+  player: { id: number; name: string }
+  onClose: () => void
+}) {
+  const [text, setText] = useState(t.price ? money(t.price) : '')
+  const [free, setFree] = useState(false)
+  const amount = free ? 0 : parseAmount(text)
+  const save = useSave(() => acc.recordFee(t.id, player.id, amount ?? 0), onClose)
+  return (
+    <Dialog title={player.name} onClose={onClose}>
+      <form
+        className="acc-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (amount !== null && !save.isPending) save.mutate(undefined)
+        }}
+      >
+        {!free && (
+          <Field label="Сколько сдал, AED" className="acc-amount" inputMode="decimal" autoFocus value={text} onChange={(e) => setText(e.target.value)} />
+        )}
+        <Check label="Взнос с этого игрока не берём" checked={free} onChange={setFree} />
+        <ErrorNote error={save.error} />
+        <Button type="submit" variant="primary" disabled={amount === null || save.isPending}>Сохранить</Button>
+      </form>
+    </Dialog>
+  )
+}
+
+function MoneyTab({ t, today }: { t: TournamentDetail; today: string }) {
+  const [adding, setAdding] = useState<'income' | 'expense' | null>(null)
+  const locked = Boolean(t.closed_at)
+  const own = t.entries.filter((e) => e.kind !== 'fee')
+  const pending = own.filter((e) => !e.is_paid)
+  const expenses = own.filter((e) => e.is_paid && e.kind === 'expense')
+  const income = own.filter((e) => e.is_paid && e.kind === 'income')
+  return (
+    <>
+      <div className="acc-kpis acc-kpis-3">
+        <Kpi hero label="Расходы турнира" value={aed(t.expenses)} note={t.unpaid ? `Осталось оплатить ${money(t.unpaid)}` : 'Всё оплачено'} />
+        <Kpi label="На одного игрока" value={t.players ? aed(Math.round(t.expenses / t.players / 100) * 100) : '—'} note={t.price ? `При взносе ${aed(t.price)}` : undefined} />
+        <Kpi label="Доходы кроме взносов" value={aed(t.other_income)} note="Спонсоры и другое" />
+      </div>
+      {!locked && (
+        <div className="acc-actions">
+          <Button variant="primary" onClick={() => setAdding('expense')}>Добавить расход</Button>
+          <Button onClick={() => setAdding('income')}>Добавить доход</Button>
+        </div>
+      )}
+      <div className="acc-cols">
+        <div className="acc-stack">
+          {pending.length > 0 && <Card title="Ждут оплаты"><EntryList rows={pending} today={today} locked={locked} /></Card>}
+          <Card title="Оплаченные расходы">
+            {expenses.length ? <EntryList rows={expenses} today={today} locked={locked} /> : <p className="acc-muted">Пока ничего не записано.</p>}
+          </Card>
+          {income.length > 0 && <Card title="Доходы"><EntryList rows={income} today={today} locked={locked} /></Card>}
+        </div>
+        <Card title="По категориям"><CategoryBars data={t.by_category} /></Card>
+      </div>
+      {adding && <EntryDialog kind={adding} tournamentId={t.id} today={today} onClose={() => setAdding(null)} />}
+    </>
+  )
+}
+
+function ResultTab({ t }: { t: TournamentDetail }) {
+  const close = useSave(() => acc.close(t.id))
+  const reopen = useSave(() => acc.reopen(t.id))
+  const plan = t.plan
+  const planned = plan ? plan.price * plan.players + plan.sponsor - planCost(plan) : null
+  const finished = t.status === 'completed' || t.status === 'cancelled'
+  const steps: [boolean, string, string?][] = [
+    [finished, 'Турнир завершён в приложении'],
+    [!t.debt, t.debt ? `Собрать взносы: ${aed(t.debt)}` : 'Взносы собраны', t.debt ? players(t.debtors) : undefined],
+    [!t.unpaid, t.unpaid ? `Оплатить расходы: ${aed(t.unpaid)}` : 'Расходы оплачены'],
+    [!t.income_pending, t.income_pending ? `Получить: ${aed(t.income_pending)}` : 'Доходы получены'],
+  ]
+  const average = t.players ? (t.fees_received + t.debt) / t.players : 0
+  const toZero = average ? Math.max(0, Math.ceil((t.expenses - t.other_income) / average)) : null
+  return (
+    <>
+      <div className="acc-kpis">
+        <Kpi
+          hero
+          label="Прибыль турнира"
+          value={aed(t.profit)}
+          note={planned === null ? 'Идёт в общую кассу' : `По плану ${money(planned)}`}
+        />
+        <Kpi label="Доходы" value={aed(t.income)} note={t.debt + t.income_pending ? `Ещё ждём ${money(t.debt + t.income_pending)}` : 'Всё получено'} />
+        <Kpi label="Расходы" value={aed(t.expenses)} note={t.unpaid ? `Не оплачено ${money(t.unpaid)}` : 'Всё оплачено'} />
+        <Kpi
+          label="Окупаемость"
+          value={toZero === null ? '—' : toZero > t.players ? 'Не окупился' : `${toZero} из ${t.players}`}
+          note={toZero !== null && toZero <= t.players ? 'столько взносов закрыли расходы' : undefined}
+        />
+      </div>
+      <div className="acc-cols">
+        <Card title={plan ? 'План и факт' : 'Итог по статьям'} aside={<span className="acc-muted">в AED</span>}>
+          <PlanFact t={t} />
+        </Card>
+        <Card title={t.closed_at ? 'Турнир закрыт' : 'Что осталось до закрытия'}>
+          {t.closed_at ? (
+            <>
+              <p className="acc-text">Записи защищены от случайных изменений.</p>
+              <ErrorNote error={reopen.error} />
+              <Button disabled={reopen.isPending} onClick={() => reopen.mutate(undefined)}>Открыть снова</Button>
+            </>
+          ) : (
+            <>
+              <ul className="acc-steps">
+                {steps.map(([done, text, note]) => (
+                  <li key={text} className={clsx(done && 'done')}>
+                    <i aria-hidden="true">{done && <CheckIcon size={14} />}</i>
+                    <span>{text}<span className="sr-only">{done ? ', готово' : ', не готово'}</span></span>
+                    {note && <small>{note}</small>}
+                  </li>
+                ))}
+              </ul>
+              <ErrorNote error={close.error} />
+              <Button variant="primary" disabled={close.isPending || !steps.every(([done]) => done)} onClick={() => close.mutate(undefined)}>
+                Закрыть турнир
+              </Button>
+              <p className="acc-muted acc-small">Закрытый турнир не изменить случайно. Его можно открыть снова.</p>
+            </>
+          )}
+        </Card>
+      </div>
+    </>
+  )
+}
+
+function PlanFact({ t }: { t: TournamentDetail }) {
+  const p = t.plan
+  const courts = p ? Math.round(p.courts * p.hours * p.court_rate) : 0
+  const cats = (Object.keys(CATEGORIES) as Category[]).map((c) => ({
+    name: CATEGORIES[c],
+    plan: p ? (c === 'courts' ? courts : p[c]) : 0,
+    fact: t.by_category[c] ?? 0,
+  }))
+  const fees = { name: 'Взносы игроков', plan: p ? p.price * p.players : 0, fact: t.fees_received + t.debt }
+  const extra = { name: 'Спонсоры и другое', plan: p?.sponsor ?? 0, fact: t.other_income }
+  const cost = p ? planCost(p) : 0
+  const incomePlan = fees.plan + extra.plan
+  const row = (r: { name: string; plan: number; fact: number }, strong = false, isCost = false) => {
+    const diff = r.fact - r.plan
+    return (
+      <tr key={r.name} className={clsx(strong && 'acc-strong')}>
+        <th scope="row">{r.name}</th>
+        {p && <td className="n">{money(r.plan)}</td>}
+        <td className="n">{money(r.fact)}</td>
+        {p && <td className={clsx('n', (isCost ? diff > 0 : diff < 0) && 'acc-warn')}>{money(diff, true)}</td>}
+      </tr>
+    )
+  }
+  return (
+    <table className="acc-table">
+      <thead>
+        <tr>
+          <th scope="col">Статья</th>
+          {p && <th scope="col" className="n">План</th>}
+          <th scope="col" className="n">Факт</th>
+          {p && <th scope="col" className="n">Разница</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {row(fees)}
+        {(extra.plan > 0 || extra.fact > 0) && row(extra)}
+        {row({ name: 'Всего доходов', plan: incomePlan, fact: t.income }, true)}
+        {cats.filter((c) => c.plan || c.fact).map((c) => row(c, false, true))}
+        {row({ name: 'Всего расходов', plan: cost, fact: t.expenses }, true, true)}
+        {row({ name: 'Прибыль', plan: incomePlan - cost, fact: t.profit }, true)}
+      </tbody>
+    </table>
+  )
+}

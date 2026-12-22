@@ -130,6 +130,7 @@ export function ProfilePage() {
     ...(isAdmin ? [
       { icon: 'shield', label: 'Дашборд', to: '/admin/dashboard' } as MenuItem,
       { icon: 'shield', label: 'Управление', to: '/admin/access' } as MenuItem,
+      ...(isBloom ? [{ icon: 'shield', label: 'Бухгалтерия', to: '/accounting' } as MenuItem] : []),
     ] : []),
     ...(isAdmin ? ADMIN_MENU_ITEMS : []),
     ...BASE_MENU_ITEMS,

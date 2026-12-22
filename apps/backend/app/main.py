@@ -6,6 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import scheduler
 from app.config import settings
+from app.domains.accounting import auth as accounting_auth
+from app.domains.accounting import router as accounting
 from app.domains.payments.routers import payments as payments_router
 from app.domains.payments.routers import wallet as wallet_router
 from app.logging_setup import configure_logging, get_logger
@@ -110,6 +112,11 @@ app.include_router(admin_tools.router, prefix="/api/v1/admin-tools", tags=["admi
 # Payments domain (merged from former apps/payments service in 2026-05)
 app.include_router(payments_router.router, prefix="/api/v1/payments", tags=["payments"])
 app.include_router(wallet_router.router, prefix="/api/v1/wallet", tags=["wallet"])
+
+# Browser accounting for admins (session cookie or Telegram initData)
+app.include_router(accounting_auth.router, prefix="/api/v1/accounting/auth", tags=["accounting"])
+app.include_router(accounting_auth.bot_router, prefix="/api/v1/internal", tags=["internal"])
+app.include_router(accounting.router, prefix="/api/v1/accounting", tags=["accounting"])
 
 
 @app.get("/health")

@@ -47,6 +47,10 @@ import { BRAND_NAME, isBloom } from '@/lib/theme'
 
 const ONBOARDED_KEY = 'padelbook_onboarded'
 
+// App is mounted again after a visit to /accounting; the link the Mini App was
+// opened with must not be followed a second time.
+let startParamHandled = false
+
 export default function App() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -82,7 +86,8 @@ export default function App() {
     }
 
     const queryStartParam = new URLSearchParams(window.location.search).get('startapp')
-    const startParam = getTgStartParam() ?? queryStartParam
+    const startParam = startParamHandled ? null : getTgStartParam() ?? queryStartParam
+    startParamHandled = true
     if (!startParam?.startsWith('tournament_')) {
       deepLinkHandledRef.current = true
       finishBoot()

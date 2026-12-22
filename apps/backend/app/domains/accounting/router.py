@@ -1,0 +1,522 @@
+"""Accounting API for the browser (admins only). Amounts are in fils."""
+
+import csv
+import io
+from collections import defaultdict
+from datetime import UTC, date, datetime, timedelta
+from html import escape
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import get_db
+from app.domains.accounting import service as svc
+from app.domains.accounting.auth import accounting_user
+from app.domains.accounting.models import AccountingBook, AccountingEntry
+from app.models.tournament import Tournament, TournamentStatus
+from app.models.user import User
+from app.services.notifications import enqueue_telegram_message
+
+router = APIRouter()
+
+MAX_AMOUNT = 100_000_000  # 1 000 000 AED, a guard against typos
+Category = Literal["courts", "balls", "prizes", "photo", "food", "other"]
+REMIND_EVERY = timedelta(hours=12)
+
+
+def _entry(e: AccountingEntry) -> dict[str, Any]:
+    return {
+        "id": e.id,
+        "kind": e.kind,
+        "tournament_id": e.tournament_id,
+        "category": e.category,
+        "title": e.title,
+        "amount": e.amount,
+        "player_id": e.player_id,
+        "is_paid": e.is_paid,
+        "occurred_on": e.occurred_on,
+        "due_on": e.due_on,
+        "has_receipt": e.has_receipt,
+    }
+
+
+def _totals(t: svc.Totals) -> dict[str, Any]:
+    return {
+        "income": t.income,
+        "fees_received": t.fees,
+        "debt": t.debt,
+        "debtors": len(t.debtors),
+        "other_income": t.other_income,
+        "income_pending": t.income_pending,
+        "expenses": t.expenses,
+        "unpaid": t.unpaid,
+        "profit": t.profit,
+        "cash": t.cash,
+        "by_category": dict(t.by_category),
+    }
+
+
+def _tournament(t: Tournament, totals: svc.Totals, book: AccountingBook | None) -> dict[str, Any]:
+    return {
+        "id": t.id,
+        "title": t.title,
+        "date": t.date,
+        "start_time": t.start_time,
+        "format": t.format.value,
+        "status": t.status.value,
+        "venue_name": t.venue_name,
+        "price": svc.price_fils(t),
+        "players": len(svc.confirmed(t)),
+        "max_players": t.max_participants,
+        "courts_count": t.courts_count,
+        "started": svc.fees_are_due(t),
+        "closed_at": book.closed_at if book else None,
+        **_totals(totals),
+    }
+
+
+async def _get_tournament(db: AsyncSession, tournament_id: int) -> Tournament:
+    tournament = await svc.load_tournament(db, tournament_id)
+    if tournament is None:
+        raise HTTPException(status_code=404, detail="Турнир не найден")
+    return tournament
+
+
+async def _open_book(db: AsyncSession, tournament_id: int | None) -> AccountingBook | None:
+    """Lock the tournament's book and refuse changes when it is closed."""
+    if tournament_id is None:
+        return None
+    if await db.get(Tournament, tournament_id) is None:
+        raise HTTPException(status_code=404, detail="Турнир не найден")
+    book = await svc.lock_book(db, tournament_id)
+    if book.closed_at:
+        raise HTTPException(status_code=409, detail="Турнир закрыт. Сначала откройте его снова")
+    return book
+
+
+@router.get("/me")
+async def me(user: User = Depends(accounting_user)) -> dict[str, Any]:
+    return {"id": user.id, "name": user.full_name, "today": svc.today()}
+
+
+@router.get("/overview")
+async def overview(
+    date_from: date | None = Query(None, alias="from"),
+    _: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    entries = await svc.load_entries(db)
+    tournaments = await svc.load_tournaments(db)
+    books = {b.tournament_id: b for b in (await db.scalars(select(AccountingBook))).all()}
+    known = {t.id for t in tournaments}
+    by_tournament: dict[int, list[AccountingEntry]] = defaultdict(list)
+    general: list[AccountingEntry] = []
+    for e in entries:
+        if e.tournament_id in known:
+            by_tournament[e.tournament_id].append(e)  # type: ignore[index]
+        else:  # no tournament, or it was deleted since
+            general.append(e)
+
+    rows: list[dict[str, Any]] = []
+    parts: list[svc.Totals] = []
+    for t in tournaments:
+        own = by_tournament[t.id]
+        if t.status == TournamentStatus.cancelled and not own:
+            continue
+        day = svc.tournament_day(t)
+        if date_from and day and day < date_from:
+            continue
+        totals = svc.summarize(own, t)
+        parts.append(totals)
+        rows.append(_tournament(t, totals, books.get(t.id)))
+    parts.append(
+        svc.summarize(e for e in general if not date_from or e.occurred_on >= date_from)
+    )
+    by_category: dict[str, int] = defaultdict(int)
+    for p in parts:
+        for name, amount in p.by_category.items():
+            by_category[name] += amount
+    return {
+        "income": sum(p.income for p in parts),
+        "fees": sum(p.fees + p.debt for p in parts),
+        "other_income": sum(p.other_income for p in parts),
+        "expenses": sum(p.expenses for p in parts),
+        "profit": sum(p.profit for p in parts),
+        "debt": sum(p.debt for p in parts),
+        "general_expenses": parts[-1].expenses,
+        "by_category": dict(by_category),
+        "cash": svc.summarize(entries).cash,
+        "tournaments": rows,
+        # Everything still to be paid, whatever period is on the screen.
+        "to_pay": [_entry(e) for e in entries if e.kind == svc.EXPENSE and not e.is_paid],
+    }
+
+
+@router.get("/tournaments")
+async def list_tournaments(
+    _: User = Depends(accounting_user), db: AsyncSession = Depends(get_db)
+) -> list[dict[str, Any]]:
+    return [
+        {"id": t.id, "title": t.title, "date": t.date, "status": t.status.value}
+        for t in await svc.load_tournaments(db)
+        if t.status != TournamentStatus.cancelled
+    ]
+
+
+@router.get("/tournaments/{tournament_id}")
+async def tournament_detail(
+    tournament_id: int,
+    _: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    tournament = await _get_tournament(db, tournament_id)
+    entries = await svc.load_entries(db, tournament_id)
+    book = await db.get(AccountingBook, tournament_id)
+    totals = svc.summarize(entries, tournament)
+    previous = await db.scalar(
+        select(AccountingBook.plan)
+        .where(AccountingBook.plan_saved_at.is_not(None), AccountingBook.tournament_id != tournament_id)
+        .order_by(AccountingBook.plan_saved_at.desc())
+        .limit(1)
+    )
+    fees = {e.player_id: e for e in entries if e.kind == svc.FEE}
+    players = svc.confirmed(tournament)
+    roster = [
+        {"id": u.id, "name": u.full_name, "fee": _entry(fees[u.id]) if u.id in fees else None}
+        for u in players
+    ]
+    present = {u.id for u in players}
+    left = [
+        {"id": e.player_id, "name": e.title, "fee": _entry(e), "left": True}
+        for e in fees.values()
+        if e.player_id not in present
+    ]
+    return {
+        **_tournament(tournament, totals, book),
+        "plan": book.plan if book else None,
+        "previous_plan": previous,
+        "reminded_at": book.reminded_at if book else None,
+        "roster": roster + left,
+        "entries": [_entry(e) for e in entries],
+        "settled": totals.settled,
+    }
+
+
+class Plan(BaseModel):
+    price: int = Field(0, ge=0, le=MAX_AMOUNT)
+    players: int = Field(0, ge=0, le=500)
+    courts: int = Field(0, ge=0, le=100)
+    hours: float = Field(0, ge=0, le=100)
+    court_rate: int = Field(0, ge=0, le=MAX_AMOUNT)
+    balls: int = Field(0, ge=0, le=MAX_AMOUNT)
+    prizes: int = Field(0, ge=0, le=MAX_AMOUNT)
+    photo: int = Field(0, ge=0, le=MAX_AMOUNT)
+    food: int = Field(0, ge=0, le=MAX_AMOUNT)
+    other: int = Field(0, ge=0, le=MAX_AMOUNT)
+    sponsor: int = Field(0, ge=0, le=MAX_AMOUNT)
+
+
+@router.put("/tournaments/{tournament_id}/plan")
+async def save_plan(
+    tournament_id: int,
+    plan: Plan,
+    _: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    book = await _open_book(db, tournament_id)
+    assert book is not None
+    book.plan = plan.model_dump()
+    book.plan_saved_at = datetime.now(UTC)
+    return {"ok": True}
+
+
+class FeeBody(BaseModel):
+    # Omitted = the tournament price; 0 = the player does not have to pay.
+    amount: int | None = Field(None, ge=0, le=MAX_AMOUNT)
+
+
+@router.put("/tournaments/{tournament_id}/fees/{player_id}")
+async def record_fee(
+    tournament_id: int,
+    player_id: int,
+    body: FeeBody,
+    user: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    await _open_book(db, tournament_id)
+    tournament = await _get_tournament(db, tournament_id)
+    player = next((u for u in svc.confirmed(tournament) if u.id == player_id), None)
+    if player is None:
+        raise HTTPException(status_code=404, detail="Игрок не записан на турнир")
+    price = svc.price_fils(tournament)
+    if body.amount is None and not price:
+        raise HTTPException(status_code=400, detail="У турнира нет цены, укажите сумму")
+    # The book is locked, so a double tap can't create two fees.
+    for old in await svc.load_entries(db, tournament_id):
+        if old.kind == svc.FEE and old.player_id == player_id:
+            raise HTTPException(status_code=409, detail="Взнос этого игрока уже отмечен")
+    entry = AccountingEntry(
+        kind=svc.FEE,
+        tournament_id=tournament_id,
+        category="other",
+        title=player.full_name,
+        amount=price if body.amount is None else body.amount,
+        player_id=player_id,
+        is_paid=True,
+        occurred_on=svc.today(),
+        has_receipt=False,
+        created_by_id=user.id,
+    )
+    db.add(entry)
+    await db.flush()
+    return _entry(entry)
+
+
+class EntryBody(BaseModel):
+    kind: Literal["income", "expense"]
+    tournament_id: int | None = None
+    category: Category = "other"
+    title: str = Field(max_length=200)
+    amount: int = Field(gt=0, le=MAX_AMOUNT)
+    is_paid: bool = True
+    occurred_on: date | None = None
+    due_on: date | None = None
+    has_receipt: bool = False
+
+    @model_validator(mode="after")
+    def _check(self) -> "EntryBody":
+        self.title = self.title.strip()
+        if not self.title:
+            raise ValueError("title is required")
+        return self
+
+
+@router.post("/entries", status_code=201)
+async def create_entry(
+    body: EntryBody,
+    user: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    await _open_book(db, body.tournament_id)
+    data = body.model_dump()
+    data["occurred_on"] = body.occurred_on or svc.today()
+    entry = AccountingEntry(**data, created_by_id=user.id)
+    db.add(entry)
+    await db.flush()
+    return _entry(entry)
+
+
+@router.put("/entries/{entry_id}")
+async def edit_entry(
+    entry_id: int,
+    body: EntryBody,
+    _: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    entry = await _editable_entry(db, entry_id)
+    if entry.kind == svc.FEE:
+        raise HTTPException(status_code=409, detail="Взносы меняются на вкладке «Взносы»")
+    if body.tournament_id != entry.tournament_id:
+        await _open_book(db, body.tournament_id)
+    for name, value in body.model_dump().items():
+        setattr(entry, name, value)
+    entry.occurred_on = body.occurred_on or svc.today()
+    return _entry(entry)
+
+
+async def _editable_entry(db: AsyncSession, entry_id: int) -> AccountingEntry:
+    entry = await db.get(AccountingEntry, entry_id)
+    if entry is None or entry.deleted_at:
+        raise HTTPException(status_code=404, detail="Запись не найдена")
+    if entry.tournament_id and await db.get(Tournament, entry.tournament_id):
+        await _open_book(db, entry.tournament_id)
+        await db.refresh(entry)  # may have changed while waiting for the lock
+        if entry.deleted_at:
+            raise HTTPException(status_code=404, detail="Запись не найдена")
+    return entry
+
+
+@router.post("/entries/{entry_id}/pay")
+async def pay_entry(
+    entry_id: int,
+    _: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """A postponed expense was paid, or promised income has arrived."""
+    entry = await _editable_entry(db, entry_id)
+    if entry.kind not in (svc.EXPENSE, svc.INCOME) or entry.is_paid:
+        raise HTTPException(status_code=409, detail="Запись уже оплачена")
+    entry.is_paid = True
+    entry.occurred_on = svc.today()
+    return _entry(entry)
+
+
+@router.delete("/entries/{entry_id}")
+async def delete_entry(
+    entry_id: int,
+    user: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    entry = await _editable_entry(db, entry_id)
+    entry.deleted_at = datetime.now(UTC)
+    entry.deleted_by_id = user.id
+    return {"ok": True}
+
+
+@router.post("/tournaments/{tournament_id}/close")
+async def close_tournament(
+    tournament_id: int,
+    user: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    book = await _open_book(db, tournament_id)
+    assert book is not None
+    tournament = await _get_tournament(db, tournament_id)
+    if tournament.status not in (TournamentStatus.completed, TournamentStatus.cancelled):
+        raise HTTPException(status_code=409, detail="Турнир ещё не завершён в приложении")
+    if not svc.summarize(await svc.load_entries(db, tournament_id), tournament).settled:
+        raise HTTPException(
+            status_code=409, detail="Сначала соберите взносы и оплатите все расходы"
+        )
+    book.closed_at = datetime.now(UTC)
+    book.closed_by_id = user.id
+    return {"ok": True}
+
+
+@router.post("/tournaments/{tournament_id}/reopen")
+async def reopen_tournament(
+    tournament_id: int,
+    _: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    await _get_tournament(db, tournament_id)
+    book = await svc.lock_book(db, tournament_id)
+    book.closed_at = None
+    book.closed_by_id = None
+    return {"ok": True}
+
+
+@router.post("/tournaments/{tournament_id}/remind")
+async def remind_debtors(
+    tournament_id: int,
+    _: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, int]:
+    """DM every player who has not paid. At most once in 12 hours."""
+    book = await _open_book(db, tournament_id)
+    assert book is not None
+    now = datetime.now(UTC)
+    if book.reminded_at and now - book.reminded_at < REMIND_EVERY:
+        raise HTTPException(status_code=409, detail="Напоминание уже отправляли недавно")
+    tournament = await _get_tournament(db, tournament_id)
+    debtors = svc.summarize(await svc.load_entries(db, tournament_id), tournament).debtors
+    # Players added by hand and test bots have no Telegram chat.
+    reachable = [u for u in debtors if u.telegram_id and u.telegram_id > 0]
+    price = svc.price_fils(tournament) / 100
+    for u in reachable:
+        await enqueue_telegram_message(
+            db,
+            chat_id=u.telegram_id,
+            text=(
+                f"Напоминаем про взнос за турнир <b>{escape(tournament.title)}</b>: "
+                f"{price:g} AED. Передайте его организатору."
+            ),
+            parse_mode="HTML",
+        )
+    if reachable:
+        book.reminded_at = now
+    return {"sent": len(reachable), "unreachable": len(debtors) - len(reachable)}
+
+
+@router.get("/cash")
+async def cash(
+    _: User = Depends(accounting_user), db: AsyncSession = Depends(get_db)
+) -> dict[str, Any]:
+    """The common cash box and its journal, newest first."""
+    entries = await svc.load_entries(db)
+    names = await svc.user_names(db, (e.created_by_id for e in entries))
+    tournaments = await svc.load_tournaments(db)
+    titles = {t.id: t.title for t in tournaments}
+    by_tournament: dict[int | None, list[AccountingEntry]] = defaultdict(list)
+    for e in entries:
+        by_tournament[e.tournament_id].append(e)
+    totals = svc.summarize(entries)
+    balance = totals.cash
+    moves = []
+    for e in entries:
+        if not e.is_paid or not e.amount:
+            continue
+        moves.append({
+            **_entry(e),
+            "tournament": titles.get(e.tournament_id or 0),
+            "author": names.get(e.created_by_id),
+            "balance": balance,  # in the box after this entry
+        })
+        balance += e.amount if e.kind == svc.EXPENSE else -e.amount
+    return {
+        "total": totals.cash,
+        "to_receive": totals.income_pending
+        + sum(svc.summarize(by_tournament[t.id], t).debt for t in tournaments),
+        "to_pay": totals.unpaid,
+        "pending": [
+            {**_entry(e), "tournament": titles.get(e.tournament_id or 0)}
+            for e in entries
+            if not e.is_paid
+        ],
+        "moves": moves,
+    }
+
+
+_KIND_RU = {
+    "fee": "Взнос", "income": "Доход", "expense": "Расход",
+}
+_CATEGORY_RU = {
+    "courts": "Корты", "balls": "Мячи", "prizes": "Призы",
+    "photo": "Фото и видео", "food": "Вода и еда", "other": "Другое",
+}
+
+
+def _cell(value: str) -> str:
+    """Keep Excel from running a name like "=cmd()" as a formula."""
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+@router.get("/export.csv")
+async def export_csv(
+    tournament_id: int | None = None,
+    _: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    entries = await svc.load_entries(db, tournament_id)
+    names = await svc.user_names(db, (e.created_by_id for e in entries))
+    titles = {t.id: t.title for t in await svc.load_tournaments(db)}
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";")
+    writer.writerow([
+        "Дата", "Турнир", "Тип", "Категория", "Описание", "Сумма, AED",
+        "Оплачено", "Чек", "Кто записал",
+    ])
+    for e in reversed(entries):
+        writer.writerow([
+            e.occurred_on.strftime("%d.%m.%Y"),
+            _cell(titles.get(e.tournament_id or 0, "")),
+            _KIND_RU[e.kind],
+            _CATEGORY_RU.get(e.category, "") if e.kind == svc.EXPENSE else "",
+            _cell(e.title),
+            f"{e.amount / 100:.2f}".replace(".", ","),
+            "да" if e.is_paid else "нет",
+            "да" if e.has_receipt else "",
+            _cell(names.get(e.created_by_id, "удалён")),
+        ])
+    return Response(
+        "\ufeff" + buffer.getvalue(),  # BOM: Excel then reads Cyrillic correctly
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="bloom-{svc.today()}.csv"',
+            "Cache-Control": "no-store",
+        },
+    )
