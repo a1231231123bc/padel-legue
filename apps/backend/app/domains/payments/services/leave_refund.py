@@ -15,8 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.domains.payments.models.payment import Payment, PaymentStatus
-from app.domains.payments.models.wallet import TransactionType
-from app.domains.payments.services.wallet import credit_wallet
+from app.domains.payments.services.balance import refund_to_balance
 from app.domains.tournaments.timeutil import tournament_start_utc
 from app.models.tournament import ParticipantStatus, Tournament, TournamentParticipant
 
@@ -40,9 +39,12 @@ def refund_until(tournament: Tournament) -> datetime | None:
 
 
 async def refund_on_leave(
-    db: AsyncSession, tournament: Tournament, user_id: int, now: datetime | None = None
+    db: AsyncSession, tournament: Tournament, user_id: int, now: datetime | None = None,
+    *, removed_by: int | None = None,
 ) -> int:
     """Credit the player's payment to their wallet, unless it is too late.
+
+    ``removed_by``: an organizer took the player out, so the deadline does not count.
 
     Call before removing the participant. Returns the credited amount in fils;
     the caller commits.
@@ -56,7 +58,7 @@ async def refund_on_leave(
     # Somebody still waiting for a place never got what they paid for.
     has_no_place = status in (ParticipantStatus.waitlisted.value, ParticipantStatus.invited.value)
     until = refund_until(tournament)
-    if not has_no_place and until and (now or datetime.now(UTC)) >= until:
+    if not removed_by and not has_no_place and until and (now or datetime.now(UTC)) >= until:
         return 0
 
     payments = (await db.scalars(
@@ -70,17 +72,10 @@ async def refund_on_leave(
     )).all()
     credited = 0
     for payment in payments:
-        await credit_wallet(
-            db, user_id, payment.amount,
-            tx_type=TransactionType.tournament_refund_credit,
-            reference_type="tournament",
-            reference_id=tournament.id,
-            description=f"Refund for leaving tournament #{tournament.id}",
+        await refund_to_balance(
+            db, payment, f"Refund for leaving tournament #{tournament.id}", removed_by
         )
-        payment.status = PaymentStatus.refunded
-        payment.refunded_at = datetime.now(UTC)
         credited += payment.amount
-    await db.flush()
     if credited:
         logger.info("Tournament %s: user %s left, %s fils to wallet", tournament.id, user_id, credited)
     return credited

@@ -935,7 +935,10 @@ async def delete_tournament(
         raise HTTPException(status_code=404, detail='Tournament not found')
     if not _can_moderate_tournament(current_user, tournament):
         raise HTTPException(status_code=403, detail='Not the organizer')
-    if await has_entries(db, tournament_id):
+    # Unless it is over, deleting returns the fees taken from balances.
+    if await has_entries(
+        db, tournament_id, besides_balance_fees=tournament.status != TournamentStatus.completed
+    ):
         raise HTTPException(
             status_code=409,
             detail=tr("У этой игры есть записи в бухгалтерии. Сначала удалите их там."),
@@ -1037,6 +1040,7 @@ async def kick_participant(
     removed_user = participant.user
 
     try:
+        await refund_on_leave(db, tournament, user_id, removed_by=current_user.id)
         promoted = await repo.kick_participant(tournament, user_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -1109,6 +1113,7 @@ async def replace_participant(
         raise HTTPException(status_code=400, detail='Replacement user is disabled')
 
     try:
+        await refund_on_leave(db, tournament, user_id, removed_by=current_user.id)
         await repo.replace_participant(tournament, user_id, replacement_user)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

@@ -118,7 +118,7 @@ export function TournamentDetailPage() {
   const { data: wallet } = useQuery({
     queryKey: ['wallet'],
     queryFn: () => paymentsApiClient.getWallet(),
-    enabled: hasTournamentPrice && showPaymentModal,
+    enabled: hasTournamentPrice && tournament?.status === 'registration',
     staleTime: 30_000,
   })
 
@@ -146,6 +146,19 @@ export function TournamentDetailPage() {
     if (!tournament) return
     setIsRedirectingToPayment(true)
     try {
+      // From the balance: take the place first, so that nothing is charged
+      // when there is none left.
+      if (canPayFromWallet && !isParticipant) {
+        await tournamentsApi.join(tournament.entry_code)
+        const joined = await tournamentsApi.get(tournament.id)
+        if (joined.participants?.find((p) => p.user.id === me?.id)?.status !== 'confirmed') {
+          queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+          queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+          setShowPaymentModal(false)
+          setIsRedirectingToPayment(false)
+          return
+        }
+      }
       let result: TournamentCheckoutResponse
       try {
         result = await paymentsApiClient.tournamentCheckout({
@@ -162,11 +175,6 @@ export function TournamentDetailPage() {
       }
 
       if (result.status === 'paid_from_wallet' || result.status === 'already_paid') {
-        try {
-          await tournamentsApi.join(tournament.entry_code)
-        } catch {
-          // join may fail if already registered — not critical
-        }
         queryClient.invalidateQueries({ queryKey: ['tournament', id] })
         queryClient.invalidateQueries({ queryKey: ['tournaments'] })
         queryClient.invalidateQueries({ queryKey: ['wallet'] })
@@ -187,6 +195,8 @@ export function TournamentDetailPage() {
       }
     } catch (err: unknown) {
       setIsRedirectingToPayment(false)
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['wallet'] })
       alert(`${tr('Ошибка')}: ${err instanceof Error ? err.message : tr('Попробуйте позже')}`)
     }
   }
@@ -423,11 +433,12 @@ export function TournamentDetailPage() {
         disabled: isLeaving,
         tone: 'secondary' as const,
       }
-      // Joined through the bot and has not paid yet. With cash only there is
-      // nothing to pay in the app, so leaving stays the main action.
-      if (CARD_PAYMENTS_ENABLED && hasTournamentPrice && myParticipant?.paid === false) {
+      // Joined through the bot and has not paid yet. With cash only and not
+      // enough on the balance there is nothing to pay in the app, so leaving
+      // stays the main action.
+      if (canPayInApp && myParticipant?.paid === false) {
         return {
-          label: tr('Оплатить'),
+          label: CARD_PAYMENTS_ENABLED ? tr('Оплатить') : tr('Оплатить с баланса'),
           icon: CreditCard,
           onClick: () => {
             try { tg()?.MainButton?.hide?.() } catch { /* ignore */ }
@@ -448,6 +459,7 @@ export function TournamentDetailPage() {
     isOrganizer,
     isFull,
     hasTournamentPrice,
+    canPayInApp,
     rulesText,
     myParticipant,
     leaveConfirmText,
