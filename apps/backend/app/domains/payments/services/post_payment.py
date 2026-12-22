@@ -12,6 +12,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.i18n import lang_of
 from app.repositories.court import CourtRepository
 from app.repositories.tournament import TournamentRepository
 from app.repositories.user import UserRepository
@@ -60,6 +61,7 @@ async def edit_tournament_pay_dm_to_paid(
                 venue_name=tournament.venue_name,
                 venue_maps_url=venue_maps_url,
                 entry_code=tournament.entry_code,
+                lang=lang_of(user),
             )
             return
 
@@ -72,6 +74,7 @@ async def edit_tournament_pay_dm_to_paid(
             venue_name=tournament.venue_name,
             venue_maps_url=venue_maps_url,
             entry_code=tournament.entry_code,
+            lang=lang_of(user),
         )
     except Exception:  # noqa: BLE001
         logger.exception(

@@ -34,6 +34,11 @@ class User(Base):
     photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     level: Mapped[str] = mapped_column(String(4), nullable=False, default=UserLevel.c.value)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default=UserRole.user.value)
+    # 'female' | 'male' | None (not set). Used by mixed-pairs tournaments.
+    gender: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    # 'ru' | 'en': language of the bot's messages. Taken from Telegram on first
+    # login, then follows the switch in the app.
+    language: Mapped[str | None] = mapped_column(String(2), nullable=True)
     organizer_approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     community_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     community_chat_thread_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
@@ -77,10 +82,23 @@ class User(Base):
         return value
 
     @property
+    def rating_level(self) -> str:
+        """Level band the current rating falls into (D- … C+, B)."""
+        from app.services.rating import level_for_rating
+
+        return level_for_rating(self.rating)
+
+    @property
     def full_name(self) -> str:
         if self.last_name:
             return f"{self.first_name} {self.last_name}"
         return self.first_name
+
+    @property
+    def can_link_community_chat(self) -> bool:
+        if self.role == UserRole.organizer.value:
+            return self.organizer_approved
+        return self.role in (UserRole.admin.value, UserRole.superadmin.value)
 
     def __repr__(self) -> str:
         return f"<User id={self.id} tg={self.telegram_id} name={self.full_name!r}>"

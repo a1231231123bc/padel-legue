@@ -17,6 +17,8 @@ import os
 from collections.abc import AsyncIterator
 
 import pytest_asyncio
+from sqlalchemy import Enum as SAEnum
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 # Importing app.models is enough to register all tables on Base.metadata.
@@ -34,18 +36,48 @@ def _test_db_url() -> str:
     return url
 
 
+def _named_enums() -> list[SAEnum]:
+    """PostgreSQL enum types declared with ``create_type=False``.
+
+    In production they are created by Alembic migrations, so
+    ``Base.metadata.create_all`` skips them and every table that uses one
+    fails with ``type "..." does not exist``. Tests create them explicitly.
+    """
+    seen: dict[str, SAEnum] = {}
+    for table in Base.metadata.tables.values():
+        for column in table.columns:
+            col_type = column.type
+            if isinstance(col_type, SAEnum) and col_type.name:
+                seen.setdefault(col_type.name, col_type)
+    return list(seen.values())
+
+
+def _create_named_enums(conn) -> None:
+    for enum in _named_enums():
+        values = ", ".join("'" + v.replace("'", "''") + "'" for v in enum.enums)
+        conn.execute(text(f'CREATE TYPE "{enum.name}" AS ENUM ({values})'))
+
+
+def _drop_named_enums(conn) -> None:
+    for enum in _named_enums():
+        conn.execute(text(f'DROP TYPE IF EXISTS "{enum.name}" CASCADE'))
+
+
 @pytest_asyncio.fixture(scope="function")
 async def engine() -> AsyncIterator:
     """Function-scoped engine: drop_all + create_all per test for full isolation."""
     eng = create_async_engine(_test_db_url(), pool_pre_ping=True)
     async with eng.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(_drop_named_enums)
+        await conn.run_sync(_create_named_enums)
         await conn.run_sync(Base.metadata.create_all)
     try:
         yield eng
     finally:
         async with eng.begin() as conn:
             await conn.run_sync(Base.metadata.drop_all)
+            await conn.run_sync(_drop_named_enums)
         await eng.dispose()
 
 

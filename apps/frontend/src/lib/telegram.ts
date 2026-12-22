@@ -1,4 +1,5 @@
 import { BRAND_NAME } from './theme'
+import { tr } from '@/i18n'
 // Telegram WebApp SDK helpers
 
 declare global {
@@ -22,6 +23,10 @@ declare global {
         openTelegramLink?: (url: string) => void
         openLink?: (url: string) => void
         setBottomBarColor?: (color: string) => void
+        CloudStorage?: {
+          getItem: (key: string, cb: (err: unknown, value?: string) => void) => void
+          setItem: (key: string, value: string, cb?: (err: unknown, ok?: boolean) => void) => void
+        }
         MainButton: {
           text: string
           show: () => void
@@ -110,7 +115,7 @@ export async function shareTournamentInvite(
   const startAppUrl = appShortName
     ? `https://t.me/${botUsername}/${appShortName}?startapp=${startParam}`
     : `https://t.me/${botUsername}?startapp=${startParam}`
-  const text = `${params.title}\nДата: ${params.date} ${params.startTime.slice(0, 5)}\nКод: ${params.entryCode}\nПрисоединяйся к турниру в ${BRAND_NAME}`
+  const text = `${params.title}\n${tr('Дата')}: ${params.date} ${params.startTime.slice(0, 5)}\n${tr('Код')}: ${params.entryCode}\n${tr('Присоединяйся к турниру в {brand}', { brand: BRAND_NAME })}`
 
   const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(startAppUrl)}&text=${encodeURIComponent(text)}`
   const webapp = tg()
@@ -122,7 +127,7 @@ export async function shareTournamentInvite(
     }
 
     if (navigator.share) {
-      await navigator.share({ title: `Турнир ${BRAND_NAME}`, text, url: startAppUrl })
+      await navigator.share({ title: tr('Турнир {brand}', { brand: BRAND_NAME }), text, url: startAppUrl })
       return true
     }
 
@@ -130,5 +135,31 @@ export async function shareTournamentInvite(
     return true
   } catch {
     return false
+  }
+}
+
+/** Telegram CloudStorage: per user and bot, survives device changes and cleared WebView storage. */
+export function cloudGet(key: string, timeoutMs = 1500): Promise<string | null> {
+  const storage = tg()?.CloudStorage
+  if (!storage || typeof storage.getItem !== 'function') return Promise.resolve(null)
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs)
+    try {
+      storage.getItem(key, (err, value) => {
+        clearTimeout(timer)
+        resolve(err ? null : value ?? null)
+      })
+    } catch {
+      clearTimeout(timer)
+      resolve(null)
+    }
+  })
+}
+
+export function cloudSet(key: string, value: string) {
+  try {
+    tg()?.CloudStorage?.setItem(key, value)
+  } catch {
+    /* ignore */
   }
 }

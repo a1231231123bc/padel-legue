@@ -31,8 +31,10 @@ export const BLOOM = {
   text: '#F0DFD8',
   muted: '#D2BCBC',
   faint: '#BC9EA4',
-  accent: '#E48BAC',
-  onAccent: '#2E0F1A',
+  accent: '#F5689B',
+  fill: '#8F2752',
+  fillBorder: '#C4587F',
+  onAccent: '#FFF3EE',
   ornament: '#C67C95',
 } as const
 
@@ -54,7 +56,7 @@ const TG_THEME_VARS: Record<string, string> = {
   '--tg-theme-section-separator-color': BLOOM.border,
   '--tg-theme-link-color': BLOOM.accent,
   '--tg-theme-accent-text-color': BLOOM.accent,
-  '--tg-theme-button-color': BLOOM.accent,
+  '--tg-theme-button-color': BLOOM.fill,
   '--tg-theme-button-text-color': BLOOM.onAccent,
   '--tg-theme-destructive-text-color': '#F2A08F',
 }

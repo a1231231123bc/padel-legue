@@ -21,6 +21,34 @@ class Settings(BaseSettings):
     # unused since payments was merged into backend (2026-05).
     payments_url: str = ""
     frontend_url: str = "http://localhost:5173"
+    # IANA timezone the tournament date/start_time strings are written in.
+    tournament_timezone: str = "Asia/Dubai"
+    # Hours before the start: ask players to confirm / list those who have
+    # not. 0 switches the step off.
+    attendance_confirm_hours: int = 10
+    attendance_report_hours: int = 3
+    # Above 0: this many hours before the start silent players become
+    # confirmed, and nobody is listed at report_hours.
+    attendance_auto_confirm_hours: int = 0
+
+    # Paid games without their own setting: leaving later than this many hours
+    # before the start is not refunded. 0: refunds until the start.
+    refund_deadline_hours: int = 0
+    # The same for games that start before noon: nobody finds a replacement at
+    # night. None: as for the other games.
+    refund_deadline_morning_hours: int | None = None
+
+    # One group for the whole club: a chat linked by any organizer or admin gets
+    # the announcements of everybody's games. Off: each organizer links their own.
+    community_chat_shared: bool = False
+
+    # MCP server: admins connect ChatGPT, Claude and other assistants. Needs
+    # ``webapp_url`` (the public https address) and the /mcp, OAuth and
+    # /.well-known paths proxied to the backend (see deploy/bloom).
+    mcp_enabled: bool = False
+    # Sites an assistant may return to after the login. Programs on the admin's
+    # own computer (localhost) are always allowed.
+    mcp_redirect_hosts: str = "chatgpt.com,claude.ai,claude.com"
 
     # Ziina (payments domain)
     ziina_api_key: str = ""
@@ -49,6 +77,15 @@ class Settings(BaseSettings):
         if isinstance(self.cors_origins, list):
             return self.cors_origins  # type: ignore[return-value]
         return [s.strip() for s in self.cors_origins.split(",")]
+
+    @property
+    def mcp_ready(self) -> bool:
+        """Switched on and has the public address the login needs."""
+        return self.mcp_enabled and self.webapp_url.strip().startswith("http")
+
+    @property
+    def mcp_redirect_hosts_set(self) -> set[str]:
+        return {h.strip().lower() for h in self.mcp_redirect_hosts.split(",") if h.strip()}
 
     @property
     def admin_telegram_ids_set(self) -> set[int]:

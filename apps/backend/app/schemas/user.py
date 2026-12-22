@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -15,7 +16,7 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    pass
+    language: str | None = None
 
 
 class UserUpdate(BaseModel):
@@ -25,6 +26,8 @@ class UserUpdate(BaseModel):
     last_name: str | None = None
     photo_url: str | None = None
     level: UserLevel | None = None
+    gender: Literal["female", "male"] | None = None
+    language: Literal["ru", "en"] | None = None
 
     @field_validator("level", mode="before")
     @classmethod
@@ -42,17 +45,24 @@ class AdminUserGrantRequest(BaseModel):
     organizer_approved: bool = False
 
 
+class AdminUserGenderRequest(BaseModel):
+    gender: Literal["female", "male"] | None
+
+
 class UserOut(UserBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     role: UserRole
+    gender: str | None = None
+    language: str | None = None
     community_chat_id: int | None = None
     organizer_approved: bool
     is_active: bool
     games_count: int
     wins_count: int
     rating: float
+    rating_level: str | None = None  # level band of the rating (D- … C+, B)
     created_at: datetime
 
     @property
@@ -71,6 +81,7 @@ class RatingEntry(BaseModel):
     photo_url: str | None = None
     level: str
     rating: float
+    rating_level: str  # level band of the rating (D- … C+, B)
     games_count: int
     wins_count: int
     delta_30d: float  # rating change over the last 30 days

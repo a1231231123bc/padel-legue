@@ -18,6 +18,12 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domains.tournaments.formats._mixed import (
+    genders_of,
+    is_mixed,
+    mixed_ladder_order,
+    mixed_quad,
+)
 from app.domains.tournaments.formats._scheduler import fmt_clock, parse_start_minutes
 from app.domains.tournaments.formats._scoring import player_points_from_matches
 from app.domains.tournaments.formats.base import (
@@ -51,6 +57,7 @@ def _build_court_matches(
     round_no: int,
     scheduled_time: str,
     courts_count: int,
+    genders: dict[int, str | None] | None = None,
 ) -> list[TournamentMatch]:
     """Group players into 4s and emit `(1st+4th) vs (2nd+3rd)` matches.
 
@@ -59,10 +66,18 @@ def _build_court_matches(
     ``min(courts_count, N // 4)`` matches.
     """
     matches: list[TournamentMatch] = []
+    if genders is not None:
+        # Mixed pairs: each group of 4 = 2 women + 2 men, teams woman + man.
+        ordered_player_ids = mixed_ladder_order(ordered_player_ids, genders)
     full_groups = len(ordered_player_ids) // 4
     cap = min(full_groups, max(1, courts_count))
     for idx in range(cap):
         group = ordered_player_ids[idx * 4 : idx * 4 + 4]
+        quad = mixed_quad(group, genders) if genders is not None else None
+        if genders is not None and quad is None:
+            break  # not enough women/men left for another mixed court
+        if quad is not None:
+            group = [quad[0], quad[2], quad[3], quad[1]]  # → (0+3) vs (1+2) below
         matches.append(TournamentMatch(
             tournament_id=tournament_id,
             court_id=None,
@@ -134,6 +149,7 @@ class MexicanoFormat(RoundLadderFormatMixin):
             round_no=1,
             scheduled_time=clock,
             courts_count=max(1, tournament.courts_count),
+            genders=genders_of(tournament.participants) if is_mixed(tournament) else None,
         ):
             db.add(m)
 
@@ -168,5 +184,6 @@ class MexicanoFormat(RoundLadderFormatMixin):
             round_no=next_round,
             scheduled_time=clock,
             courts_count=max(1, tournament.courts_count),
+            genders=genders_of(tournament.participants) if is_mixed(tournament) else None,
         ):
             db.add(m)

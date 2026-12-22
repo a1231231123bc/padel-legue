@@ -13,6 +13,12 @@ bloom.161-35-16-55.sslip.io {
 		reverse_proxy 127.0.0.1:8100
 	}
 
+	# MCP server for admins' AI assistants and its OAuth endpoints
+	@assistant path /mcp /authorize /token /register /revoke /.well-known/oauth-*
+	handle @assistant {
+		reverse_proxy 127.0.0.1:8100
+	}
+
 	# Static SPA
 	handle {
 		root * /opt/bloom-padel/frontend

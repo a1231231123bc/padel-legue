@@ -58,7 +58,9 @@ def _build_send_payload(p: dict[str, Any]) -> dict[str, Any]:
         body["message_thread_id"] = int(p["message_thread_id"])
 
     btn_text = p.get("button_text")
-    if btn_text:
+    if p.get("reply_markup") is not None:
+        body["reply_markup"] = p["reply_markup"]
+    elif btn_text:
         if p.get("button_callback_data"):
             body["reply_markup"] = {
                 "inline_keyboard": [[{"text": btn_text, "callback_data": p["button_callback_data"]}]],

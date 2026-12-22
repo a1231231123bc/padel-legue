@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import type { CSSProperties, ReactNode } from 'react'
 import { BLOOM, isBloom } from '@/lib/theme'
 
@@ -86,14 +87,14 @@ export function BloomCard({
   if (!isBloom) return <>{children}</>
   return (
     <div
-      className={className}
+      // A class, not a style: callers set their own top margin with mt-*.
+      className={cn(label && 'mt-3.5', className)}
       style={{
         position: 'relative',
         border: `1px solid ${BLOOM.border}`,
         borderRadius: 14,
         background: BLOOM.card,
         padding: label ? '24px 16px 14px' : '14px 16px',
-        marginTop: label ? 14 : 0,
         ...style,
       }}
     >
@@ -110,5 +111,7 @@ export function BloomCard({
 export function BloomLogo({ variant = 'lockup', width, className }: { variant?: 'lockup' | 'logo'; width: number; className?: string }) {
   const base = import.meta.env.BASE_URL || '/'
   const src = `${base}bloom/${variant === 'lockup' ? 'bloom-lockup.svg' : 'bloom-logo.svg'}`
-  return <img src={src} width={width} alt="Bloom Padel" className={className} draggable={false} />
+  // Fixed height (from the SVG viewBox) so nothing shifts while the image loads.
+  const height = Math.round(variant === 'lockup' ? (width * 578) / 520 : width)
+  return <img src={src} width={width} height={height} alt="Bloom Padel" className={className} draggable={false} />
 }

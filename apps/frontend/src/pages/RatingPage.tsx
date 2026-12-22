@@ -1,12 +1,24 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, TrendingDown, TrendingUp } from 'lucide-react'
-import { usersApi, type RatingEntry, type UserLevel } from '@/lib/api'
+import { usersApi, type RatingEntry, type RatingLevel } from '@/lib/api'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/utils'
 import { isBloom } from '@/lib/theme'
+import { tr, getLang } from '@/i18n'
 
-const LEVELS: UserLevel[] = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
+const LEVELS: RatingLevel[] = ['D-', 'D', 'D+', 'C-', 'C', 'C+', 'B']
+
+/** Club table: which rating range is which level. */
+const LEVEL_BANDS: Array<[RatingLevel, string]> = [
+  ['D-', '1.50–1.99'],
+  ['D', '2.00–2.49'],
+  ['D+', '2.50–2.99'],
+  ['C-', '3.00–3.49'],
+  ['C', '3.50–3.99'],
+  ['C+', '4.00–4.74'],
+  ['B', '4.75+'],
+]
 
 const MEDAL_CLASSES: Record<number, string> = {
   1: 'bg-[#f5c542] text-[#3d2c00]',
@@ -25,6 +37,7 @@ function winRate(entry: RatingEntry): number {
 function matchesLabel(n: number): string {
   const mod10 = n % 10
   const mod100 = n % 100
+  if (getLang() === 'en') return `${n} ${n === 1 ? 'match' : 'matches'}`
   if (mod10 === 1 && mod100 !== 11) return `${n} матч`
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} матча`
   return `${n} матчей`
@@ -38,10 +51,10 @@ function Delta({ value, className }: { value: number; className?: string }) {
     <span
       className={cn(
         'inline-flex items-center gap-0.5 text-[11px] font-semibold tabular-nums',
-        up ? 'text-emerald-500' : 'text-red-500',
+        isBloom ? (up ? 'text-[#F0DFD8] text-[12px] font-bold' : 'text-[#BC9EA4] text-[12px] font-bold') : up ? 'text-emerald-500' : 'text-red-500',
         className,
       )}
-      title="Изменение за 30 дней"
+      title={tr('Изменение за 30 дней')}
     >
       <Icon className="h-3 w-3" strokeWidth={2.4} />
       {up ? '+' : '−'}
@@ -50,9 +63,18 @@ function Delta({ value, className }: { value: number; className?: string }) {
   )
 }
 
-function RankBadge({ rank }: { rank: number | null }) {
+function RankBadge({ rank, highlight }: { rank: number | null; highlight?: boolean }) {
   if (rank == null) {
     return <span className="w-7 text-center text-tg-muted text-sm font-bold">—</span>
+  }
+  if (isBloom) {
+    if (highlight) {
+      return <span className="w-[26px] h-[26px] shrink-0 rounded-full border-[1.5px] border-[#C4587F] bg-[#8F2752] text-[#FFF3EE] flex items-center justify-center text-[14px] font-bold">{rank}</span>
+    }
+    if (rank <= 3) {
+      return <span className="w-[26px] h-[26px] shrink-0 rounded-full border-[1.5px] border-[#F5689B] text-[#F5689B] flex items-center justify-center text-[14px] font-bold">{rank}</span>
+    }
+    return <span className="w-[26px] shrink-0 text-center text-[#D2BCBC] text-[15px] font-semibold tabular-nums">{rank}</span>
   }
   const medal = MEDAL_CLASSES[rank]
   if (medal) {
@@ -70,24 +92,26 @@ function PlayerRow({ entry, highlight }: { entry: RatingEntry; highlight?: boole
   return (
     <div
       className={cn(
-        'flex items-center gap-3 px-3 py-2.5 rounded-tg',
-        highlight ? 'bg-tg-card border-2 border-tg-accent' : 'bg-tg-card border border-tg-border',
+        isBloom ? 'flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] border' : 'flex items-center gap-3 px-3 py-2.5 rounded-tg',
+        isBloom
+          ? highlight ? 'bg-[#5E2A3C] border-[#C4587F]' : 'bg-[#4C2131] border-[#6E3A4C]'
+          : highlight ? 'bg-tg-card border-2 border-tg-accent' : 'bg-tg-card border border-tg-border',
       )}
     >
-      <RankBadge rank={entry.rank} />
-      <Avatar firstName={entry.first_name} lastName={entry.last_name} photoUrl={entry.photo_url} />
+      <RankBadge rank={entry.rank} highlight={highlight} />
+      <Avatar firstName={entry.first_name} lastName={entry.last_name} photoUrl={entry.photo_url} className={isBloom ? '!w-10 !h-10' : undefined} />
       <div className="flex-1 min-w-0">
-        <p className="text-tg-text font-bold text-sm truncate">
+        <p className={isBloom ? 'text-tg-text font-semibold text-[16px] truncate' : 'text-tg-text font-bold text-sm truncate'}>
           {name}
-          {highlight && <span className="text-tg-accent font-semibold"> · вы</span>}
+          {highlight && <span className={isBloom ? 'text-[#F98BB1] text-[13px]' : 'text-tg-accent font-semibold'}> · {tr('вы')}</span>}
         </p>
-        <p className="text-tg-muted text-xs truncate">
-          {entry.level} · {matchesLabel(entry.games_count)}
-          {entry.games_count > 0 && ` · ${winRate(entry)}% побед`}
+        <p className={isBloom ? 'text-tg-muted text-[12px] truncate mt-0.5' : 'text-tg-muted text-xs truncate'}>
+          {entry.rating_level} · {matchesLabel(entry.games_count)}
+          {entry.games_count > 0 && ` · ${tr('{n}% побед', { n: winRate(entry) })}`}
         </p>
       </div>
       <div className="flex flex-col items-end">
-        <span className="text-tg-text font-extrabold text-lg leading-tight tabular-nums">
+        <span className={isBloom ? 'text-tg-text font-semibold text-[20px] leading-tight tabular-nums' : 'text-tg-text font-extrabold text-lg leading-tight tabular-nums'}>
           {formatRating(entry.rating)}
         </span>
         <Delta value={entry.delta_30d} />
@@ -101,7 +125,7 @@ function MyCard({ me, total }: { me: RatingEntry; total: number }) {
     <div className={isBloom ? 'mx-4 mb-4 mt-4' : 'mx-4 mb-4 rounded-tg p-px bg-[linear-gradient(135deg,var(--brand-accent-primary),var(--brand-accent-secondary))]'}>
       {isBloom && (
         <div className="relative z-[1] flex justify-center -mb-[14px]">
-          <span className="bloom-pill">Мой сезон</span>
+          <span className="bloom-pill">{tr('Мой сезон')}</span>
         </div>
       )}
       <div className={isBloom
@@ -109,27 +133,27 @@ function MyCard({ me, total }: { me: RatingEntry; total: number }) {
         : 'bg-tg-bg rounded-[15px] p-4 flex items-center'}
       >
         <div className="flex-1 flex flex-col items-center gap-0.5">
-          <span className="text-tg-text font-extrabold text-[24px] leading-none tabular-nums">
+          <span className={isBloom ? 'text-[#F5689B] font-semibold text-[28px] leading-none tabular-nums' : 'text-tg-text font-extrabold text-[24px] leading-none tabular-nums'}>
             {formatRating(me.rating)}
           </span>
-          <span className="text-tg-muted text-xs font-semibold">Мой рейтинг</span>
+          <span className={isBloom ? 'text-tg-muted text-[12px] mt-1' : 'text-tg-muted text-xs font-semibold'}>{isBloom ? tr('мой рейтинг') : tr('Мой рейтинг')} · {me.rating_level}</span>
           <Delta value={me.delta_30d} />
         </div>
-        <div className="w-px h-8 bg-[rgba(142,142,147,0.3)]" />
+        <div className={isBloom ? 'w-px self-stretch my-1.5 bg-[#6E3A4C]' : 'w-px h-8 bg-[rgba(142,142,147,0.3)]'} />
         <div className="flex-1 flex flex-col items-center gap-0.5">
-          <span className="text-tg-text font-extrabold text-[24px] leading-none tabular-nums">
+          <span className={isBloom ? 'text-tg-text font-semibold text-[28px] leading-none tabular-nums' : 'text-tg-text font-extrabold text-[24px] leading-none tabular-nums'}>
             {me.rank != null ? me.rank : '—'}
           </span>
-          <span className="text-tg-muted text-xs font-semibold">
-            {me.rank != null ? `место из ${total}` : 'ещё нет матчей'}
+          <span className={isBloom ? 'text-tg-muted text-[12px] mt-1' : 'text-tg-muted text-xs font-semibold'}>
+            {me.rank != null ? tr('место из {total}', { total }) : tr('ещё нет матчей')}
           </span>
         </div>
-        <div className="w-px h-8 bg-[rgba(142,142,147,0.3)]" />
+        <div className={isBloom ? 'w-px self-stretch my-1.5 bg-[#6E3A4C]' : 'w-px h-8 bg-[rgba(142,142,147,0.3)]'} />
         <div className="flex-1 flex flex-col items-center gap-0.5">
-          <span className="text-tg-text font-extrabold text-[24px] leading-none tabular-nums">
+          <span className={isBloom ? 'text-tg-text font-semibold text-[28px] leading-none tabular-nums' : 'text-tg-text font-extrabold text-[24px] leading-none tabular-nums'}>
             {winRate(me)}%
           </span>
-          <span className="text-tg-muted text-xs font-semibold">побед</span>
+          <span className={isBloom ? 'text-tg-muted text-[12px] mt-1' : 'text-tg-muted text-xs font-semibold'}>{tr('побед')}</span>
         </div>
       </div>
     </div>
@@ -145,23 +169,30 @@ function HowItWorks() {
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center justify-between px-4 py-3 text-left"
       >
-        <span className="text-tg-text font-bold text-sm">Как считается рейтинг</span>
+        <span className="text-tg-text font-bold text-sm">{tr('Как считается рейтинг')}</span>
         <ChevronDown className={cn('h-4 w-4 text-tg-muted transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
         <div className="px-4 pb-4 text-tg-muted text-xs leading-relaxed space-y-2">
           <p>
-            У каждого игрока одно число по шкале от 1.0 (новичок) до 7.0 (профи). Стартовое значение берётся
-            из вашего уровня: D− = 2.00, D = 2.25, D+ = 2.50, C− = 2.75, C = 3.00, C+ = 3.25.
+            {tr('У каждого игрока одно число по шкале от 1.0 (новичок) до 7.0 (профи). Уровень определяется по рейтингу:')}
+          </p>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 tabular-nums">
+            {LEVEL_BANDS.map(([lvl, range]) => (
+              <div key={lvl} className="flex gap-3">
+                <span className="w-7 text-tg-text font-semibold">{lvl}</span>
+                <span>{range}</span>
+              </div>
+            ))}
+          </div>
+          <p>
+            {tr('Стартовый рейтинг — середина диапазона уровня, который вы выбрали в профиле.')}
           </p>
           <p>
-            После каждого сыгранного матча рейтинг пересчитывается. Победа над сильной парой даёт больше,
-            чем над слабой, а поражение от слабой пары стоит дороже. Уверенный счёт весит немного больше,
-            чем победа на тай-брейках.
+            {tr('После каждого сыгранного матча рейтинг пересчитывается. Победа над сильной парой даёт больше, чем над слабой, а поражение от слабой пары стоит дороже. Уверенный счёт весит немного больше, чем победа на тай-брейках.')}
           </p>
           <p>
-            Первые 10 матчей рейтинг меняется быстрее, чтобы быстрее найти ваш настоящий уровень.
-            Технические победы (неявка соперника) рейтинг не меняют.
+            {tr('Первые 10 матчей рейтинг меняется быстрее, чтобы быстрее найти ваш настоящий уровень. Технические победы (неявка соперника) рейтинг не меняют.')}
           </p>
         </div>
       )}
@@ -170,7 +201,7 @@ function HowItWorks() {
 }
 
 export function RatingPage() {
-  const [level, setLevel] = useState<UserLevel | undefined>(undefined)
+  const [level, setLevel] = useState<RatingLevel | undefined>(undefined)
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['rating', level ?? 'all'],
@@ -184,8 +215,8 @@ export function RatingPage() {
   return (
     <div className="flex flex-col pb-6">
       <div className="px-4 pt-3 pb-3">
-        <span className="ui-page-title">Рейтинг</span>
-        <p className="text-tg-muted text-xs mt-1">Шкала 1.0–7.0 · обновляется после каждого матча</p>
+        <span className="ui-page-title">{tr('Рейтинг')}</span>
+        <p className="text-tg-muted text-xs mt-1">{tr('Шкала 1.0–7.0 · обновляется после каждого матча')}</p>
       </div>
 
       {me && <MyCard me={me} total={data?.total ?? 0} />}
@@ -205,7 +236,7 @@ export function RatingPage() {
                 : 'bg-tg-card text-tg-text border-tg-border',
             )}
           >
-            {lvl ?? 'Все'}
+            {lvl ?? tr('Все')}
           </button>
         ))}
       </div>
@@ -216,13 +247,13 @@ export function RatingPage() {
             <div key={i} className="h-[60px] rounded-tg bg-tg-card border border-tg-border animate-pulse" />
           ))}
 
-        {isError && <p className="text-center text-tg-muted text-sm py-10">Не удалось загрузить рейтинг</p>}
+        {isError && <p className="text-center text-tg-muted text-sm py-10">{tr('Не удалось загрузить рейтинг')}</p>}
 
         {data && data.players.length === 0 && (
           <div className="text-center py-12">
-            <p className="text-tg-text font-bold mb-1">Пока пусто</p>
+            <p className="text-tg-text font-bold mb-1">{tr('Пока пусто')}</p>
             <p className="text-tg-muted text-sm">
-              {level ? `Игроки уровня ${level} ещё не сыграли ни одного матча.` : 'Сыграйте матч в турнире, чтобы попасть в рейтинг.'}
+              {level ? tr('Игроки уровня {level} ещё не сыграли ни одного матча.', { level }) : tr('Сыграйте матч в турнире, чтобы попасть в рейтинг.')}
             </p>
           </div>
         )}

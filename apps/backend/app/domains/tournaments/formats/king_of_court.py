@@ -26,6 +26,12 @@ from collections.abc import Iterable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domains.tournaments.formats._mixed import (
+    genders_of,
+    is_mixed,
+    mixed_ladder_order,
+    mixed_quad,
+)
 from app.domains.tournaments.formats._scheduler import fmt_clock, parse_start_minutes
 from app.domains.tournaments.formats.base import (
     RoundLadderFormatMixin,
@@ -153,6 +159,9 @@ class KingOfCourtFormat(RoundLadderFormatMixin):
     ) -> None:
         s = self.normalize_settings(tournament.format_settings or {})
         ordered = _seed_initial(participants, s["seeding"])
+        genders = genders_of(participants) if is_mixed(tournament) else None
+        if genders is not None:
+            ordered = mixed_ladder_order(ordered, genders)
         clock = _clock_for_round(tournament.start_time, 0, s["round_duration_minutes"])
 
         full_groups = len(ordered) // 4
@@ -161,7 +170,10 @@ class KingOfCourtFormat(RoundLadderFormatMixin):
             group = ordered[idx * 4 : idx * 4 + 4]
             # R1 has no prior winner/loser — use None status so the
             # pairing helper falls back to 1+4 vs 2+3.
-            t1p1, t1p2, t2p1, t2p2 = _pair_court([(p, None) for p in group])
+            quad = mixed_quad(group, genders) if genders is not None else None
+            if genders is not None and quad is None:
+                break
+            t1p1, t1p2, t2p1, t2p2 = quad or _pair_court([(p, None) for p in group])
             db.add(TournamentMatch(
                 tournament_id=tournament.id,
                 court_id=None,
@@ -184,6 +196,7 @@ class KingOfCourtFormat(RoundLadderFormatMixin):
         num_courts = max(1, tournament.courts_count)
 
         prev_matches = [m for m in tournament.matches if m.round == completed_round]
+        genders = genders_of(tournament.participants) if is_mixed(tournament) else None
         new_courts = _redistribute(previous_round_matches=prev_matches, num_courts=num_courts)
 
         clock = _clock_for_round(
@@ -197,7 +210,12 @@ class KingOfCourtFormat(RoundLadderFormatMixin):
                 # this round — those players get bye-averaging in the
                 # leaderboard.
                 continue
-            t1p1, t1p2, t2p1, t2p2 = _pair_court(players)
+            quad = None
+            if genders is not None:
+                # Winners first, so the winning woman partners the losing man.
+                ranked = [p for p, won in players if won] + [p for p, won in players if not won]
+                quad = mixed_quad(ranked, genders)
+            t1p1, t1p2, t2p1, t2p2 = quad or _pair_court(players)
             db.add(TournamentMatch(
                 tournament_id=tournament.id,
                 court_id=None,

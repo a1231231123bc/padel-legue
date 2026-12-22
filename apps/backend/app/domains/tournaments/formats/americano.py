@@ -10,6 +10,12 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domains.tournaments.formats._mixed import (
+    genders_of,
+    is_mixed,
+    mixed_americano_rotation,
+    split_by_gender,
+)
 from app.domains.tournaments.formats._rotations import americano_rotation
 from app.domains.tournaments.formats._scheduler import fmt_clock, parse_start_minutes
 from app.domains.tournaments.formats.base import LeagueFormatMixin, _int, participation_price
@@ -47,11 +53,17 @@ class AmericanoFormat(LeagueFormatMixin):
         s = self.normalize_settings(tournament.format_settings or {})
         player_ids = [p.user_id for p in participants]
 
-        schedule = americano_rotation(
-            player_ids,
-            rounds=s["rounds"],
-            courts=max(1, tournament.courts_count),
-        )
+        if is_mixed(tournament):
+            women, men = split_by_gender(player_ids, genders_of(participants))
+            schedule = mixed_americano_rotation(
+                women, men, rounds=s["rounds"], courts=max(1, tournament.courts_count),
+            )
+        else:
+            schedule = americano_rotation(
+                player_ids,
+                rounds=s["rounds"],
+                courts=max(1, tournament.courts_count),
+            )
 
         total_min = parse_start_minutes(tournament.start_time)
         match_dur = s["match_duration_minutes"]

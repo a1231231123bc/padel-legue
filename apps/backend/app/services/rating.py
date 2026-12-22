@@ -32,20 +32,54 @@ K_PROVISIONAL = 0.20
 K_STABLE = 0.08
 PROVISIONAL_GAMES = 10
 
-# Self-assessed level → starting rating on the 1.0–7.0 scale.
+# Rating bands per level (Bloom club table, Dec 2026). Rating ≥ 4.75 is B;
+# the club doesn't use A, so anything above stays B.
+#   D- 1.50–1.99 · D 2.00–2.49 · D+ 2.50–2.99 · C- 3.00–3.49
+#   C  3.50–3.99 · C+ 4.00–4.74 · B 4.75+
+RATING_BANDS: list[tuple[float, str]] = [
+    (4.75, "B"),
+    (4.00, "C+"),
+    (3.50, "C"),
+    (3.00, "C-"),
+    (2.50, "D+"),
+    (2.00, "D"),
+]
+LOWEST_LEVEL = "D-"
+
+# Self-assessed level → starting rating: the middle of that level's band.
 LEVEL_TO_RATING: dict[str, float] = {
-    "D-": 2.00,
+    "D-": 1.75,
     "D": 2.25,
-    "D+": 2.50,
-    "C-": 2.75,
-    "C": 3.00,
-    "C+": 3.25,
+    "D+": 2.75,
+    "C-": 3.25,
+    "C": 3.75,
+    "C+": 4.35,
 }
 DEFAULT_RATING = LEVEL_TO_RATING["C"]
 
 
 def rating_for_level(level: str | None) -> float:
     return LEVEL_TO_RATING.get((level or "").strip().upper(), DEFAULT_RATING)
+
+
+def level_for_rating(rating: float | None) -> str:
+    """Level band a rating falls into (D- … C+, B)."""
+    if rating is None:
+        return LOWEST_LEVEL
+    for floor, level in RATING_BANDS:
+        if rating >= floor - 1e-9:
+            return level
+    return LOWEST_LEVEL
+
+
+def rating_band(level: str) -> tuple[float, float]:
+    """[low, high) rating range of a level band, for filtering."""
+    bounds = [(f, lv) for f, lv in RATING_BANDS] + [(0.0, LOWEST_LEVEL)]
+    for i, (floor, lv) in enumerate(bounds):
+        if lv == level:
+            high = bounds[i - 1][0] if i > 0 else 100.0
+            return floor, high
+    raise ValueError(level)
 
 
 def expected_score(team_rating: float, opp_rating: float) -> float:

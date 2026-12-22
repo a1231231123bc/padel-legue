@@ -215,8 +215,12 @@ body {
   --bloom-text: #F0DFD8;
   --bloom-muted: #D2BCBC;
   --bloom-faint: #BC9EA4;
-  --bloom-accent: #E48BAC;
-  --bloom-on-accent: #2E0F1A;
+  /* Accent for text, icons, active tab, key numbers. */
+  --bloom-accent: #F5689B;
+  /* Filled controls (primary buttons, selected chips, switches). */
+  --bloom-fill: #8F2752;
+  --bloom-fill-border: #C4587F;
+  --bloom-on-accent: #FFF3EE;
   --bloom-ornament: #C67C95;
 
   --brand-accent-primary: var(--bloom-accent);
@@ -231,11 +235,11 @@ body {
   --tg-border: var(--bloom-border);
   --tg-accent: var(--bloom-accent);
   --tg-accent2: var(--bloom-accent);
-  --tg-btn: var(--bloom-accent);
+  --tg-btn: var(--bloom-fill);
   --tg-btn-text: var(--bloom-on-accent);
 
   --status-draft-rgb: 188 158 164;
-  --status-registration-rgb: 228 139 172;
+  --status-registration-rgb: 245 104 155;
   --status-active-rgb: 240 223 216;
   --status-completed-rgb: 210 188 188;
   --status-cancelled-rgb: 242 160 143;
@@ -278,9 +282,9 @@ body {
 
 /* Buttons: filled accent pill + outlined cream secondary. */
 .theme-bloom .btn-primary {
-  background: var(--bloom-accent);
+  background: var(--bloom-fill);
   color: var(--bloom-on-accent);
-  border-color: var(--bloom-accent);
+  border: 1.5px solid var(--bloom-fill-border);
   border-radius: 999px;
   font-weight: 600;
 }
@@ -339,4 +343,85 @@ body {
   overflow: visible;
   text-overflow: clip;
   overflow-wrap: anywhere;
+}
+
+/* Filled accent surfaces → berry fill with rose ring and light text. */
+.theme-bloom .bg-tg-accent {
+  background-color: var(--bloom-fill);
+  box-shadow: inset 0 0 0 1.5px var(--bloom-fill-border);
+}
+.theme-bloom .text-tg-btn-text { color: var(--bloom-on-accent); }
+.theme-bloom .border-tg-accent.bg-tg-accent { border-color: var(--bloom-fill-border); }
+
+/* Bloom: no leftovers of the green PadelBook palette */
+:root.theme-bloom, .theme-bloom input[type="checkbox"], .theme-bloom input[type="radio"] { accent-color: var(--bloom-fill) !important; }
+.theme-bloom .text-emerald-500,
+.theme-bloom .text-green-400 { color: var(--bloom-accent); }
+
+/* Bloom buttons: every pill is fully round; outlined secondaries are cream. */
+.theme-bloom button.rounded-3xl,
+.theme-bloom a.rounded-3xl { border-radius: 999px; }
+.theme-bloom button.rounded-3xl.border-tg-accent.text-tg-accent:not(.bg-tg-accent),
+.theme-bloom button.rounded-full.border-tg-accent.text-tg-accent:not(.bg-tg-accent) {
+  background: transparent;
+  color: var(--bloom-text);
+  border-color: var(--bloom-muted);
+}
+.theme-bloom button.bg-tg-accent { font-weight: 700; }
+/* Destructive actions: coral outline instead of bright red fills. */
+.theme-bloom .bg-red-500\/20,
+.theme-bloom .bg-red-500\/10,
+.theme-bloom .bg-red-500\/15 { background-color: rgba(242, 160, 143, 0.10); }
+.theme-bloom .border-red-500\/50,
+.theme-bloom .border-red-500\/40,
+.theme-bloom .border-red-400\/40,
+.theme-bloom .border-red-500\/30 { border-color: rgba(242, 160, 143, 0.45); }
+.theme-bloom .bg-red-500 { background-color: #B5475A; }
+.theme-bloom .bg-red-600 { background-color: #B5475A; }
+.theme-bloom button.bg-red-600,
+.theme-bloom button.bg-red-500 { border-radius: 999px; border: 1.5px solid #D9768A; }
+.theme-bloom button.rounded-tg-sm.py-3,
+.theme-bloom button.rounded-tg.py-3 { border-radius: 999px; }
+
+/* ── The one Bloom button ─────────────────────────────────────────────
+   Canvas: primary = berry pill with rose border, secondary = cream outline.
+   BloomButton uses .bloom-btn-*; the selectors after them map every generic
+   accent/outlined pill button of the shared code to exactly the same look. */
+.bloom-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.bloom-btn:active { opacity: 0.8; }
+.bloom-btn:disabled { opacity: 0.5; }
+.bloom-btn-primary,
+.theme-bloom .btn-primary,
+.theme-bloom button.bg-tg-accent,
+.theme-bloom a.bg-tg-accent {
+  background-color: #8F2752 !important;
+  color: #FFF3EE !important;
+  border: 1.5px solid #C4587F !important;
+  box-shadow: none !important;
+}
+.bloom-btn-secondary,
+.theme-bloom .btn-outline,
+.theme-bloom .btn-ghost,
+.theme-bloom button.rounded-3xl.bg-transparent,
+.theme-bloom button.rounded-3xl.border-tg-accent:not(.bg-tg-accent),
+.theme-bloom button.rounded-full.border-tg-accent.text-tg-accent:not(.bg-tg-accent) {
+  background-color: transparent !important;
+  color: #F0DFD8 !important;
+  border: 1px solid #D2BCBC !important;
+  box-shadow: none !important;
+}
+/* Disabled primary pills of the shared code (grey card look) → primary at half opacity. */
+.theme-bloom button.rounded-3xl.bg-tg-card.cursor-not-allowed {
+  background-color: #8F2752 !important;
+  color: #FFF3EE !important;
+  border: 1.5px solid #C4587F !important;
+  opacity: 0.5;
 }

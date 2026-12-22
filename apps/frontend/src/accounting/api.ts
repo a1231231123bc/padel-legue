@@ -1,0 +1,285 @@
+import { isAxiosError } from 'axios'
+import { api } from '@/lib/apiClient'
+
+/** All amounts are in fils (1 AED = 100). */
+export type Kind = 'fee' | 'income' | 'expense' | 'deposit' | 'payout'
+export type Category = 'courts' | 'balls' | 'prizes' | 'photo' | 'food' | 'other'
+
+export interface Entry {
+  id: number
+  kind: Kind
+  tournament_id: number | null
+  category: Category
+  title: string
+  amount: number
+  player_id: number | null
+  is_paid: boolean
+  /** A fee taken from the player's balance, not handed over in cash. */
+  from_balance: boolean
+  occurred_on: string
+  due_on: string | null
+  has_receipt: boolean
+}
+
+export interface TournamentRow {
+  id: number
+  title: string
+  date: string
+  format: string
+  status: 'draft' | 'registration' | 'active' | 'completed' | 'cancelled'
+  price: number
+  players: number
+  max_players: number
+  courts_count: number
+  /** The tournament has begun, so unpaid fees are debts. */
+  started: boolean
+  closed_at: string | null
+  income: number
+  fees_received: number
+  debt: number
+  debtors: number
+  other_income: number
+  income_pending: number
+  expenses: number
+  unpaid: number
+  profit: number
+  cash: number
+  by_category: Partial<Record<Category, number>>
+}
+
+export interface Plan {
+  price: number
+  players: number
+  courts: number
+  hours: number
+  court_rate: number
+  balls: number
+  prizes: number
+  photo: number
+  food: number
+  other: number
+  sponsor: number
+}
+
+export interface TournamentDetail extends TournamentRow {
+  plan: Plan | null
+  previous_plan: Plan | null
+  reminded_at: string | null
+  /** Opens the game in the Mini App, for sharing with players. */
+  link: string
+  roster: { id: number; name: string; balance: number; fee: Entry | null; left?: boolean }[]
+  entries: Entry[]
+  settled: boolean
+}
+
+export interface Overview {
+  income: number
+  fees: number
+  other_income: number
+  expenses: number
+  profit: number
+  debt: number
+  general_expenses: number
+  by_category: Partial<Record<Category, number>>
+  cash: number
+  tournaments: TournamentRow[]
+  to_pay: Entry[]
+}
+
+export interface Move extends Entry {
+  tournament: string | null
+  author?: string | null
+  balance: number
+}
+
+export interface PlayerBalance {
+  id: number
+  name: string
+  username: string | null
+  balance: number
+}
+
+export interface BalanceMove {
+  id: number
+  amount: number
+  type: string
+  tournament: string | null
+  balance_after: number
+  created_at: string
+}
+
+export interface Cash {
+  total: number
+  /** Part of the box that still belongs to the players. */
+  on_balances: number
+  to_receive: number
+  to_pay: number
+  pending: (Entry & { tournament: string | null })[]
+  moves: Move[]
+}
+
+export interface EntryInput {
+  kind: 'income' | 'expense'
+  tournament_id: number | null
+  category: Category
+  title: string
+  amount: number
+  is_paid: boolean
+  occurred_on: string
+  due_on: string | null
+  has_receipt: boolean
+}
+
+export type Level = 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
+export type GameFormat = 'americano' | 'mexicano' | 'king_of_court' | 'round_robin'
+
+export interface GameSettings {
+  format: string
+  start_time: string
+  venue_name: string
+  courts_count: number
+  min_level: Level
+  max_level: Level
+  price_aed: number
+  mixed_pairs: boolean
+  score_entry: 'participants' | 'organizer'
+}
+
+export interface GamesInput extends GameSettings {
+  title: string
+  description: string | null
+  dates: string[]
+  open_registration: boolean
+}
+
+export interface Me {
+  id: number
+  name: string
+  today: string
+}
+
+export interface AssistantConnection {
+  id: number
+  name: string
+  created_at: string
+  last_used_at: string | null
+}
+
+const A = '/accounting'
+const get = <T,>(url: string, params?: object) => api.get<T>(A + url, { params }).then((r) => r.data)
+
+export const acc = {
+  startLogin: () =>
+    api.post<{ url: string; code: string; expires_in: number }>(`${A}/auth/start`).then((r) => r.data),
+  loginStatus: () => get<{ status: 'pending' | 'approved' | 'denied' | 'expired' }>('/auth/status'),
+  logout: () => api.post(`${A}/auth/logout`),
+  me: () => get<Me>('/me'),
+  overview: (from: string | null) => get<Overview>('/overview', from ? { from } : undefined),
+  tournaments: () => get<Pick<TournamentRow, 'id' | 'title' | 'date' | 'status'>[]>('/tournaments'),
+  tournament: (id: number) => get<TournamentDetail>(`/tournaments/${id}`),
+  cash: () => get<Cash>('/cash'),
+  savePlan: (id: number, plan: Plan) => api.put(`${A}/tournaments/${id}/plan`, plan),
+  recordFee: (id: number, playerId: number, amount?: number) =>
+    api.put(`${A}/tournaments/${id}/fees/${playerId}`, { amount }),
+  feeFromBalance: (id: number, playerId: number) =>
+    api.post(`${A}/tournaments/${id}/fees/${playerId}/from-balance`),
+  balances: () => get<{ total: number; players: PlayerBalance[] }>('/balances'),
+  balance: (playerId: number) => get<{ balance: number; moves: BalanceMove[] }>(`/balances/${playerId}`),
+  changeBalance: (playerId: number, body: { amount: number; direction: 'in' | 'out'; request_id: string }) =>
+    api.post<{ balance: number }>(`${A}/balances/${playerId}`, body),
+  remind: (id: number) =>
+    api.post<{ sent: number; unreachable: number }>(`${A}/tournaments/${id}/remind`).then((r) => r.data),
+  close: (id: number) => api.post(`${A}/tournaments/${id}/close`),
+  reopen: (id: number) => api.post(`${A}/tournaments/${id}/reopen`),
+  saveEntry: (body: EntryInput, id?: number) =>
+    id ? api.put(`${A}/entries/${id}`, body) : api.post(`${A}/entries`, body),
+  pay: (id: number) => api.post(`${A}/entries/${id}/pay`),
+  remove: (id: number) => api.delete(`${A}/entries/${id}`),
+  assistant: () => get<{ url: string; connections: AssistantConnection[] }>('/assistant'),
+  disconnectAssistant: (id: number) => api.delete(`${A}/assistant/${id}`),
+  connectRequest: (request: string) =>
+    api.post<{ name: string; site: string }>(`${A}/assistant/request`, { request }).then((r) => r.data),
+  answerConnect: (request: string, allow: boolean) =>
+    api.post<{ redirect: string }>(`${A}/assistant/answer`, { request, allow }).then((r) => r.data),
+  lastGame: () => get<GameSettings | null>('/games/last'),
+  createGames: (body: GamesInput) =>
+    api.post<{ ids: number[] }>(`${A}/games`, body).then((r) => r.data.ids),
+  openGame: (id: number) => api.post(`${A}/games/${id}/open`),
+  deleteGame: (id: number) => api.delete(`${A}/games/${id}`),
+  exportCsv: () => api.get<Blob>(`${A}/export.csv`, { responseType: 'blob' }).then((r) => r.data),
+}
+
+export function httpStatus(error: unknown): number | undefined {
+  return isAxiosError(error) ? error.response?.status : undefined
+}
+
+export function errorText(error: unknown): string {
+  const detail = isAxiosError(error) ? (error.response?.data as { detail?: unknown })?.detail : null
+  return typeof detail === 'string' ? detail : 'Не получилось сохранить. Проверьте интернет и попробуйте ещё раз.'
+}
+
+// ── Formatting ───────────────────────────────────────────────────────────────
+
+const NBSP = '\u00a0'
+
+export function money(fils: number, sign = false): string {
+  const abs = Math.abs(fils) / 100
+  const digits = Number.isInteger(abs) ? 0 : 2
+  const text = abs
+    .toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    .replace(/\s/g, NBSP)
+  return (fils < 0 ? '−' : sign && fils > 0 ? '+' : '') + text
+}
+
+export const aed = (fils: number, sign = false) => `${money(fils, sign)}${NBSP}AED`
+
+/** "1 250,50" → 125050; null when it is not an amount. */
+export function parseAmount(text: string): number | null {
+  const clean = text.replace(/\s/g, '').replace(',', '.')
+  return /^\d{1,7}(\.\d{1,2})?$/.test(clean) ? Math.round(Number(clean) * 100) : null
+}
+
+export function plural(n: number, one: string, few: string, many: string): string {
+  const d = n % 10
+  const h = n % 100
+  const word = d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many
+  return `${n}${NBSP}${word}`
+}
+
+export const players = (n: number) => plural(n, 'игрок', 'игрока', 'игроков')
+
+/** "2026-12-20" → "20.12" or "20.12.2026". */
+export function day(iso: string, year = false): string {
+  const [y, m, d] = iso.slice(0, 10).split('-')
+  return d ? `${d}.${m}${year ? `.${y}` : ''}` : iso
+}
+
+export const CATEGORIES: Record<Category, string> = {
+  courts: 'Корты',
+  balls: 'Мячи',
+  prizes: 'Призы',
+  photo: 'Фото и видео',
+  food: 'Вода и еда',
+  other: 'Другое',
+}
+
+export const FORMATS: Record<string, string> = {
+  round_robin: 'Круговой',
+  single_elimination: 'На вылет',
+  americano: 'Американо',
+  mexicano: 'Мексикано',
+  king_of_court: 'Король корта',
+  doubles_matches: 'Парные матчи',
+}
+
+export function statusNote(t: Pick<TournamentRow, 'status' | 'started' | 'closed_at'>): string {
+  if (t.closed_at) return 'закрыт'
+  if (t.status === 'cancelled') return 'отменён'
+  if (t.status === 'draft') return 'черновик'
+  if (t.status === 'completed') return 'не закрыт'
+  return t.started ? 'идёт' : 'идёт запись'
+}
+
+export function planCost(p: Plan): number {
+  return Math.round(p.courts * p.hours * p.court_rate) + p.balls + p.prizes + p.photo + p.food + p.other
+}
