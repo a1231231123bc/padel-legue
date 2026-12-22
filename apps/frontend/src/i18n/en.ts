@@ -575,7 +575,7 @@ export const EN: Record<string, string> = {
   "Анонс в группе": "Group announcement",
   "Вернуть стандартный": "Restore the standard text",
   "Свой текст не меняется сам: если поправите дату, место или цену, обновите и его.": "Your own text doesn't update by itself: if you change the date, venue or price, update it too.",
-  "Список участников и кнопку «Записаться» бот добавит сам.": "The bot adds the player list and the “Join” button itself.",
+  "Список участников и кнопку «Записаться» бот добавит сам.": "The bot adds the player list and the “Sign up” button itself.",
   "Картинка для анонса": "Announcement picture",
   "Картинка анонса": "Announcement picture",
   "Убрать картинку": "Remove picture",

@@ -932,10 +932,12 @@ export function TournamentDetailPage() {
         )}
 
         {tab === 'matches' && isBloom && canModerateMatches && (
-          <ScoreEntryOption
-            value={isSavingScoreEntry && pendingScoreEntry ? pendingScoreEntry : bloomOptions.scoreEntry}
-            onChange={(v) => !isSavingScoreEntry && setScoreEntry(v)}
-          />
+          <div className="mb-4">
+            <ScoreEntryOption
+              value={isSavingScoreEntry && pendingScoreEntry ? pendingScoreEntry : bloomOptions.scoreEntry}
+              onChange={(v) => !isSavingScoreEntry && setScoreEntry(v)}
+            />
+          </div>
         )}
 
         {tab === 'matches' && currentTournament && (
