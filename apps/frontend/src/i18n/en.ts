@@ -123,6 +123,8 @@ export const EN: Record<string, string> = {
   "Не удалось загрузить рейтинг": "Could not load the rating",
   "Пока пусто": "Nothing here yet",
   "Игроки уровня {level} ещё не сыграли ни одного матча.": "No {level} players have played a match yet.",
+  "Нет игроков с уровнем {level}.": "No players at level {level}.",
+  "Здесь появятся все игроки клуба.": "All club players will show up here.",
   "Сыграйте матч в турнире, чтобы попасть в рейтинг.": "Play a tournament match to get into the rating.",
   "Никогда не играл": "Never played",
   "Знаю правила, держу мяч в игре": "I know the rules and can keep the ball in play",

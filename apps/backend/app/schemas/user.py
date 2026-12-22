@@ -73,7 +73,7 @@ class UserOut(UserBase):
 
 
 class RatingEntry(BaseModel):
-    rank: int | None  # None until the player has played a rated match
+    rank: int | None  # None when the player is outside the board (inactive / other band)
     user_id: int
     first_name: str
     last_name: str | None = None

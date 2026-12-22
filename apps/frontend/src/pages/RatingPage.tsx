@@ -253,7 +253,7 @@ export function RatingPage() {
           <div className="text-center py-12">
             <p className="text-tg-text font-bold mb-1">{tr('Пока пусто')}</p>
             <p className="text-tg-muted text-sm">
-              {level ? tr('Игроки уровня {level} ещё не сыграли ни одного матча.', { level }) : tr('Сыграйте матч в турнире, чтобы попасть в рейтинг.')}
+              {level ? tr('Нет игроков с уровнем {level}.', { level }) : tr('Здесь появятся все игроки клуба.')}
             </p>
           </div>
         )}
