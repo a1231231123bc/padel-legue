@@ -152,6 +152,59 @@ export interface GamesInput extends GameSettings {
   open_registration: boolean
 }
 
+export interface StatsDay {
+  date: string
+  new: number
+  joined: number
+  /** Left themselves or were removed. */
+  left: number
+}
+
+export interface StatsGame {
+  id: number
+  title: string
+  date: string
+  status: TournamentRow['status']
+  players: number
+  max_players: number
+  waitlist: number
+  left: number
+  removed: number
+}
+
+export interface Stats {
+  players: {
+    total: number
+    /** Opened the bot or the app themselves. */
+    came: number
+    signed_up: number
+    played: number
+    returned: number
+    can_write: number
+    women: number
+    men: number
+    levels: { level: Level; count: number }[]
+    came_without_game: number
+    /** Whatever period is chosen on the page. */
+    new_today: number
+    new_week: number
+    new_month: number
+    unreachable: {
+      id: number
+      name: string
+      username: string | null
+      reason: 'never_came' | 'bot_closed' | 'no_telegram'
+      /** On the roster or the waiting list of an upcoming game. */
+      waiting_for_game: boolean
+    }[]
+    top: { id: number; name: string; games: number }[]
+  }
+  events: { new: number; joined: number; waitlisted: number; left: number; left_late: number; removed: number }
+  days: StatsDay[]
+  games: StatsGame[]
+  messages: { sent: number; unreachable: number; failed: number; waiting: number }
+}
+
 export interface Me {
   id: number
   name: string
@@ -175,6 +228,7 @@ export const acc = {
   logout: () => api.post(`${A}/auth/logout`),
   me: () => get<Me>('/me'),
   overview: (from: string | null) => get<Overview>('/overview', from ? { from } : undefined),
+  stats: (from: string | null) => get<Stats>('/stats', from ? { from } : undefined),
   tournaments: () => get<Pick<TournamentRow, 'id' | 'title' | 'date' | 'status'>[]>('/tournaments'),
   tournament: (id: number) => get<TournamentDetail>(`/tournaments/${id}`),
   cash: () => get<Cash>('/cash'),
