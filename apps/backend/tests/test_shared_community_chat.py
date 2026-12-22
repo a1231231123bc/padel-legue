@@ -9,7 +9,15 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.main import app
+from app.models.tournament import (
+    Tournament,
+    TournamentFormat,
+    TournamentParticipant,
+    TournamentStatus,
+)
+from app.repositories.tournament import TournamentRepository
 from app.services import telegram_notifications
+from app.services.telegram_notifications import format_community_announcement
 
 APP_CHAT, CLUB_CHAT = -1001, -1002
 
@@ -142,3 +150,30 @@ async def test_without_the_setting_chats_stay_personal(client, calls, make_user,
     assert calls == []
     await _open_game(client, pavel)
     assert calls == [("send", APP_CHAT, None)]
+
+
+async def test_roster_shows_level_and_rating(db, session_factory, make_user):
+    organizer = await make_user(role="admin")
+    # The level comes from the rating, not from the self-assessed one.
+    anna = await make_user(first_name="Анна", level="C", rating=4.017)
+    boris = await make_user(first_name="Борис", last_name="Б", level="D", rating=2.25)
+    t = Tournament(
+        title="Игра", format=TournamentFormat.americano, status=TournamentStatus.registration,
+        date="2027-03-10", start_time="19:00", organizer_id=organizer.id, venue_name="x",
+        courts_count=1, min_level="D-", max_level="C+", max_participants=4, format_settings={},
+    )
+    db.add(t)
+    await db.flush()
+    db.add_all([
+        TournamentParticipant(tournament_id=t.id, user_id=anna.id, status="confirmed"),
+        TournamentParticipant(tournament_id=t.id, user_id=boris.id, status="waitlisted"),
+    ])
+    await db.commit()
+    async with session_factory() as s:
+        repo = TournamentRepository(s)
+        text = format_community_announcement(
+            t, 1, None, await repo.get_confirmed_participant_names(t.id),
+            await repo.get_waitlisted_participant_names(t.id),
+        )
+    assert "1. 🎾 Анна · C+ 4.02" in text
+    assert "1. 🎾 Борис Б · D 2.25" in text

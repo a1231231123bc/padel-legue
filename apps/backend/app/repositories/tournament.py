@@ -39,6 +39,7 @@ from app.models.tournament import (
 from app.models.user import User
 from app.schemas.tournament import LeaderboardEntry, LevelGroupInput, UserSnippet
 from app.services.attendance import confirmation_is_due
+from app.services.rating import level_for_rating
 
 # Formats that score players by raw games-won per match. Walkovers in
 # these formats record a synthetic 0:target_games score so the
@@ -57,6 +58,11 @@ def _court_numbers_for_start(tournament) -> list[int]:
     if nums and len(nums) == n and all(isinstance(x, int) and 1 <= x <= 99 for x in nums):
         return list(nums)
     return list(range(1, n + 1))
+
+
+def _roster_label(user: User) -> str:
+    """How a player is listed in the group announcement: «Анна · C 3.75»."""
+    return f"{user.full_name} · {level_for_rating(user.rating)} {user.rating:.2f}"
 
 
 class TournamentRepository:
@@ -219,7 +225,7 @@ class TournamentRepository:
         return int(result.scalar_one())
 
     async def get_confirmed_participant_names(self, tournament_id: int) -> list[str]:
-        """Get display names of confirmed+invited participants, fresh from DB."""
+        """Name and rating of confirmed+invited participants, fresh from DB."""
         result = await self._db.execute(
             select(TournamentParticipant)
             .options(selectinload(TournamentParticipant.user))
@@ -233,10 +239,10 @@ class TournamentRepository:
             .order_by(TournamentParticipant.id)
         )
         participants = list(result.scalars().all())
-        return [p.user.full_name for p in participants if p.user]
+        return [_roster_label(p.user) for p in participants if p.user]
 
     async def get_waitlisted_participant_names(self, tournament_id: int) -> list[str]:
-        """Get display names of waitlisted participants, ordered by waitlisted_at."""
+        """Name and rating of waitlisted participants, ordered by waitlisted_at."""
         result = await self._db.execute(
             select(TournamentParticipant)
             .options(selectinload(TournamentParticipant.user))
@@ -247,7 +253,7 @@ class TournamentRepository:
             .order_by(TournamentParticipant.waitlisted_at.asc().nulls_last())
         )
         participants = list(result.scalars().all())
-        return [p.user.full_name for p in participants if p.user]
+        return [_roster_label(p.user) for p in participants if p.user]
 
     async def list_open(self) -> list[Tournament]:
         result = await self._db.execute(
