@@ -1,13 +1,24 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, TrendingDown, TrendingUp } from 'lucide-react'
-import { usersApi, type RatingEntry, type UserLevel } from '@/lib/api'
+import { usersApi, type RatingEntry, type RatingLevel } from '@/lib/api'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/utils'
 import { isBloom } from '@/lib/theme'
 import { tr, getLang } from '@/i18n'
 
-const LEVELS: UserLevel[] = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
+const LEVELS: RatingLevel[] = ['D-', 'D', 'D+', 'C-', 'C', 'C+', 'B']
+
+/** Club table: which rating range is which level. */
+const LEVEL_BANDS: Array<[RatingLevel, string]> = [
+  ['D-', '1.50–1.99'],
+  ['D', '2.00–2.49'],
+  ['D+', '2.50–2.99'],
+  ['C-', '3.00–3.49'],
+  ['C', '3.50–3.99'],
+  ['C+', '4.00–4.74'],
+  ['B', '4.75+'],
+]
 
 const MEDAL_CLASSES: Record<number, string> = {
   1: 'bg-[#f5c542] text-[#3d2c00]',
@@ -95,7 +106,7 @@ function PlayerRow({ entry, highlight }: { entry: RatingEntry; highlight?: boole
           {highlight && <span className={isBloom ? 'text-[#F98BB1] text-[13px]' : 'text-tg-accent font-semibold'}> · {tr('вы')}</span>}
         </p>
         <p className={isBloom ? 'text-tg-muted text-[12px] truncate mt-0.5' : 'text-tg-muted text-xs truncate'}>
-          {entry.level} · {matchesLabel(entry.games_count)}
+          {entry.rating_level} · {matchesLabel(entry.games_count)}
           {entry.games_count > 0 && ` · ${tr('{n}% побед', { n: winRate(entry) })}`}
         </p>
       </div>
@@ -125,7 +136,7 @@ function MyCard({ me, total }: { me: RatingEntry; total: number }) {
           <span className={isBloom ? 'text-[#F5689B] font-semibold text-[28px] leading-none tabular-nums' : 'text-tg-text font-extrabold text-[24px] leading-none tabular-nums'}>
             {formatRating(me.rating)}
           </span>
-          <span className={isBloom ? 'text-tg-muted text-[12px] mt-1' : 'text-tg-muted text-xs font-semibold'}>{isBloom ? tr('мой рейтинг') : tr('Мой рейтинг')}</span>
+          <span className={isBloom ? 'text-tg-muted text-[12px] mt-1' : 'text-tg-muted text-xs font-semibold'}>{isBloom ? tr('мой рейтинг') : tr('Мой рейтинг')} · {me.rating_level}</span>
           <Delta value={me.delta_30d} />
         </div>
         <div className={isBloom ? 'w-px self-stretch my-1.5 bg-[#6E3A4C]' : 'w-px h-8 bg-[rgba(142,142,147,0.3)]'} />
@@ -164,7 +175,18 @@ function HowItWorks() {
       {open && (
         <div className="px-4 pb-4 text-tg-muted text-xs leading-relaxed space-y-2">
           <p>
-            {tr('У каждого игрока одно число по шкале от 1.0 (новичок) до 7.0 (профи). Стартовое значение берётся из вашего уровня: D− = 2.00, D = 2.25, D+ = 2.50, C− = 2.75, C = 3.00, C+ = 3.25.')}
+            {tr('У каждого игрока одно число по шкале от 1.0 (новичок) до 7.0 (профи). Уровень определяется по рейтингу:')}
+          </p>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 tabular-nums">
+            {LEVEL_BANDS.map(([lvl, range]) => (
+              <div key={lvl} className="flex gap-3">
+                <span className="w-7 text-tg-text font-semibold">{lvl}</span>
+                <span>{range}</span>
+              </div>
+            ))}
+          </div>
+          <p>
+            {tr('Стартовый рейтинг — середина диапазона уровня, который вы выбрали в профиле.')}
           </p>
           <p>
             {tr('После каждого сыгранного матча рейтинг пересчитывается. Победа над сильной парой даёт больше, чем над слабой, а поражение от слабой пары стоит дороже. Уверенный счёт весит немного больше, чем победа на тай-брейках.')}
@@ -179,7 +201,7 @@ function HowItWorks() {
 }
 
 export function RatingPage() {
-  const [level, setLevel] = useState<UserLevel | undefined>(undefined)
+  const [level, setLevel] = useState<RatingLevel | undefined>(undefined)
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['rating', level ?? 'all'],

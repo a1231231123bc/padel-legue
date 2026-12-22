@@ -573,10 +573,12 @@ async def _build_user_dashboard(db: AsyncSession, user_id: int) -> dict:
     wallet_txns: list[dict] = []
     try:
         w = (await db.execute(text(
-            "SELECT balance, currency, updated_at FROM user_wallets WHERE user_id = :uid"
+            "SELECT COALESCE(SUM(t.amount), 0), w.currency, w.updated_at "
+            "FROM user_wallets w LEFT JOIN wallet_transactions t ON t.user_id = w.user_id "
+            "WHERE w.user_id = :uid GROUP BY w.id"
         ), {"uid": user_id})).one_or_none()
         if w:
-            wallet = {"balance": w[0], "currency": w[1], "updated_at": w[2].isoformat() if w[2] else None}
+            wallet = {"balance": int(w[0]), "currency": w[1], "updated_at": w[2].isoformat() if w[2] else None}
 
         wt_rows = (await db.execute(text(
             "SELECT type, amount, reference_type, reference_id, description, balance_after, created_at "
@@ -805,7 +807,9 @@ async def _get_payments_stats(db: AsyncSession) -> dict:
 
         w = (await db.execute(text(
             "SELECT COUNT(*), COALESCE(SUM(balance), 0), COUNT(*) FILTER (WHERE balance > 0) "
-            "FROM user_wallets"
+            "FROM (SELECT COALESCE(SUM(t.amount), 0) AS balance "
+            "FROM user_wallets w LEFT JOIN wallet_transactions t ON t.user_id = w.user_id "
+            "GROUP BY w.id) AS wallets"
         ))).one_or_none()
         if w:
             result["wallets_total"] = int(w[0])

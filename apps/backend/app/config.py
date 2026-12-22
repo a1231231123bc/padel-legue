@@ -27,6 +27,20 @@ class Settings(BaseSettings):
     # not. 0 switches the step off.
     attendance_confirm_hours: int = 10
     attendance_report_hours: int = 3
+    # Above 0: this many hours before the start silent players become
+    # confirmed, and nobody is listed at report_hours.
+    attendance_auto_confirm_hours: int = 0
+
+    # Paid games without their own setting: leaving later than this many hours
+    # before the start is not refunded. 0: refunds until the start.
+    refund_deadline_hours: int = 0
+    # The same for games that start before noon: nobody finds a replacement at
+    # night. None: as for the other games.
+    refund_deadline_morning_hours: int | None = None
+
+    # One group for the whole club: a chat linked by any organizer or admin gets
+    # the announcements of everybody's games. Off: each organizer links their own.
+    community_chat_shared: bool = False
 
     # MCP server: admins connect ChatGPT, Claude and other assistants. Needs
     # ``webapp_url`` (the public https address) and the /mcp, OAuth and

@@ -123,6 +123,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
   const [asking, setAsking] = useState(false)
   const [sent, setSent] = useState<string | null>(null)
   const record = useSave((playerId: number) => acc.recordFee(t.id, playerId))
+  const fromBalance = useSave((playerId: number) => acc.feeFromBalance(t.id, playerId))
   const undo = useSave((feeId: number) => acc.remove(feeId))
   const remind = useSave(
     () => acc.remind(t.id),
@@ -174,7 +175,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
         )}
       </div>
       {sent && <p className="acc-note" role="status">{sent}</p>}
-      <ErrorNote error={record.error ?? undo.error} />
+      <ErrorNote error={record.error ?? fromBalance.error ?? undo.error} />
       <Card>
         <ul className="acc-list">
           {rows.map((p) => (
@@ -183,8 +184,8 @@ function FeesTab({ t }: { t: TournamentDetail }) {
                 <b>{p.name}</b>
                 <small className={clsx(!p.fee && t.started && 'acc-warn')}>
                   {p.fee
-                    ? <><CheckIcon size={14} aria-hidden /> {p.fee.amount ? `${aed(p.fee.amount)}, ${day(p.fee.occurred_on)}` : 'взнос не берём'}{p.left && ', снялся с турнира'}</>
-                    : <><Clock size={14} aria-hidden /> ждём{t.price > 0 && ` ${aed(t.price)}`}</>}
+                    ? <><CheckIcon size={14} aria-hidden /> {p.fee.amount ? `${aed(p.fee.amount)}, ${day(p.fee.occurred_on)}${p.fee.from_balance ? ', с баланса' : ''}` : 'взнос не берём'}{p.left && ', снялся с турнира'}</>
+                    : <><Clock size={14} aria-hidden /> ждём{t.price > 0 && ` ${aed(t.price)}`}{p.balance > 0 && `, на балансе ${money(p.balance)}`}</>}
                 </small>
               </span>
               {!locked && (p.fee ? (
@@ -192,9 +193,14 @@ function FeesTab({ t }: { t: TournamentDetail }) {
               ) : (
                 <span className="acc-pay">
                   {t.price > 0 && <Button variant="quiet" onClick={() => setCustom(p)}>Другая сумма</Button>}
+                  {t.price > 0 && p.balance >= t.price && (
+                    <Button disabled={fromBalance.isPending || record.isPending} onClick={() => fromBalance.mutate(p.id)}>
+                      С баланса
+                    </Button>
+                  )}
                   <Button
                     variant="primary"
-                    disabled={record.isPending}
+                    disabled={record.isPending || fromBalance.isPending}
                     onClick={() => (t.price > 0 ? record.mutate(p.id) : setCustom(p))}
                   >
                     Сдал взнос

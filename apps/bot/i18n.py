@@ -76,6 +76,12 @@ EN: dict[str, str] = {
         "✅ Done! Announcements of your new games will be posted in this topic. Sign-ups and drop-outs go only to you, in direct messages.",
     "✅ Готово! Анонсы ваших новых игр будут приходить сюда. Кто записался и кто снялся, напишу только вам в личные сообщения.":
         "✅ Done! Announcements of your new games will be posted here. Sign-ups and drop-outs go only to you, in direct messages.",
+    "✅ Готово! Анонсы всех новых игр будут приходить в эту тему, кто бы их ни создал. Кто записался и кто снялся, напишу в личные сообщения создателю игры.":
+        "✅ Done! Announcements of all new games will be posted in this topic, whoever creates them. Sign-ups and drop-outs go to the game's creator in direct messages.",
+    "✅ Готово! Анонсы всех новых игр будут приходить сюда, кто бы их ни создал. Кто записался и кто снялся, напишу в личные сообщения создателю игры.":
+        "✅ Done! Announcements of all new games will be posted here, whoever creates them. Sign-ups and drop-outs go to the game's creator in direct messages.",
+    "✅ Группа «{title}» подключена. Анонсы всех новых игр будут приходить туда, как только вы откроете запись.":
+        "✅ The group “{title}” is connected. Announcements of all new games will be posted there as soon as sign-up opens.",
     "Только организаторы турниров могут привязывать чат. Получите роль организатора в приложении.":
         "Only tournament organizers can link a chat. Get the organizer role in the app.",
     "Сначала откройте приложение в Telegram и войдите в него.": "First open the app in Telegram and sign in.",

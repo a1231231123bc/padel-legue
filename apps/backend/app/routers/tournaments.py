@@ -12,6 +12,11 @@ from app.dependencies import (
     require_tournament_creator,
 )
 from app.domains.accounting.service import has_entries
+from app.domains.payments.services.leave_refund import (
+    refund_deadline_hours,
+    refund_on_leave,
+    refund_until,
+)
 from app.domains.tournaments.level_groups import groups_of
 from app.i18n import DEFAULT_LANG, Msg, Text, join_lines, lang_of, normalize_lang, render, tr
 from app.models.tournament import MatchStatus, ParticipantStatus, TournamentStatus
@@ -97,6 +102,8 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
         'min_level': t.min_level,
         'max_level': t.max_level,
         'format_settings': t.format_settings or {},
+        'refund_deadline_hours': refund_deadline_hours(t),
+        'refund_until': refund_until(t),
         'level_groups': groups_of(t),
         'max_participants': t.max_participants,
         'entry_code': t.entry_code,
@@ -587,11 +594,13 @@ async def open_registration(
         link_url=deep_link,
         button_text=Msg("Открыть турнир"),
     )
-    # Announce to organizer's community chat (only tournaments by this organizer)
+    # Announce to the organizer's community chat, or to the club's shared one
     org = tournament.organizer
-    chat_id = getattr(org, "community_chat_id", None) if org else None
-    thread_id = getattr(org, "community_chat_thread_id", None) if org else None
-    if chat_id:
+    chat = await UserRepository(db).community_chat(org)
+    if chat is None:
+        logger.warning("No community chat linked, tournament %s not announced", tournament.id)
+    else:
+        chat_id, thread_id = chat
         participants_count = await repo.count_participants(tournament.id)
         court_repo = CourtRepository(db)
         court = await court_repo.get_by_name(tournament.venue_name or "")
@@ -714,6 +723,7 @@ async def leave_tournament(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
+        await refund_on_leave(db, tournament, current_user.id)
         promoted = await repo.leave(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -925,7 +935,10 @@ async def delete_tournament(
         raise HTTPException(status_code=404, detail='Tournament not found')
     if not _can_moderate_tournament(current_user, tournament):
         raise HTTPException(status_code=403, detail='Not the organizer')
-    if await has_entries(db, tournament_id):
+    # Unless it is over, deleting returns the fees taken from balances.
+    if await has_entries(
+        db, tournament_id, besides_balance_fees=tournament.status != TournamentStatus.completed
+    ):
         raise HTTPException(
             status_code=409,
             detail=tr("У этой игры есть записи в бухгалтерии. Сначала удалите их там."),
@@ -1027,6 +1040,7 @@ async def kick_participant(
     removed_user = participant.user
 
     try:
+        await refund_on_leave(db, tournament, user_id, removed_by=current_user.id)
         promoted = await repo.kick_participant(tournament, user_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -1099,6 +1113,7 @@ async def replace_participant(
         raise HTTPException(status_code=400, detail='Replacement user is disabled')
 
     try:
+        await refund_on_leave(db, tournament, user_id, removed_by=current_user.id)
         await repo.replace_participant(tournament, user_id, replacement_user)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -1240,6 +1255,7 @@ async def decline_waitlist(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
+        await refund_on_leave(db, tournament, current_user.id)
         promoted = await repo.decline_waitlist(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
