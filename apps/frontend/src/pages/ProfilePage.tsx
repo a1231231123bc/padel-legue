@@ -114,7 +114,7 @@ export function ProfilePage() {
       key: 'rating',
       node: (
         <button type="button" className="w-full active:opacity-70" onClick={() => navigate('/rating')}>
-          <StatItem value={(user?.rating ?? 0).toFixed(2)} label={isBloom ? tr('рейтинг') : tr('Рейтинг')} />
+          <StatItem value={(user?.rating ?? 0).toFixed(2)} label={`${isBloom ? tr('рейтинг') : tr('Рейтинг')}${user?.rating_level ? ` · ${user.rating_level}` : ''}`} />
         </button>
       ),
     },
