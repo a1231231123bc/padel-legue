@@ -6,16 +6,27 @@ from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from html import escape
 from typing import Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.domains.accounting import service as svc
 from app.domains.accounting.auth import accounting_user
 from app.domains.accounting.models import AccountingBook, AccountingEntry
+from app.domains.payments.models.payment import Payment, PaymentStatus
+from app.domains.payments.models.wallet import WalletTransaction
+from app.domains.payments.services.balance import (
+    BalanceError,
+    move_cash,
+    pay_fee_from_balance,
+    refund_to_balance,
+)
+from app.domains.payments.services.wallet import get_balance
+from app.i18n import lang_of, tr
 from app.models.tournament import Tournament, TournamentStatus
 from app.models.user import User
 from app.services.notifications import enqueue_telegram_message
@@ -38,6 +49,7 @@ def _entry(e: AccountingEntry) -> dict[str, Any]:
         "amount": e.amount,
         "player_id": e.player_id,
         "is_paid": e.is_paid,
+        "from_balance": e.from_balance,
         "occurred_on": e.occurred_on,
         "due_on": e.due_on,
         "has_receipt": e.has_receipt,
@@ -185,13 +197,14 @@ async def tournament_detail(
     )
     fees = {e.player_id: e for e in entries if e.kind == svc.FEE}
     players = svc.confirmed(tournament)
+    balances = await _balances(db)
     roster = [
-        {"id": u.id, "name": u.full_name, "fee": _entry(fees[u.id]) if u.id in fees else None}
+        {"id": u.id, "name": u.full_name, "balance": balances.get(u.id, 0), "fee": _entry(fees[u.id]) if u.id in fees else None}
         for u in players
     ]
     present = {u.id for u in players}
     left = [
-        {"id": e.player_id, "name": e.title, "fee": _entry(e), "left": True}
+        {"id": e.player_id, "name": e.title, "balance": 0, "fee": _entry(e), "left": True}
         for e in fees.values()
         if e.player_id not in present
     ]
@@ -277,6 +290,143 @@ async def record_fee(
     return _entry(entry)
 
 
+@router.post("/tournaments/{tournament_id}/fees/{player_id}/from-balance")
+async def take_fee_from_balance(
+    tournament_id: int,
+    player_id: int,
+    user: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    await _open_book(db, tournament_id)
+    tournament = await _get_tournament(db, tournament_id)
+    player = next((u for u in svc.confirmed(tournament) if u.id == player_id), None)
+    if player is None:
+        raise HTTPException(status_code=404, detail="Игрок не записан на турнир")
+    price = svc.price_fils(tournament)
+    if not price:
+        raise HTTPException(status_code=400, detail="У турнира нет цены")
+    try:
+        _payment, new = await pay_fee_from_balance(
+            db, tournament_id=tournament_id, player=player, amount=price, actor_id=user.id
+        )
+    except BalanceError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    if new:
+        await _tell_balance(
+            db, player, "С баланса списан взнос за турнир «{title}»: {amount} AED.", price,
+            title=tournament.title,
+        )
+    return {"ok": True}
+
+
+# ── Players' balances ────────────────────────────────────────────────────────
+
+
+async def _balances(db: AsyncSession) -> dict[int, int]:
+    rows = await db.execute(
+        select(WalletTransaction.user_id, func.sum(WalletTransaction.amount))
+        .group_by(WalletTransaction.user_id)
+    )
+    return {user_id: int(total) for user_id, total in rows}
+
+
+async def _tell_balance(
+    db: AsyncSession, player: User, text: str, amount: int, **values: object
+) -> None:
+    # Players added by hand and test bots have no Telegram chat.
+    if not player.telegram_id or player.telegram_id <= 0:
+        return
+    lang = lang_of(player)
+    balance = await get_balance(db, player.id)
+    await enqueue_telegram_message(
+        db,
+        chat_id=player.telegram_id,
+        text=tr(text, lang, amount=f"{amount / 100:.10g}", **values)
+        + "\n"
+        + tr("На балансе: {balance} AED.", lang, balance=f"{balance / 100:.10g}"),
+    )
+
+
+TOPPED_UP = "Ваш баланс пополнен на {amount} AED."
+TAKEN_OFF = "С вашего баланса списано {amount} AED."
+
+
+@router.get("/balances")
+async def list_balances(
+    _: User = Depends(accounting_user), db: AsyncSession = Depends(get_db)
+) -> dict[str, Any]:
+    """Every player, those with money first."""
+    balances = await _balances(db)
+    users = (await db.scalars(select(User))).all()
+    rows = [
+        {"id": u.id, "name": u.full_name, "username": u.username, "balance": balances.get(u.id, 0)}
+        for u in users
+        if u.is_active or balances.get(u.id)
+    ]
+    rows.sort(key=lambda r: (-r["balance"], r["name"].lower()))
+    return {"total": sum(balances.values()), "players": rows}
+
+
+@router.get("/balances/{player_id}")
+async def balance_history(
+    player_id: int, _: User = Depends(accounting_user), db: AsyncSession = Depends(get_db)
+) -> dict[str, Any]:
+    txs = (await db.scalars(
+        select(WalletTransaction)
+        .where(WalletTransaction.user_id == player_id)
+        .order_by(WalletTransaction.id.desc())
+        .limit(100)
+    )).all()
+    ids = {t.reference_id for t in txs if t.reference_type == "tournament"}
+    titles: dict[int, str] = dict(
+        (await db.execute(select(Tournament.id, Tournament.title).where(Tournament.id.in_(ids)))).all()
+    )
+    return {
+        "balance": await get_balance(db, player_id),
+        "moves": [
+            {
+                "id": t.id,
+                "amount": t.amount,
+                "type": t.type.value,
+                "tournament": titles.get(t.reference_id or 0) if t.reference_type == "tournament" else None,
+                "balance_after": t.balance_after,
+                "created_at": t.created_at,
+            }
+            for t in txs
+        ],
+    }
+
+
+class CashMove(BaseModel):
+    amount: int = Field(gt=0, le=MAX_AMOUNT)
+    direction: Literal["in", "out"]
+    request_id: UUID
+
+
+@router.post("/balances/{player_id}")
+async def change_balance(
+    player_id: int,
+    body: CashMove,
+    user: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, int]:
+    """The player brought cash for the balance, or took it back."""
+    player = await db.get(User, player_id)
+    if player is None:
+        raise HTTPException(status_code=404, detail="Игрок не найден")
+    incoming = body.direction == "in"
+    try:
+        balance, new = await move_cash(
+            db, player=player, amount=body.amount, incoming=incoming, actor_id=user.id,
+            request_id=str(body.request_id),
+        )
+    except BalanceError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    if new:
+        await _tell_balance(db, player, TOPPED_UP if incoming else TAKEN_OFF, body.amount)
+    return {"balance": balance}
+
+
 class EntryBody(BaseModel):
     kind: Literal["income", "expense"]
     tournament_id: int | None = None
@@ -321,6 +471,8 @@ async def edit_entry(
     entry = await _editable_entry(db, entry_id)
     if entry.kind == svc.FEE:
         raise HTTPException(status_code=409, detail="Взносы меняются на вкладке «Взносы»")
+    if entry.kind in (svc.DEPOSIT, svc.PAYOUT):
+        raise HTTPException(status_code=409, detail="Балансы игроков меняются в разделе «Балансы»")
     if body.tournament_id != entry.tournament_id:
         await _open_book(db, body.tournament_id)
     for name, value in body.model_dump().items():
@@ -363,6 +515,25 @@ async def delete_entry(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
     entry = await _editable_entry(db, entry_id)
+    if entry.kind in (svc.DEPOSIT, svc.PAYOUT):
+        raise HTTPException(status_code=409, detail="Балансы игроков меняются в разделе «Балансы»")
+    if entry.from_balance:
+        payment = await db.scalar(
+            select(Payment)
+            .where(
+                Payment.tournament_id == entry.tournament_id,
+                Payment.user_id == entry.player_id,
+                Payment.status == PaymentStatus.completed,
+            )
+            .with_for_update()
+        )
+        if payment is None:  # returned a moment ago, e.g. the player has left
+            raise HTTPException(status_code=409, detail="Взнос уже вернули на баланс")
+        await refund_to_balance(db, payment, "Fee cancelled by an admin", user.id)
+        player = await db.get(User, entry.player_id)
+        if player:
+            await _tell_balance(db, player, TOPPED_UP, payment.amount)
+        return {"ok": True}
     entry.deleted_at = datetime.now(UTC)
     entry.deleted_by_id = user.id
     return {"ok": True}
@@ -449,7 +620,7 @@ async def cash(
     balance = totals.cash
     moves = []
     for e in entries:
-        if not e.is_paid or not e.amount:
+        if not e.is_paid or not e.amount or e.from_balance:
             continue
         moves.append({
             **_entry(e),
@@ -457,9 +628,11 @@ async def cash(
             "author": names.get(e.created_by_id),
             "balance": balance,  # in the box after this entry
         })
-        balance += e.amount if e.kind == svc.EXPENSE else -e.amount
+        balance += e.amount if e.kind in (svc.EXPENSE, svc.PAYOUT) else -e.amount
     return {
         "total": totals.cash,
+        # Part of the box that still belongs to the players.
+        "on_balances": sum((await _balances(db)).values()),
         "to_receive": totals.income_pending
         + sum(svc.summarize(by_tournament[t.id], t).debt for t in tournaments),
         "to_pay": totals.unpaid,
@@ -474,6 +647,7 @@ async def cash(
 
 _KIND_RU = {
     "fee": "Взнос", "income": "Доход", "expense": "Расход",
+    "deposit": "Пополнение баланса", "payout": "Возврат с баланса",
 }
 _CATEGORY_RU = {
     "courts": "Корты", "balls": "Мячи", "prizes": "Призы",
@@ -506,7 +680,7 @@ async def export_csv(
         writer.writerow([
             e.occurred_on.strftime("%d.%m.%Y"),
             _cell(titles.get(e.tournament_id or 0, "")),
-            _KIND_RU[e.kind],
+            "Взнос с баланса" if e.from_balance else _KIND_RU[e.kind],
             _CATEGORY_RU.get(e.category, "") if e.kind == svc.EXPENSE else "",
             _cell(e.title),
             f"{e.amount / 100:.2f}".replace(".", ","),

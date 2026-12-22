@@ -608,4 +608,12 @@ export const EN: Record<string, string> = {
   "Правил пока нет.": "There are no rules yet.",
   "Изменить правила": "Edit rules",
   "Написать правила": "Write rules",
+  "Пополнение наличными": "Cash top-up",
+  "Возврат наличными": "Cash returned",
+  "Взнос за турнир": "Tournament fee",
+  "Возврат взноса": "Fee refund",
+  "Бронь корта": "Court booking",
+  "Возврат за бронь": "Booking refund",
+  "Операция": "Transaction",
+  "Оплатить с баланса": "Pay from balance",
 }

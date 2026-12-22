@@ -2,8 +2,8 @@ import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Bell, Check, ChevronRight, CircleHelp, Info, MessageCircle, Pencil, PencilLine, ScrollText, Shield, Trash2, Wallet, X } from 'lucide-react'
-import { notificationsApi, paymentsApiClient, usersApi } from '@/lib/api'
+import { Bell, Check, ChevronRight, CircleHelp, Info, MessageCircle, Pencil, PencilLine, ScrollText, Shield, Trash2, X } from 'lucide-react'
+import { notificationsApi, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser, TELEGRAM_BOT_USERNAME } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
@@ -11,6 +11,7 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { BRAND_NAME, isBloom } from '@/lib/theme'
 import { BloomCard, LeafSprig, LotusDivider } from '@/components/bloom/Ornaments'
 import { GenderPicker } from '@/components/bloom/MixedRegistration'
+import { WalletCard } from '@/components/WalletCard'
 import { tr } from '@/i18n'
 import { useRules } from '@/components/bloom/RulesConsent'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
@@ -50,11 +51,6 @@ export function ProfilePage() {
     enabled: !!user && (user.role === 'admin' || user.role === 'superadmin'),
   })
   const rulesText = useRules()
-  const { data: wallet } = useQuery({
-    queryKey: ['wallet'],
-    queryFn: paymentsApiClient.getWallet,
-    staleTime: 30_000,
-  })
   const { mutate: updateLevel, isPending: isUpdatingLevel } = useMutation({
     mutationFn: (level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+') => usersApi.updateMe({ level }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
@@ -269,20 +265,7 @@ export function ProfilePage() {
         </div>
       )}
 
-      {/* Wallet */}
-      {wallet && wallet.balance > 0 && (
-        <div className="mx-4 mb-4 bg-tg-card border border-tg-border rounded-tg p-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-tg-accent/15 flex items-center justify-center">
-              <Wallet className="h-5 w-5 text-tg-accent" strokeWidth={2} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-tg-muted text-xs font-semibold">{tr('Баланс')}</p>
-              <p className="text-tg-text font-extrabold text-lg leading-tight">{wallet.balance_display}</p>
-            </div>
-          </div>
-        </div>
-      )}
+      <WalletCard />
 
       <LanguageSwitcher className="mx-4 mb-4" />
 
