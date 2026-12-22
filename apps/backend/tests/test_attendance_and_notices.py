@@ -21,6 +21,7 @@ from app.repositories.tournament import TournamentRepository
 from app.services import telegram_notifications
 from app.services.attendance import ask_at, confirm_attendance, process_attendance, report_at
 from app.services.outbox_handlers import _build_send_payload
+from app.services.roster_notices import joined_line, notify_organizer
 
 _REAL_EDIT = telegram_notifications.edit_telegram_message
 CHAT = -100500
@@ -112,7 +113,10 @@ async def test_organizer_hears_about_join_waitlist_leave_and_group_does_not(
     assert (await client.post(f"/tournaments/{t.id}/leave")).status_code == 200
 
     joined, waiting, left = await _sent(session_factory, organizer.telegram_id)
-    assert joined["text"] == "✅ Новая запись: <b>Анна &lt;3</b>\n🎾 Кубок &lt;A&gt; · 1/1"
+    assert joined["text"] == (
+        "✅ Новая запись: <b>Анна &lt;3</b>\n🎾 Кубок &lt;A&gt; · 1/1\n"
+        "🗓 Среда, 10 марта в 19:00\n📍 Bloom"
+    )
     assert "В листе ожидания: <b>Борис</b>" in waiting["text"]
     assert "Запись отменена: <b>Анна" in left["text"]
     assert "Место предложено из листа ожидания: <b>Борис</b>" in left["text"]
@@ -126,6 +130,25 @@ async def test_organizer_hears_about_join_waitlist_leave_and_group_does_not(
     assert any("Место освободилось" in p["text"]
                for p in await _sent(session_factory, boris.telegram_id))
     assert not await _sent(session_factory, CHAT)
+
+
+@pytest.mark.parametrize(("lang", "venue", "expected"), [
+    ("ru", "Корт <1>", "\n🗓 Четверг, 24 декабря в 19:30\n📍 Корт &lt;1&gt;"),
+    ("en", "", "\n🗓 Thursday, 24 December at 19:30"),
+])
+async def test_organizer_notice_tells_which_game(
+    organizer, session_factory, make_tournament, make_user, lang, venue, expected
+):
+    t = await make_tournament()
+    anna = await make_user(first_name="Анна")
+    async with session_factory() as s:
+        game = await TournamentRepository(s).get(t.id)
+        game.date, game.start_time, game.venue_name = "2026-12-24", "19:30", venue
+        game.organizer.language = lang
+        await notify_organizer(s, game, joined_line(anna))
+        await s.commit()
+    (notice,) = await _sent(session_factory, organizer.telegram_id)
+    assert notice["text"].endswith(f"· 0/{t.max_participants}{expected}")
 
 
 async def test_bot_decline_notifies_organizer_and_next_in_line(
