@@ -24,7 +24,8 @@ type MenuItem = {
 
 const ADMIN_MENU_ITEMS: MenuItem[] = [
   { icon: 'bell', label: 'Уведомления', to: '/notifications' },
-  { icon: 'info', label: 'О приложении', to: '/about' },
+  // Only the version and PadelBook's changelog, so Bloom doesn't show it.
+  ...(isBloom ? [] : [{ icon: 'info', label: 'О приложении', to: '/about' } as MenuItem]),
 ]
 const BASE_MENU_ITEMS: MenuItem[] = [
   { icon: 'support', label: 'Поддержка', href: `https://t.me/${TELEGRAM_BOT_USERNAME}` },
@@ -335,9 +336,11 @@ export function ProfilePage() {
         })}
       </div>
 
-      {/* Version */}
+      {/* Version (not shown on Bloom) */}
       <LotusDivider className="mb-2" />
-      <p className="text-center ui-text-secondary opacity-50">{BRAND_NAME} v{APP_VERSION}</p>
+      {!isBloom && (
+        <p className="text-center ui-text-secondary opacity-50">{BRAND_NAME} v{APP_VERSION}</p>
+      )}
 
       {showDeleteConfirmDialog && createPortal(
         <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-4">
