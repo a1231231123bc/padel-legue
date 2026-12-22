@@ -9,6 +9,7 @@ from starlette.routing import Route
 from app import scheduler
 from app.config import settings
 from app.domains.accounting import auth as accounting_auth
+from app.domains.accounting import games as accounting_games
 from app.domains.accounting import router as accounting
 from app.domains.assistant import router as assistant
 from app.domains.payments.routers import payments as payments_router
@@ -137,6 +138,7 @@ app.include_router(wallet_router.router, prefix="/api/v1/wallet", tags=["wallet"
 # Browser accounting for admins (session cookie or Telegram initData)
 app.include_router(accounting_auth.router, prefix="/api/v1/accounting/auth", tags=["accounting"])
 app.include_router(accounting_auth.bot_router, prefix="/api/v1/internal", tags=["internal"])
+app.include_router(accounting_games.router, prefix="/api/v1/accounting/games", tags=["accounting"])
 app.include_router(accounting.router, prefix="/api/v1/accounting", tags=["accounting"])
 app.include_router(
     assistant.router, prefix="/api/v1/accounting/assistant", tags=["assistant"]

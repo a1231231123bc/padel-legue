@@ -19,6 +19,7 @@ from app.domains.accounting.models import AccountingBook, AccountingEntry
 from app.models.tournament import Tournament, TournamentStatus
 from app.models.user import User
 from app.services.notifications import enqueue_telegram_message
+from app.services.telegram_notifications import tournament_deep_link
 
 router = APIRouter()
 
@@ -196,6 +197,7 @@ async def tournament_detail(
     ]
     return {
         **_tournament(tournament, totals, book),
+        "link": tournament_deep_link(tournament.entry_code),
         "plan": book.plan if book else None,
         "previous_plan": previous,
         "reminded_at": book.reminded_at if book else None,

@@ -63,6 +63,8 @@ export interface TournamentDetail extends TournamentRow {
   plan: Plan | null
   previous_plan: Plan | null
   reminded_at: string | null
+  /** Opens the game in the Mini App, for sharing with players. */
+  link: string
   roster: { id: number; name: string; fee: Entry | null; left?: boolean }[]
   entries: Entry[]
   settled: boolean
@@ -108,6 +110,28 @@ export interface EntryInput {
   has_receipt: boolean
 }
 
+export type Level = 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
+export type GameFormat = 'americano' | 'mexicano' | 'king_of_court' | 'round_robin'
+
+export interface GameSettings {
+  format: string
+  start_time: string
+  venue_name: string
+  courts_count: number
+  min_level: Level
+  max_level: Level
+  price_aed: number
+  mixed_pairs: boolean
+  score_entry: 'participants' | 'organizer'
+}
+
+export interface GamesInput extends GameSettings {
+  title: string
+  description: string | null
+  dates: string[]
+  open_registration: boolean
+}
+
 export interface Me {
   id: number
   name: string
@@ -151,6 +175,11 @@ export const acc = {
     api.post<{ name: string; site: string }>(`${A}/assistant/request`, { request }).then((r) => r.data),
   answerConnect: (request: string, allow: boolean) =>
     api.post<{ redirect: string }>(`${A}/assistant/answer`, { request, allow }).then((r) => r.data),
+  lastGame: () => get<GameSettings | null>('/games/last'),
+  createGames: (body: GamesInput) =>
+    api.post<{ ids: number[] }>(`${A}/games`, body).then((r) => r.data.ids),
+  openGame: (id: number) => api.post(`${A}/games/${id}/open`),
+  deleteGame: (id: number) => api.delete(`${A}/games/${id}`),
   exportCsv: () => api.get<Blob>(`${A}/export.csv`, { responseType: 'blob' }).then((r) => r.data),
 }
 
@@ -220,6 +249,7 @@ export const FORMATS: Record<string, string> = {
 export function statusNote(t: Pick<TournamentRow, 'status' | 'started' | 'closed_at'>): string {
   if (t.closed_at) return 'закрыт'
   if (t.status === 'cancelled') return 'отменён'
+  if (t.status === 'draft') return 'черновик'
   if (t.status === 'completed') return 'не закрыт'
   return t.started ? 'идёт' : 'идёт запись'
 }

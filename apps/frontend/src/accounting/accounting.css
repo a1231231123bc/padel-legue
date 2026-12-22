@@ -222,3 +222,6 @@ button.acc-list-text:hover b { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   .acc-loading { animation-duration: 4s; }
 }
+
+.acc-note.acc-row { align-items: center; }
+.acc-dates { font-size: 14px; color: var(--bloom-muted); }

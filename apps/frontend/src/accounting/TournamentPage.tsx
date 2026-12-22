@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink, useParams } from 'react-router-dom'
+import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Check as CheckIcon, ChevronLeft, Clock } from 'lucide-react'
 import clsx from 'clsx'
@@ -42,6 +42,7 @@ export function TournamentPage({ today }: { today: string }) {
           </p>
         </div>
       </header>
+      {(t.status === 'draft' || t.status === 'registration') && <GameStatus key={`g${id}`} t={t} />}
       <nav className="acc-tabs" aria-label="Разделы турнира">
         {TABS.map(([key, label]) => (
           <NavLink key={key} to={`/accounting/t/${id}/${key}`} className={clsx(key === tab && 'active')} aria-current={key === tab ? 'page' : undefined}>
@@ -57,6 +58,60 @@ export function TournamentPage({ today }: { today: string }) {
       {tab === 'money' && <MoneyTab t={t} today={today} />}
       {tab === 'result' && <ResultTab t={t} />}
     </>
+  )
+}
+
+/** A draft can be opened or deleted here; an open game has a link to share. */
+function GameStatus({ t }: { t: TournamentDetail }) {
+  const navigate = useNavigate()
+  const [asking, setAsking] = useState<'open' | 'delete' | null>(null)
+  const [copied, setCopied] = useState(false)
+  const open = useSave(() => acc.openGame(t.id), () => setAsking(null))
+  const remove = useSave(async () => {
+    await acc.deleteGame(t.id)
+    navigate('/accounting', { replace: true })
+  })
+  const copy = () => {
+    void navigator.clipboard.writeText(t.link).then(() => setCopied(true), () => setCopied(false))
+  }
+  if (t.status === 'registration') {
+    return (
+      <div className="acc-note acc-row">
+        <span>Записались {t.players} из {t.max_players}. Поделитесь ссылкой, чтобы игроки записались.</span>
+        <Button onClick={copy}>{copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}</Button>
+      </div>
+    )
+  }
+  return (
+    <div className="acc-note acc-row">
+      <span>Это черновик, записаться пока нельзя.</span>
+      <span className="acc-actions">
+        <Button variant="quiet" onClick={() => setAsking('delete')}>Удалить</Button>
+        <Button variant="primary" onClick={() => setAsking('open')}>Открыть запись</Button>
+      </span>
+      {asking === 'open' && (
+        <Confirm
+          title="Открыть запись?"
+          text="Игроки смогут записаться. Если к организатору привязан чат группы, бот отправит туда объявление."
+          action="Открыть"
+          busy={open.isPending}
+          error={open.error}
+          onConfirm={() => open.mutate(undefined)}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking === 'delete' && (
+        <Confirm
+          title="Удалить игру?"
+          text={`«${t.title}», ${day(t.date, true)}. Вернуть её будет нельзя.`}
+          action="Удалить"
+          busy={remove.isPending}
+          error={remove.error}
+          onConfirm={() => remove.mutate(undefined)}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </div>
   )
 }
 
