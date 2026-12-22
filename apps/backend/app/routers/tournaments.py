@@ -12,6 +12,11 @@ from app.dependencies import (
     require_tournament_creator,
 )
 from app.domains.accounting.service import has_entries
+from app.domains.payments.services.leave_refund import (
+    refund_deadline_hours,
+    refund_on_leave,
+    refund_until,
+)
 from app.domains.tournaments.level_groups import groups_of
 from app.i18n import DEFAULT_LANG, Msg, Text, join_lines, lang_of, normalize_lang, render, tr
 from app.models.tournament import MatchStatus, ParticipantStatus, TournamentStatus
@@ -97,6 +102,8 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
         'min_level': t.min_level,
         'max_level': t.max_level,
         'format_settings': t.format_settings or {},
+        'refund_deadline_hours': refund_deadline_hours(t),
+        'refund_until': refund_until(t),
         'level_groups': groups_of(t),
         'max_participants': t.max_participants,
         'entry_code': t.entry_code,
@@ -716,6 +723,7 @@ async def leave_tournament(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
+        await refund_on_leave(db, tournament, current_user.id)
         promoted = await repo.leave(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -1242,6 +1250,7 @@ async def decline_waitlist(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
+        await refund_on_leave(db, tournament, current_user.id)
         promoted = await repo.decline_waitlist(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

@@ -24,6 +24,7 @@ from app.routers import (
     courts,
     internal,
     notifications,
+    rules,
     tournaments,
     users,
 )
@@ -131,6 +132,7 @@ app.include_router(tournaments.router, prefix="/api/v1/tournaments", tags=["tour
 app.include_router(
     announcement_images.router, prefix="/api/v1/announcement-images", tags=["tournaments"]
 )
+app.include_router(rules.router, prefix="/api/v1/rules", tags=["rules"])
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["notifications"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["admin"])
 app.include_router(internal.router, prefix="/api/v1/internal", tags=["internal"])

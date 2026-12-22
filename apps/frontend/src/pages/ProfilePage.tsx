@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Bell, Check, ChevronRight, CircleHelp, Info, MessageCircle, Pencil, PencilLine, Shield, Trash2, Wallet, X } from 'lucide-react'
+import { Bell, Check, ChevronRight, CircleHelp, Info, MessageCircle, Pencil, PencilLine, ScrollText, Shield, Trash2, Wallet, X } from 'lucide-react'
 import { notificationsApi, paymentsApiClient, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser, TELEGRAM_BOT_USERNAME } from '@/lib/telegram'
@@ -12,10 +12,11 @@ import { BRAND_NAME, isBloom } from '@/lib/theme'
 import { BloomCard, LeafSprig, LotusDivider } from '@/components/bloom/Ornaments'
 import { GenderPicker } from '@/components/bloom/MixedRegistration'
 import { tr } from '@/i18n'
+import { useRules } from '@/components/bloom/RulesConsent'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 
 type MenuItem = {
-  icon: 'bell' | 'info' | 'support' | 'shield' | 'trash'
+  icon: 'bell' | 'info' | 'support' | 'shield' | 'trash' | 'rules'
   label: string
   to?: string
   href?: string
@@ -48,6 +49,7 @@ export function ProfilePage() {
     staleTime: 15_000,
     enabled: !!user && (user.role === 'admin' || user.role === 'superadmin'),
   })
+  const rulesText = useRules()
   const { data: wallet } = useQuery({
     queryKey: ['wallet'],
     queryFn: paymentsApiClient.getWallet,
@@ -136,6 +138,7 @@ export function ProfilePage() {
       ...(isBloom ? [{ icon: 'shield', label: tr('Бухгалтерия'), to: '/accounting' } as MenuItem] : []),
     ] : []),
     ...(isAdmin ? ADMIN_MENU_ITEMS : []),
+    ...(isBloom && (isAdmin || rulesText) ? [{ icon: 'rules', label: tr('Правила'), to: '/rules' } as MenuItem] : []),
     ...BASE_MENU_ITEMS,
     { icon: 'trash', label: tr('Удалить аккаунт'), action: () => setShowDeleteConfirmDialog(true) },
   ]
@@ -489,6 +492,7 @@ function MenuIcon({ type }: { type: MenuItem['icon'] }) {
   if (type === 'bell') return <Bell className="w-4 h-4" strokeWidth={2} />
   if (type === 'info') return <Info className="w-4 h-4" strokeWidth={2} />
   if (type === 'shield') return <Shield className="w-4 h-4" strokeWidth={2} />
+  if (type === 'rules') return <ScrollText className="w-4 h-4" strokeWidth={2} />
   if (type === 'trash') return <Trash2 className="w-4 h-4" strokeWidth={2} />
   return <CircleHelp className="w-4 h-4" strokeWidth={2} />
 }

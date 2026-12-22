@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # confirmed, and nobody is listed at report_hours.
     attendance_auto_confirm_hours: int = 0
 
+    # Paid games without their own setting: leaving later than this many hours
+    # before the start is not refunded. 0: refunds until the start.
+    refund_deadline_hours: int = 0
+
     # One group for the whole club: a chat linked by any organizer or admin gets
     # the announcements of everybody's games. Off: each organizer links their own.
     community_chat_shared: bool = False

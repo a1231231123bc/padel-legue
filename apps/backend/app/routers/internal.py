@@ -19,6 +19,7 @@ from app.config import settings
 from app.database import get_db
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
+from app.domains.payments.services.leave_refund import refund_on_leave
 from app.domains.payments.services.wallet import credit_wallet
 from app.domains.payments.services.wallet_reconcile import (
     find_mismatches,
@@ -320,6 +321,7 @@ async def leave_from_callback(
         raise HTTPException(status_code=404, detail="Tournament not found")
 
     try:
+        await refund_on_leave(db, tournament, user.id)
         promoted = await tournament_repo.leave(tournament, user.id)
     except ValueError as exc:
         if "not registered" in str(exc).lower():

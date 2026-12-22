@@ -8,7 +8,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
 import { AnnouncementImageField } from '@/components/tournaments/AnnouncementImageField'
 import { isBloom } from '@/lib/theme'
-import { MixedPairsOption, ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
+import { DEFAULT_REFUND_HOURS, MixedPairsOption, RefundDeadlineOption, ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
 import { tr } from '@/i18n'
 
 // Bloom Padel offers only the formats its players know (+ «Король корта»).
@@ -70,6 +70,7 @@ export function CreateTournamentPage() {
   // Bloom-only options (stored in format_settings)
   const [mixedPairs, setMixedPairs] = useState(false)
   const [scoreEntry, setScoreEntry] = useState<ScoreEntry>('participants')
+  const [refundHours, setRefundHours] = useState(DEFAULT_REFUND_HOURS)
 
   // Organizer's own group announcement; null = the standard text
   const [customAnnouncement, setCustomAnnouncement] = useState<string | null>(null)
@@ -146,6 +147,7 @@ export function CreateTournamentPage() {
       const opts = readBloomOptions(editingTournament.format_settings)
       setMixedPairs(opts.mixedPairs)
       setScoreEntry(opts.scoreEntry)
+      setRefundHours(opts.refundHours)
     }
 
     setDate(editingTournament.date)
@@ -177,6 +179,7 @@ export function CreateTournamentPage() {
       participation_price_aed: normalizedPriceAed,
       mixed_pairs: mixedPairs,
       score_entry: scoreEntry,
+      refund_deadline_hours: refundHours,
       announcement_text,
       announcement_image: announcementImage ?? '',
     }
@@ -431,6 +434,7 @@ export function CreateTournamentPage() {
                 <>
                   <MixedPairsOption value={mixedPairs} onChange={setMixedPairs} />
                   <ScoreEntryOption value={scoreEntry} onChange={setScoreEntry} />
+                  <RefundDeadlineOption value={refundHours} onChange={setRefundHours} />
                 </>
               )}
 
@@ -603,6 +607,7 @@ export function CreateTournamentPage() {
               {isBloom && (
                 <Row label={tr('Игроки вносят счёт')} value={scoreEntry === 'participants' ? tr('Да') : tr('Нет')} />
               )}
+              {isBloom && <Row label={tr('Отказ с возвратом денег')} value={tr('за {n} ч', { n: refundHours })} />}
               <Row label={tr('Дата')} value={`${date ? formatDate(date) : ''} · ${startTime}`} />
               <Row label={tr('Место')} value={finalVenueName} />
               <Row label={tr('Кортов')} value={`${effectiveCourtsCount}`} />
