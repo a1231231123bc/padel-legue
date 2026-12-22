@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
+import { tr } from '@/i18n'
 
 interface Props {
   tournament: Tournament
@@ -33,10 +34,10 @@ function isMyMatch(m: TournamentMatch, myId: number | undefined): boolean {
   ].includes(myId)
 }
 
-function courtRank(courtNo: number, totalCourts: number): string {
-  if (courtNo === 1) return totalCourts > 1 ? '👑 Корт 1 (Трон)' : 'Корт 1'
-  if (courtNo === totalCourts) return `Корт ${courtNo} (Подвал)`
-  return `Корт ${courtNo}`
+function courtRank(courtNo: number, courts: number[]): string {
+  if (courts.length > 1 && courtNo === courts[0]) return tr('👑 Корт {n} (Трон)', { n: courtNo })
+  if (courts.length > 1 && courtNo === courts[courts.length - 1]) return tr('Корт {n} (Подвал)', { n: courtNo })
+  return `${tr('Корт')} ${courtNo}`
 }
 
 export function LadderView({
@@ -47,7 +48,10 @@ export function LadderView({
 }: Props) {
   const navigate = useNavigate()
   const matches = tournament.matches ?? []
-  const totalCourts = Math.max(1, tournament.courts_count)
+  // A level group plays on its own courts, e.g. 3 and 4; otherwise the ladder is 1..N.
+  const courts = tournament.level_groups?.length && tournament.court_numbers
+    ? tournament.court_numbers
+    : Array.from({ length: Math.max(1, tournament.courts_count) }, (_, i) => i + 1)
 
   const byRound = useMemo(() => {
     const m = new Map<number, TournamentMatch[]>()
@@ -80,7 +84,7 @@ export function LadderView({
     })
 
   if (rounds.length === 0) {
-    return <p className="text-tg-muted text-sm text-center py-4">Нет матчей</p>
+    return <p className="text-tg-muted text-sm text-center py-4">{tr('Нет матчей')}</p>
   }
 
   const activeRound = selectedRound ?? rounds[rounds.length - 1]
@@ -101,8 +105,8 @@ export function LadderView({
     <div className="flex flex-col gap-3">
       <p className="text-tg-muted text-xs">
         {isKoC
-          ? 'Победитель — на корт выше, проигравший — на корт ниже. На Корте 1 и в подвале остаются.'
-          : 'Команды поднимаются и опускаются по корту после каждого раунда. Пары не меняются.'}
+          ? tr('Победитель — на корт выше, проигравший — на корт ниже. На верхнем корте и в подвале остаются.')
+          : tr('Команды поднимаются и опускаются по корту после каждого раунда. Пары не меняются.')}
       </p>
 
       {/* Round selector */}
@@ -167,7 +171,7 @@ export function LadderView({
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="text-tg-text text-sm font-semibold">
-                  {courtRank(courtNo, totalCourts)}
+                  {courtRank(courtNo, courts)}
                 </span>
                 <div className="flex items-center gap-2">
                   {m.is_walkover && (
@@ -187,13 +191,13 @@ export function LadderView({
                     t1Won && 'font-semibold',
                   )}
                 >
-                  <p className="text-tg-text text-sm truncate">
+                  <p className="text-tg-text text-sm truncate player-name">
                     {playerLabel(m.team1_player1)}
                     <span className="text-tg-muted text-xs ml-1">
                       {m.team1_player1?.level ?? '—'}
                     </span>
                   </p>
-                  <p className="text-tg-text text-sm truncate">
+                  <p className="text-tg-text text-sm truncate player-name">
                     {playerLabel(m.team1_player2)}
                     <span className="text-tg-muted text-xs ml-1">
                       {m.team1_player2?.level ?? '—'}
@@ -217,13 +221,13 @@ export function LadderView({
                     t2Won && 'font-semibold',
                   )}
                 >
-                  <p className="text-tg-text text-sm truncate">
+                  <p className="text-tg-text text-sm truncate player-name">
                     {playerLabel(m.team2_player1)}
                     <span className="text-tg-muted text-xs ml-1">
                       {m.team2_player1?.level ?? '—'}
                     </span>
                   </p>
-                  <p className="text-tg-text text-sm truncate">
+                  <p className="text-tg-text text-sm truncate player-name">
                     {playerLabel(m.team2_player2)}
                     <span className="text-tg-muted text-xs ml-1">
                       {m.team2_player2?.level ?? '—'}
@@ -246,7 +250,7 @@ export function LadderView({
                       className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs text-amber-400 active:opacity-70 py-2 border border-amber-400/30 rounded-tg-sm"
                     >
                       <UserX className="h-3.5 w-3.5" strokeWidth={2} />
-                      Команда 2 не пришла
+                      {tr('Команда 2 не пришла')}
                     </button>
                     <button
                       type="button"
@@ -257,7 +261,7 @@ export function LadderView({
                       className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs text-amber-400 active:opacity-70 py-2 border border-amber-400/30 rounded-tg-sm"
                     >
                       <UserX className="h-3.5 w-3.5" strokeWidth={2} />
-                      Команда 1 не пришла
+                      {tr('Команда 1 не пришла')}
                     </button>
                   </div>
                 )}
@@ -269,7 +273,7 @@ export function LadderView({
       {/* Previous-round history collapsibles (older rounds when not selected) */}
       {rounds.filter((r) => r !== activeRound).length > 0 && (
         <div className="mt-2 flex flex-col gap-2">
-          <p className="text-tg-muted text-xs">История раундов</p>
+          <p className="text-tg-muted text-xs">{tr('История раундов')}</p>
           {rounds
             .filter((r) => r !== activeRound)
             .map((r) => {
@@ -283,7 +287,7 @@ export function LadderView({
                     onClick={() => toggleHistory(r)}
                     className="w-full flex items-center justify-between gap-3 px-3 py-2 active:opacity-70 bg-tg-card"
                   >
-                    <span className="text-tg-text text-sm">Раунд {r}</span>
+                    <span className="text-tg-text text-sm">{tr('Раунд')} {r}</span>
                     <span className="text-xs text-tg-muted">{completed}/{rm.length}</span>
                     {isOpen ? (
                       <ChevronUp className="h-4 w-4 text-tg-muted" strokeWidth={2} />
@@ -295,7 +299,7 @@ export function LadderView({
                     <div className="flex flex-col gap-2 p-3">
                       {rm.map((m) => (
                         <div key={m.id} className="text-xs text-tg-muted">
-                          <span className="text-tg-text">{courtRank(m.court_number ?? 0, totalCourts)}:</span>{' '}
+                          <span className="text-tg-text">{courtRank(m.court_number ?? 0, courts)}:</span>{' '}
                           {playerLabel(m.team1_player1)} + {playerLabel(m.team1_player2)}{' '}
                           <span className="font-mono">
                             {m.score_team1 ?? '?'}:{m.score_team2 ?? '?'}

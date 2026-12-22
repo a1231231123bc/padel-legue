@@ -16,7 +16,7 @@ from app.schemas.court import (
     CourtCreate,
     CourtOut,
 )
-from app.schemas.user import AdminUserGrantRequest, UserCreate, UserOut
+from app.schemas.user import AdminUserGenderRequest, AdminUserGrantRequest, UserCreate, UserOut
 from app.services.court import CourtService
 
 logger = logging.getLogger(__name__)
@@ -53,6 +53,22 @@ async def grant_user_access(
     else:
         target.organizer_approved = False
 
+    await db.flush()
+    return UserOut.model_validate(target)
+
+
+@router.patch("/users/{user_id}/gender", response_model=UserOut)
+async def set_user_gender(
+    user_id: int,
+    payload: AdminUserGenderRequest,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> UserOut:
+    """Fix a player's gender (players can set it only once themselves)."""
+    target = await db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    target.gender = payload.gender
     await db.flush()
     return UserOut.model_validate(target)
 
@@ -464,7 +480,7 @@ async def _build_user_dashboard(db: AsyncSession, user_id: int) -> dict:
     u = (await db.execute(text(
         "SELECT id, telegram_id, username, first_name, last_name, photo_url, "
         "level, role, organizer_approved, is_active, games_count, wins_count, rating, "
-        "created_at, updated_at "
+        "created_at, updated_at, gender "
         "FROM users WHERE id = :uid"
     ), {"uid": user_id})).one_or_none()
     if not u:
@@ -481,6 +497,7 @@ async def _build_user_dashboard(db: AsyncSession, user_id: int) -> dict:
         "winrate": round(u[11] / u[10] * 100, 1) if u[10] > 0 else 0,
         "created_at": u[13].isoformat() if u[13] else None,
         "updated_at": u[14].isoformat() if u[14] else None,
+        "gender": u[15],
     }
 
     # Tournaments participated
@@ -556,10 +573,12 @@ async def _build_user_dashboard(db: AsyncSession, user_id: int) -> dict:
     wallet_txns: list[dict] = []
     try:
         w = (await db.execute(text(
-            "SELECT balance, currency, updated_at FROM user_wallets WHERE user_id = :uid"
+            "SELECT COALESCE(SUM(t.amount), 0), w.currency, w.updated_at "
+            "FROM user_wallets w LEFT JOIN wallet_transactions t ON t.user_id = w.user_id "
+            "WHERE w.user_id = :uid GROUP BY w.id"
         ), {"uid": user_id})).one_or_none()
         if w:
-            wallet = {"balance": w[0], "currency": w[1], "updated_at": w[2].isoformat() if w[2] else None}
+            wallet = {"balance": int(w[0]), "currency": w[1], "updated_at": w[2].isoformat() if w[2] else None}
 
         wt_rows = (await db.execute(text(
             "SELECT type, amount, reference_type, reference_id, description, balance_after, created_at "
@@ -788,7 +807,9 @@ async def _get_payments_stats(db: AsyncSession) -> dict:
 
         w = (await db.execute(text(
             "SELECT COUNT(*), COALESCE(SUM(balance), 0), COUNT(*) FILTER (WHERE balance > 0) "
-            "FROM user_wallets"
+            "FROM (SELECT COALESCE(SUM(t.amount), 0) AS balance "
+            "FROM user_wallets w LEFT JOIN wallet_transactions t ON t.user_id = w.user_id "
+            "GROUP BY w.id) AS wallets"
         ))).one_or_none()
         if w:
             result["wallets_total"] = int(w[0])

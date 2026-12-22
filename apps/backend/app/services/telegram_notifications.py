@@ -1,11 +1,13 @@
 import logging
 from collections.abc import Iterable
 from datetime import datetime
-from urllib.parse import quote
+from html import escape
+from urllib.parse import quote, urlsplit
 
 import httpx
 
 from app.config import settings
+from app.i18n import resolve_lang, tr
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +16,24 @@ MONTH_GEN_RU = (
     "января", "февраля", "марта", "апреля", "мая", "июня",
     "июля", "августа", "сентября", "октября", "ноября", "декабря",
 )
+WEEKDAY_EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+MONTH_EN = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)
+
+
+def human_date(date_str: str, lang: str | None = None, *, weekday: bool = True) -> str:
+    """'2026-12-24' → 'Четверг, 24 декабря' / 'Thursday, 24 December'."""
+    try:
+        dt = datetime.strptime(date_str, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return date_str or ""
+    if resolve_lang(lang) == "en":
+        day = f"{dt.day} {MONTH_EN[dt.month - 1]}"
+        return f"{WEEKDAY_EN[dt.weekday()]}, {day}" if weekday else day
+    day = f"{dt.day} {MONTH_GEN_RU[dt.month - 1]}"
+    return f"{WEEKDAY_RU[dt.weekday()]}, {day}" if weekday else day
 
 
 def tournament_deep_link(entry_code: str) -> str:
@@ -35,10 +55,25 @@ def tournament_confirm_invite_deep_link(entry_code: str) -> str:
     return f"https://t.me/{bot_username}?startapp={start_param}"
 
 
-def community_announcement_reply_markup(entry_code: str) -> dict:
+def community_announcement_reply_markup(entry_code: str, lang: str | None = None) -> dict:
     """Inline keyboard for community announcement (used when editing message)."""
     callback_data = f"join:{entry_code}"[:64]
-    return {"inline_keyboard": [[{"text": "Записаться", "callback_data": callback_data}]]}
+    return {"inline_keyboard": [[{"text": tr("Записаться", lang), "callback_data": callback_data}]]}
+
+
+def card_payments_enabled() -> bool:
+    """Online card payments work only when a Ziina key is configured.
+
+    Without it (e.g. the Bloom instance, cash only) messages must not ask the
+    player to pay in the app or show an «Оплатить» button that would fail.
+    """
+    return bool(settings.ziina_api_key.strip())
+
+
+def pay_instruction(lang: str | None = None) -> str:
+    if card_payments_enabled():
+        return tr("Оплатите в приложении, чтобы занять место.", lang)
+    return tr("Место за вами, оплата наличными на месте.", lang)
 
 
 def _web_app_url(entry_code: str, pay: bool = False) -> str:
@@ -66,6 +101,26 @@ def tournament_pay_link(entry_code: str) -> str:
     return tournament_pay_deep_link(entry_code)
 
 
+def announcement_image_url(tournament) -> str | None:
+    """Public address of the announcement picture, if the organizer added one."""
+    token = (tournament.format_settings or {}).get("announcement_image")
+    base = urlsplit(settings.webapp_url.strip())
+    if not token or not base.netloc:
+        return None
+    return f"{base.scheme}://{base.netloc}/api/v1/announcement-images/{token}.jpg"
+
+
+def _link_preview(image_url: str | None) -> dict[str, object]:
+    """Show ``image_url`` as a large picture above the text.
+
+    A real photo message would cap the text at 1024 characters, too few for an
+    announcement with its roster; a link preview keeps the limit at 4096.
+    """
+    if not image_url:
+        return {"is_disabled": True}
+    return {"url": image_url, "prefer_large_media": True, "show_above_text": True}
+
+
 async def send_telegram_message(
     *,
     chat_id: int,
@@ -76,12 +131,13 @@ async def send_telegram_message(
     button_callback_data: str | None = None,
     message_thread_id: int | None = None,
     parse_mode: str | None = None,
+    image_url: str | None = None,
 ) -> int | None:
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
     payload: dict[str, object] = {
         "chat_id": chat_id,
         "text": text,
-        "disable_web_page_preview": True,
+        "link_preview_options": _link_preview(image_url),
     }
     if parse_mode:
         payload["parse_mode"] = parse_mode
@@ -121,13 +177,14 @@ async def edit_telegram_message(
     text: str,
     parse_mode: str | None = None,
     reply_markup: dict | None = None,
+    image_url: str | None = None,
 ) -> None:
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/editMessageText"
     payload: dict[str, object] = {
         "chat_id": chat_id,
         "message_id": message_id,
         "text": text,
-        "disable_web_page_preview": True,
+        "link_preview_options": _link_preview(image_url),
     }
     if parse_mode:
         payload["parse_mode"] = parse_mode
@@ -141,88 +198,105 @@ async def edit_telegram_message(
         logger.exception("Failed to edit Telegram message chat_id=%s msg_id=%s", chat_id, message_id)
 
 
+def _announcement_facts(tournament, lang: str | None) -> tuple[str, str, str]:
+    """(when, price, levels) lines of the announcement."""
+    time_str = (tournament.start_time or "")[:5]
+    day = human_date(tournament.date, lang)
+    when = tr("{day} в {time}", lang, day=day, time=time_str) if time_str else day
+
+    price = tr("Бесплатно", lang)
+    fs = tournament.format_settings or {}
+    p = fs.get("participation_price_aed") or fs.get("participation_price")
+    if isinstance(p, int | float) and p > 0:
+        price = f"{int(p)} AED"
+
+    # Plain values: a request body holds enum members, the ORM row strings.
+    levels = [getattr(v, "value", v) or "—" for v in (tournament.min_level, tournament.max_level)]
+    return when, price, " / ".join(levels)
+
+
+def _bot_reminder(lang: str | None) -> str:
+    return tr(
+        "‼️ Обязательно запусти бот {bot} для получения уведомлений, оплаты, редактирования профиля (имя, уровень) и управления записями.",
+        lang,
+        bot=f"@{settings.telegram_bot_username.lstrip('@')}",
+    )
+
+
+def default_announcement_intro(
+    tournament, venue_maps_url: str | None = None, lang: str | None = None
+) -> str:
+    """Standard announcement as plain text: what the organizer starts editing from."""
+    when, price, levels = _announcement_facts(tournament, lang)
+    maps_url = venue_maps_url or (tournament.format_settings or {}).get("venue_maps_url")
+    lines = [
+        tr("🎾 Открыта запись на игру!", lang),
+        "",
+        f"🗓 {when}",
+        f"📍 {tournament.venue_name or tr('Место уточняется', lang)}",
+        *([maps_url] if maps_url else []),
+        f"💰 {price}",
+        f"📈 {levels}",
+        "",
+    ]
+    if desc := (tournament.description or "").strip():
+        lines += [desc, ""]
+    lines.append(_bot_reminder(lang))
+    return "\n".join(lines)
+
+
 def format_community_announcement(
     tournament,
     participants_count: int = 0,
     venue_maps_url: str | None = None,
     participant_names: list[str] | None = None,
     waitlist_names: list[str] | None = None,
+    lang: str | None = None,
 ) -> str:
-    """Format tournament announcement for community chat."""
-    try:
-        dt = datetime.strptime(tournament.date, "%Y-%m-%d")
-        day_name = WEEKDAY_RU[dt.weekday()]
-        month_gen = MONTH_GEN_RU[dt.month - 1] if 1 <= dt.month <= 12 else ""
-        date_display = f"{dt.day} {month_gen}"
-    except (ValueError, IndexError):
-        day_name = ""
-        date_display = tournament.date
+    """Announcement for the community chat (HTML).
 
-    time_str = (tournament.start_time or "")[:5]
-    when_line = f"{day_name}, {date_display} в {time_str}" if (day_name and time_str) else f"{date_display} в {time_str}" if time_str else date_display
-
+    ``format_settings.announcement_text`` replaces everything except the
+    live roster and the call to sign up.
+    """
     max_p = tournament.max_participants or (tournament.courts_count or 1) * 4
-    venue = tournament.venue_name or "Место уточняется"
-    venue_maps_url = venue_maps_url or (
-        tournament.format_settings or {}
-    ).get("venue_maps_url")
-    venue_display = (
-        f'<a href="{venue_maps_url}">{venue}</a>' if venue_maps_url else venue
-    )
-
-    levels = f"{tournament.min_level or '—'} / {tournament.max_level or '—'}"
-
-    price = "Бесплатно"
-    if tournament.format_settings:
-        p = tournament.format_settings.get("participation_price_aed") or tournament.format_settings.get("participation_price")
-        if isinstance(p, int | float) and p > 0:
-            price = f"{int(p)} AED"
-
     filled = min(participants_count, max_p)
     bar_len = min(max_p, 12)
     bar_filled = int(round(filled / max_p * bar_len)) if max_p else 0
     progress_bar = "■" * bar_filled + "□" * (bar_len - bar_filled)
 
-    names = participant_names or []
+    roster = [f"<b>[{progress_bar}] {participants_count}/{max_p}</b>", "", f"<b>{tr('👥 Участники:', lang)}</b>"]
+    if participant_names:
+        roster += [f"{i}. 🎾 {escape(name)}" for i, name in enumerate(participant_names, 1)]
+    else:
+        roster.append(tr("Будь первым! 🏆", lang))
+    roster.append("")
+    if waitlist_names:
+        roster.append("<b>📋 Waiting list:</b>")
+        roster += [f"{i}. 🎾 {escape(name)}" for i, name in enumerate(waitlist_names, 1)]
+        roster.append("")
+    call_to_action = f"<b>{tr('👇 Чтобы занять место, нажмите кнопку «Записаться»', lang)}</b>"
 
+    fs = tournament.format_settings or {}
+    if custom := (fs.get("announcement_text") or "").strip():
+        return "\n".join([escape(custom, quote=False), "", *roster, call_to_action])
+
+    when, price, levels = _announcement_facts(tournament, lang)
+    venue = escape(tournament.venue_name or tr("Место уточняется", lang))
+    if maps_url := venue_maps_url or fs.get("venue_maps_url"):
+        venue = f'<a href="{escape(maps_url)}">{venue}</a>'
     lines = [
-        "<b>🎾 Открыта запись на игру!</b>",
+        f"<b>{tr('🎾 Открыта запись на игру!', lang)}</b>",
         "",
-        f"<b>🗓 {when_line}</b>",
-        f"<b>📍 {venue_display}</b>",
+        f"<b>🗓 {when}</b>",
+        f"<b>📍 {venue}</b>",
         f"<b>💰 {price}</b>",
         f"<b>📈 {levels}</b>",
         "",
-        f"<b>[{progress_bar}] {participants_count}/{max_p}</b>",
-        "",
-        "<b>👥 Участники:</b>",
+        *roster,
     ]
-
-    if names:
-        for i, name in enumerate(names, 1):
-            lines.append(f"{i}. 🎾 {name}")
-        lines.append("")
-    else:
-        lines.append("Будь первым! 🏆")
-        lines.append("")
-
-    waitlist = waitlist_names or []
-    if waitlist:
-        lines.append("<b>📋 Waiting list:</b>")
-        for i, name in enumerate(waitlist, 1):
-            lines.append(f"{i}. 🎾 {name}")
-        lines.append("")
-
-    desc = (tournament.description or "").strip()
-    if desc:
-        lines.append(desc.replace("<", "&lt;").replace(">", "&gt;"))
-        lines.append("")
-
-    bot_mention = f"@{settings.telegram_bot_username.lstrip('@')}"
-    lines.append(f"<b>‼️ Обязательно запусти бот {bot_mention} для получения уведомлений, оплаты, редактирования профиля (имя, уровень) и управления записями.</b>")
-    lines.append("")
-    lines.append("<b>👇 Чтобы занять место, нажмите кнопку «Записаться»</b>")
-
+    if desc := (tournament.description or "").strip():
+        lines += [escape(desc, quote=False), ""]
+    lines += [f"<b>{_bot_reminder(lang)}</b>", "", call_to_action]
     return "\n".join(lines)
 
 
@@ -236,6 +310,7 @@ async def send_community_announcement(
     venue_maps_url: str | None = None,
     participant_names: list[str] | None = None,
     waitlist_names: list[str] | None = None,
+    lang: str | None = None,
 ) -> int | None:
     """Send tournament announcement with callback button. Bot handles tap → add participant → edit message.
     Returns message_id if successful, so caller can store it for later edits."""
@@ -245,16 +320,18 @@ async def send_community_announcement(
         venue_maps_url=venue_maps_url,
         participant_names=participant_names,
         waitlist_names=waitlist_names,
+        lang=lang,
     )
     # callback_data: bot adds participant inline, edits message, sends DM for payment
     callback_data = f"join:{tournament.entry_code}"[:64]
     return await send_telegram_message(
         chat_id=chat_id,
         text=text,
-        button_text="Записаться",
+        button_text=tr("Записаться", lang),
         button_callback_data=callback_data,
         message_thread_id=message_thread_id,
         parse_mode="HTML",
+        image_url=announcement_image_url(tournament),
     )
 
 
@@ -263,15 +340,18 @@ async def refresh_community_announcement_for_tournament(db, tournament_id: int) 
     Call after any participant list change (manual add, kick, replace, leave)."""
     from app.repositories.court import CourtRepository
     from app.repositories.tournament import TournamentRepository
+    from app.repositories.user import UserRepository
 
     repo = TournamentRepository(db)
     tournament = await repo.get(tournament_id)
     if not tournament:
         return
-    org = getattr(tournament, "organizer", None)
-    chat_id = getattr(org, "community_chat_id", None) if org else None
-    msg_id = getattr(tournament, "community_announcement_message_id", None)
-    if not chat_id or not msg_id:
+    org = tournament.organizer
+    msg_id = tournament.community_announcement_message_id
+    if not msg_id:
+        return
+    chat = await UserRepository(db).community_chat(org)
+    if chat is None:
         return
     participants_count = await repo.count_participants(tournament.id)
     participant_names = await repo.get_confirmed_participant_names(tournament.id)
@@ -279,13 +359,14 @@ async def refresh_community_announcement_for_tournament(db, tournament_id: int) 
     court = await CourtRepository(db).get_by_name(tournament.venue_name or "")
     venue_maps_url = court.maps_url if court else None
     await refresh_community_announcement(
-        chat_id=chat_id,
+        chat_id=chat[0],
         message_id=msg_id,
         tournament=tournament,
         participants_count=participants_count,
         participant_names=participant_names,
         venue_maps_url=venue_maps_url,
         waitlist_names=waitlist_names,
+        lang=getattr(org, "language", None),
     )
 
 
@@ -298,6 +379,7 @@ async def refresh_community_announcement(
     participant_names: list[str],
     venue_maps_url: str | None = None,
     waitlist_names: list[str] | None = None,
+    lang: str | None = None,
 ) -> None:
     """Edit existing community announcement with updated participant list."""
     new_text = format_community_announcement(
@@ -306,14 +388,16 @@ async def refresh_community_announcement(
         venue_maps_url=venue_maps_url,
         participant_names=participant_names,
         waitlist_names=waitlist_names or [],
+        lang=lang,
     )
-    reply_markup = community_announcement_reply_markup(tournament.entry_code)
+    reply_markup = community_announcement_reply_markup(tournament.entry_code, lang)
     await edit_telegram_message(
         chat_id=chat_id,
         message_id=message_id,
         text=new_text,
         parse_mode="HTML",
         reply_markup=reply_markup,
+        image_url=announcement_image_url(tournament),
     )
 
 
@@ -342,13 +426,14 @@ def format_pay_or_decline_dm(
     price_aed: int | float,
     venue_name: str | None = None,
     venue_maps_url: str | None = None,
+    lang: str | None = None,
 ) -> str:
     """User-friendly message when participant joined via callback and needs to pay."""
     time_str = (start_time or "")[:5]
     lines = [
-        f"🎾 Вы записались на турнир «{tournament_title}»!",
+        tr("🎾 Вы записались на турнир «{title}»!", lang, title=tournament_title),
         "",
-        f"📅 {date} в {time_str}",
+        "📅 " + tr("{day} в {time}", lang, day=date, time=time_str),
     ]
     if venue_name and venue_name.strip():
         venue_escaped = venue_name.strip().replace("<", "&lt;").replace(">", "&gt;")
@@ -357,25 +442,40 @@ def format_pay_or_decline_dm(
         else:
             lines.append(f"📍 {venue_escaped}")
     lines.extend([
-        f"💰 Участие: {int(price_aed)} AED",
+        tr("💰 Участие: {price} AED", lang, price=int(price_aed)),
         "",
-        "Оплатите в приложении, чтобы занять место.",
-        "Если передумали — нажмите «Отказаться».",
+        pay_instruction(lang),
+        tr("Если передумали — нажмите «Отказаться».", lang),
     ])
     return "\n".join(lines)
 
 
-def _pay_or_decline_reply_markup(entry_code: str) -> dict:
-    """Two buttons: Отказаться (callback) and Оплатить (web_app preferred for initData, else url)."""
-    if settings.webapp_url and settings.webapp_url.strip():
+def _pay_or_decline_reply_markup(entry_code: str, lang: str | None = None) -> dict:
+    """Two buttons: Отказаться (callback) and Оплатить (web_app preferred for initData, else url).
+
+    Cash-only instances get «Открыть турнир» instead of «Оплатить».
+    """
+    has_webapp = bool(settings.webapp_url and settings.webapp_url.strip())
+    if not card_payments_enabled():
+        open_btn = (
+            {"text": tr("Открыть турнир", lang), "web_app": {"url": _web_app_url(entry_code)}}
+            if has_webapp
+            else {"text": tr("Открыть турнир", lang), "url": tournament_deep_link(entry_code)}
+        )
+        return {
+            "inline_keyboard": [
+                [{"text": tr("Отказаться", lang), "callback_data": f"decline:{entry_code}"[:64]}, open_btn],
+            ],
+        }
+    if has_webapp:
         pay_url = _web_app_url(entry_code, pay=True)
-        pay_btn = {"text": "Оплатить", "web_app": {"url": pay_url}}
+        pay_btn = {"text": tr("Оплатить", lang), "web_app": {"url": pay_url}}
     else:
-        pay_btn = {"text": "Оплатить", "url": tournament_pay_deep_link(entry_code)}
+        pay_btn = {"text": tr("Оплатить", lang), "url": tournament_pay_deep_link(entry_code)}
     return {
         "inline_keyboard": [
             [
-                {"text": "Отказаться", "callback_data": f"decline:{entry_code}"[:64]},
+                {"text": tr("Отказаться", lang), "callback_data": f"decline:{entry_code}"[:64]},
                 pay_btn,
             ],
         ],
@@ -387,6 +487,7 @@ async def send_pay_or_decline_message(
     chat_id: int,
     text: str,
     entry_code: str,
+    lang: str | None = None,
 ) -> int | None:
     """Send message with two buttons: Отказаться and Оплатить. Returns message_id if successful."""
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
@@ -395,7 +496,7 @@ async def send_pay_or_decline_message(
         "text": text,
         "disable_web_page_preview": True,
         "parse_mode": "HTML",
-        "reply_markup": _pay_or_decline_reply_markup(entry_code),
+        "reply_markup": _pay_or_decline_reply_markup(entry_code, lang),
     }
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
@@ -416,13 +517,14 @@ def format_paid_dm(
     start_time: str,
     venue_name: str | None = None,
     venue_maps_url: str | None = None,
+    lang: str | None = None,
 ) -> str:
     """Message when participant has paid — show confirmation and Посмотреть детали button."""
     time_str = (start_time or "")[:5]
     lines = [
-        f"✅ Оплачено! Вы в турнире «{tournament_title}»",
+        tr("✅ Оплачено! Вы в турнире «{title}»", lang, title=tournament_title),
         "",
-        f"📅 {date} в {time_str}",
+        "📅 " + tr("{day} в {time}", lang, day=date, time=time_str),
     ]
     if venue_name and venue_name.strip():
         venue_escaped = venue_name.strip().replace("<", "&lt;").replace(">", "&gt;")
@@ -433,11 +535,11 @@ def format_paid_dm(
     return "\n".join(lines)
 
 
-def _paid_dm_reply_markup(entry_code: str) -> dict:
+def _paid_dm_reply_markup(entry_code: str, lang: str | None = None) -> dict:
     """Single button: Посмотреть детали (opens tournament)."""
     url = tournament_deep_link(entry_code)
     return {
-        "inline_keyboard": [[{"text": "Посмотреть детали", "url": url}]],
+        "inline_keyboard": [[{"text": tr("Посмотреть детали", lang), "url": url}]],
     }
 
 
@@ -451,6 +553,7 @@ async def edit_pay_dm_to_paid(
     venue_name: str | None = None,
     venue_maps_url: str | None = None,
     entry_code: str,
+    lang: str | None = None,
 ) -> None:
     """Edit the pay-or-decline DM to show paid state with Посмотреть детали button."""
     text = format_paid_dm(
@@ -459,13 +562,14 @@ async def edit_pay_dm_to_paid(
         start_time=start_time,
         venue_name=venue_name,
         venue_maps_url=venue_maps_url,
+        lang=lang,
     )
     await edit_telegram_message(
         chat_id=chat_id,
         message_id=message_id,
         text=text,
         parse_mode="HTML",
-        reply_markup=_paid_dm_reply_markup(entry_code),
+        reply_markup=_paid_dm_reply_markup(entry_code, lang),
     )
 
 
@@ -478,6 +582,7 @@ async def send_paid_dm(
     venue_name: str | None = None,
     venue_maps_url: str | None = None,
     entry_code: str,
+    lang: str | None = None,
 ) -> int | None:
     """Send new DM with paid state (fallback when no message to edit). Returns message_id."""
     text = format_paid_dm(
@@ -486,11 +591,12 @@ async def send_paid_dm(
         start_time=start_time,
         venue_name=venue_name,
         venue_maps_url=venue_maps_url,
+        lang=lang,
     )
     return await send_telegram_message(
         chat_id=chat_id,
         text=text,
-        button_text="Посмотреть детали",
+        button_text=tr("Посмотреть детали", lang),
         button_url=tournament_deep_link(entry_code),
         parse_mode="HTML",
     )

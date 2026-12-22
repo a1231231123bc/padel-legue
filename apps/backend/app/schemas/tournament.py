@@ -1,4 +1,6 @@
+import re
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -6,6 +8,9 @@ from app.models.tournament import MatchStatus, TournamentFormat, TournamentStatu
 from app.models.user import UserLevel
 
 LEVEL_ORDER = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
+# Leaves room for the roster within Telegram's 4096 characters.
+ANNOUNCEMENT_MAX_LENGTH = 1500
+
 LEVEL_RANK = {level: idx for idx, level in enumerate(LEVEL_ORDER)}
 
 # ── Shared user snippet ──────────────────────────────────────────────────────
@@ -18,6 +23,7 @@ class UserSnippet(BaseModel):
     photo_url: str | None = None
     level: UserLevel
     rating: float
+    gender: str | None = None
 
     model_config = {'from_attributes': True}
 
@@ -74,7 +80,22 @@ class TournamentCreate(BaseModel):
                 raise ValueError(f'{key} must be between {minimum} and {maximum}')
             return value
 
+        # The organizer's own announcement text; blank means the standard one.
+        announcement = settings.get('announcement_text')
+        if announcement is not None:
+            if not isinstance(announcement, str) or len(announcement.strip()) > ANNOUNCEMENT_MAX_LENGTH:
+                raise ValueError(
+                    f'announcement_text must be a text of up to {ANNOUNCEMENT_MAX_LENGTH} characters'
+                )
+            settings['announcement_text'] = announcement.strip()
+
+        image = settings.get('announcement_image')
+        if image and not (isinstance(image, str) and re.fullmatch(r'[0-9a-f]{32}', image)):
+            raise ValueError('announcement_image must be the token of an uploaded picture')
+
         _require_required_int('participation_price_aed', 1, 100_000)
+        if settings.get('refund_deadline_hours') is not None:
+            _require_required_int('refund_deadline_hours', 0, 168)
 
         if self.format == TournamentFormat.americano:
             _require_int('points_per_match', 8, 40, 24)
@@ -102,6 +123,10 @@ class TournamentCreate(BaseModel):
         return self
 
 
+class AnnouncementTextResponse(BaseModel):
+    text: str
+
+
 class TournamentResponse(BaseModel):
     id: int
     title: str
@@ -116,6 +141,10 @@ class TournamentResponse(BaseModel):
     min_level: UserLevel = UserLevel.d_minus
     max_level: UserLevel = UserLevel.c_plus
     format_settings: dict = Field(default_factory=dict)
+    # Paid players who leave later than this get no money back.
+    refund_deadline_hours: int = 0
+    refund_until: datetime | None = None
+    level_groups: list['LevelGroupResponse'] = []
     max_participants: int
     entry_code: str
     organizer: UserSnippet
@@ -129,6 +158,37 @@ class TournamentResponse(BaseModel):
     model_config = {'from_attributes': True}
 
 
+# ── Level groups ─────────────────────────────────────────────────────────────
+
+class LevelGroupResponse(BaseModel):
+    no: int
+    name: str
+    format: TournamentFormat
+    court_numbers: list[int]
+    rounds: int | None = None
+
+
+class LevelGroupInput(BaseModel):
+    name: str = Field('', max_length=100)
+    format: TournamentFormat
+    court_numbers: list[int] = Field(..., max_length=50)
+    rounds: int | None = None
+    user_ids: list[int] = []
+
+    @field_validator('court_numbers')
+    @classmethod
+    def check_court_numbers(cls, v: list[int]) -> list[int]:
+        if not all(1 <= x <= 99 for x in v):
+            raise ValueError('court_numbers must be between 1 and 99')
+        return v
+
+
+class TournamentSetupRequest(BaseModel):
+    """Whole setup of the organizer's start screen; replaces the previous one."""
+    groups: list[LevelGroupInput] = []          # empty = not split
+    pairs: list[tuple[int, int]] = []           # fixed pairs chosen by hand (user ids)
+
+
 # ── Participant ──────────────────────────────────────────────────────────────
 
 class ParticipantResponse(BaseModel):
@@ -136,6 +196,7 @@ class ParticipantResponse(BaseModel):
     user: UserSnippet
     partner: UserSnippet | None = None
     seed: int | None = None
+    group_no: int | None = None
     status: str = 'confirmed'
     paid: bool | None = None  # True/False when tournament has price; None otherwise
 
@@ -148,6 +209,7 @@ class MatchResponse(BaseModel):
     id: int
     round: int
     match_number: int
+    group_no: int | None = None
     court_number: int | None = None
     scheduled_time: str | None = None
     court_id: int | None = None
@@ -162,6 +224,10 @@ class MatchResponse(BaseModel):
     is_walkover: bool = False
 
     model_config = {'from_attributes': True}
+
+
+class ScoreEntryRequest(BaseModel):
+    score_entry: Literal['participants', 'organizer']
 
 
 class SubmitScoreRequest(BaseModel):
@@ -212,6 +278,7 @@ class ReplaceParticipantRequest(BaseModel):
 
 
 class ManualParticipantAddRequest(BaseModel):
+    user_id: int | None = None  # a player already in the app
     username: str | None = Field(None, max_length=100)
     name: str | None = Field(None, max_length=200)
     level: str | None = None
@@ -244,15 +311,16 @@ class ManualParticipantAddRequest(BaseModel):
 
     @model_validator(mode='after')
     def validate_payload(self):
-        if not self.username and not self.name:
-            raise ValueError('Provide username or name')
+        if self.user_id is None and not self.username and not self.name:
+            raise ValueError('Provide user_id, username or name')
         return self
 
 
 # ── Leaderboard ──────────────────────────────────────────────────────────────
 
 class LeaderboardEntry(BaseModel):
-    rank: int
+    rank: int           # inside the level group when the tournament is split
+    group_no: int | None = None
     user: UserSnippet
     partner: UserSnippet | None = None
     wins: int

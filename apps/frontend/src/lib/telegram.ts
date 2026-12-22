@@ -1,3 +1,5 @@
+import { BRAND_NAME } from './theme'
+import { tr } from '@/i18n'
 // Telegram WebApp SDK helpers
 
 declare global {
@@ -21,6 +23,10 @@ declare global {
         openTelegramLink?: (url: string) => void
         openLink?: (url: string) => void
         setBottomBarColor?: (color: string) => void
+        CloudStorage?: {
+          getItem: (key: string, cb: (err: unknown, value?: string) => void) => void
+          setItem: (key: string, value: string, cb?: (err: unknown, ok?: boolean) => void) => void
+        }
         MainButton: {
           text: string
           show: () => void
@@ -66,6 +72,10 @@ export function initTelegram() {
     document.documentElement.classList.add('tg-webapp')
     webapp.ready()
     webapp.expand()
+    // Re-apply instance colours once Telegram is ready (header/background).
+    if (document.documentElement.classList.contains('theme-bloom')) {
+      void import('./theme').then((m) => m.applyTheme())
+    }
   }
 }
 
@@ -85,16 +95,27 @@ export function haptic(type: 'light' | 'medium' | 'success' | 'error' = 'light')
   else webapp.HapticFeedback.impactOccurred(type)
 }
 
+/**
+ * Username of the instance's Telegram bot (without @). Each instance
+ * (PadelBook, Bloom Padel, ...) sets it at build time. VITE_TG_BOT_USERNAME
+ * is the older name of the same setting and is still honoured.
+ */
+export const TELEGRAM_BOT_USERNAME = (
+  import.meta.env.VITE_TELEGRAM_BOT_USERNAME ||
+  import.meta.env.VITE_TG_BOT_USERNAME ||
+  'PadelBooking66_bot'
+).replace('@', '')
+
 export async function shareTournamentInvite(
   params: { title: string; entryCode: string; date: string; startTime: string }
 ): Promise<boolean> {
-  const botUsername = (import.meta.env.VITE_TELEGRAM_BOT_USERNAME ?? 'PadelBooking66_bot').replace('@', '')
+  const botUsername = TELEGRAM_BOT_USERNAME
   const appShortName = (import.meta.env.VITE_TELEGRAM_APP_SHORT_NAME ?? '').trim()
   const startParam = encodeURIComponent(`tournament_${params.entryCode}`)
   const startAppUrl = appShortName
     ? `https://t.me/${botUsername}/${appShortName}?startapp=${startParam}`
     : `https://t.me/${botUsername}?startapp=${startParam}`
-  const text = `${params.title}\nДата: ${params.date} ${params.startTime.slice(0, 5)}\nКод: ${params.entryCode}\nПрисоединяйся к турниру в PadelBook`
+  const text = `${params.title}\n${tr('Дата')}: ${params.date} ${params.startTime.slice(0, 5)}\n${tr('Код')}: ${params.entryCode}\n${tr('Присоединяйся к турниру в {brand}', { brand: BRAND_NAME })}`
 
   const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(startAppUrl)}&text=${encodeURIComponent(text)}`
   const webapp = tg()
@@ -106,7 +127,7 @@ export async function shareTournamentInvite(
     }
 
     if (navigator.share) {
-      await navigator.share({ title: 'Турнир PadelBook', text, url: startAppUrl })
+      await navigator.share({ title: tr('Турнир {brand}', { brand: BRAND_NAME }), text, url: startAppUrl })
       return true
     }
 
@@ -114,5 +135,31 @@ export async function shareTournamentInvite(
     return true
   } catch {
     return false
+  }
+}
+
+/** Telegram CloudStorage: per user and bot, survives device changes and cleared WebView storage. */
+export function cloudGet(key: string, timeoutMs = 1500): Promise<string | null> {
+  const storage = tg()?.CloudStorage
+  if (!storage || typeof storage.getItem !== 'function') return Promise.resolve(null)
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs)
+    try {
+      storage.getItem(key, (err, value) => {
+        clearTimeout(timer)
+        resolve(err ? null : value ?? null)
+      })
+    } catch {
+      clearTimeout(timer)
+      resolve(null)
+    }
+  })
+}
+
+export function cloudSet(key: string, value: string) {
+  try {
+    tg()?.CloudStorage?.setItem(key, value)
+  } catch {
+    /* ignore */
   }
 }

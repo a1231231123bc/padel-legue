@@ -4,6 +4,7 @@ import { CalendarDays, Clock3, ClipboardList, Coins, Users } from 'lucide-react'
 import { bookingsApi, type Booking } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, formatDate, formatTime, STATUS_LABELS } from '@/lib/utils'
+import { tr } from '@/i18n'
 
 const TABS = [
   { value: undefined, label: 'Все' },
@@ -33,10 +34,10 @@ function BookingCard({ booking }: { booking: Booking }) {
       <div className="flex items-start justify-between mb-3">
         <div>
           <p className="text-tg-accent font-extrabold text-base tracking-wide">{booking.code}</p>
-          <p className="ui-text-secondary mt-0.5">Корт #{booking.court_id}</p>
+          <p className="ui-text-secondary mt-0.5">{tr('Корт')} #{booking.court_id}</p>
         </div>
         <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full', status.className)}>
-          {status.label}
+          {tr(status.label)}
         </span>
       </div>
 
@@ -49,7 +50,7 @@ function BookingCard({ booking }: { booking: Booking }) {
         <div className="flex items-center gap-2 text-sm">
           <Clock3 className="h-4 w-4 text-tg-muted" strokeWidth={2} />
           <span className="text-tg-text">
-            {formatTime(booking.start_time)} – {formatTime(booking.end_time)} · {booking.duration_hours}ч
+            {formatTime(booking.start_time)} – {formatTime(booking.end_time)} · {booking.duration_hours}{tr('ч')}
           </span>
         </div>
         <div className="flex items-center gap-2 text-sm">
@@ -61,7 +62,7 @@ function BookingCard({ booking }: { booking: Booking }) {
         {booking.players.length > 0 && (
           <div className="flex items-center gap-2 text-sm">
             <Users className="h-4 w-4 text-tg-muted" strokeWidth={2} />
-            <span className="text-tg-text">{booking.players.length + 1} игрока</span>
+            <span className="text-tg-text">{tr('{n} игрока', { n: booking.players.length + 1 })}</span>
           </div>
         )}
       </div>
@@ -72,7 +73,7 @@ function BookingCard({ booking }: { booking: Booking }) {
           onClick={() => setConfirming(true)}
           className="w-full border border-red-500/40 text-red-400 text-sm font-semibold py-2 rounded-3xl active:opacity-70"
         >
-          Отменить бронь
+          {tr('Отменить бронь')}
         </button>
       )}
       {canCancel && confirming && (
@@ -81,14 +82,14 @@ function BookingCard({ booking }: { booking: Booking }) {
             onClick={() => setConfirming(false)}
             className="flex-1 bg-tg-secondary text-tg-muted text-sm font-semibold py-2 rounded-3xl active:opacity-70"
           >
-            Нет
+            {tr('Нет')}
           </button>
           <button
             onClick={() => cancel()}
             disabled={isPending}
             className="flex-1 bg-red-500/20 text-red-400 text-sm font-semibold py-2 rounded-3xl active:opacity-70 disabled:opacity-50"
           >
-            {isPending ? '...' : 'Да, отменить'}
+            {isPending ? '...' : tr('Да, отменить')}
           </button>
         </div>
       )}
@@ -108,7 +109,7 @@ export function BookingsPage() {
   return (
     <div>
       <div className="px-4 pt-4 pb-2">
-        <p className="text-tg-text font-extrabold text-lg mb-3">Мои брони</p>
+        <p className="bloom-title text-tg-text font-extrabold text-lg mb-3">{tr('Мои брони')}</p>
 
         {/* Tabs */}
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
@@ -123,7 +124,7 @@ export function BookingsPage() {
                   : 'bg-tg-card text-tg-muted',
               )}
             >
-              {tab.label}
+              {tr(tab.label)}
             </button>
           ))}
         </div>
@@ -140,8 +141,8 @@ export function BookingsPage() {
       ) : (
         <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
           <ClipboardList className="h-12 w-12 mb-4 opacity-40 text-tg-muted" strokeWidth={1.75} />
-          <p className="text-tg-text font-bold mb-1">Нет броней</p>
-          <p className="text-tg-muted text-sm">Забронируй первый корт и сыграй!</p>
+          <p className="text-tg-text font-bold mb-1">{tr('Нет броней')}</p>
+          <p className="text-tg-muted text-sm">{tr('Забронируй первый корт и сыграй!')}</p>
         </div>
       )}
     </div>

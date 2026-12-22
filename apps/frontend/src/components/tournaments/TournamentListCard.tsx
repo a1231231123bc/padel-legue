@@ -3,17 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import { type Tournament } from '@/lib/api'
 import { cn } from '@/lib/utils'
-
-const FORMAT_LABELS: Record<string, string> = {
-  round_robin: 'Круговой',
-  single_elimination: 'Олимпийка',
-  americano: 'Американо',
-  mexicano: 'Мексикано',
-  king_of_court: 'Король корта',
-  doubles_matches: 'Парные матчи',
-  social_games: 'Social Games',
-  escalera: 'Escalera',
-}
+import { BLOOM, isBloom } from '@/lib/theme'
+import { formatLabel } from '@/pages/tournament-detail/utils'
+import { tr, getLang } from '@/i18n'
 
 const MAX_SWIPE_REVEAL = 92
 const SWIPE_OPEN_THRESHOLD = 56
@@ -36,6 +28,30 @@ function formatParticipationPrice(t: Tournament): string {
   return ''
 }
 
+function bloomMeta(t: Tournament): string {
+  return [t.venue_name, formatLabel(t), `${t.min_level} / ${t.max_level}`]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function bloomStatus(t: Tournament, spotsLeft: number, isParticipating: boolean): string {
+  if (t.status === 'cancelled') return tr('Отменён')
+  if (t.status === 'active') return tr('Идёт')
+  if (t.status === 'completed') return tr('Завершён')
+  if (t.status === 'draft') return tr('Черновик')
+  if (isParticipating) return tr('Участвую')
+  return spotsLabel(spotsLeft)
+}
+
+function placesWord(n: number): string {
+  const m = n % 100
+  const m10 = n % 10
+  if (getLang() === 'en') return n === 1 ? 'spot' : 'spots'
+  if (m10 === 1 && m !== 11) return tr('место')
+  if (m10 >= 2 && m10 <= 4 && (m < 10 || m >= 20)) return tr('места')
+  return tr('мест')
+}
+
 function slotsTone(spotsLeft: number): string {
   if (spotsLeft <= 1) return 'text-red-400'
   if (spotsLeft <= 4) return 'text-yellow-400'
@@ -43,7 +59,8 @@ function slotsTone(spotsLeft: number): string {
 }
 
 function spotsLabel(spotsLeft: number): string {
-  if (spotsLeft <= 0) return 'Лист ожидания'
+  if (spotsLeft <= 0) return tr('Лист ожидания')
+  if (getLang() === 'en') return `${spotsLeft} ${spotsLeft === 1 ? 'spot' : 'spots'} left`
   const n = spotsLeft % 100
   const n10 = n % 10
   if (n10 === 1 && n !== 11) return `Осталось ${spotsLeft} место`
@@ -86,8 +103,8 @@ export function TournamentListCardSkeleton({ chatList = false }: { chatList?: bo
 }
 
 export function TournamentListCard(
-  { t, canDelete = false, deleting = false, onDelete, chatList = false, isParticipating = false }:
-  { t: Tournament; canDelete?: boolean; deleting?: boolean; onDelete?: (t: Tournament) => void; chatList?: boolean; isParticipating?: boolean }
+  { t, canDelete = false, onDelete, chatList = false, isParticipating = false }:
+  { t: Tournament; canDelete?: boolean; onDelete?: (t: Tournament) => void; chatList?: boolean; isParticipating?: boolean }
 ) {
   const navigate = useNavigate()
   const spotsLeft = Math.max(0, t.max_participants - t.participant_count)
@@ -138,24 +155,67 @@ export function TournamentListCard(
     navigate(`/tournaments/${t.id}`)
   }
 
+  const bloomDate = `${t.date.split('-').reverse().join('.')} · ${t.start_time?.slice(0, 5) ?? ''}`
+
+  const bloomBody = chatList ? (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[12px] font-semibold tracking-[0.14em] uppercase text-tg-muted">{bloomDate}</p>
+        <p className={cn('text-[13px]', isParticipating || (t.status === 'registration' && spotsLeft > 0) ? 'text-tg-accent font-semibold' : 'text-tg-muted')}>
+          {bloomStatus(t, spotsLeft, isParticipating)}
+        </p>
+      </div>
+      <p className="text-tg-text font-semibold text-[19px] leading-tight">{t.title}</p>
+      <p className="text-[13px] text-tg-muted truncate">{bloomMeta(t)}</p>
+    </div>
+  ) : (
+    <>
+      <div style={{ position: 'absolute', top: -14, left: '50%', transform: 'translateX(-50%)' }}>
+        <span className="bloom-pill">{bloomDate}</span>
+      </div>
+      <div className="flex items-stretch gap-3">
+        <div className="flex-1 min-w-0 flex flex-col gap-1">
+          <p className="text-tg-text font-semibold text-[19px] leading-tight">{t.title}</p>
+          {t.venue_name && <p className="text-[13px] text-tg-muted truncate">{t.venue_name}</p>}
+          <p className="text-[13px] text-tg-muted truncate">
+            {formatLabel(t)} · {t.min_level} / {t.max_level}
+            {priceLabel ? ` · ${priceLabel}` : ''}
+          </p>
+        </div>
+        <div className="flex flex-col items-center justify-center pl-4 border-l border-tg-border min-w-[64px]">
+          {t.status === 'registration' && !isParticipating && spotsLeft > 0 ? (
+            <>
+              <span className="text-[26px] font-medium text-tg-accent leading-none tabular-nums">{spotsLeft}</span>
+              <span className="text-[11px] text-tg-muted mt-1">{placesWord(spotsLeft)}</span>
+            </>
+          ) : (
+            <span className="text-[12px] font-semibold text-tg-accent text-center leading-tight">
+              {bloomStatus(t, spotsLeft, isParticipating)}
+            </span>
+          )}
+        </div>
+      </div>
+    </>
+  )
+
   return (
-    <div className={cn('relative overflow-hidden', !chatList && 'rounded-tg')}>
+    <div className={cn('relative overflow-hidden', !chatList && 'rounded-tg', isBloom && !chatList && 'pt-[14px] rounded-none')}>
       {canDelete && (
         <div className={cn(
           'absolute inset-y-0 right-0 w-[92px] bg-red-500/15 border border-red-500/35 flex items-center justify-center',
           !chatList && 'rounded-tg',
+          isBloom && !chatList && 'top-[14px] rounded-[14px]',
         )}>
           <button
             onClick={(event) => {
               event.stopPropagation()
               onDelete?.(t)
             }}
-            disabled={deleting}
             className="inline-flex flex-col items-center gap-1 text-red-300 active:opacity-70 disabled:opacity-50"
-            aria-label="Удалить турнир"
+            aria-label={tr('Удалить турнир')}
           >
             <Trash2 className="h-4 w-4" strokeWidth={2} />
-            <span className="text-[10px] font-bold">{deleting ? '...' : 'Удалить'}</span>
+            <span className="text-[10px] font-bold">{tr('Удалить')}</span>
           </button>
         </div>
       )}
@@ -163,13 +223,13 @@ export function TournamentListCard(
       <div
         className={cn(
           'cursor-pointer',
-          chatList ? 'px-0 py-3 min-h-0 border-0 rounded-none' : 'rounded-tg p-4 min-h-[148px] border',
+          chatList ? 'px-0 py-3 min-h-0 border-0 rounded-none' : isBloom ? 'relative rounded-[14px] px-4 pt-6 pb-4 border' : 'rounded-tg p-4 min-h-[148px] border',
           !isDragging && 'transition-transform duration-200',
         )}
         style={{
           transform: `translateX(${canDelete ? translateX : 0}px)`,
-          backgroundColor: chatList ? 'var(--tg-bg)' : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
-          borderColor: chatList ? 'transparent' : 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
+          backgroundColor: chatList ? 'var(--tg-bg)' : isBloom ? BLOOM.card : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
+          borderColor: chatList ? 'transparent' : isBloom ? BLOOM.border : 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
         }}
         onClick={handleCardClick}
         onTouchStart={handleTouchStart}
@@ -177,27 +237,28 @@ export function TournamentListCard(
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
       >
+        {isBloom ? bloomBody : (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[16px] leading-snug text-tg-text">{formatMetaDateTime(t.date, t.start_time)}</p>
             {t.status === 'cancelled' ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-red-100 text-red-700 border-red-300 dark:bg-red-400/20 dark:text-red-400 dark:border-red-400/30">
-                Отменен
+                {tr('Отменён')}
               </span>
             ) : t.status === 'active' ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-400/20 dark:text-yellow-300 dark:border-yellow-300/30">
-                Активен
+                {tr('Идёт')}
               </span>
             ) : t.status === 'completed' ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-slate-200 text-slate-700 border-slate-300 dark:bg-white/10 dark:text-slate-300 dark:border-white/15">
-                Завершен
+                {tr('Завершён')}
               </span>
             ) : t.status !== 'draft' && (
               <p className={cn(
                 'text-[13px] font-semibold',
                 isParticipating ? 'text-tg-accent' : spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400',
               )}>
-                {isParticipating ? 'Участвую' : spotsLabel(spotsLeft)}
+                {isParticipating ? tr('Участвую') : spotsLabel(spotsLeft)}
               </p>
             )}
           </div>
@@ -212,7 +273,7 @@ export function TournamentListCard(
 
           <div className="flex items-center gap-3">
             <div className="text-[16px] leading-snug text-tg-muted inline-flex items-center min-w-0">
-              <span className="truncate">{FORMAT_LABELS[t.format] ?? t.format}</span>
+              <span className="truncate">{formatLabel(t)}</span>
               <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
               <span className="truncate">{t.min_level}/{t.max_level}</span>
               {priceLabel && (
@@ -224,6 +285,7 @@ export function TournamentListCard(
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   )

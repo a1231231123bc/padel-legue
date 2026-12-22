@@ -40,6 +40,7 @@ async def enqueue_telegram_message(
     button_callback_data: str | None = None,
     message_thread_id: int | None = None,
     parse_mode: str | None = None,
+    reply_markup: dict | None = None,
     scheduled_for: datetime | None = None,
 ) -> int:
     """Enqueue a Telegram sendMessage. Returns outbox row id."""
@@ -56,6 +57,8 @@ async def enqueue_telegram_message(
         payload["message_thread_id"] = int(message_thread_id)
     if parse_mode is not None:
         payload["parse_mode"] = parse_mode
+    if reply_markup is not None:
+        payload["reply_markup"] = reply_markup
 
     row = await enqueue(
         db,

@@ -6,6 +6,8 @@ import { type User } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/utils'
+import { TELEGRAM_BOT_USERNAME } from '@/lib/telegram'
+import { tr } from '@/i18n'
 
 // Mock frequent partners — in prod these come from a real API endpoint
 const MOCK_PARTNERS: User[] = [
@@ -43,20 +45,20 @@ export function PlayersPage() {
 
   return (
     <div className="flex flex-col">
-      <PageHeader title="Игроки" backTo="/booking/datetime" />
+      <PageHeader title={tr('Игроки')} backTo="/booking/datetime" />
 
       {/* Selected players */}
       <div className="px-4 mb-4">
         <p className="ui-label mb-2">
-          Выбрано ({draft.players.length}/{maxPlayers})
+          {tr('Выбрано')} ({draft.players.length}/{maxPlayers})
         </p>
         <div className="flex gap-3 flex-wrap">
           {/* Organizer slot (always filled — that's "you") */}
           <div className="flex flex-col items-center gap-1">
             <div className="w-12 h-12 rounded-full bg-tg-accent flex items-center justify-center">
-              <span className="text-tg-btn-text text-lg font-extrabold">Я</span>
+              <span className="text-tg-btn-text text-lg font-extrabold">{tr('Я')}</span>
             </div>
-            <span className="text-[10px] text-tg-muted">Вы</span>
+            <span className="text-[10px] text-tg-muted">{tr('Вы')}</span>
           </div>
 
           {draft.players.map((p) => (
@@ -77,7 +79,7 @@ export function PlayersPage() {
               <div className="w-12 h-12 rounded-full border-2 border-dashed border-tg-border flex items-center justify-center">
                 <span className="text-tg-muted text-xl leading-none">+</span>
               </div>
-              <span className="text-[10px] text-tg-muted">Слот</span>
+              <span className="text-[10px] text-tg-muted">{tr('Слот')}</span>
             </div>
           ))}
         </div>
@@ -87,7 +89,7 @@ export function PlayersPage() {
       <div className="px-4 mb-4">
         <input
           type="text"
-          placeholder="Поиск по имени или @username"
+          placeholder={tr('Поиск по имени или @username')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="w-full bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
@@ -97,7 +99,7 @@ export function PlayersPage() {
       {/* Partners list */}
       <div className="px-4 mb-2">
         <p className="ui-label mb-2">
-          {search ? 'Результаты поиска' : 'Частые партнёры'}
+          {search ? tr('Результаты поиска') : tr('Частые партнёры')}
         </p>
         <div className="flex flex-col gap-2">
           {filtered.map((user) => {
@@ -118,7 +120,7 @@ export function PlayersPage() {
                     {user.first_name} {user.last_name ?? ''}
                   </p>
                   <p className="ui-text-secondary">
-                    {user.username ? `@${user.username}` : ''} · {user.games_count} игр ·
+                    {user.username ? `@${user.username}` : ''} · {user.games_count} {tr('игр')} ·
                     {' '}
                     <span className="inline-flex items-center gap-1">
                       <Star className="h-3 w-3 text-tg-muted" strokeWidth={2} />
@@ -141,15 +143,15 @@ export function PlayersPage() {
       {/* Invite via Telegram */}
       <div className="px-4 mb-4 mt-3">
         <a
-          href="https://t.me/share/url?url=https://t.me/PadelBooking66_bot&text=Присоединяйся к игре в падел!"
+          href={`https://t.me/share/url?url=https://t.me/${TELEGRAM_BOT_USERNAME}&text=${encodeURIComponent(tr('Присоединяйся к игре в падел!'))}`}
           target="_blank"
           rel="noreferrer"
           className="flex items-center gap-3 bg-tg-card border border-tg-border rounded-tg-sm px-3 py-2.5 active:opacity-70"
         >
           <Send className="h-5 w-5 text-tg-muted" strokeWidth={2} />
           <div className="flex-1 text-left">
-            <p className="ui-body-strong">Пригласить из Telegram</p>
-            <p className="ui-text-secondary">Поделиться ссылкой</p>
+            <p className="ui-body-strong">{tr('Пригласить из Telegram')}</p>
+            <p className="ui-text-secondary">{tr('Поделиться ссылкой')}</p>
           </div>
           <ChevronRight className="h-4 w-4 text-tg-muted" strokeWidth={2.25} />
         </a>
@@ -161,13 +163,13 @@ export function PlayersPage() {
           onClick={() => navigate('/booking/confirm')}
           className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70"
         >
-          Далее — Подтверждение
+          {tr('Далее — Подтверждение')}
         </button>
         <button
           onClick={() => navigate('/booking/confirm')}
           className="w-full mt-2 text-tg-muted text-sm py-2 active:opacity-70"
         >
-          Пропустить, буду один
+          {tr('Пропустить, буду один')}
         </button>
       </div>
     </div>

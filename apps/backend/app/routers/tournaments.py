@@ -2,7 +2,7 @@ import logging
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Response, status
 from pydantic import BaseModel
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -11,6 +11,14 @@ from app.dependencies import (
     require_organizer_or_admin,
     require_tournament_creator,
 )
+from app.domains.accounting.service import has_entries
+from app.domains.payments.services.leave_refund import (
+    refund_deadline_hours,
+    refund_on_leave,
+    refund_until,
+)
+from app.domains.tournaments.level_groups import groups_of
+from app.i18n import DEFAULT_LANG, Msg, Text, join_lines, lang_of, normalize_lang, render, tr
 from app.models.tournament import MatchStatus, ParticipantStatus, TournamentStatus
 from app.models.user import User, UserRole
 from app.repositories.court import CourtRepository
@@ -18,17 +26,30 @@ from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.repositories.user import UserRepository
 from app.schemas.tournament import (
+    AnnouncementTextResponse,
     ManualParticipantAddRequest,
     MatchResponse,
     ReplaceParticipantRequest,
+    ScoreEntryRequest,
     StartTournamentRequest,
     SubmitScoreRequest,
     TournamentCreate,
     TournamentDetailResponse,
     TournamentResponse,
+    TournamentSetupRequest,
 )
 from app.services.notifications import enqueue_telegram_broadcast
+from app.services.roster_notices import (
+    invited_line,
+    joined_line,
+    left_line,
+    notify_organizer,
+    removed_line,
+    replaced_line,
+)
 from app.services.telegram_notifications import (
+    card_payments_enabled,
+    default_announcement_intro,
     format_pay_or_decline_dm,
     send_community_announcement,
     send_pay_or_decline_message,
@@ -59,6 +80,7 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
                 'user': p.user,
                 'partner': p.partner,
                 'seed': p.seed,
+                'group_no': p.group_no,
                 'status': p.status,
                 'paid': participants_paid.get(p.user_id, False),
             }
@@ -80,6 +102,9 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
         'min_level': t.min_level,
         'max_level': t.max_level,
         'format_settings': t.format_settings or {},
+        'refund_deadline_hours': refund_deadline_hours(t),
+        'refund_until': refund_until(t),
+        'level_groups': groups_of(t),
         'max_participants': t.max_participants,
         'entry_code': t.entry_code,
         'created_at': t.created_at,
@@ -144,7 +169,6 @@ async def _refresh_community_announcement_if_exists(
 async def _notify_promoted_from_waitlist(
     *,
     db: AsyncSession,
-    background_tasks: BackgroundTasks,
     promoted_user,
     tournament,
 ) -> None:
@@ -153,7 +177,9 @@ async def _notify_promoted_from_waitlist(
     tg_id = promoted_user.telegram_id or 0
     if tg_id <= 0:
         return
-    if _has_tournament_price(tournament):
+    # Cash-only instance: a priced tournament is confirmed like a free one
+    # (the player pays on site), so use the confirm flow below.
+    if _has_tournament_price(tournament) and card_payments_enabled():
         price = int(
             (tournament.format_settings or {}).get("participation_price_aed")
             or (tournament.format_settings or {}).get("participation_price")
@@ -169,18 +195,19 @@ async def _notify_promoted_from_waitlist(
                 venue_line = f'📍 <a href="{maps_url.strip()}">{venue_escaped}</a>\n'
             else:
                 venue_line = f"📍 {venue_escaped}\n"
+        lang = lang_of(promoted_user)
         dm_text = (
-            f"🎉 Место освободилось: {tournament.title}!\n\n"
-            f"📅 {tournament.date} в {time_str}\n"
-            f"{venue_line}"
-            f"💰 Участие: {price} AED\n\n"
-            "Оплатите в приложении, чтобы занять место.\n"
-            "Если передумали — нажмите «Отказаться»."
+            tr("🎉 Место освободилось: {title}!", lang, title=tournament.title) + "\n\n"
+            + "📅 " + tr("{day} в {time}", lang, day=tournament.date, time=time_str) + "\n"
+            + venue_line
+            + tr("💰 Участие: {price} AED", lang, price=price) + "\n\n"
+            + tr("Оплатите в приложении, чтобы занять место.", lang) + "\n"
+            + tr("Если передумали — нажмите «Отказаться».", lang)
         )
         await NotificationRepository(db).create_many(
             user_ids=[promoted_user.id],
             type="tournament_waitlist_invited",
-            title=f"🎉 Место освободилось: {tournament.title}",
+            title=Msg("🎉 Место освободилось: {title}", title=tournament.title),
             body=dm_text,
             link_url=tournament_pay_link(tournament.entry_code),
         )
@@ -188,6 +215,7 @@ async def _notify_promoted_from_waitlist(
             chat_id=tg_id,
             text=dm_text,
             entry_code=tournament.entry_code,
+            lang=lang,
         )
         if msg_id:
             participant = next(
@@ -202,11 +230,21 @@ async def _notify_promoted_from_waitlist(
             user_ids=[promoted_user.id],
             chat_ids=[tg_id],
             type="tournament_waitlist_invited",
-            title=f"🎉 Место освободилось: {tournament.title}",
-            body="Подтвердите участие в приложении!",
+            title=Msg("🎉 Место освободилось: {title}", title=tournament.title),
+            body=Msg("Подтвердите участие в приложении!"),
             link_url=confirm_link,
-            button_text="Подтвердить",
+            button_text=Msg("Подтвердить"),
         )
+
+
+async def _post_departure(
+    db: AsyncSession, tournament, line: Text, promoted, actor_id: int
+) -> None:
+    """Tell the organizer who left and, if a place was offered on, to whom."""
+    lines: list[Text] = [line]
+    if promoted and promoted.user:
+        lines.append(invited_line(promoted.user))
+    await notify_organizer(db, tournament, *lines, actor_id=actor_id)
 
 
 async def _notify(
@@ -215,10 +253,10 @@ async def _notify(
     user_ids: list[int],
     chat_ids: list[int],
     type: str,
-    title: str,
-    body: str | None,
+    title: Text,
+    body: Text | None,
     link_url: str | None,
-    button_text: str = "Открыть",
+    button_text: Text = Msg("Открыть"),
 ) -> None:
     notifications = NotificationRepository(db)
     await notifications.create_many(
@@ -228,17 +266,29 @@ async def _notify(
         body=body,
         link_url=link_url,
     )
-    text = title if not body else f"{title}\n{body}"
+    # Each player gets the message in their own language.
+    by_lang: dict[str, list[int]] = {}
+    known = {cid for cid in chat_ids if cid}
+    if known:
+        rows = await db.execute(
+            select(User.telegram_id, User.language).where(User.telegram_id.in_(known))
+        )
+        langs = {tg: normalize_lang(lang) or DEFAULT_LANG for tg, lang in rows.all()}
+    else:
+        langs = {}
+    for cid in known:
+        by_lang.setdefault(langs.get(cid, DEFAULT_LANG), []).append(cid)
     # Telegram broadcasts go through the outbox — durable retries, no
     # need to wait for Telegram inline. Same DB transaction as the
     # Notification rows above, so either both land or neither.
-    await enqueue_telegram_broadcast(
-        db,
-        chat_ids=chat_ids,
-        text=text,
-        button_text=button_text,
-        button_url=link_url,
-    )
+    for lang, ids in by_lang.items():
+        await enqueue_telegram_broadcast(
+            db,
+            chat_ids=ids,
+            text=join_lines(lang, title, body),
+            button_text=render(button_text, lang),
+            button_url=link_url,
+        )
 
 
 # ── List ──────────────────────────────────────────────────────────────────────
@@ -286,10 +336,10 @@ async def create_tournament(
         user_ids=[current_user.id],
         chat_ids=[current_user.telegram_id],
         type="tournament_created",
-        title=f"🏆 Турнир создан: {tournament.title}",
-        body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+        title=Msg("🏆 Турнир создан: {title}", title=tournament.title),
+        body=Msg("📅 {date} {time}\n🔑 Код: {code}", date=tournament.date, time=tournament.start_time[:5], code=tournament.entry_code),
         link_url=deep_link,
-        button_text="Открыть турнир",
+        button_text=Msg("Открыть турнир"),
     )
     return _to_response(tournament)
 
@@ -310,6 +360,7 @@ async def update_tournament(
     if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
         raise HTTPException(status_code=400, detail='Only draft or registration tournament can be edited')
 
+    was_mixed = bool((tournament.format_settings or {}).get('mixed_pairs'))
     try:
         updated = await repo.update(
             tournament,
@@ -326,7 +377,70 @@ async def update_tournament(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+    # Mixed pairs switched off before the start: the per-gender limit is
+    # gone, so people waiting in line take the free places right away.
+    if was_mixed and not (updated.format_settings or {}).get('mixed_pairs') \
+            and updated.status == TournamentStatus.registration:
+        promoted = await repo.fill_from_waitlist(updated)
+        for p in promoted:
+            if p.user:
+                await _notify(
+                    db=db,
+                    user_ids=[p.user.id],
+                    chat_ids=[p.user.telegram_id],
+                    type='tournament_joined',
+                    title=Msg('✅ Вы в турнире: {title}', title=updated.title),
+                    body=Msg('📅 {date} {time}\nМесто освободилось, вы переведены из листа ожидания.', date=updated.date, time=updated.start_time[:5]),
+                    link_url=tournament_deep_link(updated.entry_code),
+                    button_text=Msg('Открыть турнир'),
+                )
+        await notify_organizer(
+            db, updated, *(joined_line(p.user) for p in promoted if p.user)
+        )
+        if promoted:
+            updated = await repo.get(tournament_id)
+    await _refresh_community_announcement_if_exists(db, updated)
     return _to_response(updated)
+
+
+@router.post('/announcement-text', response_model=AnnouncementTextResponse)
+async def default_announcement_text(
+    body: TournamentCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_tournament_creator),
+):
+    """Standard group announcement for these settings, to edit before saving."""
+    court = await CourtRepository(db).get_by_name(body.venue_name or '')
+    maps_url = court.maps_url if court else None
+    # The language the group post will use, not that of this request.
+    return {'text': default_announcement_intro(body, maps_url, lang_of(current_user))}
+
+
+def _participants_enter_scores(tournament) -> bool:
+    """Organizer allowed match participants to enter results themselves."""
+    return (tournament.format_settings or {}).get('score_entry') == 'participants'
+
+
+@router.put('/{tournament_id}/score-entry', response_model=TournamentResponse)
+async def set_score_entry(
+    tournament_id: int,
+    body: ScoreEntryRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    """Let players enter their own scores or stop it, also while the game is on."""
+    tournament = await TournamentRepository(db).get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    # A new dict: SQLAlchemy does not see changes inside a JSON value.
+    tournament.format_settings = {
+        **(tournament.format_settings or {}), 'score_entry': body.score_entry,
+    }
+    await db.commit()
+    return _to_response(tournament)
 
 
 # ── Get detail ────────────────────────────────────────────────────────────────
@@ -371,6 +485,59 @@ async def _fetch_participants_paid(db: AsyncSession, tournament_id: int, user_id
     except Exception:
         logger.exception("Failed to load paid status for tournament %s", tournament_id)
         return {}
+
+
+# Declared before '/{tournament_id}' so "champions" is not parsed as an id.
+@router.get('/champions')
+async def list_champions(
+    limit: int = 20,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Recently completed tournaments with their champions.
+
+    Returns lightweight rows for the Hall of Fame ribbon: tournament title,
+    date, format, champion player names. Sorted newest first.
+    """
+    result = await db.execute(
+        text("""
+        SELECT t.id, t.title, t.format::text, t.date, t.completed_at,
+               t.champion_user_ids,
+               t.entry_code
+        FROM tournaments t
+        WHERE t.status = 'completed' AND t.champion_user_ids IS NOT NULL
+        ORDER BY t.completed_at DESC NULLS LAST
+        LIMIT :lim
+        """),
+        {'lim': max(1, min(100, limit))},
+    )
+    rows = result.mappings().all()
+    if not rows:
+        return []
+
+    user_ids: set[int] = set()
+    for r in rows:
+        for uid in (r['champion_user_ids'] or []):
+            user_ids.add(int(uid))
+    users_result = await db.execute(
+        text('SELECT id, first_name, last_name, username, photo_url, level FROM users WHERE id = ANY(:ids)'),
+        {'ids': list(user_ids)},
+    )
+    users_by_id = {u['id']: dict(u) for u in users_result.mappings().all()}
+
+    out = []
+    for r in rows:
+        champs = [users_by_id.get(int(uid)) for uid in (r['champion_user_ids'] or []) if int(uid) in users_by_id]
+        out.append({
+            'tournament_id': r['id'],
+            'title': r['title'],
+            'format': r['format'],
+            'date': r['date'],
+            'completed_at': r['completed_at'].isoformat() if r['completed_at'] else None,
+            'entry_code': r['entry_code'],
+            'champions': champs,
+        })
+    return out
 
 
 @router.get('/{tournament_id}', response_model=TournamentDetailResponse)
@@ -422,16 +589,18 @@ async def open_registration(
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_registration_open",
-        title=f"🟢 Открыта регистрация: {tournament.title}",
-        body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+        title=Msg("🟢 Открыта регистрация: {title}", title=tournament.title),
+        body=Msg("📅 {date} {time}\n🔑 Код: {code}", date=tournament.date, time=tournament.start_time[:5], code=tournament.entry_code),
         link_url=deep_link,
-        button_text="Открыть турнир",
+        button_text=Msg("Открыть турнир"),
     )
-    # Announce to organizer's community chat (only tournaments by this organizer)
+    # Announce to the organizer's community chat, or to the club's shared one
     org = tournament.organizer
-    chat_id = getattr(org, "community_chat_id", None) if org else None
-    thread_id = getattr(org, "community_chat_thread_id", None) if org else None
-    if chat_id:
+    chat = await UserRepository(db).community_chat(org)
+    if chat is None:
+        logger.warning("No community chat linked, tournament %s not announced", tournament.id)
+    else:
+        chat_id, thread_id = chat
         participants_count = await repo.count_participants(tournament.id)
         court_repo = CourtRepository(db)
         court = await court_repo.get_by_name(tournament.venue_name or "")
@@ -447,6 +616,7 @@ async def open_registration(
             venue_maps_url=venue_maps_url,
             participant_names=participant_names,
             waitlist_names=waitlist_names,
+            lang=lang_of(org),
         )
         if msg_id:
             tournament.community_announcement_message_id = msg_id
@@ -476,7 +646,6 @@ async def join_tournament(
     tournament = await repo.get(tournament.id)  # type: ignore[arg-type]
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    participants_count = await repo.count_participants(tournament.id)
 
     deep_link = tournament_deep_link(tournament.entry_code)
     is_waitlisted = participant.status == ParticipantStatus.waitlisted.value
@@ -487,23 +656,12 @@ async def join_tournament(
             user_ids=[current_user.id],
             chat_ids=[current_user.telegram_id],
             type="tournament_waitlisted",
-            title=f"⏳ Вы в листе ожидания: {tournament.title}",
-            body=f"📅 {tournament.date} {tournament.start_time[:5]}\nМы уведомим, когда место освободится.",
+            title=Msg("⏳ Вы в листе ожидания: {title}", title=tournament.title),
+            body=Msg("📅 {date} {time}\nМы уведомим, когда место освободится.", date=tournament.date, time=tournament.start_time[:5]),
             link_url=deep_link,
-            button_text="Открыть турнир",
+            button_text=Msg("Открыть турнир"),
         )
     else:
-        if current_user.id != tournament.organizer.id:
-            await _notify(
-                db=db,
-                user_ids=[tournament.organizer.id],
-                chat_ids=[tournament.organizer.telegram_id],
-                type="tournament_participant_joined",
-                title=f"✅ Новый участник: {current_user.first_name}",
-                body=f"Турнир: {tournament.title}\n👥 {participants_count}/{tournament.max_participants}",
-                link_url=deep_link,
-                button_text="Открыть турнир",
-            )
         # Paid tournament: send pay-or-decline DM so we can edit it to "Оплачено" after payment
         if _has_tournament_price(tournament) and current_user.telegram_id and current_user.telegram_id > 0:
             price = int(
@@ -520,11 +678,12 @@ async def join_tournament(
                 price_aed=price,
                 venue_name=tournament.venue_name,
                 venue_maps_url=venue_maps_url,
+                lang=lang_of(current_user),
             )
             await notif_repo.create_many(
                 user_ids=[current_user.id],
                 type="tournament_join_pay",
-                title=f"✅ Вы записались на {tournament.title}",
+                title=Msg("✅ Вы записались на {title}", title=tournament.title),
                 body=dm_text,
                 link_url=tournament_pay_link(tournament.entry_code),
             )
@@ -532,6 +691,7 @@ async def join_tournament(
                 chat_id=current_user.telegram_id,
                 text=dm_text,
                 entry_code=tournament.entry_code,
+                lang=lang_of(current_user),
             )
             if msg_id:
                 participant.pay_dm_message_id = msg_id
@@ -541,11 +701,13 @@ async def join_tournament(
                 user_ids=[current_user.id],
                 chat_ids=[current_user.telegram_id],
                 type="tournament_joined",
-                title=f"✅ Вы зарегистрированы: {tournament.title}",
-                body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+                title=Msg("✅ Вы зарегистрированы: {title}", title=tournament.title),
+                body=Msg("📅 {date} {time}\n🔑 Код: {code}", date=tournament.date, time=tournament.start_time[:5], code=tournament.entry_code),
                 link_url=deep_link,
-                button_text="Открыть турнир",
+                button_text=Msg("Открыть турнир"),
             )
+    await notify_organizer(db, tournament, joined_line(current_user, waitlisted=is_waitlisted), actor_id=current_user.id)
+    await _refresh_community_announcement_if_exists(db, tournament)
     return _to_response(tournament)
 
 
@@ -561,6 +723,7 @@ async def leave_tournament(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
+        await refund_on_leave(db, tournament, current_user.id)
         promoted = await repo.leave(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -574,11 +737,12 @@ async def leave_tournament(
         user_ids=[current_user.id],
         chat_ids=[current_user.telegram_id],
         type="tournament_left",
-        title=f"↩️ Вы вышли из турнира: {tournament.title}",
+        title=Msg("↩️ Вы вышли из турнира: {title}", title=tournament.title),
         body=None,
         link_url=deep_link,
-        button_text="Открыть турнир",
+        button_text=Msg("Открыть турнир"),
     )
+    await _post_departure(db, tournament, left_line(current_user), promoted, current_user.id)
     if promoted and promoted.user and promoted.user.telegram_id:
         await _notify_promoted_from_waitlist(
             db=db,
@@ -586,6 +750,29 @@ async def leave_tournament(
             tournament=tournament,
         )
     await _refresh_community_announcement_if_exists(db, tournament)
+    return _to_response(tournament)
+
+
+# ── Setup before start (level groups, fixed pairs) ────────────────────────────
+
+@router.put('/{tournament_id}/setup', response_model=TournamentResponse)
+async def set_tournament_setup(
+    tournament_id: int,
+    body: TournamentSetupRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    """Split players into level groups and/or choose fixed pairs by hand."""
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    try:
+        tournament = await repo.set_setup(tournament, groups=body.groups, pairs=body.pairs)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     return _to_response(tournament)
 
 
@@ -623,10 +810,10 @@ async def start_tournament(
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_started",
-        title=f"🚀 Турнир начался: {tournament.title}",
-        body="🎾 Проверьте матчи и вносите результаты",
+        title=Msg("🚀 Турнир начался: {title}", title=tournament.title),
+        body=Msg("🎾 Проверьте матчи и вносите результаты"),
         link_url=deep_link,
-        button_text="Открыть турнир",
+        button_text=Msg("Открыть турнир"),
     )
     leaderboard = repo.compute_leaderboard(tournament)
     return _to_response(tournament, leaderboard=leaderboard)
@@ -668,10 +855,10 @@ async def close_registration(
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_started",
-        title=f"🎾 Турнир «{tournament.title}» начался!",
-        body="Сетка сформирована. Открой турнир — посмотри свой матч.",
+        title=Msg("🎾 Турнир «{title}» начался!", title=tournament.title),
+        body=Msg("Сетка сформирована. Открой турнир — посмотри свой матч."),
         link_url=deep_link,
-        button_text="Открыть турнир",
+        button_text=Msg("Открыть турнир"),
     )
     return _to_response(tournament)
 
@@ -713,7 +900,7 @@ async def cancel_tournament(
             )
 
     body_msg = (
-        "Если вы оплачивали участие — средства возвращены на баланс в приложении."
+        Msg("Если вы оплачивали участие — средства возвращены на баланс в приложении.")
         if _has_tournament_price(tournament)
         else None
     )
@@ -722,10 +909,10 @@ async def cancel_tournament(
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_cancelled",
-        title=f"⛔ Турнир отменен: {tournament.title}",
+        title=Msg("⛔ Турнир отменен: {title}", title=tournament.title),
         body=body_msg,
         link_url=deep_link,
-        button_text="Открыть турнир",
+        button_text=Msg("Открыть турнир"),
     )
     return _to_response(tournament)
 
@@ -736,14 +923,48 @@ async def delete_tournament(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_organizer_or_admin),
 ):
+    """Erase a tournament in any status, as if it never took place.
+
+    Players of an unfinished one are told it is cancelled and get card payments
+    back; results already counted are taken out of the players' ratings.
+    Everything happens in one transaction: a failed refund keeps the tournament.
+    """
     repo = TournamentRepository(db)
-    tournament = await repo.get(tournament_id)
+    tournament = await repo.get_for_update(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     if not _can_moderate_tournament(current_user, tournament):
         raise HTTPException(status_code=403, detail='Not the organizer')
-    if tournament.status not in {TournamentStatus.draft, TournamentStatus.cancelled}:
-        raise HTTPException(status_code=400, detail='Only draft or cancelled tournament can be deleted')
+    # Unless it is over, deleting returns the fees taken from balances.
+    if await has_entries(
+        db, tournament_id, besides_balance_fees=tournament.status != TournamentStatus.completed
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=tr("У этой игры есть записи в бухгалтерии. Сначала удалите их там."),
+        )
+
+    refunded = 0
+    if tournament.status != TournamentStatus.completed:
+        from app.routers.internal import refund_tournament_on_cancel_inline
+        refunded = await refund_tournament_on_cancel_inline(db, tournament.id)
+    if tournament.status in (TournamentStatus.registration, TournamentStatus.active):
+        await _notify(
+            db=db,
+            user_ids=_participant_user_ids(tournament),
+            chat_ids=_participant_telegram_ids(tournament),
+            type="tournament_cancelled",
+            title=Msg("⛔ Турнир отменен: {title}", title=tournament.title),
+            body=Msg(
+                "Если вы оплачивали участие — средства возвращены на баланс в приложении."
+            ) if refunded else None,
+            link_url=None,  # the page is gone
+        )
+    await repo.revert_player_stats(tournament)
+    logger.info(
+        "Tournament %s (%s) deleted by user %s, refunded %s",
+        tournament.id, tournament.status.value, current_user.id, refunded,
+    )
     await repo.delete(tournament)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -786,10 +1007,10 @@ async def complete_tournament(
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="tournament_completed",
-        title=f"🏁 Турнир завершен: {tournament.title}",
-        body="Проверьте итоговую таблицу",
+        title=Msg("🏁 Турнир завершен: {title}", title=tournament.title),
+        body=Msg("Проверьте итоговую таблицу"),
         link_url=deep_link,
-        button_text="Открыть турнир",
+        button_text=Msg("Открыть турнир"),
     )
     return _to_response(tournament)
 
@@ -819,6 +1040,7 @@ async def kick_participant(
     removed_user = participant.user
 
     try:
+        await refund_on_leave(db, tournament, user_id, removed_by=current_user.id)
         promoted = await repo.kick_participant(tournament, user_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -833,22 +1055,14 @@ async def kick_participant(
             user_ids=[removed_user.id],
             chat_ids=[removed_user.telegram_id],
             type="tournament_participant_kicked",
-            title=f"⛔ Вы исключены из турнира: {tournament.title}",
+            title=Msg("⛔ Вы исключены из турнира: {title}", title=tournament.title),
             body=None,
             link_url=deep_link,
-            button_text="Открыть турнир",
+            button_text=Msg("Открыть турнир"),
         )
 
-    await _notify(
-        db=db,
-        user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
-        type="tournament_participant_kicked",
-        title="🛡️ Состав турнира изменен",
-        body=f"Участник удален: {removed_user.first_name if removed_user else user_id}",
-        link_url=deep_link,
-        button_text="Открыть турнир",
-    )
+    if removed_user:
+        await _post_departure(db, tournament, removed_line(removed_user), promoted, current_user.id)
     if promoted and promoted.user and promoted.user.telegram_id:
         await _notify_promoted_from_waitlist(
             db=db,
@@ -899,6 +1113,7 @@ async def replace_participant(
         raise HTTPException(status_code=400, detail='Replacement user is disabled')
 
     try:
+        await refund_on_leave(db, tournament, user_id, removed_by=current_user.id)
         await repo.replace_participant(tournament, user_id, replacement_user)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -913,31 +1128,22 @@ async def replace_participant(
             user_ids=[old_user.id],
             chat_ids=[old_user.telegram_id],
             type="tournament_participant_replaced",
-            title=f"♻️ Вас заменили в турнире: {tournament.title}",
-            body=f"Новый участник: {replacement_user.first_name}",
+            title=Msg("♻️ Вас заменили в турнире: {title}", title=tournament.title),
+            body=Msg("Новый участник: {name}", name=replacement_user.first_name),
             link_url=deep_link,
-            button_text="Открыть турнир",
+            button_text=Msg("Открыть турнир"),
         )
     await _notify(
         db=db,
         user_ids=[replacement_user.id],
         chat_ids=[replacement_user.telegram_id],
         type="tournament_participant_replaced",
-        title=f"✅ Вы добавлены в турнир: {tournament.title}",
-        body=f"Код: {tournament.entry_code}",
+        title=Msg("✅ Вы добавлены в турнир: {title}", title=tournament.title),
+        body=Msg("Код: {code}", code=tournament.entry_code),
         link_url=deep_link,
-        button_text="Открыть турнир",
+        button_text=Msg("Открыть турнир"),
     )
-    await _notify(
-        db=db,
-        user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
-        type="tournament_participant_replaced",
-        title="🛡️ Состав турнира изменен",
-        body=f"{old_user.first_name if old_user else user_id} → {replacement_user.first_name}",
-        link_url=deep_link,
-        button_text="Открыть турнир",
-    )
+    await notify_organizer(db, tournament, replaced_line(old_user, replacement_user), actor_id=current_user.id)
     await _refresh_community_announcement_if_exists(db, tournament)
     return _to_response(tournament)
 
@@ -959,11 +1165,16 @@ async def add_manual_participant(
     if not _can_moderate_tournament(current_user, tournament):
         raise HTTPException(status_code=403, detail='Not the organizer')
 
-    manual_user, _ = await user_repo.get_or_create_manual_participant(
-        username=payload.username,
-        name=payload.name,
-        level=payload.level,
-    )
+    if payload.user_id is not None:
+        manual_user = await user_repo.get_by_id(payload.user_id)
+        if manual_user is None:
+            raise HTTPException(status_code=404, detail='User not found')
+    else:
+        manual_user, _ = await user_repo.get_or_create_manual_participant(
+            username=payload.username,
+            name=payload.name,
+            level=payload.level,
+        )
     if not manual_user.is_active:
         raise HTTPException(status_code=400, detail='User is disabled')
 
@@ -977,16 +1188,7 @@ async def add_manual_participant(
         raise HTTPException(status_code=404, detail='Tournament not found')
 
     deep_link = tournament_deep_link(tournament.entry_code)
-    await _notify(
-        db=db,
-        user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
-        type="tournament_participant_added_manual",
-        title="🛡️ Состав турнира изменен",
-        body=f"Добавлен участник: {manual_user.first_name}",
-        link_url=deep_link,
-        button_text="Открыть турнир",
-    )
+    await notify_organizer(db, tournament, joined_line(manual_user), actor_id=current_user.id)
 
     if manual_user.telegram_id > 0:
         await _notify(
@@ -994,10 +1196,10 @@ async def add_manual_participant(
             user_ids=[manual_user.id],
             chat_ids=[manual_user.telegram_id],
             type="tournament_joined",
-            title=f"✅ Вы добавлены в турнир: {tournament.title}",
-            body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+            title=Msg("✅ Вы добавлены в турнир: {title}", title=tournament.title),
+            body=Msg("📅 {date} {time}\n🔑 Код: {code}", date=tournament.date, time=tournament.start_time[:5], code=tournament.entry_code),
             link_url=deep_link,
-            button_text="Открыть турнир",
+            button_text=Msg("Открыть турнир"),
         )
 
     await _refresh_community_announcement_if_exists(db, tournament)
@@ -1031,11 +1233,13 @@ async def confirm_waitlist(
         user_ids=[current_user.id],
         chat_ids=[current_user.telegram_id],
         type="tournament_joined",
-        title=f"✅ Вы зарегистрированы: {tournament.title}",
-        body=f"📅 {tournament.date} {tournament.start_time[:5]}\n🔑 Код: {tournament.entry_code}",
+        title=Msg("✅ Вы зарегистрированы: {title}", title=tournament.title),
+        body=Msg("📅 {date} {time}\n🔑 Код: {code}", date=tournament.date, time=tournament.start_time[:5], code=tournament.entry_code),
         link_url=deep_link,
-        button_text="Открыть турнир",
+        button_text=Msg("Открыть турнир"),
     )
+    await notify_organizer(db, tournament, joined_line(current_user), actor_id=current_user.id)
+    await _refresh_community_announcement_if_exists(db, tournament)
     return _to_response(tournament)
 
 
@@ -1051,6 +1255,7 @@ async def decline_waitlist(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
+        await refund_on_leave(db, tournament, current_user.id)
         promoted = await repo.decline_waitlist(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -1064,17 +1269,19 @@ async def decline_waitlist(
         user_ids=[current_user.id],
         chat_ids=[current_user.telegram_id],
         type="tournament_left",
-        title=f"↩️ Вы отклонили приглашение: {tournament.title}",
+        title=Msg("↩️ Вы отклонили приглашение: {title}", title=tournament.title),
         body=None,
         link_url=deep_link,
-        button_text="Открыть турнир",
+        button_text=Msg("Открыть турнир"),
     )
+    await _post_departure(db, tournament, left_line(current_user), promoted, current_user.id)
     if promoted and promoted.user and promoted.user.telegram_id:
         await _notify_promoted_from_waitlist(
             db=db,
             promoted_user=promoted.user,
             tournament=tournament,
         )
+    await _refresh_community_announcement_if_exists(db, tournament)
     return _to_response(tournament)
 
 
@@ -1137,12 +1344,19 @@ async def submit_score(
     tournament = await repo.get(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
-    if not _can_moderate_tournament(current_user, tournament):
-        raise HTTPException(status_code=403, detail='Only organizer or admin can submit score')
-
     match = await repo.get_match(match_id)
     if not match or match.tournament_id != tournament_id:
         raise HTTPException(status_code=404, detail='Match not found')
+
+    is_moderator = _can_moderate_tournament(current_user, tournament)
+    match_player_ids = {
+        match.team1_player1_id, match.team1_player2_id,
+        match.team2_player1_id, match.team2_player2_id,
+    }
+    if not is_moderator and not (
+        _participants_enter_scores(tournament) and current_user.id in match_player_ids
+    ):
+        raise HTTPException(status_code=403, detail='Only organizer or admin can submit score')
 
     initial_status = tournament.status
     try:
@@ -1163,10 +1377,18 @@ async def submit_score(
         user_ids=_participant_user_ids(tournament),
         chat_ids=_participant_telegram_ids(tournament),
         type="match_completed",
-        title=f"✅ Организатор внес результат матча в турнире {tournament.title}",
+        title=(
+            Msg("✅ Организатор внес результат матча в турнире {title}", title=tournament.title)
+            if is_moderator
+            else Msg(
+                "✅ {name} внес(ла) результат матча в турнире {title}",
+                name=current_user.full_name,
+                title=tournament.title,
+            )
+        ),
         body=None,
         link_url=deep_link,
-        button_text="Открыть турнир",
+        button_text=Msg("Открыть турнир"),
     )
     refreshed_tournament = await repo.get(tournament_id)
     if (
@@ -1179,67 +1401,15 @@ async def submit_score(
             user_ids=_participant_user_ids(refreshed_tournament),
             chat_ids=_participant_telegram_ids(refreshed_tournament),
             type="tournament_completed",
-            title=f"🏁 Турнир завершен: {refreshed_tournament.title}",
-            body="Проверьте итоговую таблицу",
+            title=Msg("🏁 Турнир завершен: {title}", title=refreshed_tournament.title),
+            body=Msg("Проверьте итоговую таблицу"),
             link_url=tournament_deep_link(refreshed_tournament.entry_code),
-            button_text="Открыть турнир",
+            button_text=Msg("Открыть турнир"),
         )
     return match
 
 
 # ── Hall of fame & H2H ────────────────────────────────────────────────────────
-
-
-@router.get('/champions')
-async def list_champions(
-    limit: int = 20,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Recently completed tournaments with their champions.
-
-    Returns lightweight rows for the Hall of Fame ribbon: tournament title,
-    date, format, champion player names. Sorted newest first.
-    """
-    result = await db.execute(
-        text("""
-        SELECT t.id, t.title, t.format::text, t.date, t.completed_at,
-               t.champion_user_ids,
-               t.entry_code
-        FROM tournaments t
-        WHERE t.status = 'completed' AND t.champion_user_ids IS NOT NULL
-        ORDER BY t.completed_at DESC NULLS LAST
-        LIMIT :lim
-        """),
-        {'lim': max(1, min(100, limit))},
-    )
-    rows = result.mappings().all()
-    if not rows:
-        return []
-
-    user_ids: set[int] = set()
-    for r in rows:
-        for uid in (r['champion_user_ids'] or []):
-            user_ids.add(int(uid))
-    users_result = await db.execute(
-        text('SELECT id, first_name, last_name, username, photo_url, level FROM users WHERE id = ANY(:ids)'),
-        {'ids': list(user_ids)},
-    )
-    users_by_id = {u['id']: dict(u) for u in users_result.mappings().all()}
-
-    out = []
-    for r in rows:
-        champs = [users_by_id.get(int(uid)) for uid in (r['champion_user_ids'] or []) if int(uid) in users_by_id]
-        out.append({
-            'tournament_id': r['id'],
-            'title': r['title'],
-            'format': r['format'],
-            'date': r['date'],
-            'completed_at': r['completed_at'].isoformat() if r['completed_at'] else None,
-            'entry_code': r['entry_code'],
-            'champions': champs,
-        })
-    return out
 
 
 @router.get('/h2h/{user_id}', response_model=dict)

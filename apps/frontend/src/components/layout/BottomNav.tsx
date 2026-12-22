@@ -3,6 +3,8 @@ import { NavLink } from 'react-router-dom'
 import { clsx } from 'clsx'
 import type { LucideIcon } from 'lucide-react'
 import { ChartNoAxesColumn, House, Trophy, UserRound } from 'lucide-react'
+import { BLOOM, isBloom } from '@/lib/theme'
+import { tr } from '@/i18n'
 
 const navItems = [
   { to: '/home', icon: House, label: 'Главная' },
@@ -54,10 +56,12 @@ export function BottomNav() {
   return (
     <nav
       className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md backdrop-blur-md border-t flex z-50"
-      style={{
-        backgroundColor: bgColor,
-        borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
-      }}
+      style={isBloom
+        ? { backgroundColor: BLOOM.deep, borderColor: BLOOM.border }
+        : {
+            backgroundColor: bgColor,
+            borderColor: 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
+          }}
     >
       {navItems.map((item) => (
         <NavLink
@@ -65,8 +69,8 @@ export function BottomNav() {
           to={item.to}
           className={({ isActive }) =>
             clsx(
-              'flex-1 flex flex-col items-center gap-1 py-2.5 pb-4 text-[11px] font-medium tracking-wide transition-colors',
-              isActive ? 'text-tg-accent' : 'text-slate-400',
+              'relative flex-1 flex flex-col items-center gap-1 py-2.5 pb-4 text-[11px] font-medium tracking-wide transition-colors',
+              isActive ? 'text-tg-accent' : isBloom ? 'text-[#BC9EA4] font-semibold' : 'text-slate-400',
             )
           }
         >
@@ -75,7 +79,7 @@ export function BottomNav() {
               <span className="w-6 h-6 flex items-center justify-center">
                 <NavIcon Icon={item.icon} active={isActive} />
               </span>
-              {item.label}
+              {tr(item.label)}
             </>
           )}
         </NavLink>
@@ -87,8 +91,8 @@ export function BottomNav() {
 function NavIcon({ Icon, active }: { Icon: LucideIcon; active: boolean }) {
   return (
     <Icon
-      className={clsx('w-6 h-6', active && 'fill-current')}
-      strokeWidth={2.1}
+      className={clsx('w-6 h-6', active && !isBloom && 'fill-current')}
+      strokeWidth={isBloom ? 1.7 : 2.1}
       aria-hidden
     />
   )

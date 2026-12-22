@@ -209,6 +209,7 @@ export interface AdminUserDashboard {
     winrate: number
     created_at: string | null
     updated_at: string | null
+    gender?: 'female' | 'male' | null
   }
   tournaments: Array<{
     id: number
@@ -279,6 +280,8 @@ export const adminApi = {
   dashboard: () => api.get<AdminDashboardData>('/admin/dashboard').then((r) => r.data),
   tournamentDashboard: (id: number) =>
     api.get<AdminTournamentDashboard>(`/admin/tournaments/${id}/dashboard`).then((r) => r.data),
+  setUserGender: (id: number, gender: 'female' | 'male' | null) =>
+    api.patch<User>(`/admin/users/${id}/gender`, { gender }).then((r) => r.data),
   userDashboard: (id: number) =>
     api.get<AdminUserDashboard>(`/admin/users/${id}/dashboard`).then((r) => r.data),
   payments: (params?: { status?: string; type?: string; page?: number; per_page?: number }) =>

@@ -22,6 +22,7 @@ export interface UserSnippet {
   photo_url: string | null
   level: Level
   rating: number
+  gender?: 'female' | 'male' | null
 }
 
 export interface TournamentParticipant {
@@ -29,12 +30,31 @@ export interface TournamentParticipant {
   user: UserSnippet
   partner: UserSnippet | null
   seed: number | null
+  /** Level group; null when the tournament is not split. */
+  group_no?: number | null
   status: 'confirmed' | 'waitlisted' | 'invited'
   paid?: boolean // true/false when tournament has price; undefined when free
 }
 
+export interface LevelGroup {
+  no: number
+  name: string
+  format: TournamentFormat
+  court_numbers: number[]
+  /** null = the format's default */
+  rounds: number | null
+}
+
+/** Start screen setup; every save replaces the previous one. */
+export interface TournamentSetup {
+  /** Empty = everybody plays together. */
+  groups: Array<Omit<LevelGroup, 'no'> & { user_ids: number[] }>
+  pairs: Array<[number, number]>
+}
+
 export interface TournamentMatch {
   id: number
+  group_no?: number | null
   round: number
   match_number: number
   court_number: number | null
@@ -53,6 +73,7 @@ export interface TournamentMatch {
 
 export interface LeaderboardEntry {
   rank: number
+  group_no?: number | null
   user: UserSnippet
   partner: UserSnippet | null
   wins: number
@@ -77,6 +98,9 @@ export interface Tournament {
   min_level: Level
   max_level: Level
   format_settings: Record<string, number | string | boolean>
+  refund_deadline_hours: number
+  refund_until: string | null
+  level_groups?: LevelGroup[]
   max_participants: number
   entry_code: string
   organizer: UserSnippet
@@ -150,12 +174,23 @@ export const tournamentsApi = {
     api.post<Tournament>('/tournaments/', data).then((r) => r.data),
   update: (id: number, data: TournamentCreate) =>
     api.patch<Tournament>(`/tournaments/${id}`, data).then((r) => r.data),
+  /** Standard group announcement for these settings, as editable plain text. */
+  announcementText: (data: TournamentCreate) =>
+    api.post<{ text: string }>('/tournaments/announcement-text', data).then((r) => r.data.text),
+  setScoreEntry: (id: number, scoreEntry: 'participants' | 'organizer') =>
+    api.put<Tournament>(`/tournaments/${id}/score-entry`, { score_entry: scoreEntry }).then((r) => r.data),
+  uploadAnnouncementImage: (jpeg: Blob) =>
+    api
+      .post<{ token: string }>('/announcement-images/', jpeg, { headers: { 'Content-Type': 'image/jpeg' } })
+      .then((r) => r.data.token),
   open: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/open`).then((r) => r.data),
   join: (entryCode: string) =>
     api.post<Tournament>(`/tournaments/join/${entryCode}`).then((r) => r.data),
   leave: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/leave`).then((r) => r.data),
+  setup: (id: number, setup: TournamentSetup) =>
+    api.put<Tournament>(`/tournaments/${id}/setup`, setup).then((r) => r.data),
   start: (id: number, payload?: { court_numbers?: number[] }) =>
     api.post<Tournament>(`/tournaments/${id}/start`, payload ?? {}).then((r) => r.data),
   cancel: (id: number) =>

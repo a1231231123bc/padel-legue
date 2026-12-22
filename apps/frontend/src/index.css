@@ -201,3 +201,227 @@ body {
     animation: payment-modal-in 0.2s ease-out forwards;
   }
 }
+
+/* ───────────────────────── Bloom Padel theme ─────────────────────────
+ * Enabled per instance with VITE_THEME=bloom (see src/lib/theme.ts).
+ * Tokens: /mnt design canvas «PadelBook — стиль Bloom Padel Cup».
+ */
+:root.theme-bloom {
+  --bloom-bg: #421826;
+  --bloom-deep: #3A1420;
+  --bloom-card: #4C2131;
+  --bloom-border: #6E3A4C;
+  --bloom-selected: #5E2A3C;
+  --bloom-text: #F0DFD8;
+  --bloom-muted: #D2BCBC;
+  --bloom-faint: #BC9EA4;
+  /* Accent for text, icons, active tab, key numbers. */
+  --bloom-accent: #F5689B;
+  /* Filled controls (primary buttons, selected chips, switches). */
+  --bloom-fill: #8F2752;
+  --bloom-fill-border: #C4587F;
+  --bloom-on-accent: #FFF3EE;
+  --bloom-ornament: #C67C95;
+
+  --brand-accent-primary: var(--bloom-accent);
+  --brand-accent-secondary: var(--bloom-accent);
+  --brand-dark: var(--bloom-on-accent);
+
+  --tg-bg: var(--bloom-bg);
+  --tg-secondary: var(--bloom-card);
+  --tg-card: var(--bloom-card);
+  --tg-text: var(--bloom-text);
+  --tg-muted: var(--bloom-muted);
+  --tg-border: var(--bloom-border);
+  --tg-accent: var(--bloom-accent);
+  --tg-accent2: var(--bloom-accent);
+  --tg-btn: var(--bloom-fill);
+  --tg-btn-text: var(--bloom-on-accent);
+
+  --status-draft-rgb: 188 158 164;
+  --status-registration-rgb: 245 104 155;
+  --status-active-rgb: 240 223 216;
+  --status-completed-rgb: 210 188 188;
+  --status-cancelled-rgb: 242 160 143;
+
+  --font-display: 'Playfair Display', Georgia, serif;
+  color-scheme: dark;
+}
+
+.theme-bloom body {
+  background: var(--bloom-bg);
+  color: var(--bloom-text);
+}
+
+/* Serif only for screen titles. */
+.theme-bloom .ui-page-title,
+.theme-bloom .bloom-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: 0;
+}
+
+.theme-bloom .ui-section-title {
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.theme-bloom .ui-label {
+  letter-spacing: 0.16em;
+  font-size: 11px;
+  color: var(--bloom-muted);
+}
+
+.theme-bloom .card {
+  background: var(--bloom-card);
+  border-color: var(--bloom-border);
+  border-radius: 14px;
+}
+
+/* Buttons: filled accent pill + outlined cream secondary. */
+.theme-bloom .btn-primary {
+  background: var(--bloom-fill);
+  color: var(--bloom-on-accent);
+  border: 1.5px solid var(--bloom-fill-border);
+  border-radius: 999px;
+  font-weight: 600;
+}
+.theme-bloom .btn-outline,
+.theme-bloom .btn-ghost {
+  background: transparent;
+  color: var(--bloom-text);
+  border: 1px solid var(--bloom-muted);
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+/* Tailwind greys/whites used across pages → burgundy family. */
+.theme-bloom .text-slate-400,
+.theme-bloom .text-gray-400,
+.theme-bloom .text-slate-300 { color: var(--bloom-faint); }
+.theme-bloom .text-white { color: var(--bloom-text); }
+.theme-bloom .bg-white\/5 { background-color: rgba(240, 223, 216, 0.05); }
+.theme-bloom .bg-white\/10 { background-color: rgba(240, 223, 216, 0.08); }
+.theme-bloom .text-amber-400,
+.theme-bloom .text-yellow-400,
+.theme-bloom .text-yellow-500 { color: #EBC2A6; }
+.theme-bloom .text-red-400,
+.theme-bloom .text-red-500 { color: #F2A08F; }
+
+.theme-bloom input,
+.theme-bloom textarea,
+.theme-bloom select {
+  color-scheme: dark;
+}
+
+/* Pill label sitting on a card's top border (canvas cards). */
+.bloom-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--bloom-selected);
+  border: 1px solid var(--bloom-selected);
+  color: var(--bloom-text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Secondary (outlined) buttons are cream on Bloom, accent stays for primary. */
+.theme-bloom button.bg-transparent.border-tg-accent.text-tg-accent {
+  color: var(--bloom-text);
+  border-color: var(--bloom-muted);
+}
+
+/* Bloom: player names are always shown in full (first + last), wrapping. */
+.theme-bloom .player-name {
+  white-space: pre-line;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* Filled accent surfaces → berry fill with rose ring and light text. */
+.theme-bloom .bg-tg-accent {
+  background-color: var(--bloom-fill);
+  box-shadow: inset 0 0 0 1.5px var(--bloom-fill-border);
+}
+.theme-bloom .text-tg-btn-text { color: var(--bloom-on-accent); }
+.theme-bloom .border-tg-accent.bg-tg-accent { border-color: var(--bloom-fill-border); }
+
+/* Bloom: no leftovers of the green PadelBook palette */
+:root.theme-bloom, .theme-bloom input[type="checkbox"], .theme-bloom input[type="radio"] { accent-color: var(--bloom-fill) !important; }
+.theme-bloom .text-emerald-500,
+.theme-bloom .text-green-400 { color: var(--bloom-accent); }
+
+/* Bloom buttons: every pill is fully round; outlined secondaries are cream. */
+.theme-bloom button.rounded-3xl,
+.theme-bloom a.rounded-3xl { border-radius: 999px; }
+.theme-bloom button.rounded-3xl.border-tg-accent.text-tg-accent:not(.bg-tg-accent),
+.theme-bloom button.rounded-full.border-tg-accent.text-tg-accent:not(.bg-tg-accent) {
+  background: transparent;
+  color: var(--bloom-text);
+  border-color: var(--bloom-muted);
+}
+.theme-bloom button.bg-tg-accent { font-weight: 700; }
+/* Destructive actions: coral outline instead of bright red fills. */
+.theme-bloom .bg-red-500\/20,
+.theme-bloom .bg-red-500\/10,
+.theme-bloom .bg-red-500\/15 { background-color: rgba(242, 160, 143, 0.10); }
+.theme-bloom .border-red-500\/50,
+.theme-bloom .border-red-500\/40,
+.theme-bloom .border-red-400\/40,
+.theme-bloom .border-red-500\/30 { border-color: rgba(242, 160, 143, 0.45); }
+.theme-bloom .bg-red-500 { background-color: #B5475A; }
+.theme-bloom .bg-red-600 { background-color: #B5475A; }
+.theme-bloom button.bg-red-600,
+.theme-bloom button.bg-red-500 { border-radius: 999px; border: 1.5px solid #D9768A; }
+.theme-bloom button.rounded-tg-sm.py-3,
+.theme-bloom button.rounded-tg.py-3 { border-radius: 999px; }
+
+/* ── The one Bloom button ─────────────────────────────────────────────
+   Canvas: primary = berry pill with rose border, secondary = cream outline.
+   BloomButton uses .bloom-btn-*; the selectors after them map every generic
+   accent/outlined pill button of the shared code to exactly the same look. */
+.bloom-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.bloom-btn:active { opacity: 0.8; }
+.bloom-btn:disabled { opacity: 0.5; }
+.bloom-btn-primary,
+.theme-bloom .btn-primary,
+.theme-bloom button.bg-tg-accent,
+.theme-bloom a.bg-tg-accent {
+  background-color: #8F2752 !important;
+  color: #FFF3EE !important;
+  border: 1.5px solid #C4587F !important;
+  box-shadow: none !important;
+}
+.bloom-btn-secondary,
+.theme-bloom .btn-outline,
+.theme-bloom .btn-ghost,
+.theme-bloom button.rounded-3xl.bg-transparent,
+.theme-bloom button.rounded-3xl.border-tg-accent:not(.bg-tg-accent),
+.theme-bloom button.rounded-full.border-tg-accent.text-tg-accent:not(.bg-tg-accent) {
+  background-color: transparent !important;
+  color: #F0DFD8 !important;
+  border: 1px solid #D2BCBC !important;
+  box-shadow: none !important;
+}
+/* Disabled primary pills of the shared code (grey card look) → primary at half opacity. */
+.theme-bloom button.rounded-3xl.bg-tg-card.cursor-not-allowed {
+  background-color: #8F2752 !important;
+  color: #FFF3EE !important;
+  border: 1.5px solid #C4587F !important;
+  opacity: 0.5;
+}

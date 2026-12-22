@@ -1,6 +1,9 @@
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
+from app.models.tournament import Tournament
 from app.models.user import User, UserLevel, UserRole
 from app.schemas.user import UserCreate, UserUpdate
 
@@ -49,10 +52,23 @@ class UserRepository:
             if user.photo_url != data.photo_url:
                 user.photo_url = data.photo_url
                 changed = True
+            if not user.language and data.language:
+                user.language = data.language
+                changed = True
             if changed:
                 await self._session.flush()
             return user, False
-        user = await self.create(data)
+        # The Mini App fires several requests at once on first open; each may
+        # try to create the same user. Insert inside a savepoint and fall back
+        # to the row the concurrent request created.
+        try:
+            async with self._session.begin_nested():
+                user = await self.create(data)
+        except IntegrityError:
+            user = await self.get_by_telegram_id(data.telegram_id)
+            if user is None:
+                raise
+            return user, False
         return user, True
 
     async def update(self, user: User, data: UserUpdate) -> User:
@@ -62,9 +78,60 @@ class UserRepository:
         # When unlinking community chat, also clear thread
         if "community_chat_id" in dumped and dumped["community_chat_id"] is None:
             user.community_chat_thread_id = None
+            if settings.community_chat_shared and user.can_link_community_chat:
+                await self._forget_other_chats(user)
         await self._session.flush()
         await self._session.refresh(user)
         return user
+
+    async def _forget_other_chats(self, user: User) -> None:
+        await self._session.execute(
+            update(User)
+            .where(User.id != user.id, User.community_chat_id.is_not(None))
+            .values(community_chat_id=None, community_chat_thread_id=None)
+        )
+
+    async def community_chat(self, organizer: User | None) -> tuple[int, int | None] | None:
+        """(chat, topic) where this organizer's games are announced."""
+        if organizer is None:
+            return None
+        owner: User | None = organizer
+        if not organizer.community_chat_id and settings.community_chat_shared:
+            linked = await self._session.scalars(
+                select(User).where(User.community_chat_id.is_not(None)).order_by(User.id)
+            )
+            # The profile API lets any player set the field, so check the role.
+            owner = next((u for u in linked if u.can_link_community_chat), None)
+        if owner is None or not owner.community_chat_id:
+            return None
+        return owner.community_chat_id, owner.community_chat_thread_id
+
+    async def link_community_chat(self, user: User, chat_id: int, thread_id: int | None) -> None:
+        previous = await self.community_chat(user)
+        shared = settings.community_chat_shared
+        if previous and previous[0] != chat_id:
+            # Posts in the old chat: their message ids mean nothing in the new one.
+            stmt = update(Tournament).values(community_announcement_message_id=None)
+            if not shared:
+                stmt = stmt.where(Tournament.organizer_id == user.id)
+            await self._session.execute(stmt)
+        if shared:
+            await self._forget_other_chats(user)
+        user.community_chat_id = chat_id
+        user.community_chat_thread_id = thread_id
+        await self._session.flush()
+
+    async def move_community_chat(self, old_id: int, new_id: int) -> None:
+        owners = select(User.id).where(User.community_chat_id == old_id)
+        stmt = update(Tournament).values(community_announcement_message_id=None)
+        if settings.community_chat_shared:
+            stmt = stmt.where(owners.exists())
+        else:
+            stmt = stmt.where(Tournament.organizer_id.in_(owners))
+        await self._session.execute(stmt.execution_options(synchronize_session=False))
+        await self._session.execute(
+            update(User).where(User.community_chat_id == old_id).values(community_chat_id=new_id)
+        )
 
     async def _next_manual_telegram_id(self) -> int:
         result = await self._session.execute(
