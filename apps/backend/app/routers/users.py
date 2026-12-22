@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models.user import User, UserLevel
+from app.models.user import User
 from app.repositories.user import UserRepository
 from app.schemas.user import RatingBoard, UserOut, UserUpdate
 from app.services.rating_board import get_rating_board
@@ -50,7 +50,11 @@ async def update_me(
 
 @router.get("/rating", response_model=RatingBoard)
 async def get_rating(
-    level: UserLevel | None = Query(default=None, description="Only players of this level"),
+    level: str | None = Query(
+        default=None,
+        pattern=r"^(D-|D|D\+|C-|C|C\+|B)$",
+        description="Only players whose rating is in this level band",
+    ),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
@@ -60,7 +64,7 @@ async def get_rating(
     return await get_rating_board(
         session,
         me=current_user,
-        level=level.value if level else None,
+        level=level,
         limit=limit,
         offset=offset,
     )
