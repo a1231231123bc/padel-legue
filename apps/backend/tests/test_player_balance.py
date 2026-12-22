@@ -85,7 +85,7 @@ async def test_admin_takes_fee_from_balance_and_undoes_it(api, world):  # noqa: 
     assert await _cash(api) == (100_000, 75_000)
     d = (await api.get(world.url)).json()
     assert (d["fees_received"], d["debtors"], d["cash"]) == (25_000, 3, 0)
-    fee = next(r["fee"] for r in d["roster"] if r["id"] == p.id)
+    fee = next(r["fees"][0] for r in d["roster"] if r["id"] == p.id)
     assert fee["from_balance"]
     assert (await _fee(api, world, 0)).status_code == 409  # not in cash too
 
@@ -120,7 +120,7 @@ async def test_cash_fee_is_not_charged_again(api, db, world):  # noqa: F811
     await _upcoming(db, world)
     await _move(api, world.players[0], 60_000)
     await _fee(api, world, 0)
-    assert (await _checkout(api, world, world.players[0])).status_code == 409
+    assert (await _checkout(api, world, world.players[0])).json()["status"] == "already_paid"
     assert await _cash(api) == (85_000, 60_000)
 
 

@@ -42,7 +42,7 @@ class AccountingEntry(Base):
     from_balance: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
-    # Makes a repeated tap on "top up" harmless.
+    # Makes a repeated tap on "save" or "top up" harmless.
     request_id: Mapped[str | None] = mapped_column(String(36), unique=True, nullable=True)
     occurred_on: Mapped[date] = mapped_column(Date, nullable=False)
     due_on: Mapped[date | None] = mapped_column(Date, nullable=True)
@@ -56,13 +56,32 @@ class AccountingEntry(Base):
     deleted_by_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (
+        # Not unique: a player may bring the fee in parts.
         Index(
-            "uq_accounting_fee",
+            "ix_accounting_fee",
             "tournament_id",
             "player_id",
-            unique=True,
             postgresql_where=text("kind = 'fee' AND deleted_at IS NULL"),
         ),
+    )
+
+
+class AccountingChange(Base):
+    """What was corrected in the books after it had been written down, and by whom.
+
+    Rows are only added.
+    """
+
+    __tablename__ = "accounting_changes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)  # edit, pay, delete, merge
+    entry_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # NULL for a merge
+    before: Mapped[dict] = mapped_column(JSON, nullable=False)
+    after: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # NULL: deleted
+    actor_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
 

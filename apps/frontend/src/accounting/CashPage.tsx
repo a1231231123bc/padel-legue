@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { acc, aed } from './api'
+import { CATEGORIES, acc, aed, day, money } from './api'
+import type { Change } from './api'
 import { EntryDialog } from './EntryDialog'
 import { EntryList } from './EntryList'
 import { ExportButton } from './ExportButton'
@@ -14,6 +15,8 @@ export function CashPage({ today }: { today: string }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [limit, setLimit] = useState(PAGE)
   const query = useQuery({ queryKey: ['acc', 'cash'], queryFn: acc.cash })
+  const changes = useQuery({ queryKey: ['acc', 'changes'], queryFn: acc.changes })
+  const [allChanges, setAllChanges] = useState(false)
   const data = query.data
   const moves = (data?.moves ?? []).filter(
     (m) => filter === 'all' || (m.kind === 'expense' || m.kind === 'payout') === (filter === 'out'),
@@ -61,9 +64,56 @@ export function CashPage({ today }: { today: string }) {
             )}
             {moves.length > limit && <Button onClick={() => setLimit(limit + PAGE)}>Показать ещё</Button>}
           </Card>
+          {changes.data && changes.data.length > 0 && (
+            <Card title="История исправлений">
+              <ul className="acc-list">
+                {(allChanges ? changes.data : changes.data.slice(0, 10)).map((c) => (
+                  <li key={c.id}>
+                    <span className="acc-list-text">
+                      <b>{changeTitle(c)}</b>
+                      <small>{changeDetails(c)}</small>
+                      <small>{when(c.created_at)}, {c.author ?? 'удалённый профиль'}</small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {!allChanges && changes.data.length > 10 && <Button onClick={() => setAllChanges(true)}>Показать ещё</Button>}
+            </Card>
+          )}
         </>
       )}
       {adding && <EntryDialog kind={adding} today={today} onClose={() => setAdding(null)} />}
     </>
   )
+}
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+
+function changeTitle({ action, before, after }: Change): string {
+  if (action === 'merge') return `Объединили профили: ${before.title} и ${after?.title ?? ''}`
+  const what = `${before.kind === 'fee' ? 'взнос, ' : ''}${before.title}`
+  if (action === 'pay') return `${before.kind === 'income' ? 'Получили' : 'Оплатили'}: ${what}`
+  return `${action === 'delete' ? 'Удалили' : 'Исправили'}: ${what}`
+}
+
+/** What it was and what it became, only for what has changed. */
+function changeDetails(c: Change): string {
+  const { before, after } = c
+  if (c.action === 'merge') return 'Игры, взносы и баланс теперь на втором'
+  if (!after) return [aed(before.amount ?? 0), c.tournament_before].filter(Boolean).join(', ')
+  const paid = (e: Change['before']) => (e.is_paid ? 'оплачено' : 'не оплачено')
+  const kind = (e: Change['before']) => (e.kind === 'income' ? 'доход' : 'расход')
+  const pairs: [string, string, string][] = [
+    ['сумма', money(before.amount ?? 0), money(after.amount ?? 0)],
+    ['название', before.title, after.title],
+    ['тип', kind(before), kind(after)],
+    ['категория', CATEGORIES[before.category ?? 'other'], CATEGORIES[after.category ?? 'other']],
+    ['турнир', c.tournament_before ?? 'нет', c.tournament_after ?? 'нет'],
+    ['дата', day(before.occurred_on ?? ''), day(after.occurred_on ?? '')],
+    ['срок', before.due_on ? day(before.due_on) : 'нет', after.due_on ? day(after.due_on) : 'нет'],
+    ['оплата', paid(before), paid(after)],
+    ['чек', before.has_receipt ? 'есть' : 'нет', after.has_receipt ? 'есть' : 'нет'],
+  ]
+  return pairs.filter(([, a, b]) => a !== b).map(([name, a, b]) => `${name}: было ${a}, стало ${b}`).join('; ')
 }

@@ -67,7 +67,7 @@ export interface TournamentDetail extends TournamentRow {
   reminded_at: string | null
   /** Opens the game in the Mini App, for sharing with players. */
   link: string
-  roster: { id: number; name: string; balance: number; fee: Entry | null; left?: boolean }[]
+  roster: { id: number; name: string; balance: number; fees: Entry[]; due: number; left?: boolean }[]
   entries: Entry[]
   settled: boolean
 }
@@ -97,6 +97,20 @@ export interface PlayerBalance {
   name: string
   username: string | null
   balance: number
+  /** Added by hand and has never opened the app. */
+  manual: boolean
+}
+
+/** A correction of something already written down. */
+export interface Change {
+  id: number
+  action: 'edit' | 'pay' | 'delete' | 'merge'
+  before: Partial<Entry> & { title: string }
+  after: (Partial<Entry> & { title: string }) | null
+  tournament_before: string | null
+  tournament_after: string | null
+  author: string | null
+  created_at: string
 }
 
 export interface BalanceMove {
@@ -233,20 +247,23 @@ export const acc = {
   tournament: (id: number) => get<TournamentDetail>(`/tournaments/${id}`),
   cash: () => get<Cash>('/cash'),
   savePlan: (id: number, plan: Plan) => api.put(`${A}/tournaments/${id}/plan`, plan),
-  recordFee: (id: number, playerId: number, amount?: number) =>
-    api.put(`${A}/tournaments/${id}/fees/${playerId}`, { amount }),
+  recordFee: (id: number, playerId: number, amount?: number, requestId?: string) =>
+    api.put(`${A}/tournaments/${id}/fees/${playerId}`, { amount, request_id: requestId }),
   feeFromBalance: (id: number, playerId: number) =>
     api.post(`${A}/tournaments/${id}/fees/${playerId}/from-balance`),
   balances: () => get<{ total: number; players: PlayerBalance[] }>('/balances'),
   balance: (playerId: number) => get<{ balance: number; moves: BalanceMove[] }>(`/balances/${playerId}`),
   changeBalance: (playerId: number, body: { amount: number; direction: 'in' | 'out'; request_id: string }) =>
     api.post<{ balance: number }>(`${A}/balances/${playerId}`, body),
+  mergePlayer: (manualId: number, intoId: number) =>
+    api.post(`${A}/balances/${manualId}/merge`, { into_id: intoId }),
+  changes: () => get<Change[]>('/changes'),
   remind: (id: number) =>
     api.post<{ sent: number; unreachable: number }>(`${A}/tournaments/${id}/remind`).then((r) => r.data),
   close: (id: number) => api.post(`${A}/tournaments/${id}/close`),
   reopen: (id: number) => api.post(`${A}/tournaments/${id}/reopen`),
-  saveEntry: (body: EntryInput, id?: number) =>
-    id ? api.put(`${A}/entries/${id}`, body) : api.post(`${A}/entries`, body),
+  saveEntry: (body: EntryInput, requestId: string, id?: number) =>
+    id ? api.put(`${A}/entries/${id}`, body) : api.post(`${A}/entries`, { ...body, request_id: requestId }),
   pay: (id: number) => api.post(`${A}/entries/${id}/pay`),
   remove: (id: number) => api.delete(`${A}/entries/${id}`),
   assistant: () => get<{ url: string; connections: AssistantConnection[] }>('/assistant'),

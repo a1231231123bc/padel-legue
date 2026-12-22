@@ -20,7 +20,7 @@ from app.domains.accounting.service import lock_book, price_fils
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.services.balance import (
     cash_fee_to_balance,
-    fee_is_settled,
+    fee_left,
     refund_to_balance,
 )
 from app.domains.tournaments.timeutil import tournament_start_utc
@@ -99,9 +99,8 @@ async def refund_on_leave(
         # The caller refuses to let players leave a running game and rolls back.
         if not left_late:
             db.add(LateLeave(tournament_id=tournament.id, user_id=user_id))
-        paid = await fee_is_settled(db, tournament.id, user_id)
         await db.flush()
-        return LeaveMoney(owed=0 if paid else price)
+        return LeaveMoney(owed=await fee_left(db, tournament, user_id, price))
 
     payments = (await db.scalars(
         select(Payment)

@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.accounting.models import AccountingEntry, EntryKind
-from app.domains.accounting.service import lock_book, today
+from app.domains.accounting.service import fee_due, fees_left, lock_book, remove_entry, today
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
 from app.domains.payments.services.wallet import (
@@ -27,6 +27,7 @@ from app.domains.payments.services.wallet import (
     get_or_create_wallet,
 )
 from app.i18n import tr
+from app.models.tournament import Tournament, TournamentStatus
 from app.models.user import User
 
 
@@ -46,38 +47,50 @@ async def _completed_payment(db: AsyncSession, tournament_id: int, user_id: int)
     )
 
 
-async def _fee_entry(db: AsyncSession, tournament_id: int, user_id: int) -> AccountingEntry | None:
-    return await db.scalar(
-        select(AccountingEntry).where(
+async def _fee_entries(
+    db: AsyncSession, tournament_id: int, user_id: int
+) -> list[AccountingEntry]:
+    return list((await db.scalars(
+        select(AccountingEntry)
+        .where(
             AccountingEntry.tournament_id == tournament_id,
             AccountingEntry.player_id == user_id,
             AccountingEntry.kind == EntryKind.fee.value,
             AccountingEntry.deleted_at.is_(None),
         )
-    )
+        .order_by(AccountingEntry.id)
+    )).all())
 
 
-async def fee_is_settled(db: AsyncSession, tournament_id: int, user_id: int) -> bool:
-    """Paid in any way, or waived."""
-    return (
-        await _completed_payment(db, tournament_id, user_id) is not None
-        or await _fee_entry(db, tournament_id, user_id) is not None
-    )
+async def fee_left(db: AsyncSession, tournament: Tournament, user_id: int, price: int) -> int:
+    """What the player still has to pay for the game."""
+    return (await fees_left(db, tournament)).get(user_id, price)
 
 
 async def pay_fee_from_balance(
     db: AsyncSession, *, tournament_id: int, player: User, amount: int, actor_id: int,
     currency: str = "AED",
 ) -> tuple[Payment, bool]:
-    """Take an entry fee from the balance. False: it had been paid before."""
+    """Take an entry fee (``amount``), or what is left of it, from the balance.
+
+    False: it had been paid before.
+    """
     book = await lock_book(db, tournament_id)
     await get_or_create_wallet(db, player.id, for_update=True)
     paid = await _completed_payment(db, tournament_id, player.id)
-    if paid:
+    fees = await _fee_entries(db, tournament_id, player.id)
+    amount = fee_due(amount, (f.amount for f in fees))
+    # The price may have been raised after a payment from the balance; a card
+    # payment has no entry in the books and always covers the fee.
+    if paid and not (amount and any(f.from_balance for f in fees)):
         return paid, False
     if book.closed_at:
         raise BalanceError(tr("Учёт этого турнира закрыт, списать взнос нельзя"))
-    if await _fee_entry(db, tournament_id, player.id):
+    # Cancelling returns the fees under the same lock, so none can slip in after it.
+    status = await db.scalar(select(Tournament.status).where(Tournament.id == tournament_id))
+    if status == TournamentStatus.cancelled:
+        raise BalanceError(tr("Игра отменена, платить за неё не нужно"))
+    if not amount:
         raise BalanceError(tr("Взнос этого игрока уже отмечен"))
     if await get_balance(db, player.id) < amount:
         raise BalanceError(tr("На балансе не хватает денег"))
@@ -127,13 +140,12 @@ async def refund_to_balance(
         reference_id=payment.tournament_id,
         description=description,
     )
-    now = datetime.now(UTC)
     payment.status = PaymentStatus.refunded
-    payment.refunded_at = now
-    entry = await _fee_entry(db, payment.tournament_id, payment.user_id)
-    if entry and entry.from_balance:
-        entry.deleted_at = now
-        entry.deleted_by_id = actor_id or payment.user_id
+    payment.refunded_at = datetime.now(UTC)
+    for entry in await _fee_entries(db, payment.tournament_id, payment.user_id):
+        if entry.from_balance and entry.amount == payment.amount:
+            remove_entry(db, entry, actor_id or payment.user_id)
+            break
     await db.flush()
 
 
@@ -143,29 +155,31 @@ async def cash_fee_to_balance(
     """Return a fee handed over in cash: the money stays in the box, now as the
     player's own. Returns the amount. The caller holds the tournament's book.
     """
-    fee = await _fee_entry(db, tournament_id, player.id)
-    if fee is None or fee.from_balance or not fee.amount:
-        return 0
-    fee.deleted_at = datetime.now(UTC)
-    fee.deleted_by_id = actor_id
-    db.add(AccountingEntry(
-        kind=EntryKind.deposit.value,
-        category="other",
-        title=player.full_name,
-        amount=fee.amount,
-        player_id=player.id,
-        is_paid=True,
-        occurred_on=fee.occurred_on,  # the day the cash came in
-        created_by_id=actor_id,
-    ))
-    await credit_wallet(
-        db, player.id, fee.amount,
-        tx_type=TransactionType.tournament_refund_credit,
-        reference_type="tournament",
-        reference_id=tournament_id,
-        description=description,
-    )
-    return fee.amount
+    total = 0
+    for fee in await _fee_entries(db, tournament_id, player.id):
+        if fee.from_balance or not fee.amount:
+            continue
+        remove_entry(db, fee, actor_id)
+        db.add(AccountingEntry(
+            kind=EntryKind.deposit.value,
+            category="other",
+            title=player.full_name,
+            amount=fee.amount,
+            player_id=player.id,
+            is_paid=True,
+            occurred_on=fee.occurred_on,  # the day the cash came in
+            created_by_id=actor_id,
+        ))
+        total += fee.amount
+    if total:
+        await credit_wallet(
+            db, player.id, total,
+            tx_type=TransactionType.tournament_refund_credit,
+            reference_type="tournament",
+            reference_id=tournament_id,
+            description=description,
+        )
+    return total
 
 
 async def return_all_fees(
@@ -190,14 +204,15 @@ async def return_all_fees(
         await refund_to_balance(db, payment, description, actor_id)
     players = (await db.scalars(
         select(User)
-        .join(AccountingEntry, AccountingEntry.player_id == User.id)
-        .where(
-            AccountingEntry.tournament_id == tournament_id,
-            AccountingEntry.kind == EntryKind.fee.value,
-            AccountingEntry.from_balance.is_(False),
-            AccountingEntry.amount > 0,
-            AccountingEntry.deleted_at.is_(None),
-        )
+        .where(User.id.in_(
+            select(AccountingEntry.player_id).where(
+                AccountingEntry.tournament_id == tournament_id,
+                AccountingEntry.kind == EntryKind.fee.value,
+                AccountingEntry.from_balance.is_(False),
+                AccountingEntry.amount > 0,
+                AccountingEntry.deleted_at.is_(None),
+            )
+        ))
         .order_by(User.id)
     )).all()
     for player in players:

@@ -1,8 +1,8 @@
 """Accounting calculations. Pure functions plus the queries that feed them.
 
 Rules:
-- a past or started tournament owes price × confirmed players; a fee entry
-  replaces that player's debt, whatever its amount (0 = the fee was waived);
+- a past or started tournament owes price × confirmed players; a player may pay
+  in parts and owes the rest; a fee of 0 means the rest is not taken from them;
 - who left after the refund deadline owes the fee like those who played;
 - a future tournament has no debts yet, only the money already received;
 - there is one common cash box: everything received minus everything paid;
@@ -15,14 +15,21 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.domains.accounting.models import AccountingBook, AccountingEntry, EntryKind, LateLeave
+from app.domains.accounting.models import (
+    AccountingBook,
+    AccountingChange,
+    AccountingEntry,
+    EntryKind,
+    LateLeave,
+)
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.tournaments.timeutil import tournament_tz
 from app.models.tournament import ParticipantStatus, Tournament, TournamentStatus
@@ -44,6 +51,12 @@ def price_fils(tournament: Tournament) -> int:
         return max(0, int(round(float(raw) * 100)))
     except (TypeError, ValueError):
         return 0
+
+
+def fee_due(price: int, paid: Iterable[int]) -> int:
+    """What is left of the price after these fees; a fee of 0 waives the rest."""
+    paid = list(paid)
+    return 0 if 0 in paid else max(0, price - sum(paid))
 
 
 def tournament_day(tournament: Tournament) -> date | None:
@@ -75,6 +88,7 @@ class Totals:
     fees: int = 0  # received
     debt: int = 0  # still expected from players
     debtors: list[User] = field(default_factory=list)
+    owed: dict[int, int] = field(default_factory=dict)  # player id → their part of the debt
     other_income: int = 0
     income_pending: int = 0
     expenses: int = 0
@@ -108,7 +122,7 @@ def summarize(
     late: Iterable[User] = (),
 ) -> Totals:
     t = Totals()
-    paid_players: set[int | None] = set()
+    paid: dict[int | None, list[int]] = defaultdict(list)
     for e in entries:
         if e.kind in (DEPOSIT, PAYOUT):
             t.cash += e.amount if e.kind == DEPOSIT else -e.amount
@@ -123,7 +137,7 @@ def summarize(
             continue
         if e.kind == FEE:
             t.fees += e.amount
-            paid_players.add(e.player_id)
+            paid[e.player_id].append(e.amount)
         else:
             t.other_income += e.amount
         if e.from_balance:
@@ -134,13 +148,81 @@ def summarize(
             t.income_pending += e.amount
     if tournament is not None and fees_are_due(tournament):
         price = price_fils(tournament)
-        if price:
-            t.debtors = [u for u in owing(tournament, late) if u.id not in paid_players]
-            t.debt = price * len(t.debtors)
+        for u in owing(tournament, late):
+            if due := fee_due(price, paid.get(u.id, ())):
+                t.debtors.append(u)
+                t.owed[u.id] = due
+        t.debt = sum(t.owed.values())
     return t
 
 
+# ── History of corrections ───────────────────────────────────────────────────
+
+
+def snapshot(e: AccountingEntry) -> dict[str, Any]:
+    return {
+        "kind": e.kind,
+        "tournament_id": e.tournament_id,
+        "category": e.category,
+        "title": e.title,
+        "amount": e.amount,
+        "is_paid": e.is_paid,
+        "from_balance": e.from_balance,
+        "occurred_on": e.occurred_on.isoformat(),
+        "due_on": e.due_on.isoformat() if e.due_on else None,
+        "has_receipt": e.has_receipt,
+    }
+
+
+def log_edit(
+    db: AsyncSession, entry: AccountingEntry, before: dict[str, Any], actor_id: int,
+    action: str = "edit",
+) -> None:
+    after = snapshot(entry)
+    if after != before:
+        db.add(AccountingChange(
+            action=action, entry_id=entry.id, before=before, after=after, actor_id=actor_id
+        ))
+
+
+def remove_entry(db: AsyncSession, entry: AccountingEntry, actor_id: int) -> None:
+    """Entries are only marked as deleted, and the history says by whom."""
+    entry.deleted_at = datetime.now(UTC)
+    entry.deleted_by_id = actor_id
+    db.add(AccountingChange(
+        action="delete", entry_id=entry.id, before=snapshot(entry), actor_id=actor_id
+    ))
+
+
 # ── Queries ──────────────────────────────────────────────────────────────────
+
+
+async def fees_left(db: AsyncSession, tournament: Tournament) -> dict[int, int]:
+    """player id → what is still due (0 = settled), for everybody who paid something.
+
+    Counts both the books and payments made in the app.
+    """
+    price = price_fils(tournament)
+    paid: dict[int, list[int]] = defaultdict(list)
+    from_balance: set[int] = set()
+    for e in await load_entries(db, tournament.id):
+        if e.kind == FEE and e.player_id is not None:
+            paid[e.player_id].append(e.amount)
+            if e.from_balance:
+                from_balance.add(e.player_id)
+    left = {player_id: fee_due(price, amounts) for player_id, amounts in paid.items()}
+    in_app = await db.scalars(
+        select(Payment.user_id).where(
+            Payment.tournament_id == tournament.id,
+            Payment.status == PaymentStatus.completed,
+            Payment.user_id.is_not(None),
+        )
+    )
+    for player_id in in_app:
+        # A card payment has no entry in the books and always covers the fee.
+        if player_id not in from_balance:
+            left[player_id] = 0
+    return left
 
 
 async def has_entries(
@@ -191,27 +273,16 @@ async def deletion_blocker(db: AsyncSession, user_id: int) -> str | None:
     mine = {game_id for game_id, users in late.items() if any(u.id == user_id for u in users)}
     # Clubs that do not keep the books here have no debts to check.
     keeps_books = await db.scalar(select(AccountingEntry.id).limit(1)) is not None
-    paid = set(await db.scalars(
-        select(AccountingEntry.tournament_id).where(
-            AccountingEntry.player_id == user_id,
-            AccountingEntry.kind == FEE,
-            AccountingEntry.deleted_at.is_(None),
-        )
-    )) | set(await db.scalars(
-        select(Payment.tournament_id).where(
-            Payment.user_id == user_id, Payment.status == PaymentStatus.completed
-        )
-    ))
     for t in await load_tournaments(db):
         joined = any(p.user_id == user_id for p in t.participants)
         if joined and t.status in (TournamentStatus.registration, TournamentStatus.active) and (
             (tournament_day(t) or today()) >= today()
         ):
             return "Вы записаны на игру. Сначала снимитесь с неё."
-        if t.status == TournamentStatus.cancelled or not price_fils(t) or t.id in paid:
+        if t.status == TournamentStatus.cancelled or not price_fils(t):
             continue
         owes = any(u.id == user_id for u in confirmed(t)) and fees_are_due(t)
-        if t.id in mine or (keeps_books and owes):
+        if (t.id in mine or (keeps_books and owes)) and (await fees_left(db, t)).get(user_id, 1):
             return "За вами остался неоплаченный взнос. Сначала передайте его организатору."
     return None
 

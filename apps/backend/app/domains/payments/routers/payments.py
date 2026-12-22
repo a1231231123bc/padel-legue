@@ -39,7 +39,7 @@ from app.domains.payments.schemas.payment import (
     RefundRequest,
     RefundResponse,
 )
-from app.domains.payments.services.balance import BalanceError, pay_fee_from_balance
+from app.domains.payments.services.balance import BalanceError, fee_left, pay_fee_from_balance
 from app.domains.payments.services.leave_refund import refund_on_leave
 from app.domains.payments.services.post_payment import (
     edit_tournament_pay_dm_to_paid,
@@ -52,7 +52,12 @@ from app.domains.payments.services.wallet import (
 )
 from app.domains.payments.services.ziina import ZiinaError, ziina_client
 from app.i18n import tr
-from app.models.tournament import ParticipantStatus, Tournament, TournamentParticipant
+from app.models.tournament import (
+    ParticipantStatus,
+    Tournament,
+    TournamentParticipant,
+    TournamentStatus,
+)
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
@@ -611,7 +616,11 @@ async def _tournament_checkout_impl(
             detail=f"Amount mismatch: expected {expected_fils} fils, got {body.amount}",
         )
 
-    amount_fils = body.amount
+    if tournament.status == TournamentStatus.cancelled:
+        raise HTTPException(status_code=409, detail=tr("Игра отменена, платить за неё не нужно"))
+
+    # The organizer may have already got a part of the fee, or all of it, in cash.
+    amount_fils = await fee_left(db, tournament, user_id, body.amount)
 
     existing_rows = (await db.execute(
         select(Payment).where(
@@ -629,6 +638,8 @@ async def _tournament_checkout_impl(
 
     for existing in existing_rows:
         if existing.status == PaymentStatus.completed:
+            if amount_fils:  # the price was raised after this payment
+                continue
             return {
                 "status": "already_paid",
                 "payment_id": existing.id,
@@ -684,6 +695,9 @@ async def _tournament_checkout_impl(
             existing.status = PaymentStatus.cancelled
             await db.flush()
 
+    if not amount_fils:
+        return {"status": "already_paid", "payment_id": None, "redirect_url": ""}
+
     await get_or_create_wallet(db, user_id)
     balance = await get_balance(db, user_id)
     wallet_apply = min(balance, amount_fils) if balance > 0 else 0
@@ -700,7 +714,7 @@ async def _tournament_checkout_impl(
             raise HTTPException(status_code=409, detail=tr("Сначала запишитесь на турнир"))
         try:
             payment, new = await pay_fee_from_balance(
-                db, tournament_id=body.tournament_id, player=current_user, amount=amount_fils,
+                db, tournament_id=body.tournament_id, player=current_user, amount=body.amount,
                 actor_id=user_id, currency=body.currency,
             )
         except BalanceError as e:
