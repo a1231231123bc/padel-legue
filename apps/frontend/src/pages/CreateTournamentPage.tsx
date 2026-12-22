@@ -648,7 +648,7 @@ export function CreateTournamentPage() {
 
             <div className="pt-2">
               <p className="ui-text-secondary text-center">
-                {tr('После создания турнир будет в статусе')} <span className="text-tg-text font-bold">{tr('Черновик')}</span>.
+                {tr('После создания турнир будет в статусе')} <span className="text-tg-text font-bold">{tr('Черновик')}</span>.{' '}
                 {tr('Открой регистрацию и поделись кодом с участниками.')}
               </p>
             </div>
