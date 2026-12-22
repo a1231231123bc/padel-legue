@@ -1,7 +1,8 @@
 """Money back to the wallet when a player gives up a paid place.
 
 The organizer sets how many hours before the start leaving stops being free
-of charge: ``format_settings.refund_deadline_hours``.
+of charge: ``format_settings.refund_deadline_hours``. Without it the club
+default applies, longer for morning games.
 """
 
 from __future__ import annotations
@@ -24,7 +25,12 @@ logger = logging.getLogger(__name__)
 
 def refund_deadline_hours(tournament: Tournament) -> int:
     hours = (tournament.format_settings or {}).get("refund_deadline_hours")
-    return settings.refund_deadline_hours if hours is None else int(hours)
+    if hours is not None:
+        return int(hours)
+    morning = settings.refund_deadline_morning_hours
+    if morning is not None and (tournament.start_time or "99") < "12":
+        return morning
+    return settings.refund_deadline_hours
 
 
 def refund_until(tournament: Tournament) -> datetime | None:

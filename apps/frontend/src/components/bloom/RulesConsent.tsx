@@ -1,19 +1,31 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { rulesApi } from '@/lib/api'
+import { rulesApi, type RulesTexts } from '@/lib/api'
+import { BLOOM_RULES } from '@/lib/bloomRules'
 import { cn } from '@/lib/utils'
 import { isBloom } from '@/lib/theme'
-import { tr } from '@/i18n'
+import { getLang, tr } from '@/i18n'
 
-/** Text of the club rules; empty until an admin writes them. */
-export function useRules(): string {
-  const { data } = useQuery({
+/** Club rules in both languages; `texts` is undefined until they are loaded. */
+export function useRulesTexts() {
+  const { data, isError } = useQuery({
     queryKey: ['rules'],
     queryFn: rulesApi.get,
     staleTime: 60_000,
     enabled: isBloom,
   })
-  return data ?? ''
+  const texts: RulesTexts | undefined = data && {
+    ru: data.ru ?? BLOOM_RULES.ru,
+    en: data.en ?? BLOOM_RULES.en,
+  }
+  return { texts, isError }
+}
+
+/** Rules in the app's language, or in the other one if that text is empty. */
+export function useRules(): string {
+  const { texts } = useRulesTexts()
+  if (!texts) return ''
+  return getLang() === 'en' ? texts.en || texts.ru : texts.ru || texts.en
 }
 
 /** "By signing up you agree to the rules", shown once there are rules to open. */

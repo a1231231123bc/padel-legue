@@ -1,9 +1,15 @@
 import { cn } from '@/lib/utils'
 import { tr } from '@/i18n'
 
-// Same default as REFUND_DEADLINE_HOURS on the Bloom server
-export const DEFAULT_REFUND_HOURS = 12
-const REFUND_HOURS = [4, 8, 12, 24]
+const REFUND_HOURS = [5, 8, 12, 24]
+
+/**
+ * Club default for a game without its own setting. Same as
+ * REFUND_DEADLINE_HOURS / REFUND_DEADLINE_MORNING_HOURS on the Bloom server.
+ */
+export function defaultRefundHours(startTime: string): number {
+  return startTime < '12' ? 24 : 5
+}
 
 export type ScoreEntry = 'participants' | 'organizer'
 
@@ -11,13 +17,14 @@ export type ScoreEntry = 'participants' | 'organizer'
 export function readBloomOptions(settings: Record<string, unknown> | undefined | null): {
   mixedPairs: boolean
   scoreEntry: ScoreEntry
-  refundHours: number
+  /** null: the club default for the start time */
+  refundHours: number | null
 } {
   const s = settings ?? {}
   return {
     mixedPairs: s.mixed_pairs === true,
     scoreEntry: s.score_entry === 'participants' ? 'participants' : 'organizer',
-    refundHours: typeof s.refund_deadline_hours === 'number' ? s.refund_deadline_hours : DEFAULT_REFUND_HOURS,
+    refundHours: typeof s.refund_deadline_hours === 'number' ? s.refund_deadline_hours : null,
   }
 }
 
@@ -85,13 +92,24 @@ export function ScoreEntryOption({ value, onChange }: { value: ScoreEntry; onCha
 }
 
 /** How long before the start a player can still leave and get the money back. */
-export function RefundDeadlineOption({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+export function RefundDeadlineOption({
+  hours,
+  startTime,
+  onChange,
+}: {
+  hours: number | null
+  startTime: string
+  onChange: (v: number | null) => void
+}) {
+  const standard = defaultRefundHours(startTime)
+  const value = hours ?? standard
   const options = REFUND_HOURS.includes(value) ? REFUND_HOURS : [...REFUND_HOURS, value].sort((a, b) => a - b)
   return (
     <div className="rounded-[14px] border border-tg-border bg-tg-card px-4 py-3.5">
       <p className="text-tg-text font-semibold text-[15px]">{tr('Отказ с возвратом денег')}</p>
       <p className="text-tg-muted text-[12px] leading-snug mt-0.5">
-        {tr('Кто откажется позже чем за {n} ч до начала, деньги обратно не получит. Действует при оплате в приложении.', { n: value })}
+        {tr('Кто откажется позже чем за {n} ч до начала, деньги обратно не получит. Действует при оплате в приложении.', { n: value })}{' '}
+        {tr('Обычно 24 ч для игр до полудня и 5 ч для остальных.')}
       </p>
       <div className="flex gap-1.5 mt-3" role="radiogroup" aria-label={tr('Отказ с возвратом денег')}>
         {options.map((h) => (
@@ -100,7 +118,7 @@ export function RefundDeadlineOption({ value, onChange }: { value: number; onCha
             type="button"
             role="radio"
             aria-checked={h === value}
-            onClick={() => onChange(h)}
+            onClick={() => onChange(h === standard ? null : h)}
             className={cn(
               'flex-1 h-10 rounded-[10px] text-[14px] font-bold border',
               h === value ? 'bg-tg-accent text-tg-btn-text border-transparent' : 'text-tg-muted border-tg-border',

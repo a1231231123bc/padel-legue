@@ -1,7 +1,7 @@
 """Texts the admins edit in the app (club rules).
 
 Revision ID: 0036_site_texts
-Revises: 0034_announcement_images
+Revises: 0035_rating_level_bands
 Create Date: 2026-12-22
 """
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0036_site_texts"
-down_revision = "0034_announcement_images"
+down_revision = "0035_rating_level_bands"
 branch_labels = None
 depends_on = None
 

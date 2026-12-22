@@ -9,30 +9,38 @@ from app.models.user import User
 
 router = APIRouter()
 
-RULES_KEY = "rules"
+RULES_KEYS = {"ru": "rules", "en": "rules_en"}
 
 
-class RulesText(BaseModel):
-    text: str = Field(max_length=20_000)
+class RulesIn(BaseModel):
+    ru: str = Field(max_length=20_000)
+    en: str = Field(max_length=20_000)
 
 
-@router.get("", response_model=RulesText)
+class RulesOut(BaseModel):
+    """None: the admins have not saved anything yet, the app shows its own text."""
+
+    ru: str | None = None
+    en: str | None = None
+
+
+@router.get("", response_model=RulesOut)
 async def get_rules(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
-) -> RulesText:
-    """The club rules; an empty text means that nobody has written them yet."""
-    row = await db.get(SiteText, RULES_KEY)
-    return RulesText(text=row.body if row else "")
+) -> RulesOut:
+    rows = {lang: await db.get(SiteText, key) for lang, key in RULES_KEYS.items()}
+    return RulesOut(**{lang: row.body if row else None for lang, row in rows.items()})
 
 
-@router.put("", response_model=RulesText)
+@router.put("", response_model=RulesOut)
 async def save_rules(
-    payload: RulesText,
+    payload: RulesIn,
     db: AsyncSession = Depends(get_db),
     _: User = Depends(require_admin),
-) -> RulesText:
-    text = payload.text.strip()
-    await db.merge(SiteText(key=RULES_KEY, body=text))
+) -> RulesOut:
+    texts = {lang: getattr(payload, lang).strip() for lang in RULES_KEYS}
+    for lang, key in RULES_KEYS.items():
+        await db.merge(SiteText(key=key, body=texts[lang]))
     await db.commit()
-    return RulesText(text=text)
+    return RulesOut(**texts)

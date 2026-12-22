@@ -75,7 +75,8 @@ services:
       ENVIRONMENT: production
       MCP_ENABLED: "true"
       COMMUNITY_CHAT_SHARED: "true"
-      REFUND_DEADLINE_HOURS: "12"
+      REFUND_DEADLINE_HOURS: "5"
+      REFUND_DEADLINE_MORNING_HOURS: "24"
     ports:
       - "127.0.0.1:8100:8000"
     depends_on:
