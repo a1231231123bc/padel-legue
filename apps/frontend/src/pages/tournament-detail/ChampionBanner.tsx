@@ -5,6 +5,7 @@
 import { Trophy } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import type { Tournament, UserSnippet } from '@/lib/api'
+import { tr } from '@/i18n'
 
 interface Props {
   tournament: Tournament
@@ -29,7 +30,7 @@ export function ChampionBanner({ tournament }: Props) {
       <div className="flex items-center gap-2 mb-3">
         <Trophy className="h-5 w-5 text-amber-400" strokeWidth={2.5} />
         <h3 className="text-amber-400 font-bold text-sm uppercase tracking-wide">
-          Чемпион{champions.length > 1 ? 'ы' : ''}
+          {champions.length > 1 ? tr('Чемпионы') : tr('Чемпион')}
         </h3>
       </div>
       <div className="flex flex-wrap items-center gap-3">

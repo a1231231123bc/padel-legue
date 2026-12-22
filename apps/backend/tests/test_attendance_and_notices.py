@@ -171,7 +171,7 @@ async def test_ask_once_then_report_only_silent_players(
         r = await client.post(
             "/internal/confirm-attendance", json=body, headers={"X-Bot-Secret": "s3cret"}
         )
-        assert r.json() == {"ok": True, "already_confirmed": already}
+        assert r.json() == {"ok": True, "already_confirmed": already, "language": "ru"}
 
     for _ in range(2):  # the second tick must not repeat the list
         await _tick(session_factory, START - timedelta(hours=3))

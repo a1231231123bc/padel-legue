@@ -1,3 +1,4 @@
+import { getLang } from '@/i18n'
 /**
  * Single backend axios client + Telegram initData injection.
  *
@@ -34,6 +35,8 @@ api.interceptors.request.use((config) => {
   if (initData) {
     config.headers['X-Init-Data'] = initData
   }
+  // Server-side texts (errors, notifications) follow the app language.
+  config.headers['X-Lang'] = getLang()
   return config
 })
 

@@ -2,6 +2,7 @@
  * Shared constants and pure helpers for the Tournament Detail page.
  * Extracted from the monolithic page file in 2026-05.
  */
+import { tr } from '@/i18n'
 
 import type { Tournament } from '@/lib/api'
 
@@ -19,9 +20,9 @@ export const FORMAT_LABELS: Record<string, string> = {
 /** Format for display; groups of a split tournament may play different ones. */
 export function formatLabel(t: Pick<Tournament, 'format' | 'level_groups'>): string {
   const formats = new Set(t.level_groups?.length ? t.level_groups.map((g) => g.format) : [t.format])
-  if (formats.size > 1) return 'По группам'
+  if (formats.size > 1) return tr('По группам')
   const [format] = formats
-  return FORMAT_LABELS[format] ?? format
+  return tr(FORMAT_LABELS[format] ?? format)
 }
 
 /** Short human description of how leaderboard points are calculated. */
@@ -106,5 +107,5 @@ export function formatParticipationPrice(
   if (typeof value === 'string' && value.trim()) {
     return value.trim()
   }
-  return 'Цена не указана'
+  return tr('Цена не указана')
 }

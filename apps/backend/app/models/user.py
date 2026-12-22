@@ -36,6 +36,9 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), nullable=False, default=UserRole.user.value)
     # 'female' | 'male' | None (not set). Used by mixed-pairs tournaments.
     gender: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    # 'ru' | 'en': language of the bot's messages. Taken from Telegram on first
+    # login, then follows the switch in the app.
+    language: Mapped[str | None] = mapped_column(String(2), nullable=True)
     organizer_approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     community_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     community_chat_thread_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

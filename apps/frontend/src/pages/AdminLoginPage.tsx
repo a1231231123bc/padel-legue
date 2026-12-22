@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Lock, LogIn } from 'lucide-react'
 import { usersApi } from '@/lib/api'
 import { getTgUser } from '@/lib/telegram'
+import { tr } from '@/i18n'
 
 const ADMIN_TG_KEY = 'padelbook_admin_tg_id'
 
@@ -29,7 +30,7 @@ export function AdminLoginPage() {
     setError('')
     const id = telegramId.trim()
     if (!id || !/^\d+$/.test(id)) {
-      setError('Введите корректный Telegram ID')
+      setError(tr('Введите корректный Telegram ID'))
       return
     }
 
@@ -37,14 +38,14 @@ export function AdminLoginPage() {
     try {
       const user = await usersApi.me()
       if (user.role !== 'admin' && user.role !== 'superadmin') {
-        setError('У вас нет прав администратора')
+        setError(tr('У вас нет прав администратора'))
         setLoading(false)
         return
       }
       setAdminTgId(id)
       navigate('/admin/dashboard', { replace: true })
     } catch {
-      setError('Не удалось проверить доступ. Попробуйте снова.')
+      setError(tr('Не удалось проверить доступ. Попробуйте снова.'))
     } finally {
       setLoading(false)
     }
@@ -91,14 +92,14 @@ export function AdminLoginPage() {
             ) : (
               <>
                 <LogIn className="w-5 h-5" strokeWidth={2} />
-                Войти
+                {tr('Войти')}
               </>
             )}
           </button>
         </div>
 
         <p className="text-center text-tg-muted/40 text-xs mt-6">
-          Доступ только для администраторов
+          {tr('Доступ только для администраторов')}
         </p>
       </div>
     </div>

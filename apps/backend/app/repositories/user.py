@@ -50,6 +50,9 @@ class UserRepository:
             if user.photo_url != data.photo_url:
                 user.photo_url = data.photo_url
                 changed = True
+            if not user.language and data.language:
+                user.language = data.language
+                changed = True
             if changed:
                 await self._session.flush()
             return user, False

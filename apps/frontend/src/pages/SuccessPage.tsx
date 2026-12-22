@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { CalendarDays, CheckCircle2, Clock3, ClipboardList, Coins, Volleyball } from 'lucide-react'
 import type { Booking } from '@/lib/api'
 import { formatDate, formatTime } from '@/lib/utils'
+import { tr } from '@/i18n'
 
 export function SuccessPage() {
   const navigate = useNavigate()
@@ -20,9 +21,9 @@ export function SuccessPage() {
         <Volleyball className="h-10 w-10 text-tg-accent" strokeWidth={2} />
       </div>
 
-      <h1 className="text-tg-text font-extrabold text-2xl mb-1">Готово!</h1>
+      <h1 className="text-tg-text font-extrabold text-2xl mb-1">{tr('Готово!')}</h1>
       <p className="text-tg-muted text-sm mb-6 text-center">
-        Корт успешно забронирован. Хорошей игры!
+        {tr('Корт успешно забронирован. Хорошей игры!')}
       </p>
 
       {/* Ticket */}
@@ -33,28 +34,28 @@ export function SuccessPage() {
 
         {/* Code */}
         <div className="text-center mb-4">
-          <p className="ui-labelst mb-1">Код бронирования</p>
+          <p className="ui-labelst mb-1">{tr('Код бронирования')}</p>
           <p className="text-tg-accent font-extrabold text-3xl tracking-widest">{booking.code}</p>
         </div>
 
         <div className="border-t border-dashed border-tg-border mb-4" />
 
         <div className="flex flex-col gap-2.5">
-          <TicketRow icon={CalendarDays} label="Дата" value={formatDate(booking.date)} />
+          <TicketRow icon={CalendarDays} label={tr('Дата')} value={formatDate(booking.date)} />
           <TicketRow
             icon={Clock3}
-            label="Время"
+            label={tr('Время')}
             value={`${formatTime(booking.start_time)} – ${formatTime(booking.end_time)}`}
           />
           <TicketRow
             icon={Coins}
-            label="Сумма"
+            label={tr('Сумма')}
             value={`${booking.total_price} ${booking.currency}`}
           />
           <TicketRow
             icon={ClipboardList}
-            label="Статус"
-            value={booking.status === 'confirmed' ? 'Подтверждено' : 'Ожидание'}
+            label={tr('Статус')}
+            value={booking.status === 'confirmed' ? tr('Подтверждено') : tr('Ожидание')}
           />
         </div>
       </div>
@@ -64,13 +65,13 @@ export function SuccessPage() {
         onClick={() => navigate('/bookings')}
         className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3"
       >
-        Мои брони
+        {tr('Мои брони')}
       </button>
       <button
         onClick={() => navigate('/home')}
         className="w-full bg-tg-card text-tg-text font-bold text-sm py-3 rounded-3xl active:opacity-70"
       >
-        На главную
+        {tr('На главную')}
       </button>
     </div>
   )
@@ -92,7 +93,7 @@ function TicketRow({
       </span>
       <span className="text-tg-muted text-sm flex-1">{label}</span>
       <span className="text-tg-text text-sm font-semibold inline-flex items-center gap-1.5">
-        {label === 'Статус' && value === 'Подтверждено' && <CheckCircle2 className="h-4 w-4 text-tg-accent" strokeWidth={2} />}
+        {label === tr('Статус') && value === tr('Подтверждено') && <CheckCircle2 className="h-4 w-4 text-tg-accent" strokeWidth={2} />}
         {value}
       </span>
     </div>

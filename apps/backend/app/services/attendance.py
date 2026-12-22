@@ -23,6 +23,7 @@ from sqlalchemy.orm import selectinload
 
 from app.config import settings
 from app.domains.tournaments.timeutil import tournament_start_utc, tournament_tz
+from app.i18n import lang_of, tr
 from app.models.tournament import (
     ParticipantStatus,
     Tournament,
@@ -73,11 +74,11 @@ def confirmation_is_due(tournament: Tournament, now: datetime | None = None) -> 
     return moment is not None and (now or datetime.now(UTC)) >= moment
 
 
-def attendance_keyboard(entry_code: str) -> dict:
+def attendance_keyboard(entry_code: str, lang: str | None = None) -> dict:
     return {
         "inline_keyboard": [[
-            {"text": "✅ Буду", "callback_data": f"attend:yes:{entry_code}"},
-            {"text": "❌ Не смогу", "callback_data": f"attend:no:{entry_code}"},
+            {"text": tr("✅ Буду", lang), "callback_data": f"attend:yes:{entry_code}"},
+            {"text": tr("❌ Не смогу", lang), "callback_data": f"attend:no:{entry_code}"},
         ]]
     }
 
@@ -91,22 +92,26 @@ def _mention(user: User) -> str:
     return f'<a href="tg://user?id={user.telegram_id}">{escape(user.full_name)}</a>'
 
 
-def _when(tournament: Tournament) -> str:
+def _when(tournament: Tournament, lang: str | None) -> str:
     try:
         day = datetime.strptime(tournament.date, "%Y-%m-%d").strftime("%d.%m")
     except ValueError:
         day = tournament.date
-    return f"{day} в {(tournament.start_time or '')[:5]}"
+    return tr("{day} в {time}", lang, day=day, time=(tournament.start_time or "")[:5])
 
 
-async def _ask(db: AsyncSession, tournament: Tournament, now: datetime) -> int:
+def _ask_text(tournament: Tournament, lang: str | None) -> str:
     lines = [
-        f"⏰ Скоро игра: <b>{escape(tournament.title)}</b>",
-        f"📅 {_when(tournament)}",
+        tr("⏰ Скоро игра: <b>{title}</b>", lang, title=escape(tournament.title)),
+        f"📅 {_when(tournament, lang)}",
     ]
     if (tournament.venue_name or "").strip():
         lines.append(f"📍 {escape(tournament.venue_name.strip())}")
-    lines += ["", "Подтвердите, что придёте."]
+    lines += ["", tr("Подтвердите, что придёте.", lang)]
+    return "\n".join(lines)
+
+
+async def _ask(db: AsyncSession, tournament: Tournament, now: datetime) -> int:
     asked = 0
     for p in tournament.participants:
         if (
@@ -119,9 +124,9 @@ async def _ask(db: AsyncSession, tournament: Tournament, now: datetime) -> int:
         await enqueue_telegram_message(
             db,
             chat_id=p.user.telegram_id,
-            text="\n".join(lines),
+            text=_ask_text(tournament, lang_of(p.user)),
             parse_mode="HTML",
-            reply_markup=attendance_keyboard(tournament.entry_code),
+            reply_markup=attendance_keyboard(tournament.entry_code, lang_of(p.user)),
         )
         p.attendance_requested_at = now
         asked += 1
@@ -146,7 +151,9 @@ async def _report(db: AsyncSession, tournament: Tournament, start: datetime, now
 
     tournament.attendance_reported_at = now
     organizer = tournament.organizer
-    header = f"⚠️ <b>{escape(tournament.title)}</b>, {_when(tournament)}"
+    # The group and the organizer read the organizer's language.
+    lang = lang_of(organizer)
+    header = f"⚠️ <b>{escape(tournament.title)}</b>, {_when(tournament, lang)}"
 
     if reachable and organizer and organizer.community_chat_id:
         await enqueue_telegram_message(
@@ -155,23 +162,23 @@ async def _report(db: AsyncSession, tournament: Tournament, start: datetime, now
             message_thread_id=organizer.community_chat_thread_id,
             text="\n".join([
                 header,
-                "Ещё не подтвердили участие:",
+                tr("Ещё не подтвердили участие:", lang),
                 *(f"• {_mention(p.user)}" for p in reachable),
                 "",
-                "Ответьте кнопкой ниже.",
+                tr("Ответьте кнопкой ниже.", lang),
             ]),
             parse_mode="HTML",
-            reply_markup=attendance_keyboard(tournament.entry_code),
+            reply_markup=attendance_keyboard(tournament.entry_code, lang),
         )
 
     by_hand = [p for p in pending if p.user and not _has_chat(p.user)]
     if (reachable or by_hand) and _has_chat(organizer):
         lines = [header]
         if reachable:
-            lines += ["Не подтвердили участие:", *(f"• {_mention(p.user)}" for p in reachable)]
+            lines += [tr("Не подтвердили участие:", lang), *(f"• {_mention(p.user)}" for p in reachable)]
         if by_hand:
             lines += [
-                "Без Telegram, бот их не спрашивал:",
+                tr("Без Telegram, бот их не спрашивал:", lang),
                 *(f"• {escape(p.user.full_name)}" for p in by_hand),
             ]
         await enqueue_telegram_message(
@@ -179,7 +186,7 @@ async def _report(db: AsyncSession, tournament: Tournament, start: datetime, now
             chat_id=organizer.telegram_id,
             text="\n".join(lines),
             parse_mode="HTML",
-            button_text="Открыть турнир",
+            button_text=tr("Открыть турнир", lang),
             button_url=tournament_deep_link(tournament.entry_code),
         )
     return True
@@ -222,12 +229,12 @@ async def confirm_attendance(db: AsyncSession, tournament: Tournament, user_id: 
     Raises ``ValueError`` when the user can't confirm.
     """
     if tournament.status != TournamentStatus.registration:
-        raise ValueError("Подтверждение уже закрыто")
+        raise ValueError(tr("Подтверждение уже закрыто"))
     participant = next((p for p in tournament.participants if p.user_id == user_id), None)
     if participant is None:
-        raise ValueError("Вы не записаны на этот турнир")
+        raise ValueError(tr("Вы не записаны на этот турнир"))
     if participant.status == ParticipantStatus.waitlisted.value:
-        raise ValueError("Вы в листе ожидания, место пока не освободилось")
+        raise ValueError(tr("Вы в листе ожидания, место пока не освободилось"))
     if participant.status == ParticipantStatus.invited.value:
         # Answering "I'm coming" also accepts the place offered from the wait list.
         participant.status = ParticipantStatus.confirmed.value

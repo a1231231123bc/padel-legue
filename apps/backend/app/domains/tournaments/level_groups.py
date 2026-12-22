@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.tournaments.formats import get_format
 from app.domains.tournaments.formats._scheduler import fmt_clock, parse_start_minutes
+from app.i18n import tr
 from app.models.tournament import (
     MatchStatus,
     Tournament,
@@ -64,15 +65,15 @@ def group_by_no(tournament, group_no: int | None) -> dict | None:
 
 def build_group(no: int, *, name: str, fmt: TournamentFormat, court_numbers: list[int], rounds: int | None) -> dict:
     """Validate one group's configuration and return its stored form."""
-    name = name.strip()[:NAME_MAX] or f"Группа {no}"
+    name = name.strip()[:NAME_MAX] or tr("Группа {no}", no=no)
     if fmt not in GROUP_FORMATS:
-        raise ValueError(f"{name}: этот формат нельзя выбрать для группы")
+        raise ValueError(tr("{name}: этот формат нельзя выбрать для группы", name=name))
     if not court_numbers:
-        raise ValueError(f"{name}: выберите хотя бы один корт")
+        raise ValueError(tr("{name}: выберите хотя бы один корт", name=name))
     if rounds is not None:
         low, high = GROUP_FORMATS[fmt]
         if not low <= rounds <= high:
-            raise ValueError(f"{name}: количество раундов должно быть от {low} до {high}")
+            raise ValueError(tr("{name}: количество раундов должно быть от {low} до {high}", name=name, low=low, high=high))
     return {
         "no": no,
         "name": name,
@@ -85,27 +86,27 @@ def build_group(no: int, *, name: str, fmt: TournamentFormat, court_numbers: lis
 def check_courts(groups: list[dict], courts_count: int) -> None:
     courts = [c for g in groups for c in g["court_numbers"]]
     if len(courts) != len(set(courts)):
-        raise ValueError("Один корт нельзя отдать двум группам")
+        raise ValueError(tr("Один корт нельзя отдать двум группам"))
     if len(courts) > courts_count:
-        raise ValueError(f"В турнире {courts_count} корт(а/ов), а группам отдано {len(courts)}")
+        raise ValueError(tr("В турнире {courts} корт(а/ов), а группам отдано {given}", courts=courts_count, given=len(courts)))
 
 
 def check_group_size(group: dict, players: int) -> None:
     """Raise a user-facing error when the group can't play its format."""
     name = group["name"]
     if players < 4:
-        raise ValueError(f"{name}: нужно минимум 4 игрока, сейчас {players}")
+        raise ValueError(tr("{name}: нужно минимум 4 игрока, сейчас {n}", name=name, n=players))
     fmt = TournamentFormat(group["format"])
     if fmt == TournamentFormat.round_robin and players % 2:
-        raise ValueError(f"{name}: для фикс-пар нужно чётное число игроков, сейчас {players}")
+        raise ValueError(tr("{name}: для фикс-пар нужно чётное число игроков, сейчас {n}", name=name, n=players))
     if fmt == TournamentFormat.king_of_court:
         # The ladder has no substitutes: a fifth player would never get on court.
         need = len(group["court_numbers"]) * 4
         if players != need:
-            raise ValueError(
-                f"{name}: для «Короля корта» нужно ровно 4 игрока на корт "
-                f"(нужно {need}, сейчас {players})"
-            )
+            raise ValueError(tr(
+                "{name}: для «Короля корта» нужно ровно 4 игрока на корт (нужно {need}, сейчас {n})",
+                name=name, need=need, n=players,
+            ))
 
 
 class _MatchView:
