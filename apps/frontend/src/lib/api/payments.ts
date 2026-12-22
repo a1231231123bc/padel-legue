@@ -15,6 +15,12 @@ export interface WalletInfo {
   currency: string
 }
 
+export interface WalletTransactions {
+  balance: number
+  currency: string
+  transactions: { id: number; amount: number; type: string; created_at: string }[]
+}
+
 export interface TournamentCheckoutResponse {
   status: string
   payment_id: number
@@ -77,5 +83,7 @@ export const paymentsApiClient = {
         { tournament_code: tournamentCode ?? '' },
       )
       .then((r) => r.data),
+  getWalletTransactions: () =>
+    paymentsApi.get<WalletTransactions>('/wallet/transactions').then((r) => r.data),
   getWallet: () => paymentsApi.get<WalletInfo>('/wallet').then((r) => r.data),
 }

@@ -96,4 +96,13 @@ EN: dict[str, str] = {
     "{name}: для «Короля корта» нужно ровно 4 игрока на корт (нужно {need}, сейчас {n})": "{name}: King of the court needs exactly 4 players per court (need {need}, now {n})",
     "Картинка больше 2 МБ": "The picture is larger than 2 MB",
     "Нужна картинка в формате JPEG": "The picture must be a JPEG",
+    "Учёт этого турнира закрыт, списать взнос нельзя": "The books of this tournament are closed, the fee can't be taken",
+    "Взнос этого игрока уже отмечен": "This player's fee is already recorded as paid",
+    "На балансе не хватает денег": "Not enough money on the balance",
+    "Сначала запишитесь на турнир": "Sign up for the tournament first",
+    "С баланса списан взнос за турнир «{title}»: {amount} AED.": "The fee for “{title}” was taken from your balance: {amount} AED.",
+    "На балансе: {balance} AED.": "Balance: {balance} AED.",
+    "Ваш баланс пополнен на {amount} AED.": "Your balance was topped up by {amount} AED.",
+    "С вашего баланса списано {amount} AED.": "{amount} AED was taken off your balance.",
+    "У вас есть деньги на балансе. Сначала заберите их у организатора.": "You still have money on your balance. Get it back from the organizer first.",
 }

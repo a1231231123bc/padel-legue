@@ -340,15 +340,18 @@ async def refresh_community_announcement_for_tournament(db, tournament_id: int) 
     Call after any participant list change (manual add, kick, replace, leave)."""
     from app.repositories.court import CourtRepository
     from app.repositories.tournament import TournamentRepository
+    from app.repositories.user import UserRepository
 
     repo = TournamentRepository(db)
     tournament = await repo.get(tournament_id)
     if not tournament:
         return
-    org = getattr(tournament, "organizer", None)
-    chat_id = getattr(org, "community_chat_id", None) if org else None
-    msg_id = getattr(tournament, "community_announcement_message_id", None)
-    if not chat_id or not msg_id:
+    org = tournament.organizer
+    msg_id = tournament.community_announcement_message_id
+    if not msg_id:
+        return
+    chat = await UserRepository(db).community_chat(org)
+    if chat is None:
         return
     participants_count = await repo.count_participants(tournament.id)
     participant_names = await repo.get_confirmed_participant_names(tournament.id)
@@ -356,7 +359,7 @@ async def refresh_community_announcement_for_tournament(db, tournament_id: int) 
     court = await CourtRepository(db).get_by_name(tournament.venue_name or "")
     venue_maps_url = court.maps_url if court else None
     await refresh_community_announcement(
-        chat_id=chat_id,
+        chat_id=chat[0],
         message_id=msg_id,
         tournament=tournament,
         participants_count=participants_count,

@@ -1,0 +1,144 @@
+"""One community chat for the whole club: a single /link serves every organizer."""
+
+from __future__ import annotations
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.config import settings
+from app.database import get_db
+from app.dependencies import get_current_user
+from app.main import app
+from app.services import telegram_notifications
+
+APP_CHAT, CLUB_CHAT = -1001, -1002
+
+
+@pytest.fixture
+async def calls(monkeypatch):
+    calls = []
+
+    async def _send(**kwargs):
+        calls.append(("send", kwargs["chat_id"], kwargs.get("message_thread_id")))
+        return 77
+
+    async def _edit(**kwargs):
+        calls.append(("edit", kwargs["chat_id"], kwargs["message_id"]))
+
+    monkeypatch.setattr(telegram_notifications, "send_telegram_message", _send)
+    monkeypatch.setattr(telegram_notifications, "edit_telegram_message", _edit)
+    monkeypatch.setattr(settings, "community_chat_shared", True)
+    monkeypatch.setattr(settings, "bot_secret", "s3cret")
+    return calls
+
+
+@pytest.fixture
+async def client(session_factory):
+    async def _db():
+        async with session_factory() as s:
+            yield s
+            await s.commit()
+
+    async def _user():
+        async with session_factory() as s:
+            return await s.get(type(c.user), c.user.id)
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://t/api/v1") as c:
+        app.dependency_overrides[get_db] = _db
+        app.dependency_overrides[get_current_user] = _user
+        yield c
+    app.dependency_overrides.clear()
+
+
+async def _link(client, user, chat_id, thread_id=None, auto=False):
+    return await client.post(
+        "/internal/organizer-community-chat",
+        json={"telegram_id": user.telegram_id, "chat_id": chat_id, "message_thread_id": thread_id,
+              "auto": auto},
+        headers={"X-Bot-Secret": "s3cret"},
+    )
+
+
+async def _open_game(client, user) -> int:
+    client.user = user
+    r = await client.post("/tournaments/", json={
+        "title": "Игра", "format": "americano", "date": "2027-03-10", "start_time": "19:00",
+        "venue_name": "Bloom", "courts_count": 1, "min_level": "D-", "max_level": "C+",
+        "format_settings": {"participation_price_aed": 120},
+    })
+    assert r.status_code == 201, r.text
+    tid = r.json()["id"]
+    assert (await client.post(f"/tournaments/{tid}/open")).status_code == 200
+    return tid
+
+
+async def test_one_link_serves_every_admin(client, calls, make_user):
+    pavel, david = await make_user(role="admin"), await make_user(role="admin")
+    player = await make_user()
+    # A player cannot redirect the club's posts through the profile API.
+    client.user = player
+    await client.patch("/users/me", json={"community_chat_id": -666})
+    await _open_game(client, david)
+    assert calls == []
+
+    assert (await _link(client, player, -666)).status_code == 403
+    assert (await _link(client, pavel, APP_CHAT, 7)).json()["shared"] is True
+    game = await _open_game(client, david)
+    assert calls == [("send", APP_CHAT, 7)]
+    assert (await client.get("/users/me")).json()["community_chat_id"] == APP_CHAT
+    client.user = player
+    await client.post(f"/tournaments/{game}/leave")
+    entry = (await client.get(f"/tournaments/{game}")).json()["entry_code"]
+    assert (await client.post(f"/tournaments/join/{entry}")).status_code == 200
+    assert calls[-1] == ("edit", APP_CHAT, 77)
+
+    # The latest /link wins, and posts of the old chat are not edited in the new one.
+    calls.clear()
+    await _link(client, david, CLUB_CHAT)
+    assert (await client.post(f"/tournaments/{game}/leave")).status_code == 200
+    assert calls == []
+    await _open_game(client, pavel)
+    assert calls == [("send", CLUB_CHAT, None)]
+
+    # Any admin can unlink it for everybody.
+    calls.clear()
+    client.user = pavel
+    await client.patch("/users/me", json={"community_chat_id": None})
+    await _open_game(client, david)
+    assert calls == []
+
+
+async def test_adding_the_bot_links_the_group(client, calls, make_user):
+    pavel, david, player = await make_user(role="admin"), await make_user(role="admin"), await make_user()
+    assert (await _link(client, player, -666, auto=True)).status_code == 403
+    assert (await _link(client, pavel, APP_CHAT, auto=True)).json()["ok"] is True
+    # A topic chosen with /link survives adding the bot again.
+    await _link(client, pavel, APP_CHAT, 7)
+    await _link(client, david, APP_CHAT, auto=True)
+    game = await _open_game(client, david)
+    assert calls == [("send", APP_CHAT, 7)]
+
+    # The group becomes a supergroup and gets a new id.
+    r = await client.post(
+        "/internal/community-chat-moved", json={"old_chat_id": APP_CHAT, "new_chat_id": CLUB_CHAT},
+        headers={"X-Bot-Secret": "s3cret"},
+    )
+    assert r.status_code == 200
+    calls.clear()
+    entry = (await client.get(f"/tournaments/{game}")).json()["entry_code"]
+    assert (await client.post(f"/tournaments/join/{entry}")).status_code == 200
+    assert calls == []
+    await _open_game(client, pavel)
+    assert calls == [("send", CLUB_CHAT, 7)]
+
+
+async def test_without_the_setting_chats_stay_personal(client, calls, make_user, monkeypatch):
+    monkeypatch.setattr(settings, "community_chat_shared", False)
+    pavel, david = await make_user(role="admin"), await make_user(role="admin")
+    assert (await _link(client, pavel, CLUB_CHAT, auto=True)).json() == {"ok": False}
+    await _link(client, pavel, APP_CHAT)
+    await _open_game(client, david)
+    assert calls == []
+    await _open_game(client, pavel)
+    assert calls == [("send", APP_CHAT, None)]

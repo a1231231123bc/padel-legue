@@ -2,7 +2,7 @@ import { isAxiosError } from 'axios'
 import { api } from '@/lib/apiClient'
 
 /** All amounts are in fils (1 AED = 100). */
-export type Kind = 'fee' | 'income' | 'expense'
+export type Kind = 'fee' | 'income' | 'expense' | 'deposit' | 'payout'
 export type Category = 'courts' | 'balls' | 'prizes' | 'photo' | 'food' | 'other'
 
 export interface Entry {
@@ -14,6 +14,8 @@ export interface Entry {
   amount: number
   player_id: number | null
   is_paid: boolean
+  /** A fee taken from the player's balance, not handed over in cash. */
+  from_balance: boolean
   occurred_on: string
   due_on: string | null
   has_receipt: boolean
@@ -65,7 +67,7 @@ export interface TournamentDetail extends TournamentRow {
   reminded_at: string | null
   /** Opens the game in the Mini App, for sharing with players. */
   link: string
-  roster: { id: number; name: string; fee: Entry | null; left?: boolean }[]
+  roster: { id: number; name: string; balance: number; fee: Entry | null; left?: boolean }[]
   entries: Entry[]
   settled: boolean
 }
@@ -90,8 +92,26 @@ export interface Move extends Entry {
   balance: number
 }
 
+export interface PlayerBalance {
+  id: number
+  name: string
+  username: string | null
+  balance: number
+}
+
+export interface BalanceMove {
+  id: number
+  amount: number
+  type: string
+  tournament: string | null
+  balance_after: number
+  created_at: string
+}
+
 export interface Cash {
   total: number
+  /** Part of the box that still belongs to the players. */
+  on_balances: number
   to_receive: number
   to_pay: number
   pending: (Entry & { tournament: string | null })[]
@@ -161,6 +181,12 @@ export const acc = {
   savePlan: (id: number, plan: Plan) => api.put(`${A}/tournaments/${id}/plan`, plan),
   recordFee: (id: number, playerId: number, amount?: number) =>
     api.put(`${A}/tournaments/${id}/fees/${playerId}`, { amount }),
+  feeFromBalance: (id: number, playerId: number) =>
+    api.post(`${A}/tournaments/${id}/fees/${playerId}/from-balance`),
+  balances: () => get<{ total: number; players: PlayerBalance[] }>('/balances'),
+  balance: (playerId: number) => get<{ balance: number; moves: BalanceMove[] }>(`/balances/${playerId}`),
+  changeBalance: (playerId: number, body: { amount: number; direction: 'in' | 'out'; request_id: string }) =>
+    api.post<{ balance: number }>(`${A}/balances/${playerId}`, body),
   remind: (id: number) =>
     api.post<{ sent: number; unreachable: number }>(`${A}/tournaments/${id}/remind`).then((r) => r.data),
   close: (id: number) => api.post(`${A}/tournaments/${id}/close`),
