@@ -634,4 +634,12 @@ export const EN: Record<string, string> = {
   "Завершить после раунда {n}": "Finish after round {n}",
   "Раунд {n} станет последним, следующие раунды не будут сыграны. Продолжить?": "Round {n} will be the last one; later rounds will not be played. Continue?",
   "Не получилось завершить турнир": "Could not finish the tournament",
+  "Завершить после текущих раундов": "Finish after the current rounds",
+  "Каждая группа доиграет свой текущий раунд, следующие не будут сыграны. Продолжить?": "Each group will finish its current round; later rounds will not be played. Continue?",
+  "Чтобы исправить счёт, нажмите на матч": "Tap a match to correct its score",
+  "Счёт: геймы каждой пары": "Score: each pair's games",
+  "Новый счёт заменит прежний, таблица и рейтинг пересчитаются.": "The new score replaces the old one; the table and ratings are recalculated.",
+  "Результат сразу попадёт в таблицу турнира. Несколько сетов вводите через запятую: 6, 7 и 4, 5.": "The result goes straight to the table. Separate several sets with commas: 6, 7 and 4, 5.",
+  "Пара": "Pair",
+  "Победа = 3 очка. При равенстве выше тот, у кого лучше разница геймов": "A win = 3 points. Ties go to the better game difference",
 }

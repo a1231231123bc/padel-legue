@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.tournaments.formats import get_format
+from app.domains.tournaments.formats._rotations import fixed_pair_rounds
 from app.domains.tournaments.formats._scheduler import fmt_clock, parse_start_minutes
 from app.i18n import tr
 from app.models.tournament import (
@@ -218,52 +219,6 @@ def match_context(tournament: Tournament, match: TournamentMatch):
 def default_laps(pairs: int) -> int:
     """Two pairs would otherwise play a single match."""
     return 3 if pairs == 2 else 1
-
-
-def fixed_pair_rounds(pairs: int, courts: int) -> list[list[tuple[int, int]]]:
-    """Every pair meets every other pair once, no pair on two courts at a time.
-
-    Returns rounds of ``(pair_index, pair_index)``, at most ``courts`` each.
-    """
-    # Circle method; None is a day off when the number of pairs is odd.
-    ring: list[int | None] = list(range(pairs))
-    if pairs % 2:
-        ring.append(None)
-    size = len(ring)
-    circle: list[list[tuple[int, int]]] = []
-    for _ in range(size - 1):
-        circle.append([
-            (a, b)
-            for a, b in ((ring[i], ring[size - 1 - i]) for i in range(size // 2))
-            if a is not None and b is not None
-        ])
-        ring = [ring[0], ring[-1], *ring[1:-1]]
-    if courts >= pairs // 2:
-        return circle
-
-    # Fewer courts than matches in a full round: let the pairs that have
-    # played least and rested longest go first.
-    left = [m for r in circle for m in r]
-    played = [0] * pairs
-    last = [-1] * pairs
-    rounds: list[list[tuple[int, int]]] = []
-    while left:
-        busy: set[int] = set()
-        current: list[tuple[int, int]] = []
-        while len(current) < courts:
-            free = [m for m in left if not busy & set(m)]
-            if not free:
-                break
-            a, b = pick = min(free, key=lambda m: (played[m[0]] + played[m[1]], last[m[0]] + last[m[1]]))
-            left.remove(pick)
-            current.append(pick)
-            busy |= {a, b}
-        for m in current:
-            for pair in m:
-                played[pair] += 1
-                last[pair] = len(rounds)
-        rounds.append(current)
-    return rounds
 
 
 def _fixed_pair_matches(view: GroupView, teams: list[tuple[int, int]]) -> list[TournamentMatch]:

@@ -50,6 +50,20 @@ _SOLO_PER_GAME_FORMATS = {
     TournamentFormat.king_of_court,
 }
 
+# Every match is drawn at the start, so a result can be corrected later.
+_CORRECTABLE_FORMATS = {
+    TournamentFormat.round_robin,
+    TournamentFormat.americano,
+    TournamentFormat.doubles_matches,
+}
+
+# Formats that build the next round when the current one ends.
+_LADDER_FORMATS = {
+    TournamentFormat.mexicano,
+    TournamentFormat.king_of_court,
+    TournamentFormat.escalera,
+}
+
 
 def _court_numbers_for_start(tournament) -> list[int]:
     """Return court numbers for match distribution. Default [1,2,...,courts_count]."""
@@ -301,7 +315,8 @@ class TournamentRepository:
         """End an active tournament once the round being played now is done.
 
         The current round is the first round that still has unfinished
-        matches (or the last round, if every match is done). Matches of
+        matches (or the last round, if every match is done); every level
+        group has its own. Matches of
         later rounds are removed and ``format_settings.rounds`` is capped
         at the current round, so round-by-round formats stop building new
         rounds. If the current round is already complete, the tournament
@@ -323,24 +338,35 @@ class TournamentRepository:
                 m.team2_player1_id, m.team2_player2_id,
             )
 
-        unfinished = [
-            m for m in tournament.matches
-            if _playable(m) and m.status != MatchStatus.completed
-        ]
-        last_round = max(m.round for m in tournament.matches)
-        current_round = min((m.round for m in unfinished), default=last_round)
+        # Level groups play at their own pace: each one ends on its own round.
+        current: dict[int | None, int] = {}
+        for no in {m.group_no for m in tournament.matches}:
+            rounds = [m.round for m in tournament.matches if m.group_no == no]
+            unfinished = [
+                m.round for m in tournament.matches
+                if m.group_no == no and _playable(m) and m.status != MatchStatus.completed
+            ]
+            current[no] = min(unfinished, default=max(rounds))
 
-        later = [m for m in tournament.matches if m.round > current_round]
+        later = [m for m in tournament.matches if m.round > current[m.group_no]]
         if any(m.status != MatchStatus.scheduled or m.score_team1 for m in later):
             raise ValueError('В следующих раундах уже есть результаты, завершить после этого раунда нельзя')
         for m in later:
             tournament.matches.remove(m)  # delete-orphan cascade removes the row
 
+        current_round = max(current.values())
         settings = dict(tournament.format_settings or {})
         settings['rounds'] = current_round
+        if groups := groups_of(tournament):
+            # For fixed pairs a group's ``rounds`` counts laps, nothing to cap.
+            settings[level_groups.SETTINGS_KEY] = [
+                {**g, 'rounds': current[g['no']]}
+                if TournamentFormat(g['format']) in _LADDER_FORMATS and g['no'] in current else g
+                for g in groups
+            ]
         tournament.format_settings = settings
 
-        if not any(m.round <= current_round for m in unfinished):
+        if not any(_playable(m) and m.status != MatchStatus.completed for m in tournament.matches):
             tournament.status = TournamentStatus.completed
             tournament.completed_at = datetime.now(UTC)
 
@@ -529,7 +555,7 @@ class TournamentRepository:
         if locked is None:
             raise ValueError('Tournament not found')
         if await self._confirmed_count_fresh(tournament.id) >= locked.max_participants:
-            raise ValueError('Tournament is full')
+            raise ValueError(tr('В турнире нет свободных мест'))
         if is_mixed(locked):
             gender = await self._user_gender(user_id)
             if gender in GENDERS and (
@@ -618,7 +644,7 @@ class TournamentRepository:
 
         participants = [p for p in tournament.participants if p.status == ParticipantStatus.confirmed.value]
         if len(participants) < 4:
-            raise ValueError('Need at least 4 participants to start')
+            raise ValueError(tr('Для старта нужно минимум 4 участника.'))
 
         groups = groups_of(tournament)
         if groups:
@@ -693,7 +719,7 @@ class TournamentRepository:
         # (Americano, Mexicano, King of Court) can run with odd counts —
         # the leftover sits out the round and gets the average score.
         if len(participants) % 2 != 0:
-            raise ValueError('Need even number of participants')
+            raise ValueError(tr('Для фикс-пар нужно чётное число игроков, сейчас {n}', n=len(participants)))
 
         by_id = {p.user_id: p for p in participants}
         teams: list[tuple[int, int]] = []
@@ -858,7 +884,10 @@ class TournamentRepository:
         score_team2: str,
         winner_team: int,
         force_complete: bool = False,
+        allow_correction: bool = False,
     ) -> TournamentMatch:
+        """Record a result. ``allow_correction`` lets a moderator overwrite a
+        wrong one in formats where later matches don't depend on it."""
         player_ids = {
             match.team1_player1_id,
             match.team1_player2_id,
@@ -868,7 +897,13 @@ class TournamentRepository:
         if not force_complete and submitter_id not in player_ids:
             raise ValueError('You are not a participant of this match')
         if match.status == MatchStatus.completed:
-            raise ValueError('Match already completed')
+            if not (force_complete and allow_correction):
+                raise ValueError('Match already completed')
+            tournament = await self.get(match.tournament_id)
+            if tournament is None or match_context(tournament, match).format not in _CORRECTABLE_FORMATS:
+                raise ValueError(tr('В этом формате результат нельзя исправить: по нему уже составлены следующие матчи'))
+            await self._revert_match_stats([match])
+            match.is_walkover = False
 
         if force_complete:
             match.score_team1 = score_team1
@@ -980,12 +1015,15 @@ class TournamentRepository:
 
     async def revert_player_stats(self, tournament: Tournament) -> None:
         """Undo ``_update_leaderboard_stats`` for every counted match. Does not commit."""
+        await self._revert_match_stats(tournament.matches)
+
+    async def _revert_match_stats(self, matches: list[TournamentMatch]) -> None:
         from app.models.user import User
         from app.services.rating import revert_match_rating
 
         games: Counter[int] = Counter()
         wins: Counter[int] = Counter()
-        for m in tournament.matches:
+        for m in matches:
             if m.status != MatchStatus.completed or m.is_walkover:
                 continue  # never counted
             await revert_match_rating(self._db, m.id)
@@ -1098,7 +1136,10 @@ class TournamentRepository:
             # King of Court) the rules say the no-show team takes a 0:target
             # loss, so we honour the synthetic score ``walkover()`` wrote.
             if match.is_walkover and tournament_format not in _SOLO_PER_GAME_FORMATS:
-                t1_units, t2_units, p1_points, p2_points = 0, 0, 0, 0
+                t1_units, t2_units = 0, 0
+                p1_points, p2_points = points_split(
+                    team1_units=0, team2_units=0, winner_team=match.winner_team,
+                )
             else:
                 t1_units = parse_score_total(match.score_team1)
                 t2_units = parse_score_total(match.score_team2)

@@ -1,6 +1,13 @@
 """English for server-side texts. Key = the Russian text used in the code (see app/i18n.py)."""
 
 EN: dict[str, str] = {
+    "В турнире нет свободных мест": "The tournament is full",
+    "Для старта нужно минимум 4 участника.": "At least 4 players are needed to start.",
+    "Для фикс-пар нужно чётное число игроков, сейчас {n}": "Fixed pairs need an even number of players, now {n}",
+    "В этом формате результат нельзя исправить: по нему уже составлены следующие матчи": "This format can't have a result corrected: the next matches were drawn from it",
+    "Счёт команд не сходится. Введите, например, 6-4 и 4-6 или просто 6 и 4": "The two scores don't match. Enter, for example, 6-4 and 4-6, or just 6 and 4",
+    "Не получилось прочитать счёт. Введите, например, 6 и 4 или 6-4 и 4-6": "Couldn't read the score. Enter, for example, 6 and 4, or 6-4 and 4-6",
+    "Победитель не совпадает со счётом": "The winner doesn't match the score",
     "⏰ Через 15 минут — ваш матч в турнире «{title}»\nРаунд {round}, матч {match} · {time}": "⏰ Your match in “{title}” starts in 15 minutes\nRound {round}, match {match} · {time}",
     "Открыть турнир": "Open tournament",
     "✅ Новая запись: <b>{name}</b>": "✅ New sign-up: <b>{name}</b>",

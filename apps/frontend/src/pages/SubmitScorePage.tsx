@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, Info, Trophy } from 'lucide-react'
@@ -28,7 +28,18 @@ export function SubmitScorePage() {
 
   const match = tournament?.matches?.find(m => m.id === Number(matchId))
 
-  const { mutate: submit, isPending, isError } = useMutation({
+  const isCorrection = match?.status === 'completed'
+  const matchKey = match?.id
+  useEffect(() => {
+    if (!isCorrection || !match) return
+    setScoreTeam1(match.score_team1 ?? '')
+    setScoreTeam2(match.score_team2 ?? '')
+    setWinnerTeam((match.winner_team as 1 | 2 | null) ?? null)
+    // Once per match: a background refresh must not overwrite what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchKey, isCorrection])
+
+  const { mutate: submit, isPending, isError, error } = useMutation({
     mutationFn: () =>
       tournamentsApi.submitScore(Number(tournamentId), Number(matchId), {
         score_team1: scoreTeam1,
@@ -41,6 +52,7 @@ export function SubmitScorePage() {
     },
   })
 
+  const detail = (error as { response?: { data?: { detail?: unknown } } } | null)?.response?.data?.detail
   const canSubmit = scoreTeam1.trim() && scoreTeam2.trim() && winnerTeam !== null
 
   function teamLabel(
@@ -103,9 +115,9 @@ export function SubmitScorePage() {
           </div>
 
           <div>
-            <p className="ui-label mb-2.5">{tr('Счёт по сетам')}</p>
+            <p className="ui-label mb-2.5">{tr('Счёт: геймы каждой пары')}</p>
             <div className="flex gap-2 items-end">
-              {([[team1Label, scoreTeam1, setScoreTeam1, '6-4, 7-5'], [team2Label, scoreTeam2, setScoreTeam2, '4-6, 5-7']] as const).map(([label, value, set, ph], i) => (
+              {([[team1Label, scoreTeam1, setScoreTeam1, '6'], [team2Label, scoreTeam2, setScoreTeam2, '4']] as const).map(([label, value, set, ph], i) => (
                 <div key={i} className="contents">
                   {i === 1 && <span className="text-[12px] text-tg-muted pb-5">vs</span>}
                   <div className="flex-1">
@@ -126,11 +138,13 @@ export function SubmitScorePage() {
 
           <p className="flex gap-2.5 text-[14px] text-tg-muted leading-snug">
             <Info className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.8} />
-            {tr('Результат сразу попадёт в таблицу турнира.')}
+            {isCorrection
+              ? tr('Новый счёт заменит прежний, таблица и рейтинг пересчитаются.')
+              : tr('Результат сразу попадёт в таблицу турнира. Несколько сетов вводите через запятую: 6, 7 и 4, 5.')}
           </p>
 
           {isError && (
-            <p className="text-[#F2A08F] text-sm text-center">{tr('Не удалось сохранить. Проверьте, что вы участник матча и формат счёта вроде 6-4.')}</p>
+            <p className="text-[#F2A08F] text-sm text-center">{typeof detail === 'string' ? detail : tr('Не удалось сохранить. Попробуйте ещё раз.')}</p>
           )}
 
           <BloomButton onClick={() => submit()} disabled={!canSubmit || isPending} className="mt-auto">

@@ -18,6 +18,7 @@ from app.domains.payments.services.leave_refund import (
     refund_until,
 )
 from app.domains.tournaments.level_groups import groups_of
+from app.domains.tournaments.score import normalize_score
 from app.i18n import DEFAULT_LANG, Msg, Text, join_lines, lang_of, normalize_lang, render, tr
 from app.models.tournament import MatchStatus, ParticipantStatus, TournamentStatus
 from app.models.user import User, UserRole
@@ -1401,13 +1402,17 @@ async def submit_score(
 
     initial_status = tournament.status
     try:
+        score_team1, score_team2 = normalize_score(
+            body.score_team1, body.score_team2, body.winner_team
+        )
         match = await repo.submit_score(
             match,
             submitter_id=current_user.id,
-            score_team1=body.score_team1,
-            score_team2=body.score_team2,
+            score_team1=score_team1,
+            score_team2=score_team2,
             winner_team=body.winner_team,
             force_complete=True,
+            allow_correction=is_moderator,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

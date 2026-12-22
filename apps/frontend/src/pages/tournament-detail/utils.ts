@@ -27,6 +27,7 @@ export function formatLabel(t: Pick<Tournament, 'format' | 'level_groups'>): str
 
 /** Short human description of how leaderboard points are calculated. */
 export const FORMAT_POINTS_HINT: Record<string, string> = {
+  round_robin: 'Победа = 3 очка. При равенстве выше тот, у кого лучше разница геймов',
   americano: 'Очки = сумма геймов вашей пары',
   mexicano: 'Очки = сумма геймов; после раунда — пересортировка',
   king_of_court: 'Очки за корт: 1 = N, последний = 1. Победитель — целиком, проигравший — половину',
