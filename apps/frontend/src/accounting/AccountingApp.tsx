@@ -1,13 +1,15 @@
 import { useEffect } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BarChart3, ChevronLeft, LogOut, Wallet } from 'lucide-react'
+import { BarChart3, Bot, ChevronLeft, LogOut, Wallet } from 'lucide-react'
 import clsx from 'clsx'
 import { getInitData } from '@/lib/apiClient'
 import { initTelegram } from '@/lib/telegram'
 import { acc, day, httpStatus, statusNote } from './api'
 import type { Me } from './api'
+import { AssistantPage } from './AssistantPage'
 import { CashPage } from './CashPage'
+import { ConnectPage } from './ConnectPage'
 import { LoginPage } from './LoginPage'
 import { OverviewPage } from './OverviewPage'
 import { TournamentPage } from './TournamentPage'
@@ -15,6 +17,7 @@ import { Button, Loading } from './ui'
 import './accounting.css'
 
 export default function AccountingApp() {
+  const { pathname } = useLocation()
   const me = useQuery({
     queryKey: ['acc', 'me'],
     queryFn: acc.me,
@@ -40,6 +43,7 @@ export default function AccountingApp() {
       </div>
     )
   }
+  if (pathname === '/accounting/connect') return <ConnectPage me={me.data} />
   return <Shell me={me.data} />
 }
 
@@ -76,6 +80,8 @@ function Shell({ me }: { me: Me }) {
   const inTelegram = Boolean(getInitData())
   const all = useQuery({ queryKey: ['acc', 'overview', null], queryFn: () => acc.overview(null) })
   const recent = all.data?.tournaments.slice(0, 6) ?? []
+  // 404 where the assistant server is switched off: no menu item then.
+  const assistant = useQuery({ queryKey: ['acc', 'assistant'], queryFn: acc.assistant, retry: false })
   const nested = pathname.includes('/t/')
 
   useEffect(() => {
@@ -92,6 +98,7 @@ function Shell({ me }: { me: Me }) {
         <nav aria-label="Разделы">
           <NavLink end to="/accounting"><BarChart3 size={20} aria-hidden />Обзор</NavLink>
           <NavLink to="/accounting/cash"><Wallet size={20} aria-hidden />Касса</NavLink>
+          {assistant.data && <NavLink to="/accounting/assistant"><Bot size={20} aria-hidden />ИИ-ассистент</NavLink>}
           {recent.length > 0 && <span className="acc-side-label">Турниры</span>}
           {recent.map((t) => (
             <NavLink
@@ -124,11 +131,13 @@ function Shell({ me }: { me: Me }) {
           <nav className="acc-segment" aria-label="Разделы">
             <NavLink end to="/accounting">Обзор</NavLink>
             <NavLink to="/accounting/cash">Касса</NavLink>
+            {assistant.data && <NavLink to="/accounting/assistant">ИИ</NavLink>}
           </nav>
         )}
         <Routes>
           <Route path="/accounting" element={<OverviewPage today={me.today} />} />
           <Route path="/accounting/cash" element={<CashPage today={me.today} />} />
+          <Route path="/accounting/assistant" element={<AssistantPage />} />
           <Route path="/accounting/t/:id" element={<TournamentPage today={me.today} />} />
           <Route path="/accounting/t/:id/:tab" element={<TournamentPage today={me.today} />} />
           <Route path="*" element={<Navigate to="/accounting" replace />} />

@@ -1092,11 +1092,16 @@ async def add_manual_participant(
     if not _can_moderate_tournament(current_user, tournament):
         raise HTTPException(status_code=403, detail='Not the organizer')
 
-    manual_user, _ = await user_repo.get_or_create_manual_participant(
-        username=payload.username,
-        name=payload.name,
-        level=payload.level,
-    )
+    if payload.user_id is not None:
+        manual_user = await user_repo.get_by_id(payload.user_id)
+        if manual_user is None:
+            raise HTTPException(status_code=404, detail='User not found')
+    else:
+        manual_user, _ = await user_repo.get_or_create_manual_participant(
+            username=payload.username,
+            name=payload.name,
+            level=payload.level,
+        )
     if not manual_user.is_active:
         raise HTTPException(status_code=400, detail='User is disabled')
 

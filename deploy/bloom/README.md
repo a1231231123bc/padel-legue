@@ -28,5 +28,14 @@ Forge, Delovo and Supabase. Everything lives in `/opt/bloom-padel`.
 ## Update
 `deploy/bloom/deploy.sh` again. Migrations run automatically.
 
+## AI assistants (MCP)
+Admins connect Claude or ChatGPT to `https://<address>/mcp`; the steps and the
+list of connections are on the site under `/accounting/assistant`. It needs
+`WEBAPP_URL` in `.env` and the `@assistant` block from `Caddyfile.snippet` in
+`/etc/caddy/Caddyfile` (`deploy.sh` does not touch Caddy: add it by hand once).
+To let another assistant in, add its site to `MCP_REDIRECT_HOSTS`.
+To switch everything off, set `MCP_ENABLED` to `false` in `docker-compose.yml`.
+Check: `curl -i https://<address>/mcp` answers 401 with `WWW-Authenticate`.
+
 ## Restore a dump
 `docker compose exec -T postgres pg_restore -U bloom -d bloom --clean < backups/<file>.dump`

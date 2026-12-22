@@ -114,6 +114,13 @@ export interface Me {
   today: string
 }
 
+export interface AssistantConnection {
+  id: number
+  name: string
+  created_at: string
+  last_used_at: string | null
+}
+
 const A = '/accounting'
 const get = <T,>(url: string, params?: object) => api.get<T>(A + url, { params }).then((r) => r.data)
 
@@ -138,6 +145,12 @@ export const acc = {
     id ? api.put(`${A}/entries/${id}`, body) : api.post(`${A}/entries`, body),
   pay: (id: number) => api.post(`${A}/entries/${id}/pay`),
   remove: (id: number) => api.delete(`${A}/entries/${id}`),
+  assistant: () => get<{ url: string; connections: AssistantConnection[] }>('/assistant'),
+  disconnectAssistant: (id: number) => api.delete(`${A}/assistant/${id}`),
+  connectRequest: (request: string) =>
+    api.post<{ name: string; site: string }>(`${A}/assistant/request`, { request }).then((r) => r.data),
+  answerConnect: (request: string, allow: boolean) =>
+    api.post<{ redirect: string }>(`${A}/assistant/answer`, { request, allow }).then((r) => r.data),
   exportCsv: () => api.get<Blob>(`${A}/export.csv`, { responseType: 'blob' }).then((r) => r.data),
 }
 

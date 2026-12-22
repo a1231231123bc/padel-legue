@@ -3,11 +3,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.applications import Starlette
+from starlette.routing import Route
 
 from app import scheduler
 from app.config import settings
 from app.domains.accounting import auth as accounting_auth
 from app.domains.accounting import router as accounting
+from app.domains.assistant import router as assistant
 from app.domains.payments.routers import payments as payments_router
 from app.domains.payments.routers import wallet as wallet_router
 from app.logging_setup import configure_logging, get_logger
@@ -31,11 +34,29 @@ configure_logging()
 logger = get_logger(__name__)
 
 
+def _build_mcp() -> Starlette | None:
+    """MCP server for admins' AI assistants; off unless MCP_ENABLED is set."""
+    if not settings.mcp_ready:
+        if settings.mcp_enabled:
+            logger.warning("MCP_ENABLED is set but WEBAPP_URL is not: MCP server is off")
+        return None
+    from app.domains.assistant.server import build_app
+
+    return build_app()
+
+
+mcp_app = _build_mcp()
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     scheduler.start()
     try:
-        yield
+        if mcp_app is None:
+            yield
+        else:
+            async with mcp_app.router.lifespan_context(mcp_app):
+                yield
     finally:
         await scheduler.stop()
 
@@ -117,6 +138,14 @@ app.include_router(wallet_router.router, prefix="/api/v1/wallet", tags=["wallet"
 app.include_router(accounting_auth.router, prefix="/api/v1/accounting/auth", tags=["accounting"])
 app.include_router(accounting_auth.bot_router, prefix="/api/v1/internal", tags=["internal"])
 app.include_router(accounting.router, prefix="/api/v1/accounting", tags=["accounting"])
+app.include_router(
+    assistant.router, prefix="/api/v1/accounting/assistant", tags=["assistant"]
+)
+if mcp_app is not None:
+    # /mcp, /authorize, /token, /register, /revoke and /.well-known/oauth-*
+    app.router.routes.extend(
+        Route(r.path, endpoint=mcp_app) for r in mcp_app.routes if isinstance(r, Route)
+    )
 
 
 @app.get("/health")

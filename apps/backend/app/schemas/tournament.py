@@ -247,6 +247,7 @@ class ReplaceParticipantRequest(BaseModel):
 
 
 class ManualParticipantAddRequest(BaseModel):
+    user_id: int | None = None  # a player already in the app
     username: str | None = Field(None, max_length=100)
     name: str | None = Field(None, max_length=200)
     level: str | None = None
@@ -279,8 +280,8 @@ class ManualParticipantAddRequest(BaseModel):
 
     @model_validator(mode='after')
     def validate_payload(self):
-        if not self.username and not self.name:
-            raise ValueError('Provide username or name')
+        if self.user_id is None and not self.username and not self.name:
+            raise ValueError('Provide user_id, username or name')
         return self
 
 
