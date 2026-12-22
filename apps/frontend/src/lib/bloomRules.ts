@@ -10,9 +10,6 @@ export const BLOOM_RULES: RulesTexts = {
 - За сутки до игры бот попросит подтвердить участие. Если вы не ответили, за 10 часов до начала запись считается подтверждённой.
 - Игрок, который не пришёл и не предупредил, теряет доступ к играм сообщества.
 
-Оплата
-- Взнос оплачивается наличными на месте до начала игры.
-
 На корте
 - Приезжайте за 15–20 минут до старта, чтобы спокойно переодеться и размяться. Игра начинается вовремя.
 - Указывайте в профиле свой реальный уровень и записывайтесь на игры, которые ему подходят. Так интересно всем четверым.
@@ -33,9 +30,6 @@ Bloom Padel это место, где играют, знакомятся и ст
 - If you cancel later than that, the entry fee is still due in full, even if you do not come and even if there is a waiting list. Courts are booked for the full line-up.
 - The bot asks you to confirm 24 hours before the game. If you do not answer, your sign-up counts as confirmed 10 hours before the start.
 - A player who does not show up and gives no notice loses access to the community's games.
-
-Payment
-- The entry fee is paid in cash at the venue before the game starts.
 
 On court
 - Arrive 15–20 minutes before the start so you have time to change and warm up. Games start on time.
