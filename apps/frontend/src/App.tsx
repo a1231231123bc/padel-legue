@@ -230,7 +230,7 @@ function AppRoutes() {
         <Route path="/bookings" element={<BookingsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/rating" element={<RatingPage />} />
-        <Route path="/about" element={<AppInfoPage />} />
+        {!isBloom && <Route path="/about" element={<AppInfoPage />} />}
         <Route path="/admin/access" element={<AdminAccessPage />} />
         <Route path="/admin" element={<AdminLoginPage />} />
         <Route

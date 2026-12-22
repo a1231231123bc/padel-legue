@@ -1,4 +1,5 @@
 import random
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select, update
@@ -188,6 +189,12 @@ class TournamentRepository:
             .where(Tournament.id == tournament_id)
         )
         return result.scalar_one_or_none()
+
+    async def get_for_update(self, tournament_id: int) -> Tournament | None:
+        """Like ``get``, but nobody can join or change the tournament meanwhile."""
+        if await self._lock_tournament(tournament_id) is None:
+            return None
+        return await self.get(tournament_id)
 
     async def get_by_code(self, code: str) -> Tournament | None:
         result = await self._db.execute(
@@ -913,6 +920,27 @@ class TournamentRepository:
                 user.games_count += 1
                 if uid in winner_ids:
                     user.wins_count += 1
+
+    async def revert_player_stats(self, tournament: Tournament) -> None:
+        """Undo ``_update_leaderboard_stats`` for every counted match. Does not commit."""
+        from app.models.user import User
+        from app.services.rating import revert_match_rating
+
+        games: Counter[int] = Counter()
+        wins: Counter[int] = Counter()
+        for m in tournament.matches:
+            if m.status != MatchStatus.completed or m.is_walkover:
+                continue  # never counted
+            await revert_match_rating(self._db, m.id)
+            t1 = [i for i in (m.team1_player1_id, m.team1_player2_id) if i]
+            t2 = [i for i in (m.team2_player1_id, m.team2_player2_id) if i]
+            games.update(t1 + t2)
+            wins.update(t1 if m.winner_team == 1 else t2)
+        if not games:
+            return
+        for user in await self._db.scalars(select(User).where(User.id.in_(games))):
+            user.games_count = max(0, user.games_count - games[user.id])
+            user.wins_count = max(0, user.wins_count - wins[user.id])
 
     # ── Leaderboard ───────────────────────────────────────────────────────────
 

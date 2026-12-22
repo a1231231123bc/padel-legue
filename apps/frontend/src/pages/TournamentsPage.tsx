@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { EllipsisVertical, KeyRound, Plus, X } from 'lucide-react'
 import { tournamentsApi, usersApi, type Tournament } from '@/lib/api'
 import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tournaments/TournamentListCard'
+import { DeleteTournamentDialog } from '@/components/tournaments/DeleteTournamentDialog'
 import { ChampionsRibbon } from '@/components/tournaments/ChampionsRibbon'
 import { cn } from '@/lib/utils'
 import { isBloom } from '@/lib/theme'
@@ -75,7 +76,7 @@ export function TournamentsPage() {
   const [joinCode, setJoinCode] = useState('')
   const [showJoin, setShowJoin] = useState(false)
   const [actionsOpen, setActionsOpen] = useState(false)
-  const [deletingTournamentId, setDeletingTournamentId] = useState<number | null>(null)
+  const [tournamentToDelete, setTournamentToDelete] = useState<Tournament | null>(null)
   const stickyHeaderRef = useRef<HTMLDivElement | null>(null)
   const [stickyHeaderHeight, setStickyHeaderHeight] = useState(0)
   const [isHeaderScrolled, setIsHeaderScrolled] = useState(false)
@@ -140,19 +141,6 @@ export function TournamentsPage() {
       navigate(`/tournaments/${t.id}`)
     },
   })
-  const { mutate: deleteTournament } = useMutation({
-    mutationFn: (tournamentId: number) => tournamentsApi.delete(tournamentId),
-    onMutate: (tournamentId) => {
-      setDeletingTournamentId(tournamentId)
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['tournaments'] })
-    },
-    onSettled: () => {
-      setDeletingTournamentId(null)
-    },
-  })
-
   const canCreateTournament = me
     ? (me.role === 'admin' || me.role === 'superadmin' || (me.role === 'organizer' && me.organizer_approved))
     : false
@@ -167,12 +155,6 @@ export function TournamentsPage() {
     items.push({ key: 'participating', label: tr('Я участвую') })
     return items
   }, [canSeeMyTab])
-
-  function handleDeleteTournament(tournament: Tournament) {
-    const ok = window.confirm(tr('Удалить турнир «{title}» навсегда?', { title: tournament.title }))
-    if (!ok) return
-    deleteTournament(tournament.id)
-  }
 
   useEffect(() => {
     const header = stickyHeaderRef.current
@@ -373,9 +355,8 @@ export function TournamentsPage() {
               <TournamentListCard
                 t={t}
                 chatList={!isBloom}
-                canDelete={Boolean(me && t.organizer.id === me.id && ['draft', 'cancelled'].includes(t.status))}
-                deleting={deletingTournamentId === t.id}
-                onDelete={handleDeleteTournament}
+                canDelete={Boolean(me && (t.organizer.id === me.id || me.role === 'admin' || me.role === 'superadmin'))}
+                onDelete={setTournamentToDelete}
                 isParticipating={!!me && (t.participants?.some((p) => p.user.id === me.id && p.status !== 'waitlisted') ?? false)}
               />
               {index < visibleTournaments.length - 1 && (
@@ -439,6 +420,9 @@ export function TournamentsPage() {
           </div>
         </div>,
         document.body,
+      )}
+      {tournamentToDelete && (
+        <DeleteTournamentDialog tournament={tournamentToDelete} onClose={() => setTournamentToDelete(null)} />
       )}
     </div>
   )

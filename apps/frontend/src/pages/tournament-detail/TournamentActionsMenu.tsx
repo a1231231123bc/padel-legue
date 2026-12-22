@@ -21,7 +21,6 @@ interface Props {
   isCancelling: boolean
   onCancel: () => void
   canDelete: boolean
-  isDeleting: boolean
   onDelete: () => void
 }
 
@@ -40,7 +39,6 @@ export function TournamentActionsMenu({
   isCancelling,
   onCancel,
   canDelete,
-  isDeleting,
   onDelete,
 }: Props) {
   if (!open) return null
@@ -114,11 +112,10 @@ export function TournamentActionsMenu({
               onClose()
               onDelete()
             }}
-            disabled={isDeleting}
             className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 active:opacity-70 inline-flex items-center gap-2 disabled:opacity-60"
           >
             <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-            {isDeleting ? tr('Удаление...') : tr('Удалить турнир')}
+            {tr('Удалить турнир')}
           </button>
         )}
       </div>

@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.domains.accounting import service as svc
 from app.domains.accounting.auth import accounting_user
-from app.domains.accounting.models import AccountingEntry
 from app.models.tournament import Tournament, TournamentFormat, TournamentStatus
 from app.models.user import User, UserLevel
 from app.repositories.tournament import TournamentRepository
@@ -172,12 +171,7 @@ async def delete_game(
 ) -> dict[str, bool]:
     """Only a draft nobody has seen; an open game is cancelled in the app."""
     tournament = await _draft(db, game_id)
-    has_money = await db.scalar(
-        select(AccountingEntry.id)
-        .where(AccountingEntry.tournament_id == game_id, AccountingEntry.deleted_at.is_(None))
-        .limit(1)
-    )
-    if has_money:
+    if await svc.has_entries(db, game_id):
         raise HTTPException(status_code=409, detail="Сначала удалите расходы и доходы этой игры")
     await TournamentRepository(db).delete(tournament)
     return {"ok": True}

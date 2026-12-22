@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Clock, EllipsisVertical, Flag, LogOut, Play, Share2, Trophy, UserCheck, UserPlus } from 'lucide-react'
+import { Clock, EllipsisVertical, Flag, LogOut, Play, Share2, Trash2, Trophy, UserCheck, UserPlus } from 'lucide-react'
 import { CreditCard, Wallet } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentCheckoutResponse } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -23,6 +23,7 @@ import { ParticipantsSection } from './tournament-detail/ParticipantsSection'
 import { MatchesSection } from './tournament-detail/MatchesSection'
 import { LeaderboardSection } from './tournament-detail/LeaderboardSection'
 import { ChampionBanner } from './tournament-detail/ChampionBanner'
+import { DeleteTournamentDialog } from '@/components/tournaments/DeleteTournamentDialog'
 import { GroupTabs } from '@/components/bloom/LevelGroups'
 import { groupTournament } from '@/lib/levelGroups'
 import { BLOOM, isBloom } from '@/lib/theme'
@@ -207,13 +208,7 @@ export function TournamentDetailPage() {
     mutationFn: () => tournamentsApi.cancel(Number(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
-  const { mutate: deleteTournament, isPending: isDeletingTournament } = useMutation({
-    mutationFn: () => tournamentsApi.delete(Number(id)),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['tournaments'] })
-      navigate('/tournaments', { replace: true })
-    },
-  })
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const { mutate: kickParticipant, isPending: isKickingParticipant } = useMutation({
     mutationFn: (userId: number) => tournamentsApi.kickParticipant(Number(id), userId),
     onSuccess: () => {
@@ -287,7 +282,7 @@ export function TournamentDetailPage() {
   const statusLabel = STATUS_LABEL[currentTournament?.status ?? 'draft'] ?? STATUS_LABEL.draft
   const statusTextClass = STATUS_TEXT_CLASS[currentTournament?.status ?? 'draft'] ?? 'text-tg-muted'
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
-  const canDeleteTournament = !!currentTournament && isOrganizer && ['draft', 'cancelled'].includes(currentTournament.status)
+  const canDeleteTournament = !!currentTournament && (isOrganizer || isAdmin)
   const canEditTournament = !!currentTournament && isOrganizer && ['draft', 'registration'].includes(currentTournament.status)
   const availableTabs: Tab[] = useMemo(() => {
     const base: Tab[] = ['info']
@@ -647,13 +642,6 @@ export function TournamentDetailPage() {
     }
   }
 
-  function handleDeleteTournament() {
-    if (!currentTournament) return
-    const ok = window.confirm(tr('Удалить турнир навсегда? Это действие нельзя отменить.'))
-    if (!ok) return
-    deleteTournament()
-  }
-
   useEffect(() => {
     const styles = getComputedStyle(document.documentElement)
     const tgSecondary = styles.getPropertyValue('--tg-theme-secondary-bg-color').trim()
@@ -709,9 +697,15 @@ export function TournamentDetailPage() {
         isCancelling={isCancelling}
         onCancel={cancelTournament}
         canDelete={canDeleteTournament}
-        isDeleting={isDeletingTournament}
-        onDelete={handleDeleteTournament}
+        onDelete={() => setDeleteDialogOpen(true)}
       />
+      {deleteDialogOpen && (
+        <DeleteTournamentDialog
+          tournament={currentTournament}
+          onClose={() => setDeleteDialogOpen(false)}
+          onDeleted={() => navigate('/tournaments', { replace: true })}
+        />
+      )}
 
       <div className="bg-tg-bg">
         <PageHeader title="" backTo="/tournaments" className="pt-0 pb-0" />
@@ -958,6 +952,16 @@ export function TournamentDetailPage() {
           <LeaderboardSection tournament={shownTournament ?? currentTournament} myUserId={me?.id} />
         )}
 
+        {tab === 'info' && canDeleteTournament && (
+          <button
+            type="button"
+            onClick={() => setDeleteDialogOpen(true)}
+            className="mt-6 w-full min-h-[44px] inline-flex items-center justify-center gap-2 text-sm font-semibold text-red-400 active:opacity-70"
+          >
+            <Trash2 className="h-4 w-4" strokeWidth={2} />
+            {tr('Удалить турнир')}
+          </button>
+        )}
       </div>
 
       {/* Bloom: gender prompt for mixed-pairs tournaments */}

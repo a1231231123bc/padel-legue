@@ -11,6 +11,7 @@ from app.dependencies import (
     require_organizer_or_admin,
     require_tournament_creator,
 )
+from app.domains.accounting.service import has_entries
 from app.domains.tournaments.level_groups import groups_of
 from app.i18n import DEFAULT_LANG, Msg, Text, join_lines, lang_of, normalize_lang, render, tr
 from app.models.tournament import MatchStatus, ParticipantStatus, TournamentStatus
@@ -912,14 +913,45 @@ async def delete_tournament(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_organizer_or_admin),
 ):
+    """Erase a tournament in any status, as if it never took place.
+
+    Players of an unfinished one are told it is cancelled and get card payments
+    back; results already counted are taken out of the players' ratings.
+    Everything happens in one transaction: a failed refund keeps the tournament.
+    """
     repo = TournamentRepository(db)
-    tournament = await repo.get(tournament_id)
+    tournament = await repo.get_for_update(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     if not _can_moderate_tournament(current_user, tournament):
         raise HTTPException(status_code=403, detail='Not the organizer')
-    if tournament.status not in {TournamentStatus.draft, TournamentStatus.cancelled}:
-        raise HTTPException(status_code=400, detail='Only draft or cancelled tournament can be deleted')
+    if await has_entries(db, tournament_id):
+        raise HTTPException(
+            status_code=409,
+            detail=tr("У этой игры есть записи в бухгалтерии. Сначала удалите их там."),
+        )
+
+    refunded = 0
+    if tournament.status != TournamentStatus.completed:
+        from app.routers.internal import refund_tournament_on_cancel_inline
+        refunded = await refund_tournament_on_cancel_inline(db, tournament.id)
+    if tournament.status in (TournamentStatus.registration, TournamentStatus.active):
+        await _notify(
+            db=db,
+            user_ids=_participant_user_ids(tournament),
+            chat_ids=_participant_telegram_ids(tournament),
+            type="tournament_cancelled",
+            title=Msg("⛔ Турнир отменен: {title}", title=tournament.title),
+            body=Msg(
+                "Если вы оплачивали участие — средства возвращены на баланс в приложении."
+            ) if refunded else None,
+            link_url=None,  # the page is gone
+        )
+    await repo.revert_player_stats(tournament)
+    logger.info(
+        "Tournament %s (%s) deleted by user %s, refunded %s",
+        tournament.id, tournament.status.value, current_user.id, refunded,
+    )
     await repo.delete(tournament)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
