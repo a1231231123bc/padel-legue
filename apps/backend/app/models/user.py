@@ -74,10 +74,12 @@ class User(Base):
 
     @validates("level")
     def _sync_rating_with_level(self, _key: str, value: str) -> str:
-        # Until the first match, the rating simply mirrors the chosen level.
-        from app.services.rating import rating_for_level
+        # Level and rating are one scale (club table). Picking a level the
+        # rating doesn't fall into moves the rating to the middle of that
+        # level's band; a level that already matches the rating keeps it.
+        from app.services.rating import profile_level_for_rating, rating_for_level
 
-        if not self.games_count:
+        if self.rating is None or profile_level_for_rating(self.rating) != value:
             self.rating = rating_for_level(value)
         return value
 
