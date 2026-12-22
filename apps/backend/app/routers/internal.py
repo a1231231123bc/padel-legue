@@ -8,6 +8,7 @@ a tournament is cancelled in the same DB transaction.
 """
 
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from pydantic import BaseModel
@@ -74,6 +75,14 @@ class JoinFromCallbackBody(BaseModel):
     chat_id: int
     message_id: int
     language_code: str | None = None
+
+
+class SetLanguageBody(BaseModel):
+    telegram_id: int
+    first_name: str
+    last_name: str | None = None
+    username: str | None = None
+    language: Literal["ru", "en"]
 
 
 class LeaveFromCallbackBody(BaseModel):
@@ -296,6 +305,27 @@ async def join_from_callback(
     await db.commit()
 
     return {"ok": True, "user_id": user.id, "tournament_id": tournament.id, "language": lang_of(user)}
+
+
+@router.post("/set-language")
+async def set_language(
+    body: SetLanguageBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+):
+    """Player picked a language in the bot (/language). The app follows the same setting."""
+    user, _ = await UserRepository(db).upsert(
+        UserCreate(
+            telegram_id=body.telegram_id,
+            first_name=body.first_name,
+            last_name=body.last_name,
+            username=body.username,
+            language=body.language,
+        )
+    )
+    user.language = body.language
+    await db.commit()
+    return {"ok": True, "language": user.language}
 
 
 @router.post("/leave-from-callback")

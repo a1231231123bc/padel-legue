@@ -1,4 +1,5 @@
 import { LANGS, useLang } from '@/i18n'
+import { usersApi } from '@/lib/api'
 import { isBloom } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
@@ -29,6 +30,8 @@ export function LanguageSwitcher({ compact = false, className }: { compact?: boo
               if (active) return
               window.Telegram?.WebApp?.HapticFeedback?.selectionChanged()
               setLang(l.code)
+              // the bot and notifications follow the same choice
+              void usersApi.updateMe({ language: l.code }).catch(() => {})
             }}
             className={cn(
               'rounded-full font-bold uppercase tracking-wide transition-colors',
