@@ -8,6 +8,7 @@ import {
 import { adminApi, type AdminPaymentItem } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { BLOOM, isBloom } from '@/lib/theme'
+import { tr, locale } from '@/i18n'
 
 // Success / positive colour: PadelBook green, Bloom accent.
 const OK_COLOR = isBloom ? BLOOM.accent : '#14b875'
@@ -72,10 +73,10 @@ export function AdminPaymentsPage() {
     const detail = axErr?.response?.data?.detail ?? axErr?.message ?? ''
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 gap-4">
-        <p className="text-red-400 font-semibold">Ошибка загрузки</p>
+        <p className="text-red-400 font-semibold">{tr('Ошибка загрузки')}</p>
         {detail && <p className="text-tg-muted text-xs text-center max-w-xs break-all">{detail}</p>}
-        <button onClick={() => refetch()} className="text-tg-accent font-bold text-sm">Попробовать снова</button>
-        <button onClick={() => navigate(-1)} className="text-tg-muted text-sm">Назад</button>
+        <button onClick={() => refetch()} className="text-tg-accent font-bold text-sm">{tr('Попробовать снова')}</button>
+        <button onClick={() => navigate(-1)} className="text-tg-muted text-sm">{tr('Назад')}</button>
       </div>
     )
   }
@@ -90,8 +91,8 @@ export function AdminPaymentsPage() {
           <ArrowLeft className="w-4 h-4" strokeWidth={2} />
         </button>
         <div className="flex-1 min-w-0">
-          <h1 className="text-tg-text text-lg font-extrabold">Платежи</h1>
-          <p className="text-tg-muted text-xs">{s.total_count} всего · {s.completed_count} оплачено</p>
+          <h1 className="text-tg-text text-lg font-extrabold">{tr('Платежи')}</h1>
+          <p className="text-tg-muted text-xs">{s.total_count} {tr('всего')} · {s.completed_count} {tr('оплачено')}</p>
         </div>
         <button onClick={() => refetch()} className="w-9 h-9 rounded-full bg-tg-card border border-tg-border flex items-center justify-center text-tg-muted active:opacity-70">
           <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} strokeWidth={2} />
@@ -102,13 +103,13 @@ export function AdminPaymentsPage() {
         {/* Summary KPIs */}
         <div className="grid grid-cols-3 gap-2">
           <KpiCard icon={DollarSign} label="GMV" value={formatFils(s.gmv)} color={OK_COLOR} />
-          <KpiCard icon={ArrowDownCircle} label="Возвраты" value={formatFils(s.refunded_sum)} color="#8b5cf6" />
-          <KpiCard icon={XCircle} label="Ошибки" value={String(s.failed_count)} color="#ef4444" />
+          <KpiCard icon={ArrowDownCircle} label={tr('Возвраты')} value={formatFils(s.refunded_sum)} color="#8b5cf6" />
+          <KpiCard icon={XCircle} label={tr('Ошибки')} value={String(s.failed_count)} color="#ef4444" />
         </div>
 
         {/* Status filter */}
         <div>
-          <p className="text-tg-muted text-[10px] font-semibold uppercase mb-1.5">Статус</p>
+          <p className="text-tg-muted text-[10px] font-semibold uppercase mb-1.5">{tr('Статус')}</p>
           <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {STATUS_FILTERS.map((f) => (
               <button
@@ -120,7 +121,7 @@ export function AdminPaymentsPage() {
                     : 'bg-tg-card border border-tg-border text-tg-muted'
                 }`}
               >
-                {f.label}
+                {tr(f.label)}
               </button>
             ))}
           </div>
@@ -128,7 +129,7 @@ export function AdminPaymentsPage() {
 
         {/* Type filter */}
         <div>
-          <p className="text-tg-muted text-[10px] font-semibold uppercase mb-1.5">Тип</p>
+          <p className="text-tg-muted text-[10px] font-semibold uppercase mb-1.5">{tr('Тип')}</p>
           <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {TYPE_FILTERS.map((f) => (
               <button
@@ -140,7 +141,7 @@ export function AdminPaymentsPage() {
                     : 'bg-tg-card border border-tg-border text-tg-muted'
                 }`}
               >
-                {f.label}
+                {tr(f.label)}
               </button>
             ))}
           </div>
@@ -149,7 +150,7 @@ export function AdminPaymentsPage() {
         {/* Payments list */}
         <div className="bg-tg-card border border-tg-border rounded-tg overflow-hidden">
           {data.payments.length === 0 ? (
-            <div className="px-4 py-8 text-center text-tg-muted text-sm">Нет платежей</div>
+            <div className="px-4 py-8 text-center text-tg-muted text-sm">{tr('Нет платежей')}</div>
           ) : (
             <div className="divide-y divide-tg-border">
               {data.payments.map((p) => (
@@ -224,7 +225,7 @@ function PaymentRow({ payment: p, navigate }: { payment: AdminPaymentItem; navig
             </button>
           )}
           {!p.tournament_title && p.booking_id && (
-            <span className="text-tg-muted text-xs">Букинг #{p.booking_id}</span>
+            <span className="text-tg-muted text-xs">{tr('Букинг')} #{p.booking_id}</span>
           )}
         </div>
 
@@ -246,7 +247,7 @@ function PaymentRow({ payment: p, navigate }: { payment: AdminPaymentItem; navig
           ) : null}
           <span className="text-tg-muted text-[10px]">
             {p.created_at
-              ? new Date(p.created_at).toLocaleString('ru', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+              ? new Date(p.created_at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
               : '—'}
           </span>
         </div>
@@ -260,13 +261,13 @@ function PaymentRow({ payment: p, navigate }: { payment: AdminPaymentItem; navig
             {p.method === 'wallet' || p.method === 'wallet+card'
               ? <Wallet className="w-2.5 h-2.5" strokeWidth={2.5} />
               : <CreditCard className="w-2.5 h-2.5" strokeWidth={2.5} />}
-            {method.label}
+            {tr(method.label)}
           </span>
           <span
             className="text-[9px] font-bold px-2 py-0.5 rounded-full"
             style={{ backgroundColor: `${st.color}15`, color: st.color }}
           >
-            {st.label}
+            {tr(st.label)}
           </span>
           {p.fee_amount != null && p.fee_amount > 0 && (
             <span className="text-tg-muted text-[9px]">fee: {p.fee_amount.toFixed(2)}</span>
@@ -283,7 +284,7 @@ function PaymentRow({ payment: p, navigate }: { payment: AdminPaymentItem; navig
         <p className="text-tg-text text-sm font-extrabold">{formatFils(p.amount, p.currency)}</p>
         {p.wallet_amount > 0 && p.method === 'wallet+card' && (
           <p className="text-tg-muted text-[9px]">
-            кошелёк {formatFils(p.wallet_amount)} + карта {formatFils(p.amount - p.wallet_amount)}
+            {tr('кошелёк')} {formatFils(p.wallet_amount)} + {tr('карта')} {formatFils(p.amount - p.wallet_amount)}
           </p>
         )}
       </div>

@@ -14,6 +14,7 @@ import { ConfirmPage } from '@/pages/ConfirmPage'
 import { SuccessPage } from '@/pages/SuccessPage'
 import { BookingsPage } from '@/pages/BookingsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
+import { RulesPage } from '@/pages/RulesPage'
 import { TournamentsPage } from '@/pages/TournamentsPage'
 import { TournamentDetailPage } from '@/pages/TournamentDetailPage'
 import { OnboardingPage } from '@/pages/OnboardingPage'
@@ -44,12 +45,18 @@ const PaymentZiinaRedirectPage = lazy(() => import('@/pages/PaymentZiinaRedirect
 import { cloudGet, cloudSet, getTgStartParam, initTelegram } from '@/lib/telegram'
 import { tournamentsApi, usersApi } from '@/lib/api'
 import { BRAND_NAME, isBloom } from '@/lib/theme'
+import { tr, useLang } from '@/i18n'
 
 const ONBOARDED_KEY = 'padelbook_onboarded'
+
+// App is mounted again after a visit to /accounting; the link the Mini App was
+// opened with must not be followed a second time.
+let startParamHandled = false
 
 export default function App() {
   const navigate = useNavigate()
   const location = useLocation()
+  const lang = useLang((s) => s.lang)
   const deepLinkHandledRef = useRef(false)
   const [isBootstrapping, setIsBootstrapping] = useState(true)
   const [showOnboarding, setShowOnboarding] = useState(false)
@@ -82,7 +89,8 @@ export default function App() {
     }
 
     const queryStartParam = new URLSearchParams(window.location.search).get('startapp')
-    const startParam = getTgStartParam() ?? queryStartParam
+    const startParam = startParamHandled ? null : getTgStartParam() ?? queryStartParam
+    startParamHandled = true
     if (!startParam?.startsWith('tournament_')) {
       deepLinkHandledRef.current = true
       finishBoot()
@@ -153,6 +161,11 @@ export default function App() {
     if (meFailed) setOnboardingResolved(true)
   }, [meFailed])
 
+  // The bot writes to players in the language they use in the app.
+  useEffect(() => {
+    if (me && me.language !== lang) void usersApi.updateMe({ language: lang }).catch(() => {})
+  }, [me, lang])
+
   if (isBootstrapping || !onboardingResolved) {
     return (
       <div className="min-h-screen bg-tg-bg max-w-md mx-auto flex items-center justify-center px-6">
@@ -161,7 +174,7 @@ export default function App() {
             <div className="absolute inset-0 rounded-full border-4 border-tg-accent/20 border-t-tg-accent animate-spin" />
             <div className="absolute inset-2 rounded-full bg-gradient-to-br from-tg-accent2 to-tg-accent" />
           </div>
-          <p className="text-tg-muted text-sm font-semibold">Загружаем {BRAND_NAME}...</p>
+          <p className="text-tg-muted text-sm font-semibold">{tr('Загружаем {brand}...', { brand: BRAND_NAME })}</p>
         </div>
       </div>
     )
@@ -170,6 +183,7 @@ export default function App() {
   if (showOnboarding) {
     return (
       <OnboardingPage
+        key={lang}
         mode={onboardingMode}
         askGender={isBloom && !me?.gender}
         onLevelSaved={() => {
@@ -188,7 +202,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <Suspense fallback={<RouteSpinner />}>
-        <AppRoutes />
+        <AppRoutes key={lang} />
       </Suspense>
     </ErrorBoundary>
   )
@@ -217,7 +231,7 @@ function AppRoutes() {
         <Route path="/bookings" element={<BookingsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/rating" element={<RatingPage />} />
-        <Route path="/about" element={<AppInfoPage />} />
+        {!isBloom && <Route path="/about" element={<AppInfoPage />} />}
         <Route path="/admin/access" element={<AdminAccessPage />} />
         <Route path="/admin" element={<AdminLoginPage />} />
         <Route
@@ -254,6 +268,7 @@ function AppRoutes() {
         <Route path="/tournaments/create" element={<CreateTournamentPage />} />
         <Route path="/tournaments/:id/edit" element={<CreateTournamentPage />} />
         <Route path="/tournaments/:id/confirm-invite" element={<TournamentConfirmInvitePage />} />
+        {isBloom && <Route path="/rules" element={<RulesPage />} />}
         {isBloom && <Route path="/tournaments/:id/start" element={<TournamentStartPage />} />}
         <Route path="/tournaments/:id" element={<TournamentDetailPage />} />
         <Route path="/tournaments/:tournamentId/matches/:matchId/score" element={<SubmitScorePage />} />

@@ -13,6 +13,7 @@ import { BracketView } from './BracketView'
 import { LadderView } from './LadderView'
 import { isBloom } from '@/lib/theme'
 import { BloomButton } from '@/components/bloom/BloomActionBar'
+import { tr } from '@/i18n'
 
 interface Props {
   tournament: Tournament
@@ -45,10 +46,10 @@ function isMyMatch(m: TournamentMatch, myId: number | undefined): boolean {
 
 /** Round label: R1 → "Раунд 1", semifinal/final based on remaining matches. */
 function roundLabel(roundNo: number, totalRounds: number): string {
-  if (roundNo === totalRounds) return 'Финал'
-  if (roundNo === totalRounds - 1) return 'Полуфинал'
-  if (roundNo === totalRounds - 2) return 'Четвертьфинал'
-  return `Раунд ${roundNo}`
+  if (roundNo === totalRounds) return tr('Финал')
+  if (roundNo === totalRounds - 1) return tr('Полуфинал')
+  if (roundNo === totalRounds - 2) return tr('Четвертьфинал')
+  return `${tr('Раунд')} ${roundNo}`
 }
 
 export function MatchesSection({
@@ -113,7 +114,7 @@ export function MatchesSection({
     })
 
   if (rounds.length === 0) {
-    return <p className="text-tg-muted text-sm text-center py-4">Нет матчей</p>
+    return <p className="text-tg-muted text-sm text-center py-4">{tr('Нет матчей')}</p>
   }
 
   // Bracket-style formats get the visual bracket; league/social formats keep
@@ -144,7 +145,7 @@ export function MatchesSection({
   return (
     <div className="flex flex-col gap-3">
       {isBloom && (
-        <p className="text-[13px] text-tg-muted">Раунд {bloomRound} из {totalRounds}</p>
+        <p className="text-[13px] text-tg-muted">{tr('Раунд {a} из {b}', { a: bloomRound, b: totalRounds })}</p>
       )}
       {isBloom && rounds.length > 1 && (
         <div className="flex gap-2 overflow-x-auto pb-1">
@@ -160,7 +161,7 @@ export function MatchesSection({
                   : 'border-[#6E3A4C] text-tg-text',
               )}
             >
-              Раунд {r}
+              {tr('Раунд')} {r}
             </button>
           ))}
         </div>
@@ -168,7 +169,7 @@ export function MatchesSection({
 
       {!isBloom && tournament.format !== 'social_games' && (
         <p className="text-tg-muted text-sm">
-          Победители проходят дальше. Тапните на раунд, чтобы свернуть/раскрыть.
+          {tr('Победители проходят дальше. Тапните на раунд, чтобы свернуть/раскрыть.')}
         </p>
       )}
 
@@ -179,13 +180,13 @@ export function MatchesSection({
             {mine && !canModerate && (
               <BloomButton tone="secondary" size="md" onClick={() => goToScore(mine.id)}>
                 <Pencil className="h-4 w-4" strokeWidth={2} />
-                Ввести счёт моего матча
+                {tr('Ввести счёт моего матча')}
               </BloomButton>
             )}
             <p className="text-[12px] text-tg-muted text-center">
               {participantsEnterScores
-                ? 'Организатор разрешил участникам вносить счёт'
-                : 'Счёт матчей вносит организатор'}
+                ? tr('Организатор разрешил участникам вносить счёт')
+                : tr('Счёт матчей вносит организатор')}
             </p>
           </div>
         )
@@ -217,7 +218,7 @@ export function MatchesSection({
               >
                 <div className="absolute -top-[15px] left-1/2 -translate-x-1/2">
                   <span className="bloom-pill">
-                    Корт {m.court_number ?? m.match_number}{isMine ? ' · вы' : ''}
+                    {tr('Корт')} {m.court_number ?? m.match_number}{isMine ? tr(' · вы') : ''}
                   </span>
                 </div>
                 <div className="flex items-stretch">
@@ -251,7 +252,7 @@ export function MatchesSection({
                           className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-full border border-[#6E3A4C] text-[12px] text-tg-muted active:opacity-70"
                         >
                           <UserX className="h-3.5 w-3.5" strokeWidth={2} />
-                          Команда {w === 1 ? 2 : 1} не пришла
+                          {w === 1 ? tr('Команда 2 не пришла') : tr('Команда 1 не пришла')}
                         </button>
                       ))}
                     </div>
@@ -266,7 +267,7 @@ export function MatchesSection({
         const roundMatches = byRound.get(roundNo) ?? []
         const isOpen = isBloom || expanded.has(roundNo)
         const completed = roundMatches.filter((m) => m.status === 'completed').length
-        const label = isBloom ? `Раунд ${roundNo} из ${totalRounds}` : roundLabel(roundNo, totalRounds)
+        const label = isBloom ? tr('Раунд {a} из {b}', { a: roundNo, b: totalRounds }) : roundLabel(roundNo, totalRounds)
 
         return (
           <div key={roundNo} className="rounded-tg border border-tg-border overflow-hidden">
@@ -319,7 +320,7 @@ export function MatchesSection({
                     >
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-tg-muted text-xs font-semibold">
-                          Корт {m.court_number ?? m.match_number}
+                          {tr('Корт')} {m.court_number ?? m.match_number}
                           {m.is_walkover && (
                             <span className="ml-2 text-amber-400">walkover</span>
                           )}
@@ -400,7 +401,7 @@ export function MatchesSection({
                               className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs text-amber-400 active:opacity-70 py-2 border border-amber-400/30 rounded-tg-sm"
                             >
                               <UserX className="h-3.5 w-3.5" strokeWidth={2} />
-                              Команда 2 не пришла
+                              {tr('Команда 2 не пришла')}
                             </button>
                             <button
                               type="button"
@@ -411,7 +412,7 @@ export function MatchesSection({
                               className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs text-amber-400 active:opacity-70 py-2 border border-amber-400/30 rounded-tg-sm"
                             >
                               <UserX className="h-3.5 w-3.5" strokeWidth={2} />
-                              Команда 1 не пришла
+                              {tr('Команда 1 не пришла')}
                             </button>
                           </div>
                         )}

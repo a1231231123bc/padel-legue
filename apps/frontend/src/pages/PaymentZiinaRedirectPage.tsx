@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { tr } from '@/i18n'
 
 const ZIINA_HOST_ALLOWLIST = ['ziina.com', 'pay.ziina.com']
 
@@ -39,7 +40,7 @@ export function PaymentZiinaRedirectPage() {
   useEffect(() => {
     if (!ziinaUrl) return
     if (!safeZiinaUrl) {
-      setError('Некорректный адрес платежа')
+      setError(tr('Некорректный адрес платежа'))
       return
     }
 
@@ -82,7 +83,7 @@ export function PaymentZiinaRedirectPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-tg-bg">
-      <p className="text-tg-muted text-sm">{error ?? 'Переход к оплате…'}</p>
+      <p className="text-tg-muted text-sm">{error ?? tr('Переход к оплате…')}</p>
     </div>
   )
 }

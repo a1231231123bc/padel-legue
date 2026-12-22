@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { isBloom } from '@/lib/theme'
 import { BloomCard } from '@/components/bloom/Ornaments'
 import { BloomButton } from '@/components/bloom/BloomActionBar'
+import { tr } from '@/i18n'
 
 export function SubmitScorePage() {
   const { tournamentId, matchId } = useParams<{ tournamentId: string; matchId: string }>()
@@ -54,15 +55,15 @@ export function SubmitScorePage() {
     return `${p1?.first_name ?? '?'} / ${p2?.first_name ?? '?'}`
   }
 
-  const team1Label = match ? teamLabel(match.team1_player1, match.team1_player2) : 'Команда 1'
-  const team2Label = match ? teamLabel(match.team2_player1, match.team2_player2) : 'Команда 2'
+  const team1Label = match ? teamLabel(match.team1_player1, match.team1_player2) : tr('Команда 1')
+  const team2Label = match ? teamLabel(match.team2_player1, match.team2_player2) : tr('Команда 2')
 
   if (isBloom) {
     const lines = (label: string) => label.split('\n').map((l, i) => <span key={i} className="block">{l}</span>)
-    const pill = match ? `Корт ${match.court_number ?? match.match_number} · Раунд ${match.round}` : 'Матч'
+    const pill = match ? `${tr('Корт')} ${match.court_number ?? match.match_number} · ${tr('Раунд')} ${match.round}` : tr('Матч')
     return (
       <div className="flex flex-col min-h-full">
-        <PageHeader title="Результат матча" backTo={`/tournaments/${tournamentId}`} />
+        <PageHeader title={tr('Результат матча')} backTo={`/tournaments/${tournamentId}`} />
         <div className="px-5 flex flex-col gap-4 pb-6 flex-1">
           <BloomCard label={pill} style={{ padding: '22px 10px 14px' }}>
             <div className="flex items-center">
@@ -73,7 +74,7 @@ export function SubmitScorePage() {
           </BloomCard>
 
           <div>
-            <p className="ui-label mb-2.5">Победитель</p>
+            <p className="ui-label mb-2.5">{tr('Победитель')}</p>
             <div className="flex gap-3">
               {([1, 2] as const).map((team) => {
                 const on = winnerTeam === team
@@ -102,7 +103,7 @@ export function SubmitScorePage() {
           </div>
 
           <div>
-            <p className="ui-label mb-2.5">Счёт по сетам</p>
+            <p className="ui-label mb-2.5">{tr('Счёт по сетам')}</p>
             <div className="flex gap-2 items-end">
               {([[team1Label, scoreTeam1, setScoreTeam1, '6-4, 7-5'], [team2Label, scoreTeam2, setScoreTeam2, '4-6, 5-7']] as const).map(([label, value, set, ph], i) => (
                 <div key={i} className="contents">
@@ -125,16 +126,16 @@ export function SubmitScorePage() {
 
           <p className="flex gap-2.5 text-[14px] text-tg-muted leading-snug">
             <Info className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.8} />
-            Результат сразу попадёт в таблицу турнира.
+            {tr('Результат сразу попадёт в таблицу турнира.')}
           </p>
 
           {isError && (
-            <p className="text-[#F2A08F] text-sm text-center">Не удалось сохранить. Проверьте, что вы участник матча и формат счёта вроде 6-4.</p>
+            <p className="text-[#F2A08F] text-sm text-center">{tr('Не удалось сохранить. Проверьте, что вы участник матча и формат счёта вроде 6-4.')}</p>
           )}
 
           <BloomButton onClick={() => submit()} disabled={!canSubmit || isPending} className="mt-auto">
             {isPending && <Spinner className="w-5 h-5" />}
-            Отправить результат
+            {tr('Отправить результат')}
           </BloomButton>
         </div>
       </div>
@@ -143,12 +144,12 @@ export function SubmitScorePage() {
 
   return (
     <div className="flex flex-col">
-      <PageHeader title="Результат матча" backTo={`/tournaments/${tournamentId}`} />
+      <PageHeader title={tr('Результат матча')} backTo={`/tournaments/${tournamentId}`} />
 
       <div className="px-4 flex flex-col gap-4 pb-6">
         {/* Winner selection */}
         <div>
-          <p className="ui-label mb-2">Победитель *</p>
+          <p className="ui-label mb-2">{tr('Победитель *')}</p>
           <div className="flex gap-3">
             {([1, 2] as const).map(team => (
               <button
@@ -173,7 +174,7 @@ export function SubmitScorePage() {
         {/* Score */}
         <div>
           <p className="ui-label mb-2">
-            Счёт (например: 6-4, 7-5)
+            {tr('Счёт (например: 6-4, 7-5)')}
           </p>
           <div className="flex gap-3 items-center">
             <div className="flex-1">
@@ -202,12 +203,12 @@ export function SubmitScorePage() {
 
         <div className="bg-tg-card rounded-tg-sm p-3">
           <p className="ui-text-secondary text-center">
-            Результат фиксируется организатором турнира сразу после отправки.
+            {tr('Результат фиксируется организатором турнира сразу после отправки.')}
           </p>
         </div>
 
         {isError && (
-          <p className="text-red-400 text-sm text-center">Ошибка. Вносить результат может только организатор или админ.</p>
+          <p className="text-red-400 text-sm text-center">{tr('Ошибка. Вносить результат может только организатор или админ.')}</p>
         )}
 
         <button
@@ -219,7 +220,7 @@ export function SubmitScorePage() {
           )}
         >
           {isPending && <Spinner className="w-5 h-5" />}
-          Отправить результат
+          {tr('Отправить результат')}
         </button>
       </div>
     </div>

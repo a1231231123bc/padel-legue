@@ -3,6 +3,7 @@
  * Extracted from the monolithic page in 2026-05; behaviour preserved.
  */
 import { Ban, Copy, LogOut, Pencil, Trash2 } from 'lucide-react'
+import { tr } from '@/i18n'
 
 interface Props {
   open: boolean
@@ -12,7 +13,7 @@ interface Props {
   /** Show "Leave tournament" button. */
   canLeave: boolean
   isLeaving: boolean
-  hasTournamentPrice: boolean
+  leaveConfirmText: string
   onLeave: () => void
   canEdit: boolean
   onEdit: () => void
@@ -20,7 +21,6 @@ interface Props {
   isCancelling: boolean
   onCancel: () => void
   canDelete: boolean
-  isDeleting: boolean
   onDelete: () => void
 }
 
@@ -31,7 +31,7 @@ export function TournamentActionsMenu({
   onCopyCode,
   canLeave,
   isLeaving,
-  hasTournamentPrice,
+  leaveConfirmText,
   onLeave,
   canEdit,
   onEdit,
@@ -39,7 +39,6 @@ export function TournamentActionsMenu({
   isCancelling,
   onCancel,
   canDelete,
-  isDeleting,
   onDelete,
 }: Props) {
   if (!open) return null
@@ -47,7 +46,7 @@ export function TournamentActionsMenu({
   return (
     <>
       <button
-        aria-label="Закрыть меню действий"
+        aria-label={tr('Закрыть меню действий')}
         className="fixed inset-0 z-20"
         onClick={onClose}
       />
@@ -59,7 +58,7 @@ export function TournamentActionsMenu({
           }}
           className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center justify-between"
         >
-          <span>Код: {entryCode}</span>
+          <span>{tr('Код')}: {entryCode}</span>
           <Copy className="h-3.5 w-3.5 text-tg-muted" strokeWidth={2} />
         </button>
 
@@ -67,16 +66,13 @@ export function TournamentActionsMenu({
           <button
             onClick={() => {
               onClose()
-              const confirmMsg = hasTournamentPrice
-                ? 'Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.'
-                : 'Точно выйти из турнира?'
-              if (window.confirm(confirmMsg)) onLeave()
+              if (window.confirm(leaveConfirmText)) onLeave()
             }}
             disabled={isLeaving}
             className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 active:opacity-70 inline-flex items-center gap-2 disabled:opacity-60"
           >
             <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
-            {isLeaving ? 'Выход...' : 'Выйти из турнира'}
+            {isLeaving ? tr('Выход...') : tr('Выйти из турнира')}
           </button>
         )}
 
@@ -89,7 +85,7 @@ export function TournamentActionsMenu({
             className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center gap-2"
           >
             <Pencil className="h-3.5 w-3.5 text-tg-muted" strokeWidth={2} />
-            Редактировать
+            {tr('Редактировать')}
           </button>
         )}
 
@@ -103,7 +99,7 @@ export function TournamentActionsMenu({
             className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 active:opacity-70 inline-flex items-center gap-2 disabled:opacity-60"
           >
             <Ban className="h-3.5 w-3.5" strokeWidth={2} />
-            {isCancelling ? 'Отмена...' : 'Отменить турнир'}
+            {isCancelling ? tr('Отмена...') : tr('Отменить турнир')}
           </button>
         )}
 
@@ -113,11 +109,10 @@ export function TournamentActionsMenu({
               onClose()
               onDelete()
             }}
-            disabled={isDeleting}
             className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 active:opacity-70 inline-flex items-center gap-2 disabled:opacity-60"
           >
             <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-            {isDeleting ? 'Удаление...' : 'Удалить турнир'}
+            {tr('Удалить турнир')}
           </button>
         )}
       </div>

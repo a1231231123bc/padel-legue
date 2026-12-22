@@ -9,6 +9,7 @@
 import type { Tournament } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { FORMAT_POINTS_HINT } from './utils'
+import { tr } from '@/i18n'
 
 interface Props {
   tournament: Tournament
@@ -29,7 +30,7 @@ export function LeaderboardSection({ tournament, myUserId }: Props) {
   if (leaderboard.length === 0) {
     return (
       <p className="text-tg-muted text-sm text-center py-4">
-        Таблица появится после первого сыгранного матча.
+        {tr('Таблица появится после первого сыгранного матча.')}
       </p>
     )
   }
@@ -38,16 +39,16 @@ export function LeaderboardSection({ tournament, myUserId }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      {hint && <p className="text-tg-muted text-xs">{hint}</p>}
+      {hint && <p className="text-tg-muted text-xs">{tr(hint)}</p>}
 
       <div className="rounded-tg border border-tg-border overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-tg-card text-tg-muted text-xs">
             <tr>
               <th className="px-3 py-2 text-left w-8">#</th>
-              <th className="px-3 py-2 text-left">Игрок</th>
-              <th className="px-2 py-2 text-right">Очки</th>
-              <th className="px-2 py-2 text-right">В/П</th>
+              <th className="px-3 py-2 text-left">{tr('Игрок')}</th>
+              <th className="px-2 py-2 text-right">{tr('Очки')}</th>
+              <th className="px-2 py-2 text-right">{tr('В/П')}</th>
               <th className="px-2 py-2 text-right hidden sm:table-cell">Δ</th>
             </tr>
           </thead>
@@ -71,7 +72,7 @@ export function LeaderboardSection({ tournament, myUserId }: Props) {
                     <span className="text-tg-muted text-xs ml-1.5">{e.user.level}</span>
                     {e.partner && (
                       <p className="text-tg-muted text-xs">
-                        в паре с {playerLabel(e.partner)}
+                        {tr('в паре с')} {playerLabel(e.partner)}
                       </p>
                     )}
                   </td>

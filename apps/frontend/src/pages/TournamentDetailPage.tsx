@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Clock, EllipsisVertical, Flag, LogOut, Play, Share2, Trophy, UserCheck, UserPlus } from 'lucide-react'
+import { Clock, EllipsisVertical, Flag, LogOut, Play, Share2, Trash2, Trophy, UserCheck, UserPlus } from 'lucide-react'
 import { CreditCard, Wallet } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentCheckoutResponse } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -9,7 +9,7 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
 import { haptic, shareTournamentInvite, tg } from '@/lib/telegram'
 import {
-  FORMAT_LABELS,
+  formatLabel,
   PLAYER_LEVELS,
   STATUS_LABEL,
   STATUS_TEXT_CLASS,
@@ -23,11 +23,16 @@ import { ParticipantsSection } from './tournament-detail/ParticipantsSection'
 import { MatchesSection } from './tournament-detail/MatchesSection'
 import { LeaderboardSection } from './tournament-detail/LeaderboardSection'
 import { ChampionBanner } from './tournament-detail/ChampionBanner'
+import { DeleteTournamentDialog } from '@/components/tournaments/DeleteTournamentDialog'
+import { GroupTabs } from '@/components/bloom/LevelGroups'
+import { groupTournament } from '@/lib/levelGroups'
 import { BLOOM, isBloom } from '@/lib/theme'
-import { readBloomOptions } from '@/components/bloom/TournamentOptions'
+import { ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
 import { GenderPicker, MixedRegistrationCard, mixedCounts, type Gender } from '@/components/bloom/MixedRegistration'
+import { RulesConsent, useRules } from '@/components/bloom/RulesConsent'
 import { BloomActionBar } from '@/components/bloom/BloomActionBar'
 import { BloomTournamentInfoCard } from '@/components/bloom/TournamentInfoCard'
+import { tr } from '@/i18n'
 
 // Online card payments (Ziina). An instance without a Ziina account builds
 // with VITE_CARD_PAYMENTS=off: players then sign up and pay cash on site.
@@ -39,6 +44,7 @@ export function TournamentDetailPage() {
   const location = useLocation()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('info')
+  const [pickedGroup, setPickedGroup] = useState<number | null>(null)
   const [actionsOpen, setActionsOpen] = useState(false)
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
@@ -112,12 +118,14 @@ export function TournamentDetailPage() {
   const { data: wallet } = useQuery({
     queryKey: ['wallet'],
     queryFn: () => paymentsApiClient.getWallet(),
-    enabled: hasTournamentPrice && showPaymentModal,
+    enabled: hasTournamentPrice && tournament?.status === 'registration',
     staleTime: 30_000,
   })
 
   const amountFils = Number(tournamentPrice ?? 0) * 100
   const canPayFromWallet = !!(wallet && wallet.balance >= amountFils)
+  const canPayInApp = hasTournamentPrice && (CARD_PAYMENTS_ENABLED || canPayFromWallet)
+  const rulesText = useRules()
   const walletApplyFils = wallet && wallet.balance > 0 ? Math.min(wallet.balance, amountFils) : 0
   const cardAmountFils = amountFils - walletApplyFils
   const payButtonAmount = canPayFromWallet
@@ -138,6 +146,19 @@ export function TournamentDetailPage() {
     if (!tournament) return
     setIsRedirectingToPayment(true)
     try {
+      // From the balance: take the place first, so that nothing is charged
+      // when there is none left.
+      if (canPayFromWallet && !isParticipant) {
+        await tournamentsApi.join(tournament.entry_code)
+        const joined = await tournamentsApi.get(tournament.id)
+        if (joined.participants?.find((p) => p.user.id === me?.id)?.status !== 'confirmed') {
+          queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+          queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+          setShowPaymentModal(false)
+          setIsRedirectingToPayment(false)
+          return
+        }
+      }
       let result: TournamentCheckoutResponse
       try {
         result = await paymentsApiClient.tournamentCheckout({
@@ -154,11 +175,6 @@ export function TournamentDetailPage() {
       }
 
       if (result.status === 'paid_from_wallet' || result.status === 'already_paid') {
-        try {
-          await tournamentsApi.join(tournament.entry_code)
-        } catch {
-          // join may fail if already registered — not critical
-        }
         queryClient.invalidateQueries({ queryKey: ['tournament', id] })
         queryClient.invalidateQueries({ queryKey: ['tournaments'] })
         queryClient.invalidateQueries({ queryKey: ['wallet'] })
@@ -179,21 +195,16 @@ export function TournamentDetailPage() {
       }
     } catch (err: unknown) {
       setIsRedirectingToPayment(false)
-      alert(`Ошибка: ${err instanceof Error ? err.message : 'Попробуйте позже'}`)
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['wallet'] })
+      alert(`${tr('Ошибка')}: ${err instanceof Error ? err.message : tr('Попробуйте позже')}`)
     }
   }
   const { mutate: leave, isPending: isLeaving } = useMutation({
-    mutationFn: async () => {
-      if (hasTournamentPrice && tournament) {
-        try {
-          await paymentsApiClient.tournamentRefund(tournament.id)
-        } catch {
-          // refund is best-effort; don't block leave
-        }
-      }
-      return tournamentsApi.leave(Number(id))
-    },
+    // The server returns the money itself, if it is not too late.
+    mutationFn: () => tournamentsApi.leave(Number(id)),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['wallet'] })
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
     },
@@ -203,13 +214,7 @@ export function TournamentDetailPage() {
     mutationFn: () => tournamentsApi.cancel(Number(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
-  const { mutate: deleteTournament, isPending: isDeletingTournament } = useMutation({
-    mutationFn: () => tournamentsApi.delete(Number(id)),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['tournaments'] })
-      navigate('/tournaments', { replace: true })
-    },
-  })
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const { mutate: kickParticipant, isPending: isKickingParticipant } = useMutation({
     mutationFn: (userId: number) => tournamentsApi.kickParticipant(Number(id), userId),
     onSuccess: () => {
@@ -225,6 +230,11 @@ export function TournamentDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
     },
   })
+  const { mutate: setScoreEntry, variables: pendingScoreEntry, isPending: isSavingScoreEntry } = useMutation({
+    mutationFn: (value: ScoreEntry) => tournamentsApi.setScoreEntry(Number(id), value),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+    onError: () => window.alert(tr('Не удалось сохранить. Попробуйте ещё раз.')),
+  })
   const walkoverMutation = useMutation({
     mutationFn: ({ matchId, winnerTeam }: { matchId: number; winnerTeam: 1 | 2 }) =>
       tournamentsApi.walkover(Number(id), matchId, winnerTeam),
@@ -233,7 +243,7 @@ export function TournamentDetailPage() {
     },
     onError: (e: unknown) => {
       const msg = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? String(e)
-      window.alert(`Не удалось объявить walkover: ${msg}`)
+      window.alert(`${tr('Не удалось объявить walkover')}: ${msg}`)
     },
   })
 
@@ -251,6 +261,14 @@ export function TournamentDetailPage() {
     && currentTournament.participant_count < currentTournament.max_participants
   const myParticipant = currentTournament?.participants?.find(p => p.user.id === me?.id) ?? null
   const isParticipant = !!myParticipant
+  // Split by level: matches and table show one group, the viewer's own first.
+  const groups = currentTournament?.level_groups ?? []
+  const shownGroup = groups.find((g) => g.no === pickedGroup)
+    ?? groups.find((g) => g.no === myParticipant?.group_no)
+    ?? groups[0]
+  const shownTournament = currentTournament && shownGroup
+    ? groupTournament(currentTournament, shownGroup)
+    : currentTournament
   const isWaitlisted = myParticipant?.status === 'waitlisted'
   const isInvited = myParticipant?.status === 'invited'
   const bloomOptions = readBloomOptions(currentTournament?.format_settings)
@@ -270,7 +288,7 @@ export function TournamentDetailPage() {
   const statusLabel = STATUS_LABEL[currentTournament?.status ?? 'draft'] ?? STATUS_LABEL.draft
   const statusTextClass = STATUS_TEXT_CLASS[currentTournament?.status ?? 'draft'] ?? 'text-tg-muted'
   const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
-  const canDeleteTournament = !!currentTournament && isOrganizer && ['draft', 'cancelled'].includes(currentTournament.status)
+  const canDeleteTournament = !!currentTournament && (isOrganizer || isAdmin)
   const canEditTournament = !!currentTournament && isOrganizer && ['draft', 'registration'].includes(currentTournament.status)
   const availableTabs: Tab[] = useMemo(() => {
     const base: Tab[] = ['info']
@@ -301,15 +319,23 @@ export function TournamentDetailPage() {
   // Bloom: organizers and admins get «Запуск турнира» in addition to their own
   // join/leave action, so they can still sign up for the tournament themselves.
   const bloomStartAction = isBloom && (isOrganizer || isAdmin) && currentTournament?.status === 'registration'
-    ? { label: 'Запуск турнира', onClick: () => navigate(`/tournaments/${id}/start`) }
+    ? { label: tr('Запуск турнира'), onClick: () => navigate(`/tournaments/${id}/start`) }
     : null
+
+  const isRefundOver = !!currentTournament?.refund_until
+    && Date.now() >= new Date(currentTournament.refund_until).getTime()
+  const leaveConfirmText = !myParticipant?.paid
+    ? tr('Точно выйти из турнира?')
+    : isRefundOver
+      ? tr('Выйти из турнира?\nСрок отказа с возвратом прошёл, оплата не вернётся.')
+      : tr('Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.')
 
   const primaryAction = useMemo(() => {
     if (!currentTournament) return null
 
     if (isOrganizer && currentTournament.status === 'draft') {
       return {
-        label: 'Открыть регистрацию',
+        label: tr('Открыть регистрацию'),
         icon: Play,
         onClick: () => openReg(),
         disabled: isOpening,
@@ -317,10 +343,11 @@ export function TournamentDetailPage() {
       }
     }
 
-    if (isOrganizer && currentTournament.status === 'registration' && isFull) {
+    // Bloom has its own «Запуск турнира» button, next to the organizer's join/leave.
+    if (!isBloom && isOrganizer && currentTournament.status === 'registration' && isFull) {
       const isSocialGames = currentTournament.format === 'social_games'
       const startAction = {
-        label: 'Запустить турнир',
+        label: tr('Запустить турнир'),
         icon: Play,
         onClick: () => {
           setStartCourtNumbers(Array.from({ length: currentTournament.courts_count }, (_, i) => i + 1))
@@ -330,10 +357,10 @@ export function TournamentDetailPage() {
         tone: 'accent' as const,
       }
       const closeAction = {
-        label: 'Закрыть регистрацию',
+        label: tr('Закрыть регистрацию'),
         icon: Flag,
         onClick: () => {
-          if (!window.confirm('Закрыть регистрацию и сформировать сетку? После этого новые участники добавляться не смогут.')) return
+          if (!window.confirm(tr('Закрыть регистрацию и сформировать сетку? После этого новые участники добавляться не смогут.'))) return
           closeRegistration()
         },
         disabled: isClosingRegistration,
@@ -344,7 +371,7 @@ export function TournamentDetailPage() {
 
     if (isInvited && currentTournament.status === 'registration') {
       return {
-        label: 'Подтвердить участие',
+        label: tr('Подтвердить участие'),
         icon: UserCheck,
         onClick: () => navigate(`/tournaments/${id}/confirm-invite`),
         disabled: false,
@@ -354,10 +381,10 @@ export function TournamentDetailPage() {
 
     if (isWaitlisted && currentTournament.status === 'registration') {
       return {
-        label: 'Выйти из листа ожидания',
+        label: tr('Выйти из листа ожидания'),
         icon: LogOut,
         onClick: () => {
-          if (!window.confirm('Выйти из листа ожидания?')) return
+          if (!window.confirm(tr('Выйти из листа ожидания?'))) return
           leave()
         },
         disabled: isLeaving,
@@ -367,14 +394,14 @@ export function TournamentDetailPage() {
 
     if (currentTournament.status === 'registration' && !isParticipant && !isFull) {
       return {
-        label: 'Присоединиться',
+        label: isBloom ? tr('Записаться') : tr('Присоединиться'),
         icon: UserPlus,
         onClick: () => {
           if (isMixed && !myGender) {
             setGenderPromptOpen(true)
             return
           }
-          if (hasTournamentPrice) {
+          if (hasTournamentPrice || rulesText) {
             try { tg()?.MainButton?.hide?.() } catch { /* ignore */ }
             requestAnimationFrame(() => setShowPaymentModal(true))
           } else {
@@ -388,7 +415,7 @@ export function TournamentDetailPage() {
 
     if (currentTournament.status === 'registration' && !isParticipant && isFull) {
       return {
-        label: isBloom ? 'Встать в лист ожидания' : 'В лист ожидания',
+        label: isBloom ? tr('Встать в лист ожидания') : tr('В лист ожидания'),
         icon: Clock,
         onClick: () => join(),
         disabled: isJoining,
@@ -397,10 +424,21 @@ export function TournamentDetailPage() {
     }
 
     if (isParticipant && !isWaitlisted && !isInvited && currentTournament.status === 'registration') {
-      // If paid status is known and false, show Pay (user joined via callback, needs to pay in app)
-      if (hasTournamentPrice && myParticipant?.paid === false) {
+      const leaveAction = {
+        label: tr('Выйти из турнира'),
+        icon: LogOut,
+        onClick: () => {
+          if (window.confirm(leaveConfirmText)) leave()
+        },
+        disabled: isLeaving,
+        tone: 'secondary' as const,
+      }
+      // Joined through the bot and has not paid yet. With cash only and not
+      // enough on the balance there is nothing to pay in the app, so leaving
+      // stays the main action.
+      if (canPayInApp && myParticipant?.paid === false) {
         return {
-          label: 'Оплатить',
+          label: CARD_PAYMENTS_ENABLED ? tr('Оплатить') : tr('Оплатить с баланса'),
           icon: CreditCard,
           onClick: () => {
             try { tg()?.MainButton?.hide?.() } catch { /* ignore */ }
@@ -408,21 +446,10 @@ export function TournamentDetailPage() {
           },
           disabled: false,
           tone: 'accent' as const,
+          secondary: leaveAction,
         }
       }
-      const confirmMsg = hasTournamentPrice
-        ? 'Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.'
-        : 'Точно выйти из турнира?'
-      return {
-        label: 'Выйти из турнира',
-        icon: LogOut,
-        onClick: () => {
-          if (!window.confirm(confirmMsg)) return
-          leave()
-        },
-        disabled: isLeaving,
-        tone: 'secondary' as const,
-      }
+      return leaveAction
     }
 
     return null
@@ -432,7 +459,10 @@ export function TournamentDetailPage() {
     isOrganizer,
     isFull,
     hasTournamentPrice,
+    canPayInApp,
+    rulesText,
     myParticipant,
+    leaveConfirmText,
     isParticipant,
     isWaitlisted,
     isInvited,
@@ -541,12 +571,12 @@ export function TournamentDetailPage() {
     })
     haptic(ok ? 'success' : 'error')
     if (!ok) {
-      alert('Не удалось открыть шаринг. Скопируйте код турнира: ' + currentTournament.entry_code)
+      alert(tr('Не удалось открыть шаринг. Скопируйте код турнира: ') + currentTournament.entry_code)
     }
   }
 
   function handleKickParticipant(userId: number, firstName: string) {
-    const ok = window.confirm(`Удалить ${firstName} из турнира?`)
+    const ok = window.confirm(tr('Удалить {name} из турнира?', { name: firstName }))
     if (!ok) return
     kickParticipant(userId)
   }
@@ -554,7 +584,7 @@ export function TournamentDetailPage() {
   function handleRemoveParticipant(p: { user: { id: number; first_name: string } }) {
     const isSelfOrganizer = p.user.id === currentTournament?.organizer.id && me?.id === p.user.id
     if (isSelfOrganizer) {
-      const ok = window.confirm('Выйти из турнира?')
+      const ok = window.confirm(tr('Выйти из турнира?'))
       if (!ok) return
       leave()
     } else {
@@ -584,7 +614,7 @@ export function TournamentDetailPage() {
       setShowAddParticipantModal(false)
     } catch (error) {
       const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail
-      alert(detail || 'Не удалось добавить участника')
+      alert(detail || tr('Не удалось добавить участника'))
     }
   }
 
@@ -595,7 +625,7 @@ export function TournamentDetailPage() {
       haptic('success')
     } catch {
       haptic('error')
-      alert(`Код турнира: ${currentTournament.entry_code}`)
+      alert(`${tr('Код турнира')}: ${currentTournament.entry_code}`)
     }
   }
 
@@ -628,13 +658,6 @@ export function TournamentDetailPage() {
     } catch {
       window.open(url, '_blank', 'noopener,noreferrer')
     }
-  }
-
-  function handleDeleteTournament() {
-    if (!currentTournament) return
-    const ok = window.confirm('Удалить турнир навсегда? Это действие нельзя отменить.')
-    if (!ok) return
-    deleteTournament()
   }
 
   useEffect(() => {
@@ -670,7 +693,7 @@ export function TournamentDetailPage() {
 
 
   if (isLoading) return <PageSpinner />
-  if (!currentTournament) return <div className="p-4 text-tg-muted text-sm">Турнир не найден</div>
+  if (!currentTournament) return <div className="p-4 text-tg-muted text-sm">{tr('Турнир не найден')}</div>
 
   return (
     <div className="flex flex-col min-h-full relative">
@@ -684,7 +707,7 @@ export function TournamentDetailPage() {
           && currentTournament.status === 'registration'
         }
         isLeaving={isLeaving}
-        hasTournamentPrice={hasTournamentPrice}
+        leaveConfirmText={leaveConfirmText}
         onLeave={leave}
         canEdit={canEditTournament}
         onEdit={() => navigate(`/tournaments/${currentTournament.id}/edit`)}
@@ -692,9 +715,15 @@ export function TournamentDetailPage() {
         isCancelling={isCancelling}
         onCancel={cancelTournament}
         canDelete={canDeleteTournament}
-        isDeleting={isDeletingTournament}
-        onDelete={handleDeleteTournament}
+        onDelete={() => setDeleteDialogOpen(true)}
       />
+      {deleteDialogOpen && (
+        <DeleteTournamentDialog
+          tournament={currentTournament}
+          onClose={() => setDeleteDialogOpen(false)}
+          onDeleted={() => navigate('/tournaments', { replace: true })}
+        />
+      )}
 
       <div className="bg-tg-bg">
         <PageHeader title="" backTo="/tournaments" className="pt-0 pb-0" />
@@ -714,7 +743,7 @@ export function TournamentDetailPage() {
                   <button
                     onClick={handleShareTournament}
                     className={isBloom ? 'w-11 h-11 rounded-full border-[1.5px] border-[#6E3A4C] inline-flex items-center justify-center text-tg-text active:opacity-70' : 'w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70'}
-                    aria-label="Поделиться турниром"
+                    aria-label={tr('Поделиться турниром')}
                   >
                     <Share2 className="h-4 w-4" strokeWidth={2} />
                   </button>
@@ -722,7 +751,7 @@ export function TournamentDetailPage() {
                 <button
                   onClick={() => setActionsOpen((prev) => !prev)}
                   className={isBloom ? 'w-11 h-11 rounded-full border-[1.5px] border-[#6E3A4C] inline-flex items-center justify-center text-tg-text active:opacity-70' : 'w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70'}
-                  aria-label="Действия турнира"
+                  aria-label={tr('Действия турнира')}
                 >
                   <EllipsisVertical className="h-4 w-4" strokeWidth={2} />
                 </button>
@@ -732,23 +761,23 @@ export function TournamentDetailPage() {
             {isBloom ? (
               <div className="mt-2.5 flex items-center gap-3 flex-wrap">
                 <span className="inline-flex px-3.5 py-1 rounded-full bg-[#5E2A3C] text-tg-text text-[14px] font-semibold">
-                  {statusLabel}
+                  {tr(statusLabel)}
                 </span>
                 <span className="text-[14px] text-tg-muted">
-                  {currentTournament.participant_count} / {currentTournament.max_participants} участников
-                  {currentTournament.waitlist_count > 0 && ` · ${currentTournament.waitlist_count} в ожидании`}
+                  {currentTournament.participant_count} / {currentTournament.max_participants} {tr('участников')}
+                  {currentTournament.waitlist_count > 0 && ` · ${currentTournament.waitlist_count} ${tr('в ожидании')}`}
                 </span>
               </div>
             ) : (
             <p className={cn('text-[16px] font-semibold leading-tight mt-2', statusTextClass)}>
-              {statusLabel}
+              {tr(statusLabel)}
             </p>
             )}
             {!isBloom && (
             <p className="text-[16px] text-tg-muted leading-tight mt-1">
-              {currentTournament.participant_count} / {currentTournament.max_participants} участников
+              {currentTournament.participant_count} / {currentTournament.max_participants} {tr('участников')}
               {currentTournament.waitlist_count > 0 && (
-                <span className="ml-2 text-tg-accent font-semibold">+{currentTournament.waitlist_count} в ожидании</span>
+                <span className="ml-2 text-tg-accent font-semibold">+{currentTournament.waitlist_count} {tr('в ожидании')}</span>
               )}
             </p>
             )}
@@ -760,9 +789,9 @@ export function TournamentDetailPage() {
             <BloomTournamentInfoCard
               date={formatMetaDate(currentTournament.date).replace(/\//g, '.')}
               time={currentTournament.start_time.slice(0, 5)}
-              format={FORMAT_LABELS[currentTournament.format]}
+              format={formatLabel(currentTournament)}
               levels={`${currentTournament.min_level} / ${currentTournament.max_level}`}
-              venue={currentTournament.venue_name || 'Локация не указана'}
+              venue={currentTournament.venue_name || tr('Локация не указана')}
               price={formatParticipationPrice(currentTournament.format_settings)}
               onVenueClick={venueMapsUrl ? handleOpenVenueMap : undefined}
             />
@@ -785,7 +814,7 @@ export function TournamentDetailPage() {
                 {formatMetaDate(currentTournament.date)} <span className="text-[14px] leading-none opacity-80 mx-1">•</span> {currentTournament.start_time.slice(0, 5)}
               </p>
               <p className="text-[16px] text-tg-text leading-snug mt-2">
-                {FORMAT_LABELS[currentTournament.format]} <span className="text-[14px] leading-none opacity-80 mx-1">•</span> {currentTournament.min_level} / {currentTournament.max_level}
+                {formatLabel(currentTournament)} <span className="text-[14px] leading-none opacity-80 mx-1">•</span> {currentTournament.min_level} / {currentTournament.max_level}
               </p>
               <p className="text-[16px] text-tg-text font-semibold leading-snug mt-2">
                 {formatParticipationPrice(currentTournament.format_settings)}
@@ -796,11 +825,11 @@ export function TournamentDetailPage() {
                   onClick={handleOpenVenueMap}
                   className="text-[16px] text-tg-muted leading-snug mt-2 text-left active:opacity-70 underline underline-offset-2 decoration-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]/40"
                 >
-                  {currentTournament.venue_name || 'Локация не указана'}
+                  {currentTournament.venue_name || tr('Локация не указана')}
                 </button>
               ) : (
                 <p className="text-[16px] text-tg-muted leading-snug mt-2">
-                  {currentTournament.venue_name || 'Локация не указана'}
+                  {currentTournament.venue_name || tr('Локация не указана')}
                 </p>
               )}
             </div>
@@ -812,8 +841,9 @@ export function TournamentDetailPage() {
           )}
           {isMixed && currentTournament.status === 'registration' && !isParticipant && isFull && myGender && mixed && (
             <p className="mt-2 text-center text-[13px] text-tg-muted">
-              Места для {myGender === 'female' ? 'девушек' : 'парней'} заняты. Вы будете{' '}
-              {(myGender === 'female' ? mixed.womenWaiting : mixed.menWaiting) + 1}-м в очереди
+              {tr(myGender === 'female' ? tr('Места для девушек заняты. Вы будете {n}-м в очереди') : tr('Места для парней заняты. Вы будете {n}-м в очереди'), {
+                n: (myGender === 'female' ? mixed.womenWaiting : mixed.menWaiting) + 1,
+              })}
             </p>
           )}
 
@@ -833,7 +863,7 @@ export function TournamentDetailPage() {
                   onClick={() => setIsDescriptionExpanded((prev) => !prev)}
                   className="mt-2 text-sm font-semibold text-tg-accent active:opacity-70"
                 >
-                  {isDescriptionExpanded ? 'Свернуть' : 'Читать далее...'}
+                  {isDescriptionExpanded ? tr('Свернуть') : tr('Читать далее...')}
                 </button>
               )}
             </div>
@@ -855,7 +885,7 @@ export function TournamentDetailPage() {
                       : isBloom ? 'text-tg-muted border-transparent' : 'text-tg-text/75 border-transparent',
                   )}
                 >
-                  {t === 'info' ? 'Участники' : t === 'matches' ? 'Матчи' : 'Лидерборд'}
+                  {t === 'info' ? tr('Участники') : t === 'matches' ? tr('Матчи') : tr('Лидерборд')}
                 </button>
               ))}
             </div>
@@ -867,14 +897,14 @@ export function TournamentDetailPage() {
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-tg-accent whitespace-nowrap active:opacity-70 disabled:opacity-50"
               >
                 <UserPlus className="h-4 w-4" strokeWidth={2} />
-                {isAddingManualParticipant ? 'Добавление...' : 'Добавить'}
+                {isAddingManualParticipant ? tr('Добавление...') : tr('Добавить')}
               </button>
             )}
           </div>
         ) : (
           <div className="px-4 mt-4 mb-3 flex items-center justify-between gap-3">
             <h2 className={isBloom ? 'text-[20px] font-bold text-tg-text' : 'text-[18px] font-semibold text-tg-text'}>
-              Участники{isBloom && currentTournament.participant_count > 0 ? ` · ${currentTournament.participant_count}` : ''}
+              {tr('Участники')}{isBloom && currentTournament.participant_count > 0 ? ` · ${currentTournament.participant_count}` : ''}
             </h2>
             {canAddManualParticipant && (
               <button
@@ -884,7 +914,7 @@ export function TournamentDetailPage() {
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-tg-accent whitespace-nowrap active:opacity-70 disabled:opacity-50"
               >
                 <UserPlus className="h-4 w-4" strokeWidth={2} />
-                {isAddingManualParticipant ? 'Добавление...' : 'Добавить'}
+                {isAddingManualParticipant ? tr('Добавление...') : tr('Добавить')}
               </button>
             )}
           </div>
@@ -909,23 +939,47 @@ export function TournamentDetailPage() {
           />
         )}
 
+        {(tab === 'matches' || tab === 'leaderboard') && shownGroup && (
+          <GroupTabs groups={groups} value={shownGroup.no} onChange={setPickedGroup} />
+        )}
+
+        {tab === 'matches' && isBloom && canModerateMatches && (
+          <div className="mb-4">
+            <ScoreEntryOption
+              value={isSavingScoreEntry && pendingScoreEntry ? pendingScoreEntry : bloomOptions.scoreEntry}
+              onChange={(v) => !isSavingScoreEntry && setScoreEntry(v)}
+            />
+          </div>
+        )}
+
         {tab === 'matches' && currentTournament && (
           <MatchesSection
-            tournament={currentTournament}
+            key={shownGroup?.no}
+            tournament={shownTournament ?? currentTournament}
             myUserId={me?.id}
             canModerate={canModerateMatches}
             participantsEnterScores={isBloom ? bloomOptions.scoreEntry === 'participants' : undefined}
             onWalkover={(matchId, winnerTeam) => {
-              if (!window.confirm('Объявить walkover? Команда-победитель получит проход дальше без счёта.')) return
+              if (!window.confirm(tr('Объявить walkover? Команда-победитель получит проход дальше без счёта.'))) return
               walkoverMutation.mutate({ matchId, winnerTeam })
             }}
           />
         )}
 
         {tab === 'leaderboard' && currentTournament && (
-          <LeaderboardSection tournament={currentTournament} myUserId={me?.id} />
+          <LeaderboardSection tournament={shownTournament ?? currentTournament} myUserId={me?.id} />
         )}
 
+        {tab === 'info' && canDeleteTournament && (
+          <button
+            type="button"
+            onClick={() => setDeleteDialogOpen(true)}
+            className="mt-6 w-full min-h-[44px] inline-flex items-center justify-center gap-2 text-sm font-semibold text-red-400 active:opacity-70"
+          >
+            <Trash2 className="h-4 w-4" strokeWidth={2} />
+            {tr('Удалить турнир')}
+          </button>
+        )}
       </div>
 
       {/* Bloom: gender prompt for mixed-pairs tournaments */}
@@ -935,11 +989,7 @@ export function TournamentDetailPage() {
             label={bloomStartAction.label}
             tone="accent"
             onClick={bloomStartAction.onClick}
-            secondary={primaryAction && primaryAction.label !== 'Закрыть регистрацию' && primaryAction.label !== 'Запустить турнир' ? {
-              label: primaryAction.label,
-              onClick: primaryAction.onClick,
-              disabled: primaryAction.disabled,
-            } : undefined}
+            secondary={primaryAction ?? undefined}
           />
         ) : primaryAction ? (
           <BloomActionBar
@@ -947,6 +997,7 @@ export function TournamentDetailPage() {
             tone={primaryAction.tone}
             onClick={primaryAction.onClick}
             disabled={primaryAction.disabled}
+            secondary={'secondary' in primaryAction ? primaryAction.secondary : undefined}
           />
         ) : null
       )}
@@ -956,9 +1007,9 @@ export function TournamentDetailPage() {
             className="payment-modal-panel w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8"
             onClick={e => e.stopPropagation()}
           >
-            <p className="text-tg-text font-semibold text-lg mb-1">В этом турнире микс-пары</p>
+            <p className="text-tg-text font-semibold text-lg mb-1">{tr('В этом турнире микс-пары')}</p>
             <p className="text-tg-muted text-sm mb-4">
-              В каждой паре девушка и парень, места делятся поровну. Укажите, за кого вы играете. Это сохранится в профиле.
+              {tr('В каждой паре девушка и парень, места делятся поровну. Укажите, за кого вы играете. Это сохранится в профиле.')}
             </p>
             <GenderPicker
               value={myGender}
@@ -976,7 +1027,7 @@ export function TournamentDetailPage() {
                     join()
                   }
                 } catch {
-                  alert('Не удалось сохранить. Попробуйте ещё раз')
+                  alert(tr('Не удалось сохранить. Попробуйте ещё раз'))
                 } finally {
                   setSavingGender(false)
                 }
@@ -994,17 +1045,17 @@ export function TournamentDetailPage() {
             onClick={e => e.stopPropagation()}
           >
             <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
-            <h3 className="text-tg-text font-extrabold text-lg mb-4">Добавить участника</h3>
+            <h3 className="text-tg-text font-extrabold text-lg mb-4">{tr('Добавить участника')}</h3>
             <input
               type="text"
-              placeholder="@username или имя"
+              placeholder={tr('@username или имя')}
               value={addParticipantInput}
               onChange={(e) => setAddParticipantInput(e.target.value)}
               className="w-full bg-tg-card border border-tg-border rounded-tg px-4 py-3 text-tg-text placeholder:text-tg-muted mb-4"
               autoFocus
             />
             <div className="mb-4">
-              <p className="text-tg-muted text-sm font-medium mb-2">Уровень</p>
+              <p className="text-tg-muted text-sm font-medium mb-2">{tr('Уровень')}</p>
               <div className="flex flex-wrap gap-2">
                 {PLAYER_LEVELS.map((lvl) => (
                   <button
@@ -1029,7 +1080,7 @@ export function TournamentDetailPage() {
                 onClick={() => setShowAddParticipantModal(false)}
                 className="flex-1 bg-tg-card text-tg-text font-bold text-sm py-3 rounded-tg border border-tg-border active:opacity-70"
               >
-                Отмена
+                {tr('Отмена')}
               </button>
               <button
                 type="button"
@@ -1037,7 +1088,7 @@ export function TournamentDetailPage() {
                 disabled={!addParticipantInput.trim() || isAddingManualParticipant}
                 className="flex-1 bg-tg-accent text-tg-btn-text font-bold text-sm py-3 rounded-tg active:opacity-70 disabled:opacity-50"
               >
-                {isAddingManualParticipant ? 'Добавление...' : 'Добавить'}
+                {isAddingManualParticipant ? tr('Добавление...') : tr('Добавить')}
               </button>
             </div>
           </div>
@@ -1052,9 +1103,9 @@ export function TournamentDetailPage() {
             onClick={e => e.stopPropagation()}
           >
             <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
-            <h3 className="text-tg-text font-extrabold text-lg mb-1">Номера кортов</h3>
+            <h3 className="text-tg-text font-extrabold text-lg mb-1">{tr('Номера кортов')}</h3>
             <p className="text-tg-muted text-sm mb-4">
-              Укажите номера кортов для каждой группы. Сильнейшие игроки — первая группа.
+              {tr('Укажите номера кортов для каждой группы. Сильнейшие игроки — первая группа.')}
             </p>
             <div className="space-y-3 mb-6">
               {Array.from({ length: tournament.courts_count }, (_, i) => {
@@ -1062,8 +1113,8 @@ export function TournamentDetailPage() {
                 return (
                 <div key={i} className="flex items-center justify-between gap-3">
                   <label className="text-tg-text text-sm font-medium shrink-0">
-                    Группа {i + 1}
-                    {i === 0 && <span className="text-tg-muted font-normal ml-1">(сильнейшие)</span>}
+                    {tr('Группа')} {i + 1}
+                    {i === 0 && <span className="text-tg-muted font-normal ml-1">{tr('(сильнейшие)')}</span>}
                   </label>
                   <select
                     value={effective[i] ?? i + 1}
@@ -1079,7 +1130,7 @@ export function TournamentDetailPage() {
                     className="bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm outline-none focus:border-tg-accent/50 w-24"
                   >
                     {Array.from({ length: 12 }, (_, j) => j + 1).map((n) => (
-                      <option key={n} value={n}>Корт {n}</option>
+                      <option key={n} value={n}>{tr('Корт')} {n}</option>
                     ))}
                   </select>
                 </div>
@@ -1091,7 +1142,7 @@ export function TournamentDetailPage() {
                 onClick={() => setShowStartModal(false)}
                 className="flex-1 bg-tg-card text-tg-text font-bold text-sm py-3 rounded-tg border border-tg-border active:opacity-70"
               >
-                Отмена
+                {tr('Отмена')}
               </button>
               <button
                 type="button"
@@ -1100,7 +1151,7 @@ export function TournamentDetailPage() {
                     ? startCourtNumbers
                     : Array.from({ length: tournament.courts_count }, (_, i) => i + 1)
                   if (new Set(nums).size !== nums.length) {
-                    alert('Номера кортов должны быть разными')
+                    alert(tr('Номера кортов должны быть разными'))
                     return
                   }
                   startTournament(nums)
@@ -1108,7 +1159,7 @@ export function TournamentDetailPage() {
                 disabled={isStarting}
                 className="flex-1 bg-tg-accent text-tg-btn-text font-bold text-sm py-3 rounded-tg active:opacity-70 disabled:opacity-50"
               >
-                {isStarting ? 'Запуск...' : 'Запустить'}
+                {isStarting ? tr('Запуск...') : tr('Запустить')}
               </button>
             </div>
           </div>
@@ -1126,47 +1177,55 @@ export function TournamentDetailPage() {
 
             <div className="flex items-center gap-3 mb-4">
               <div className="w-12 h-12 rounded-full bg-tg-accent/20 flex items-center justify-center">
-                <CreditCard className="h-6 w-6 text-tg-accent" />
+                {canPayInApp
+                  ? <CreditCard className="h-6 w-6 text-tg-accent" />
+                  : <UserPlus className="h-6 w-6 text-tg-accent" />}
               </div>
               <div>
-                <h3 className="text-tg-text font-extrabold text-lg">Оплата участия</h3>
-                <p className="text-tg-muted text-sm">Турнир: {tournament?.title}</p>
+                <h3 className="text-tg-text font-extrabold text-lg">{canPayInApp ? tr('Оплата участия') : tr('Запись на турнир')}</h3>
+                <p className="text-tg-muted text-sm">{tr('Турнир')}: {tournament?.title}</p>
               </div>
             </div>
 
-            <div className="bg-tg-card border border-tg-border rounded-tg p-4 mb-3 space-y-3">
+            {hasTournamentPrice && <div className="bg-tg-card border border-tg-border rounded-tg p-4 mb-3 space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-tg-text font-extrabold text-xl">{tournamentPrice} AED</span>
-                <span className="text-tg-muted text-sm">Стоимость участия</span>
+                <span className="text-tg-muted text-sm">{tr('Стоимость участия')}</span>
               </div>
               {wallet && wallet.balance > 0 && (
                 <div className="flex justify-between items-center pt-2 border-t border-[rgba(142,142,147,0.3)]">
                   <span className="text-tg-text font-semibold">{wallet.balance_display}</span>
                   <span className="text-tg-muted text-sm flex items-center gap-1.5">
                     <Wallet className="h-4 w-4" strokeWidth={2} />
-                    Ваш баланс
+                    {tr('Ваш баланс')}
                   </span>
                 </div>
               )}
-            </div>
+            </div>}
 
-            {canPayFromWallet ? (
+            {!hasTournamentPrice ? null : canPayFromWallet ? (
               <p className="text-tg-accent text-sm font-semibold text-center mb-5">
-                Оплата будет списана с вашего баланса
+                {tr('Оплата будет списана с вашего баланса')}
               </p>
             ) : !CARD_PAYMENTS_ENABLED ? (
               <p className="text-tg-muted text-xs text-center mb-5">
-                Оплата наличными на месте, у организатора турнира
+                {tr('Оплата наличными на месте, у организатора турнира')}
               </p>
             ) : (
               <p className="text-tg-muted text-xs text-center mb-5">
                 {wallet && wallet.balance > 0
-                  ? 'Доплатите картой оставшуюся сумму'
-                  : 'Оплатите участие картой, после чего вы будете записаны в турнир'}
+                  ? tr('Доплатите картой оставшуюся сумму')
+                  : tr('Оплатите участие картой, после чего вы будете записаны в турнир')}
               </p>
             )}
 
-            {(CARD_PAYMENTS_ENABLED || canPayFromWallet) && (
+            {canPayInApp && currentTournament.refund_deadline_hours > 0 && (
+              <p className="text-tg-muted text-xs text-center -mt-3 mb-5">
+                {tr('Если откажетесь позже чем за {n} ч до начала, оплата не вернётся', { n: currentTournament.refund_deadline_hours })}
+              </p>
+            )}
+
+            {canPayInApp && (
               <button
                 onClick={handlePayNow}
                 disabled={isRedirectingToPayment}
@@ -1175,25 +1234,27 @@ export function TournamentDetailPage() {
                 {isRedirectingToPayment ? (
                   <>
                     <div className="w-5 h-5 border-2 border-tg-btn-text/30 border-t-tg-btn-text rounded-full animate-spin" />
-                    Оплата и запись...
+                    {tr('Оплата и запись...')}
                   </>
                 ) : canPayFromWallet ? (
                   <>
                     <Wallet className="h-5 w-5" strokeWidth={2} />
-                    Списать с баланса ({tournamentPrice} AED)
+                    {tr('Списать с баланса')} ({tournamentPrice} AED)
                   </>
                 ) : (
                   <>
                     <CreditCard className="h-5 w-5" />
-                    Оплатить {payButtonAmount} AED
+                    {tr('Оплатить')} {payButtonAmount} AED
                   </>
                 )}
               </button>
             )}
 
+            <RulesConsent paying={canPayInApp} className="mb-3" />
+
             {isParticipant ? (
               <p className="text-tg-muted text-xs text-center mb-3">
-                Вы уже записаны. Оплатить можно наличными на месте.
+                {tr('Вы уже записаны. Оплатить можно наличными на месте.')}
               </p>
             ) : (
               <button
@@ -1202,10 +1263,13 @@ export function TournamentDetailPage() {
                   join()
                 }}
                 disabled={isJoining}
-                className="w-full bg-tg-card border border-tg-accent text-tg-accent font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2"
+                className={cn(
+                  'w-full font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2',
+                  canPayInApp ? 'bg-tg-card border border-tg-accent text-tg-accent' : 'bg-tg-accent text-tg-btn-text',
+                )}
               >
                 <UserPlus className="h-5 w-5" />
-                Записаться, оплачу на месте
+                {canPayInApp ? tr('Записаться, оплачу на месте') : tr('Записаться')}
               </button>
             )}
 
@@ -1213,7 +1277,7 @@ export function TournamentDetailPage() {
               onClick={() => setShowPaymentModal(false)}
               className="w-full bg-tg-card text-tg-text font-bold text-sm py-3 rounded-3xl active:opacity-70"
             >
-              Отмена
+              {tr('Отмена')}
             </button>
           </div>
         </div>

@@ -7,6 +7,7 @@ import { useBookingStore } from '@/stores/bookingStore'
 import { Badge } from '@/components/ui/Badge'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, COURT_TYPE_LABELS, AMENITY_LABELS } from '@/lib/utils'
+import { tr } from '@/i18n'
 
 const FILTERS = [
   { value: '', label: 'Все' },
@@ -36,7 +37,7 @@ function CourtRow({ court }: { court: Court }) {
         )}
         <div className="absolute top-3 left-3">
           <Badge variant={court.court_type === 'indoor' ? 'purple' : 'accent'}>
-            {COURT_TYPE_LABELS[court.court_type] ?? court.court_type}
+            {tr(COURT_TYPE_LABELS[court.court_type] ?? court.court_type)}
           </Badge>
         </div>
         <div className="absolute top-3 right-3 flex items-center gap-1 bg-black/40 rounded-full px-2 py-0.5">
@@ -51,19 +52,19 @@ function CourtRow({ court }: { court: Court }) {
           <p className="text-tg-text font-extrabold text-base">{court.name}</p>
           <div className="text-right">
             <span className="text-tg-accent font-extrabold">{court.price_per_hour}</span>
-            <span className="ui-text-secondary"> {court.currency}/ч</span>
+            <span className="ui-text-secondary"> {court.currency}/{tr('ч')}</span>
           </div>
         </div>
 
         <p className="ui-text-secondary mb-3">
-          {court.surface} · до {court.capacity} чел. · {court.open_time.slice(0, 5)}–{court.close_time.slice(0, 5)}
+          {court.surface} · {tr('до {n} чел.', { n: court.capacity })} · {court.open_time.slice(0, 5)}–{court.close_time.slice(0, 5)}
         </p>
 
         {court.amenities.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mb-3">
             {court.amenities.map((a) => (
               <span key={a} className="text-[11px] bg-white/5 text-tg-muted rounded-full px-2.5 py-0.5">
-                {AMENITY_LABELS[a] ?? a}
+                {tr(AMENITY_LABELS[a] ?? a)}
               </span>
             ))}
           </div>
@@ -73,7 +74,7 @@ function CourtRow({ court }: { court: Court }) {
           onClick={(e) => { e.stopPropagation(); handleTap() }}
           className="w-full bg-tg-accent text-tg-btn-text font-bold text-sm py-2.5 rounded-3xl active:opacity-70"
         >
-          Выбрать время
+          {tr('Выбрать время')}
         </button>
       </div>
     </div>
@@ -92,7 +93,7 @@ export function CourtsPage() {
   return (
     <div>
       <div className="px-4 pt-4 pb-2">
-        <p className="bloom-title text-tg-text font-extrabold text-lg mb-3">Корты</p>
+        <p className="bloom-title text-tg-text font-extrabold text-lg mb-3">{tr('Корты')}</p>
         <div className="flex gap-2">
           {FILTERS.map((f) => (
             <button
@@ -105,7 +106,7 @@ export function CourtsPage() {
                   : 'bg-tg-card text-tg-muted',
               )}
             >
-              {f.label}
+              {tr(f.label)}
             </button>
           ))}
         </div>

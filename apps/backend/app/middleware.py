@@ -11,6 +11,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.i18n import DEFAULT_LANG, current_lang, normalize_lang
 from app.logging_setup import request_id_var
 
 logger = structlog.get_logger("http")
@@ -33,6 +34,8 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
     ) -> Response:
         rid = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
         token = request_id_var.set(rid)
+        # Language of error texts: the app and the bot send X-Lang.
+        current_lang.set(normalize_lang(request.headers.get("x-lang")) or DEFAULT_LANG)
         start = time.perf_counter()
         status = 500
         try:

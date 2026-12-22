@@ -8,7 +8,6 @@ a tournament is cancelled in the same DB transaction.
 """
 
 import logging
-from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from pydantic import BaseModel
@@ -18,15 +17,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.domains.payments.models.payment import Payment, PaymentStatus
-from app.domains.payments.models.wallet import TransactionType
-from app.domains.payments.services.wallet import credit_wallet
+from app.domains.payments.services.balance import refund_to_balance
+from app.domains.payments.services.leave_refund import refund_on_leave
 from app.domains.payments.services.wallet_reconcile import (
     find_mismatches,
 )
 from app.domains.payments.services.wallet_reconcile import (
     summary as wallet_summary,
 )
-from app.models.user import UserRole
+from app.i18n import Msg, lang_of, normalize_lang, tr, use_user_language
 from app.repositories.court import CourtRepository
 from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
@@ -38,9 +37,10 @@ from app.services.roster_notices import (
     invited_line,
     joined_line,
     left_line,
-    post_roster_notice,
+    notify_organizer,
 )
 from app.services.telegram_notifications import (
+    announcement_image_url,
     community_announcement_reply_markup,
     edit_pay_dm_to_paid,
     edit_telegram_message,
@@ -62,6 +62,7 @@ class OrganizerCommunityChatBody(BaseModel):
     telegram_id: int
     chat_id: int
     message_thread_id: int | None = None
+    auto: bool = False  # the bot was added to the group, nobody typed /link
 
 
 class JoinFromCallbackBody(BaseModel):
@@ -72,6 +73,7 @@ class JoinFromCallbackBody(BaseModel):
     tournament_code: str
     chat_id: int
     message_id: int
+    language_code: str | None = None
 
 
 class LeaveFromCallbackBody(BaseModel):
@@ -102,19 +104,43 @@ async def set_organizer_community_chat(
     _: None = Depends(_verify_bot_secret),
     db: AsyncSession = Depends(get_db),
 ):
-    """Link a group/channel chat to an organizer. Called by the bot when /link is used."""
+    """Link a group/channel chat to an organizer: on /link, or when they add the bot."""
+    if body.auto and not settings.community_chat_shared:
+        return {"ok": False}
     repo = UserRepository(db)
     user = await repo.get_by_telegram_id(body.telegram_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    if user.role not in (UserRole.organizer.value, UserRole.admin.value, UserRole.superadmin.value):
-        raise HTTPException(status_code=403, detail="Only organizers can link community chat")
-    if not user.organizer_approved and user.role == UserRole.organizer.value:
-        raise HTTPException(status_code=403, detail="Organizer not approved")
-    user.community_chat_id = body.chat_id
-    user.community_chat_thread_id = body.message_thread_id
+    if not user.can_link_community_chat:
+        raise HTTPException(status_code=403, detail="Only approved organizers can link community chat")
+    current = await repo.community_chat(user)
+    # Added again to the same group: keep the topic chosen with /link.
+    if not (body.auto and current and current[0] == body.chat_id):
+        await repo.link_community_chat(user, body.chat_id, body.message_thread_id)
     await db.commit()
-    return {"ok": True, "chat_id": body.chat_id}
+    return {
+        "ok": True,
+        "chat_id": body.chat_id,
+        "language": lang_of(user),
+        "shared": settings.community_chat_shared,
+    }
+
+
+class CommunityChatMovedBody(BaseModel):
+    old_chat_id: int
+    new_chat_id: int
+
+
+@router.post("/community-chat-moved")
+async def community_chat_moved(
+    body: CommunityChatMovedBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+):
+    """Telegram gave the group a new id (it became a supergroup)."""
+    await UserRepository(db).move_community_chat(body.old_chat_id, body.new_chat_id)
+    await db.commit()
+    return {"ok": True}
 
 
 @router.post("/join-from-callback")
@@ -137,8 +163,10 @@ async def join_from_callback(
             first_name=body.first_name,
             last_name=body.last_name,
             username=body.username,
+            language=normalize_lang(body.language_code),
         )
     )
+    use_user_language(user)
     await db.commit()
 
     tournament_repo = TournamentRepository(db)
@@ -175,16 +203,20 @@ async def join_from_callback(
         venue_maps_url=venue_maps_url,
         participant_names=participant_names,
         waitlist_names=waitlist_names,
+        lang=lang_of(tournament.organizer),
     )
-    reply_markup = community_announcement_reply_markup(tournament.entry_code)
+    reply_markup = community_announcement_reply_markup(tournament.entry_code, lang_of(tournament.organizer))
     await edit_telegram_message(
         chat_id=body.chat_id,
         message_id=body.message_id,
         text=new_text,
         parse_mode="HTML",
         reply_markup=reply_markup,
+        image_url=announcement_image_url(tournament),
     )
-    if not tournament.community_announcement_message_id:
+    chat = await user_repo.community_chat(tournament.organizer)
+    # A button in a chat that is no longer linked must not become the main post.
+    if not tournament.community_announcement_message_id and chat and chat[0] == body.chat_id:
         tournament.community_announcement_message_id = body.message_id
 
     deep_link = tournament_deep_link(tournament.entry_code)
@@ -195,21 +227,24 @@ async def join_from_callback(
     has_price = isinstance(tournament_price, int | float) and tournament_price > 0
 
     if not already_registered:
-        await post_roster_notice(db, tournament, joined_line(user, waitlisted=is_waitlisted))
+        await notify_organizer(
+            db, tournament, joined_line(user, waitlisted=is_waitlisted), actor_id=user.id
+        )
         notif_repo = NotificationRepository(db)
+        lang = lang_of(user)
         if is_waitlisted:
             await notif_repo.create_many(
                 user_ids=[user.id],
                 type="tournament_waitlisted",
-                title=f"⏳ Вы в листе ожидания: {tournament.title}",
-                body=f"📅 {tournament.date} {tournament.start_time[:5] if tournament.start_time else ''}\nМесто освободится — пришлём уведомление.",
+                title=Msg("⏳ Вы в листе ожидания: {title}", title=tournament.title),
+                body=Msg("📅 {date} {time}\nМесто освободится — пришлём уведомление.", date=tournament.date, time=tournament.start_time[:5] if tournament.start_time else ''),
                 link_url=deep_link,
             )
             await enqueue_telegram_broadcast(
                 db,
                 chat_ids=[user.telegram_id],
-                text=f"⏳ Вы в листе ожидания: {tournament.title}\nМесто освободится — пришлём уведомление.",
-                button_text="Открыть турнир",
+                text=Msg("⏳ Вы в листе ожидания: {title}\nМесто освободится — пришлём уведомление.", title=tournament.title).render(lang),
+                button_text=tr("Открыть турнир", lang),
                 button_url=deep_link,
             )
         elif has_price:
@@ -221,11 +256,12 @@ async def join_from_callback(
                 price_aed=price,
                 venue_name=tournament.venue_name,
                 venue_maps_url=venue_maps_url,
+                lang=lang,
             )
             await notif_repo.create_many(
                 user_ids=[user.id],
                 type="tournament_join_pay",
-                title=f"✅ Вы записались на {tournament.title}",
+                title=Msg("✅ Вы записались на {title}", title=tournament.title),
                 body=dm_text,
                 link_url=tournament_pay_link(tournament.entry_code),
             )
@@ -233,6 +269,7 @@ async def join_from_callback(
                 chat_id=user.telegram_id,
                 text=dm_text,
                 entry_code=tournament.entry_code,
+                lang=lang,
             )
             if msg_id:
                 participant = next(
@@ -245,20 +282,20 @@ async def join_from_callback(
             await notif_repo.create_many(
                 user_ids=[user.id],
                 type="tournament_join_free",
-                title=f"✅ Вы записались на {tournament.title}",
+                title=Msg("✅ Вы записались на {title}", title=tournament.title),
                 body=f"📅 {tournament.date} {tournament.start_time[:5] if tournament.start_time else ''}",
                 link_url=deep_link,
             )
             await enqueue_telegram_broadcast(
                 db,
                 chat_ids=[user.telegram_id],
-                text=f"✅ Вы записались на {tournament.title}!",
-                button_text="Открыть турнир",
+                text=Msg("✅ Вы записались на {title}!", title=tournament.title).render(lang),
+                button_text=tr("Открыть турнир", lang),
                 button_url=deep_link,
             )
     await db.commit()
 
-    return {"ok": True, "user_id": user.id, "tournament_id": tournament.id}
+    return {"ok": True, "user_id": user.id, "tournament_id": tournament.id, "language": lang_of(user)}
 
 
 @router.post("/leave-from-callback")
@@ -274,6 +311,7 @@ async def leave_from_callback(
     user = await user_repo.get_by_telegram_id(body.telegram_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    use_user_language(user)
 
     tournament_repo = TournamentRepository(db)
     tournament = await tournament_repo.get_by_code(body.tournament_code.upper())
@@ -281,6 +319,7 @@ async def leave_from_callback(
         raise HTTPException(status_code=404, detail="Tournament not found")
 
     try:
+        await refund_on_leave(db, tournament, user.id)
         promoted = await tournament_repo.leave(tournament, user.id)
     except ValueError as exc:
         if "not registered" in str(exc).lower():
@@ -296,10 +335,10 @@ async def leave_from_callback(
         await _notify_promoted_from_waitlist(
             db=db, promoted_user=promoted.user, tournament=tournament
         )
-    await post_roster_notice(db, tournament, *lines)
+    await notify_organizer(db, tournament, *lines, actor_id=user.id)
     await db.commit()
     await refresh_community_announcement_for_tournament(db, tournament.id)
-    return {"ok": True}
+    return {"ok": True, "language": lang_of(user)}
 
 
 @router.post("/confirm-attendance")
@@ -310,16 +349,17 @@ async def confirm_attendance_from_callback(
 ):
     """Player tapped "Буду" under the confirmation request (DM or group)."""
     user = await UserRepository(db).get_by_telegram_id(body.telegram_id)
+    use_user_language(user)
     tournament = await TournamentRepository(db).get_by_code(body.tournament_code.upper())
     if not tournament:
         raise HTTPException(status_code=404, detail="Tournament not found")
     if not user:
-        raise HTTPException(status_code=400, detail="Вы не записаны на этот турнир")
+        raise HTTPException(status_code=400, detail=tr("Вы не записаны на этот турнир"))
     try:
         changed = await confirm_attendance(db, tournament, user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    return {"ok": True, "already_confirmed": not changed}
+    return {"ok": True, "already_confirmed": not changed, "language": lang_of(user)}
 
 
 @router.post("/edit-tournament-pay-dm")
@@ -363,6 +403,7 @@ async def edit_tournament_pay_dm(
             venue_name=tournament.venue_name,
             venue_maps_url=venue_maps_url,
             entry_code=tournament.entry_code,
+            lang=lang_of(user),
         )
         return {"ok": True, "edited": True}
 
@@ -375,6 +416,7 @@ async def edit_tournament_pay_dm(
         venue_name=tournament.venue_name,
         venue_maps_url=venue_maps_url,
         entry_code=tournament.entry_code,
+        lang=lang_of(user),
     )
     return {"ok": True, "edited": True, "sent_new": True}
 
@@ -455,17 +497,9 @@ async def refund_tournament_on_cancel_inline(
     for payment in payments:
         if not payment.user_id:
             continue
-        await credit_wallet(
-            db,
-            payment.user_id,
-            payment.amount,
-            tx_type=TransactionType.tournament_refund_credit,
-            reference_type="tournament",
-            reference_id=tournament_id,
-            description=f"Турнир отменён — возврат за турнир #{tournament_id}",
+        await refund_to_balance(
+            db, payment, f"Турнир отменён — возврат за турнир #{tournament_id}"
         )
-        payment.status = PaymentStatus.refunded
-        payment.refunded_at = datetime.now(UTC)
         credited += 1
         logger.info(
             "Tournament %s cancelled: refunded %s fils to user %s",
