@@ -1,8 +1,10 @@
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_user
+from app.domains.payments.services.wallet import get_balance
+from app.i18n import tr
 from app.models.user import User
 from app.repositories.user import UserRepository
 from app.schemas.user import RatingBoard, UserOut, UserUpdate
@@ -19,6 +21,11 @@ async def delete_me(
 ) -> None:
     """Delete current user and all associated data from the application."""
     user_id = current_user.id
+    if await get_balance(session, user_id) > 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=tr("У вас есть деньги на балансе. Сначала заберите их у организатора."),
+        )
     session.expunge(current_user)
     service = UserService(session)
     await service.delete(user_id)

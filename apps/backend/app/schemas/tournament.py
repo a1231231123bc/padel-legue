@@ -94,6 +94,8 @@ class TournamentCreate(BaseModel):
             raise ValueError('announcement_image must be the token of an uploaded picture')
 
         _require_required_int('participation_price_aed', 1, 100_000)
+        if settings.get('refund_deadline_hours') is not None:
+            _require_required_int('refund_deadline_hours', 0, 168)
 
         if self.format == TournamentFormat.americano:
             _require_int('points_per_match', 8, 40, 24)
@@ -139,6 +141,9 @@ class TournamentResponse(BaseModel):
     min_level: UserLevel = UserLevel.d_minus
     max_level: UserLevel = UserLevel.c_plus
     format_settings: dict = Field(default_factory=dict)
+    # Paid players who leave later than this get no money back.
+    refund_deadline_hours: int = 0
+    refund_until: datetime | None = None
     level_groups: list['LevelGroupResponse'] = []
     max_participants: int
     entry_code: str

@@ -8,7 +8,6 @@ a tournament is cancelled in the same DB transaction.
 """
 
 import logging
-from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from pydantic import BaseModel
@@ -18,8 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.domains.payments.models.payment import Payment, PaymentStatus
-from app.domains.payments.models.wallet import TransactionType
-from app.domains.payments.services.wallet import credit_wallet
+from app.domains.payments.services.balance import refund_to_balance
+from app.domains.payments.services.leave_refund import refund_on_leave
 from app.domains.payments.services.wallet_reconcile import (
     find_mismatches,
 )
@@ -320,6 +319,7 @@ async def leave_from_callback(
         raise HTTPException(status_code=404, detail="Tournament not found")
 
     try:
+        await refund_on_leave(db, tournament, user.id)
         promoted = await tournament_repo.leave(tournament, user.id)
     except ValueError as exc:
         if "not registered" in str(exc).lower():
@@ -497,17 +497,9 @@ async def refund_tournament_on_cancel_inline(
     for payment in payments:
         if not payment.user_id:
             continue
-        await credit_wallet(
-            db,
-            payment.user_id,
-            payment.amount,
-            tx_type=TransactionType.tournament_refund_credit,
-            reference_type="tournament",
-            reference_id=tournament_id,
-            description=f"Турнир отменён — возврат за турнир #{tournament_id}",
+        await refund_to_balance(
+            db, payment, f"Турнир отменён — возврат за турнир #{tournament_id}"
         )
-        payment.status = PaymentStatus.refunded
-        payment.refunded_at = datetime.now(UTC)
         credited += 1
         logger.info(
             "Tournament %s cancelled: refunded %s fils to user %s",
