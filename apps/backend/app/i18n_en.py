@@ -112,6 +112,14 @@ EN: dict[str, str] = {
     "Ваш баланс пополнен на {amount} AED.": "Your balance was topped up by {amount} AED.",
     "С вашего баланса списано {amount} AED.": "{amount} AED was taken off your balance.",
     "У вас есть деньги на балансе. Сначала заберите их у организатора.": "You still have money on your balance. Get it back from the organizer first.",
+    "Взнос {amount} AED зачислен на ваш баланс.": "The {amount} AED fee was returned to your balance.",
+    "Срок бесплатной отмены прошёл, взнос {amount} AED остаётся к оплате.":
+        "The free cancellation period is over, the {amount} AED fee is still due.",
+    "Вы создавали игры, вместе с аккаунтом они бы стёрлись. Сначала удалите их.":
+        "You created games that would be erased with your account. Delete them first.",
+    "Вы записаны на игру. Сначала снимитесь с неё.": "You are signed up for a game. Leave it first.",
+    "За вами остался неоплаченный взнос. Сначала передайте его организатору.":
+        "You still have an unpaid entry fee. Pay the organizer first.",
     "Завершить можно только идущий турнир": "Only a running tournament can be finished",
     "Турнир на выбывание нельзя завершить досрочно": "A knockout tournament cannot be finished early",
     "В турнире ещё нет матчей": "The tournament has no matches yet",

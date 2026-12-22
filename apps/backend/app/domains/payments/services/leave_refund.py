@@ -8,16 +8,25 @@ default applies, longer for morning games.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.domains.accounting.models import LateLeave
+from app.domains.accounting.service import lock_book, price_fils
 from app.domains.payments.models.payment import Payment, PaymentStatus
-from app.domains.payments.services.balance import refund_to_balance
+from app.domains.payments.services.balance import (
+    cash_fee_to_balance,
+    fee_is_settled,
+    refund_to_balance,
+)
 from app.domains.tournaments.timeutil import tournament_start_utc
+from app.i18n import Msg
 from app.models.tournament import ParticipantStatus, Tournament, TournamentParticipant
+from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -38,28 +47,61 @@ def refund_until(tournament: Tournament) -> datetime | None:
     return start - timedelta(hours=refund_deadline_hours(tournament)) if start else None
 
 
+@dataclass(frozen=True)
+class LeaveMoney:
+    """What leaving did to the player's money (fils)."""
+
+    credited: int = 0  # returned to the balance
+    owed: int = 0  # still to be paid: the place was given up too late
+
+
+def leave_money_text(money: LeaveMoney) -> Msg | None:
+    if money.credited:
+        return Msg("Взнос {amount} AED зачислен на ваш баланс.", amount=f"{money.credited / 100:.10g}")
+    if money.owed:
+        return Msg(
+            "Срок бесплатной отмены прошёл, взнос {amount} AED остаётся к оплате.",
+            amount=f"{money.owed / 100:.10g}",
+        )
+    return None
+
+
 async def refund_on_leave(
     db: AsyncSession, tournament: Tournament, user_id: int, now: datetime | None = None,
-    *, removed_by: int | None = None,
-) -> int:
-    """Credit the player's payment to their wallet, unless it is too late.
+    *, removed_by: int | None = None, leaving: bool = True,
+) -> LeaveMoney:
+    """Return the player's fee to their balance, unless it is too late.
 
+    Too late: the fee stays with the club, and is still due if not paid.
     ``removed_by``: an organizer took the player out, so the deadline does not count.
+    ``leaving=False``: only a payment made in the app is returned, the place stays.
 
-    Call before removing the participant. Returns the credited amount in fils;
-    the caller commits.
+    Call before removing the participant; the caller commits.
     """
+    await lock_book(db, tournament.id)
     status = await db.scalar(
         select(TournamentParticipant.status).where(
             TournamentParticipant.tournament_id == tournament.id,
             TournamentParticipant.user_id == user_id,
         )
     )
-    # Somebody still waiting for a place never got what they paid for.
+    left_late = await db.get(LateLeave, (tournament.id, user_id))
+    # Somebody still waiting for a place never got what they paid for, unless
+    # they had a place before and gave it up too late.
     has_no_place = status in (ParticipantStatus.waitlisted.value, ParticipantStatus.invited.value)
+    if left_late and status != ParticipantStatus.confirmed.value:
+        return LeaveMoney()
     until = refund_until(tournament)
     if not removed_by and not has_no_place and until and (now or datetime.now(UTC)) >= until:
-        return 0
+        price = price_fils(tournament)
+        if not (leaving and price and status == ParticipantStatus.confirmed.value):
+            return LeaveMoney()
+        # The caller refuses to let players leave a running game and rolls back.
+        if not left_late:
+            db.add(LateLeave(tournament_id=tournament.id, user_id=user_id))
+        paid = await fee_is_settled(db, tournament.id, user_id)
+        await db.flush()
+        return LeaveMoney(owed=0 if paid else price)
 
     payments = (await db.scalars(
         select(Payment)
@@ -71,11 +113,19 @@ async def refund_on_leave(
         .with_for_update()
     )).all()
     credited = 0
+    text = f"Refund for leaving tournament #{tournament.id}"
     for payment in payments:
-        await refund_to_balance(
-            db, payment, f"Refund for leaving tournament #{tournament.id}", removed_by
-        )
+        await refund_to_balance(db, payment, text, removed_by)
         credited += payment.amount
+    if leaving:
+        if left_late:  # came back, and this time the place is given up properly
+            await db.delete(left_late)
+        player = await db.get(User, user_id)
+        if player:
+            credited += await cash_fee_to_balance(
+                db, tournament_id=tournament.id, player=player, description=text,
+                actor_id=removed_by or user_id,
+            )
     if credited:
         logger.info("Tournament %s: user %s left, %s fils to wallet", tournament.id, user_id, credited)
-    return credited
+    return LeaveMoney(credited=credited)

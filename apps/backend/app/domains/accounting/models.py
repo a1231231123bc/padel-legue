@@ -79,6 +79,22 @@ class AccountingBook(Base):
     closed_by_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
+class LateLeave(Base):
+    """A player who gave up a place after the refund deadline.
+
+    The participant row is gone by then, but by the club rules the fee is still
+    due, and a fee already paid is not returned.
+    """
+
+    __tablename__ = "late_leaves"
+
+    tournament_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    user_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    left_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class WebSession(Base):
     """Browser login confirmed in the Telegram bot.
 

@@ -344,7 +344,9 @@ export function TournamentDetailPage() {
   const isRefundOver = !!currentTournament?.refund_until
     && Date.now() >= new Date(currentTournament.refund_until).getTime()
   const leaveConfirmText = !myParticipant?.paid
-    ? tr('Точно выйти из турнира?')
+    ? isRefundOver && hasTournamentPrice && myParticipant?.status === 'confirmed'
+      ? tr('Выйти из турнира?\nСрок бесплатной отмены прошёл: взнос не возвращается, а если вы его ещё не сдали, он остаётся к оплате.')
+      : tr('Точно выйти из турнира?')
     : isRefundOver
       ? tr('Выйти из турнира?\nСрок отказа с возвратом прошёл, оплата не вернётся.')
       : tr('Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.')

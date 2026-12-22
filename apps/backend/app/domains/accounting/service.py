@@ -3,6 +3,7 @@
 Rules:
 - a past or started tournament owes price × confirmed players; a fee entry
   replaces that player's debt, whatever its amount (0 = the fee was waived);
+- who left after the refund deadline owes the fee like those who played;
 - a future tournament has no debts yet, only the money already received;
 - there is one common cash box: everything received minus everything paid;
 - cash put on a player's balance is in the box but is not income until a fee is
@@ -21,7 +22,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.domains.accounting.models import AccountingBook, AccountingEntry, EntryKind
+from app.domains.accounting.models import AccountingBook, AccountingEntry, EntryKind, LateLeave
+from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.tournaments.timeutil import tournament_tz
 from app.models.tournament import ParticipantStatus, Tournament, TournamentStatus
 from app.models.user import User
@@ -93,7 +95,18 @@ class Totals:
         return not (self.debtors or self.income_pending or self.unpaid)
 
 
-def summarize(entries: Iterable[AccountingEntry], tournament: Tournament | None = None) -> Totals:
+def owing(tournament: Tournament, late: Iterable[User] = ()) -> list[User]:
+    """Everybody the fee is expected from: the roster and those who left too late."""
+    players = confirmed(tournament)
+    present = {u.id for u in players}
+    return players + [u for u in late if u.id not in present]
+
+
+def summarize(
+    entries: Iterable[AccountingEntry],
+    tournament: Tournament | None = None,
+    late: Iterable[User] = (),
+) -> Totals:
     t = Totals()
     paid_players: set[int | None] = set()
     for e in entries:
@@ -122,7 +135,7 @@ def summarize(entries: Iterable[AccountingEntry], tournament: Tournament | None 
     if tournament is not None and fees_are_due(tournament):
         price = price_fils(tournament)
         if price:
-            t.debtors = [u for u in confirmed(tournament) if u.id not in paid_players]
+            t.debtors = [u for u in owing(tournament, late) if u.id not in paid_players]
             t.debt = price * len(t.debtors)
     return t
 
@@ -151,6 +164,56 @@ async def load_entries(db: AsyncSession, tournament_id: int | None = None) -> li
         query = query.where(AccountingEntry.tournament_id == tournament_id)
     query = query.order_by(AccountingEntry.occurred_on.desc(), AccountingEntry.id.desc())
     return list((await db.scalars(query)).all())
+
+
+async def late_leavers(
+    db: AsyncSession, tournament_id: int | None = None
+) -> dict[int, list[User]]:
+    """tournament id → players who gave up their place after the deadline."""
+    query = (
+        select(LateLeave.tournament_id, User)
+        .join(User, User.id == LateLeave.user_id)
+        .order_by(LateLeave.left_at, User.id)
+    )
+    if tournament_id is not None:
+        query = query.where(LateLeave.tournament_id == tournament_id)
+    found: dict[int, list[User]] = defaultdict(list)
+    for game_id, user in (await db.execute(query)).tuples():
+        found[game_id].append(user)
+    return found
+
+
+async def deletion_blocker(db: AsyncSession, user_id: int) -> str | None:
+    """Why this account can't be erased yet: its games or money would be lost."""
+    if await db.scalar(select(Tournament.id).where(Tournament.organizer_id == user_id).limit(1)):
+        return "Вы создавали игры, вместе с аккаунтом они бы стёрлись. Сначала удалите их."
+    late = await late_leavers(db)
+    mine = {game_id for game_id, users in late.items() if any(u.id == user_id for u in users)}
+    # Clubs that do not keep the books here have no debts to check.
+    keeps_books = await db.scalar(select(AccountingEntry.id).limit(1)) is not None
+    paid = set(await db.scalars(
+        select(AccountingEntry.tournament_id).where(
+            AccountingEntry.player_id == user_id,
+            AccountingEntry.kind == FEE,
+            AccountingEntry.deleted_at.is_(None),
+        )
+    )) | set(await db.scalars(
+        select(Payment.tournament_id).where(
+            Payment.user_id == user_id, Payment.status == PaymentStatus.completed
+        )
+    ))
+    for t in await load_tournaments(db):
+        joined = any(p.user_id == user_id for p in t.participants)
+        if joined and t.status in (TournamentStatus.registration, TournamentStatus.active) and (
+            (tournament_day(t) or today()) >= today()
+        ):
+            return "Вы записаны на игру. Сначала снимитесь с неё."
+        if t.status == TournamentStatus.cancelled or not price_fils(t) or t.id in paid:
+            continue
+        owes = any(u.id == user_id for u in confirmed(t)) and fees_are_due(t)
+        if t.id in mine or (keeps_books and owes):
+            return "За вами остался неоплаченный взнос. Сначала передайте его организатору."
+    return None
 
 
 async def load_tournaments(db: AsyncSession) -> list[Tournament]:

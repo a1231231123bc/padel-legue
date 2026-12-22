@@ -123,6 +123,7 @@ async def overview(
 ) -> dict[str, Any]:
     entries = await svc.load_entries(db)
     tournaments = await svc.load_tournaments(db)
+    late = await svc.late_leavers(db)
     books = {b.tournament_id: b for b in (await db.scalars(select(AccountingBook))).all()}
     known = {t.id for t in tournaments}
     by_tournament: dict[int, list[AccountingEntry]] = defaultdict(list)
@@ -142,7 +143,7 @@ async def overview(
         day = svc.tournament_day(t)
         if date_from and day and day < date_from:
             continue
-        totals = svc.summarize(own, t)
+        totals = svc.summarize(own, t, late.get(t.id, ()))
         parts.append(totals)
         rows.append(_tournament(t, totals, books.get(t.id)))
     parts.append(
@@ -188,7 +189,8 @@ async def tournament_detail(
     tournament = await _get_tournament(db, tournament_id)
     entries = await svc.load_entries(db, tournament_id)
     book = await db.get(AccountingBook, tournament_id)
-    totals = svc.summarize(entries, tournament)
+    late = (await svc.late_leavers(db, tournament_id)).get(tournament_id, [])
+    totals = svc.summarize(entries, tournament, late)
     previous = await db.scalar(
         select(AccountingBook.plan)
         .where(AccountingBook.plan_saved_at.is_not(None), AccountingBook.tournament_id != tournament_id)
@@ -207,6 +209,11 @@ async def tournament_detail(
         {"id": e.player_id, "name": e.title, "balance": 0, "fee": _entry(e), "left": True}
         for e in fees.values()
         if e.player_id not in present
+    ] + [
+        {"id": u.id, "name": u.full_name, "balance": balances.get(u.id, 0), "fee": None, "left": True}
+        for u in late
+        if u.id not in present and u.id not in fees and svc.price_fils(tournament)
+        and tournament.status != TournamentStatus.cancelled
     ]
     return {
         **_tournament(tournament, totals, book),
@@ -248,6 +255,11 @@ async def save_plan(
     return {"ok": True}
 
 
+async def _payer(db: AsyncSession, tournament: Tournament, player_id: int) -> User | None:
+    late = (await svc.late_leavers(db, tournament.id)).get(tournament.id, [])
+    return next((u for u in svc.owing(tournament, late) if u.id == player_id), None)
+
+
 class FeeBody(BaseModel):
     # Omitted = the tournament price; 0 = the player does not have to pay.
     amount: int | None = Field(None, ge=0, le=MAX_AMOUNT)
@@ -263,7 +275,7 @@ async def record_fee(
 ) -> dict[str, Any]:
     await _open_book(db, tournament_id)
     tournament = await _get_tournament(db, tournament_id)
-    player = next((u for u in svc.confirmed(tournament) if u.id == player_id), None)
+    player = await _payer(db, tournament, player_id)
     if player is None:
         raise HTTPException(status_code=404, detail="Игрок не записан на турнир")
     price = svc.price_fils(tournament)
@@ -299,7 +311,7 @@ async def take_fee_from_balance(
 ) -> dict[str, bool]:
     await _open_book(db, tournament_id)
     tournament = await _get_tournament(db, tournament_id)
-    player = next((u for u in svc.confirmed(tournament) if u.id == player_id), None)
+    player = await _payer(db, tournament, player_id)
     if player is None:
         raise HTTPException(status_code=404, detail="Игрок не записан на турнир")
     price = svc.price_fils(tournament)
@@ -550,7 +562,8 @@ async def close_tournament(
     tournament = await _get_tournament(db, tournament_id)
     if tournament.status not in (TournamentStatus.completed, TournamentStatus.cancelled):
         raise HTTPException(status_code=409, detail="Турнир ещё не завершён в приложении")
-    if not svc.summarize(await svc.load_entries(db, tournament_id), tournament).settled:
+    late = (await svc.late_leavers(db, tournament_id)).get(tournament_id, [])
+    if not svc.summarize(await svc.load_entries(db, tournament_id), tournament, late).settled:
         raise HTTPException(
             status_code=409, detail="Сначала соберите взносы и оплатите все расходы"
         )
@@ -585,7 +598,9 @@ async def remind_debtors(
     if book.reminded_at and now - book.reminded_at < REMIND_EVERY:
         raise HTTPException(status_code=409, detail="Напоминание уже отправляли недавно")
     tournament = await _get_tournament(db, tournament_id)
-    debtors = svc.summarize(await svc.load_entries(db, tournament_id), tournament).debtors
+    late = (await svc.late_leavers(db, tournament_id)).get(tournament_id, [])
+    debtors = svc.summarize(await svc.load_entries(db, tournament_id), tournament, late).debtors
+    playing = {u.id for u in svc.confirmed(tournament)}
     # Players added by hand and test bots have no Telegram chat.
     reachable = [u for u in debtors if u.telegram_id and u.telegram_id > 0]
     price = svc.price_fils(tournament) / 100
@@ -596,6 +611,10 @@ async def remind_debtors(
             text=(
                 f"Напоминаем про взнос за турнир <b>{escape(tournament.title)}</b>: "
                 f"{price:g} AED. Передайте его организатору."
+                + (
+                    "" if u.id in playing
+                    else "\nВы снялись позже срока бесплатной отмены, поэтому взнос остаётся."
+                )
             ),
             parse_mode="HTML",
         )
@@ -616,6 +635,7 @@ async def cash(
     by_tournament: dict[int | None, list[AccountingEntry]] = defaultdict(list)
     for e in entries:
         by_tournament[e.tournament_id].append(e)
+    late = await svc.late_leavers(db)
     totals = svc.summarize(entries)
     balance = totals.cash
     moves = []
@@ -634,7 +654,7 @@ async def cash(
         # Part of the box that still belongs to the players.
         "on_balances": sum((await _balances(db)).values()),
         "to_receive": totals.income_pending
-        + sum(svc.summarize(by_tournament[t.id], t).debt for t in tournaments),
+        + sum(svc.summarize(by_tournament[t.id], t, late.get(t.id, ())).debt for t in tournaments),
         "to_pay": totals.unpaid,
         "pending": [
             {**_entry(e), "tournament": titles.get(e.tournament_id or 0)}

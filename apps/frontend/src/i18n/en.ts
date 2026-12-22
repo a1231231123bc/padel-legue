@@ -230,6 +230,7 @@ export const EN: Record<string, string> = {
   "В лист ожидания": "Join waitlist",
   "Оплатить": "Pay",
   "Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.": "Leave the tournament?\nYour payment will be credited to your in-app balance.",
+  "Выйти из турнира?\nСрок бесплатной отмены прошёл: взнос не возвращается, а если вы его ещё не сдали, он остаётся к оплате.": "Leave the tournament?\nThe free cancellation period is over: the fee is not returned, and if you have not paid it yet, it is still due.",
   "Точно выйти из турнира?": "Are you sure you want to leave the tournament?",
   "Выйти из турнира": "Leave tournament",
   "Не удалось открыть шаринг. Скопируйте код турнира: ": "Could not open sharing. Copy the tournament code: ",
