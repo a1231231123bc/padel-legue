@@ -11,12 +11,14 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.domains.accounting import service as svc
 from app.domains.accounting.auth import accounting_user
-from app.domains.accounting.models import AccountingBook, AccountingEntry
+from app.domains.accounting.merge import MergeError, merge_profiles
+from app.domains.accounting.models import AccountingBook, AccountingChange, AccountingEntry
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import WalletTransaction
 from app.domains.payments.services.balance import (
@@ -197,23 +199,34 @@ async def tournament_detail(
         .order_by(AccountingBook.plan_saved_at.desc())
         .limit(1)
     )
-    fees = {e.player_id: e for e in entries if e.kind == svc.FEE}
+    price = svc.price_fils(tournament)
+    fees: dict[int | None, list[AccountingEntry]] = defaultdict(list)  # oldest first
+    for e in reversed(entries):
+        if e.kind == svc.FEE:
+            fees[e.player_id].append(e)
     players = svc.confirmed(tournament)
     balances = await _balances(db)
-    roster = [
-        {"id": u.id, "name": u.full_name, "balance": balances.get(u.id, 0), "fee": _entry(fees[u.id]) if u.id in fees else None}
-        for u in players
-    ]
-    present = {u.id for u in players}
-    left = [
-        {"id": e.player_id, "name": e.title, "balance": 0, "fee": _entry(e), "left": True}
-        for e in fees.values()
-        if e.player_id not in present
-    ] + [
-        {"id": u.id, "name": u.full_name, "balance": balances.get(u.id, 0), "fee": None, "left": True}
-        for u in late
-        if u.id not in present and u.id not in fees and svc.price_fils(tournament)
-        and tournament.status != TournamentStatus.cancelled
+
+    def row(player_id: int | None, name: str, *, owes: bool = True) -> dict[str, Any]:
+        paid = fees.get(player_id, [])
+        return {
+            "id": player_id,
+            "name": name,
+            "balance": balances.get(player_id or 0, 0),
+            "fees": [_entry(e) for e in paid],
+            "due": svc.fee_due(price, (e.amount for e in paid)) if owes else 0,
+        }
+
+    roster = [row(u.id, u.full_name) for u in players]
+    listed = {u.id for u in players}
+    left = []
+    if price and tournament.status != TournamentStatus.cancelled:
+        left = [{**row(u.id, u.full_name), "left": True} for u in late if u.id not in listed]
+        listed |= {u.id for u in late}
+    left += [
+        {**row(player_id, paid[0].title, owes=False), "left": True}
+        for player_id, paid in fees.items()
+        if player_id not in listed
     ]
     return {
         **_tournament(tournament, totals, book),
@@ -260,9 +273,19 @@ async def _payer(db: AsyncSession, tournament: Tournament, player_id: int) -> Us
     return next((u for u in svc.owing(tournament, late) if u.id == player_id), None)
 
 
+async def _known(db: AsyncSession, request_id: UUID | None) -> AccountingEntry | None:
+    """The entry this very request has already created: the answer got lost, or a double tap."""
+    if request_id is None:
+        return None
+    return await db.scalar(
+        select(AccountingEntry).where(AccountingEntry.request_id == str(request_id))
+    )
+
+
 class FeeBody(BaseModel):
-    # Omitted = the tournament price; 0 = the player does not have to pay.
+    # Omitted = all that is still due; 0 = the rest is not taken from the player.
     amount: int | None = Field(None, ge=0, le=MAX_AMOUNT)
+    request_id: UUID | None = None
 
 
 @router.put("/tournaments/{tournament_id}/fees/{player_id}")
@@ -278,24 +301,33 @@ async def record_fee(
     player = await _payer(db, tournament, player_id)
     if player is None:
         raise HTTPException(status_code=404, detail="Игрок не записан на турнир")
+    if known := await _known(db, body.request_id):
+        return _entry(known)
     price = svc.price_fils(tournament)
     if body.amount is None and not price:
         raise HTTPException(status_code=400, detail="У турнира нет цены, укажите сумму")
-    # The book is locked, so a double tap can't create two fees.
-    for old in await svc.load_entries(db, tournament_id):
-        if old.kind == svc.FEE and old.player_id == player_id:
-            raise HTTPException(status_code=409, detail="Взнос этого игрока уже отмечен")
+    if body.amount != 0 and tournament.status == TournamentStatus.cancelled:
+        raise HTTPException(status_code=409, detail="Игра отменена, взнос за неё не берут")
+    # The book is locked, so a double tap can't record the same money twice.
+    paid = [
+        e.amount for e in await svc.load_entries(db, tournament_id)
+        if e.kind == svc.FEE and e.player_id == player_id
+    ]
+    due = svc.fee_due(price, paid)
+    if paid and not due:
+        raise HTTPException(status_code=409, detail="Взнос этого игрока уже отмечен")
     entry = AccountingEntry(
         kind=svc.FEE,
         tournament_id=tournament_id,
         category="other",
         title=player.full_name,
-        amount=price if body.amount is None else body.amount,
+        amount=due if body.amount is None else body.amount,
         player_id=player_id,
         is_paid=True,
         occurred_on=svc.today(),
         has_receipt=False,
         created_by_id=user.id,
+        request_id=str(body.request_id) if body.request_id else None,
     )
     db.add(entry)
     await db.flush()
@@ -318,14 +350,15 @@ async def take_fee_from_balance(
     if not price:
         raise HTTPException(status_code=400, detail="У турнира нет цены")
     try:
-        _payment, new = await pay_fee_from_balance(
+        payment, new = await pay_fee_from_balance(
             db, tournament_id=tournament_id, player=player, amount=price, actor_id=user.id
         )
     except BalanceError as e:
         raise HTTPException(status_code=409, detail=str(e))
     if new:
         await _tell_balance(
-            db, player, "С баланса списан взнос за турнир «{title}»: {amount} AED.", price,
+            db, player, "С баланса списан взнос за турнир «{title}»: {amount} AED.",
+            payment.amount,
             title=tournament.title,
         )
     return {"ok": True}
@@ -371,7 +404,8 @@ async def list_balances(
     balances = await _balances(db)
     users = (await db.scalars(select(User))).all()
     rows = [
-        {"id": u.id, "name": u.full_name, "username": u.username, "balance": balances.get(u.id, 0)}
+        {"id": u.id, "name": u.full_name, "username": u.username,
+         "balance": balances.get(u.id, 0), "manual": u.telegram_id <= 0}
         for u in users
         if u.is_active or balances.get(u.id)
     ]
@@ -439,6 +473,25 @@ async def change_balance(
     return {"balance": balance}
 
 
+class MergeBody(BaseModel):
+    into_id: int
+
+
+@router.post("/balances/{player_id}/merge")
+async def merge_player(
+    player_id: int,
+    body: MergeBody,
+    user: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, int]:
+    """A player added by hand has opened the app and got a second profile: join them."""
+    try:
+        await merge_profiles(db, manual_id=player_id, into_id=body.into_id, actor_id=user.id)
+    except MergeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return {"id": body.into_id}
+
+
 class EntryBody(BaseModel):
     kind: Literal["income", "expense"]
     tournament_id: int | None = None
@@ -458,18 +511,35 @@ class EntryBody(BaseModel):
         return self
 
 
+class NewEntryBody(EntryBody):
+    # The same id twice (a double tap, a retry after a lost answer) = one entry.
+    request_id: UUID | None = Field(None, exclude=True)
+
+
 @router.post("/entries", status_code=201)
 async def create_entry(
-    body: EntryBody,
+    body: NewEntryBody,
     user: User = Depends(accounting_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
+    if known := await _known(db, body.request_id):
+        return _entry(known)
     await _open_book(db, body.tournament_id)
     data = body.model_dump()
     data["occurred_on"] = body.occurred_on or svc.today()
-    entry = AccountingEntry(**data, created_by_id=user.id)
-    db.add(entry)
-    await db.flush()
+    entry = AccountingEntry(
+        **data,
+        created_by_id=user.id,
+        request_id=str(body.request_id) if body.request_id else None,
+    )
+    try:
+        async with db.begin_nested():
+            db.add(entry)
+    except IntegrityError:  # the same request a moment earlier
+        known = await _known(db, body.request_id)
+        if known is None:
+            raise
+        return _entry(known)
     return _entry(entry)
 
 
@@ -477,7 +547,7 @@ async def create_entry(
 async def edit_entry(
     entry_id: int,
     body: EntryBody,
-    _: User = Depends(accounting_user),
+    user: User = Depends(accounting_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     entry = await _editable_entry(db, entry_id)
@@ -487,9 +557,11 @@ async def edit_entry(
         raise HTTPException(status_code=409, detail="Балансы игроков меняются в разделе «Балансы»")
     if body.tournament_id != entry.tournament_id:
         await _open_book(db, body.tournament_id)
+    before = svc.snapshot(entry)
     for name, value in body.model_dump().items():
         setattr(entry, name, value)
     entry.occurred_on = body.occurred_on or svc.today()
+    svc.log_edit(db, entry, before, user.id)
     return _entry(entry)
 
 
@@ -508,15 +580,17 @@ async def _editable_entry(db: AsyncSession, entry_id: int) -> AccountingEntry:
 @router.post("/entries/{entry_id}/pay")
 async def pay_entry(
     entry_id: int,
-    _: User = Depends(accounting_user),
+    user: User = Depends(accounting_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """A postponed expense was paid, or promised income has arrived."""
     entry = await _editable_entry(db, entry_id)
     if entry.kind not in (svc.EXPENSE, svc.INCOME) or entry.is_paid:
         raise HTTPException(status_code=409, detail="Запись уже оплачена")
+    before = svc.snapshot(entry)
     entry.is_paid = True
     entry.occurred_on = svc.today()
+    svc.log_edit(db, entry, before, user.id, "pay")
     return _entry(entry)
 
 
@@ -536,7 +610,9 @@ async def delete_entry(
                 Payment.tournament_id == entry.tournament_id,
                 Payment.user_id == entry.player_id,
                 Payment.status == PaymentStatus.completed,
+                Payment.amount == entry.amount,
             )
+            .limit(1)
             .with_for_update()
         )
         if payment is None:  # returned a moment ago, e.g. the player has left
@@ -546,8 +622,7 @@ async def delete_entry(
         if player:
             await _tell_balance(db, player, TOPPED_UP, payment.amount)
         return {"ok": True}
-    entry.deleted_at = datetime.now(UTC)
-    entry.deleted_by_id = user.id
+    svc.remove_entry(db, entry, user.id)
     return {"ok": True}
 
 
@@ -599,18 +674,18 @@ async def remind_debtors(
         raise HTTPException(status_code=409, detail="Напоминание уже отправляли недавно")
     tournament = await _get_tournament(db, tournament_id)
     late = (await svc.late_leavers(db, tournament_id)).get(tournament_id, [])
-    debtors = svc.summarize(await svc.load_entries(db, tournament_id), tournament, late).debtors
+    totals = svc.summarize(await svc.load_entries(db, tournament_id), tournament, late)
+    debtors = totals.debtors
     playing = {u.id for u in svc.confirmed(tournament)}
     # Players added by hand and test bots have no Telegram chat.
     reachable = [u for u in debtors if u.telegram_id and u.telegram_id > 0]
-    price = svc.price_fils(tournament) / 100
     for u in reachable:
         await enqueue_telegram_message(
             db,
             chat_id=u.telegram_id,
             text=(
                 f"Напоминаем про взнос за турнир <b>{escape(tournament.title)}</b>: "
-                f"{price:g} AED. Передайте его организатору."
+                f"{totals.owed[u.id] / 100:.10g} AED. Передайте его организатору."
                 + (
                     "" if u.id in playing
                     else "\nВы снялись позже срока бесплатной отмены, поэтому взнос остаётся."
@@ -663,6 +738,31 @@ async def cash(
         ],
         "moves": moves,
     }
+
+
+@router.get("/changes")
+async def changes(
+    _: User = Depends(accounting_user), db: AsyncSession = Depends(get_db)
+) -> list[dict[str, Any]]:
+    """Corrections of what had been written down: who, when, what it was before."""
+    rows = (await db.scalars(
+        select(AccountingChange).order_by(AccountingChange.id.desc()).limit(200)
+    )).all()
+    names = await svc.user_names(db, (c.actor_id for c in rows))
+    titles = {t.id: t.title for t in await svc.load_tournaments(db)}
+    return [
+        {
+            "id": c.id,
+            "action": c.action,
+            "before": c.before,
+            "after": c.after,
+            "tournament_before": titles.get(c.before.get("tournament_id") or 0),
+            "tournament_after": titles.get((c.after or {}).get("tournament_id") or 0),
+            "author": names.get(c.actor_id),
+            "created_at": c.created_at,
+        }
+        for c in rows
+    ]
 
 
 _KIND_RU = {

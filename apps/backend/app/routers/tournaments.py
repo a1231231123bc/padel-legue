@@ -11,7 +11,7 @@ from app.dependencies import (
     require_organizer_or_admin,
     require_tournament_creator,
 )
-from app.domains.accounting.service import has_entries, lock_book
+from app.domains.accounting.service import fees_left, has_entries, lock_book
 from app.domains.payments.services.leave_refund import (
     leave_money_text,
     refund_deadline_hours,
@@ -21,7 +21,7 @@ from app.domains.payments.services.leave_refund import (
 from app.domains.tournaments.level_groups import groups_of
 from app.domains.tournaments.score import normalize_score
 from app.i18n import DEFAULT_LANG, Msg, Text, join_lines, lang_of, normalize_lang, render, tr
-from app.models.tournament import MatchStatus, ParticipantStatus, TournamentStatus
+from app.models.tournament import MatchStatus, ParticipantStatus, Tournament, TournamentStatus
 from app.models.user import User, UserRole
 from app.repositories.court import CourtRepository
 from app.repositories.notification import NotificationRepository
@@ -460,33 +460,17 @@ async def get_tournament_by_code(
     await repo.maybe_auto_complete_if_overdue(tournament)
     leaderboard = repo.compute_leaderboard(tournament)
 
-    participants_paid: dict[int, bool] | None = None
-    if _has_tournament_price(tournament):
-        user_ids = [p.user_id for p in tournament.participants if p.user_id]
-        participants_paid = await _fetch_participants_paid(db, tournament.id, user_ids)
-        for uid in user_ids:
-            if uid not in participants_paid:
-                participants_paid[uid] = False
+    participants_paid = await _participants_paid(db, tournament)
 
     return _to_response(tournament, leaderboard=leaderboard, participants_paid=participants_paid)
 
 
-async def _fetch_participants_paid(db: AsyncSession, tournament_id: int, user_ids: list[int]) -> dict[int, bool]:
-    """Return user_id -> True if they have completed payment for this tournament."""
-    if not user_ids:
-        return {}
-    try:
-        rows = (await db.execute(
-            text(
-                "SELECT user_id FROM payments "
-                "WHERE tournament_id = :tid AND user_id = ANY(:uids) AND status = 'completed'"
-            ),
-            {"tid": tournament_id, "uids": user_ids},
-        )).all()
-        return {r[0]: True for r in rows}
-    except Exception:
-        logger.exception("Failed to load paid status for tournament %s", tournament_id)
-        return {}
+async def _participants_paid(db: AsyncSession, tournament: Tournament) -> dict[int, bool] | None:
+    """user_id -> the fee is settled, in the app or in the club's books. None: a free game."""
+    if not _has_tournament_price(tournament):
+        return None
+    left = await fees_left(db, tournament)
+    return {p.user_id: left.get(p.user_id, 1) == 0 for p in tournament.participants if p.user_id}
 
 
 # Declared before '/{tournament_id}' so "champions" is not parsed as an id.
@@ -555,14 +539,7 @@ async def get_tournament(
     await repo.maybe_auto_complete_if_overdue(tournament)
     leaderboard = repo.compute_leaderboard(tournament)
 
-    participants_paid: dict[int, bool] | None = None
-    if _has_tournament_price(tournament):
-        user_ids = [p.user_id for p in tournament.participants if p.user_id]
-        participants_paid = await _fetch_participants_paid(db, tournament.id, user_ids)
-        # All participants not in the map are unpaid
-        for uid in user_ids:
-            if uid not in participants_paid:
-                participants_paid[uid] = False
+    participants_paid = await _participants_paid(db, tournament)
 
     return _to_response(tournament, leaderboard=leaderboard, participants_paid=participants_paid)
 

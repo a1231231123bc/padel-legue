@@ -105,6 +105,7 @@ EN: dict[str, str] = {
     "Нужна картинка в формате JPEG": "The picture must be a JPEG",
     "Учёт этого турнира закрыт, списать взнос нельзя": "The books of this tournament are closed, the fee can't be taken",
     "Взнос этого игрока уже отмечен": "This player's fee is already recorded as paid",
+    "Игра отменена, платить за неё не нужно": "The game is cancelled, there is nothing to pay",
     "На балансе не хватает денег": "Not enough money on the balance",
     "Сначала запишитесь на турнир": "Sign up for the tournament first",
     "С баланса списан взнос за турнир «{title}»: {amount} AED.": "The fee for “{title}” was taken from your balance: {amount} AED.",
