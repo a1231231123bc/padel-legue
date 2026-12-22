@@ -37,6 +37,7 @@ def _config(monkeypatch):
     monkeypatch.setattr(settings, "tournament_timezone", "Asia/Dubai")
     monkeypatch.setattr(settings, "attendance_confirm_hours", 10)
     monkeypatch.setattr(settings, "attendance_report_hours", 3)
+    monkeypatch.setattr(settings, "attendance_auto_confirm_hours", 0)
     monkeypatch.setattr(settings, "bot_secret", "s3cret")
     monkeypatch.setattr(telegram_notifications, "edit_telegram_message", _no_send)
 
@@ -272,6 +273,48 @@ async def test_ask_once_then_report_only_silent_players(
     assert f'tg://user?id={silent.telegram_id}">Молчун' in org_dm["text"]
     assert "Да</a>" not in org_dm["text"] and "Гость" in org_dm["text"]
     assert not await _sent(session_factory, CHAT)
+
+
+async def test_silent_players_are_confirmed_automatically(
+    client, db, organizer, session_factory, make_tournament, make_user, monkeypatch
+):
+    monkeypatch.setattr(settings, "attendance_confirm_hours", 24)
+    monkeypatch.setattr(settings, "attendance_auto_confirm_hours", 10)
+    t = await make_tournament()
+    yes, silent, offered = [await make_user(first_name=n) for n in ("Да", "Молчун", "Резерв")]
+    for u in (yes, silent, offered):
+        await _join(session_factory, t, u)
+    await db.execute(text("UPDATE tournament_participants SET status = 'invited' WHERE user_id = :u"),
+                     {"u": offered.id})
+    await db.commit()
+
+    assert await _tick(session_factory, START - timedelta(hours=24, minutes=1)) == 0
+    assert await _tick(session_factory, START - timedelta(hours=24)) == 2
+
+    async def confirmed():
+        async with session_factory() as s:
+            return {p.user_id for p in (await TournamentRepository(s).get(t.id)).participants
+                    if p.attendance_confirmed_at}
+
+    async with session_factory() as s:
+        await confirm_attendance(s, await TournamentRepository(s).get(t.id), yes.id)
+        await s.commit()
+    await _tick(session_factory, START - timedelta(hours=10, minutes=1))
+    assert await confirmed() == {yes.id}
+    for hours in (10, 3):
+        await _tick(session_factory, START - timedelta(hours=hours))
+    assert await confirmed() == {yes.id, silent.id}
+    assert len(await _sent(session_factory, silent.telegram_id)) == 1
+    assert not await _sent(session_factory, organizer.telegram_id)
+
+    # Refusing still works afterwards, and the organizer hears about it.
+    r = await client.post(
+        "/internal/leave-from-callback", headers={"X-Bot-Secret": "s3cret"},
+        json={"telegram_id": silent.telegram_id, "tournament_code": t.entry_code},
+    )
+    assert r.status_code == 200
+    (org_dm,) = await _sent(session_factory, organizer.telegram_id)
+    assert "Молчун" in org_dm["text"]
 
 
 async def test_late_signup_counts_as_confirmed(organizer, session_factory, make_tournament, make_user):

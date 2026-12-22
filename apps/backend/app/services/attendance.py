@@ -6,6 +6,9 @@
 2. ``attendance_report_hours`` before the start the players who have not
    answered are listed in a DM to the organizer. The community chat gets nothing.
 
+With ``attendance_auto_confirm_hours`` set there is no list: at that moment the
+silent players become confirmed. The organizer hears only about those who refuse.
+
 Nobody is removed automatically: that decision stays with the organizer.
 Neither message is sent at night, see ``ask_at`` and ``report_at``.
 """
@@ -174,6 +177,13 @@ async def _report(db: AsyncSession, tournament: Tournament, start: datetime, now
     return True
 
 
+def _auto_confirm(tournament: Tournament, now: datetime) -> None:
+    for p in tournament.participants:
+        # ``invited`` players never accepted their place, so silence is not a yes.
+        if p.status == ParticipantStatus.confirmed.value and not p.attendance_confirmed_at:
+            p.attendance_confirmed_at = now
+
+
 async def process_attendance(db: AsyncSession, now: datetime | None = None) -> int:
     """One scheduler tick: ask and report where due. Caller commits.
 
@@ -199,6 +209,10 @@ async def process_attendance(db: AsyncSession, now: datetime | None = None) -> i
         if start is None or now >= start or not confirmation_is_due(t, now):
             continue
         asked += await _ask(db, t, now)
+        if (auto := settings.attendance_auto_confirm_hours) > 0:
+            if now >= start - timedelta(hours=auto):
+                _auto_confirm(t, now)
+            continue
         due = report_at(start)
         if due is not None and now >= due and t.attendance_reported_at is None:
             await _report(db, t, start, now)

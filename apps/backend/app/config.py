@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # not. 0 switches the step off.
     attendance_confirm_hours: int = 10
     attendance_report_hours: int = 3
+    # Above 0: this many hours before the start silent players become
+    # confirmed, and nobody is listed at report_hours.
+    attendance_auto_confirm_hours: int = 0
 
     # MCP server: admins connect ChatGPT, Claude and other assistants. Needs
     # ``webapp_url`` (the public https address) and the /mcp, OAuth and
