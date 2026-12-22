@@ -135,7 +135,6 @@ async def load_tournaments(db: AsyncSession) -> list[Tournament]:
 
     query = (
         select(Tournament)
-        .where(Tournament.status != TournamentStatus.draft)
         .options(selectinload(Tournament.participants).selectinload(TournamentParticipant.user))
         .order_by(Tournament.date.desc(), Tournament.id.desc())
     )

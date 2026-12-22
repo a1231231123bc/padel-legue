@@ -75,7 +75,10 @@ function Shell({ me }: { me: Me }) {
   const logout = useLogout()
   const inTelegram = Boolean(getInitData())
   const all = useQuery({ queryKey: ['acc', 'overview', null], queryFn: () => acc.overview(null) })
-  const recent = all.data?.tournaments.slice(0, 6) ?? []
+  // The list goes newest first: show the nearest games, then the latest past ones.
+  const rows = all.data?.tournaments ?? []
+  const upcoming = rows.filter((t) => t.date >= me.today).slice(-4)
+  const recent = [...upcoming, ...rows.filter((t) => t.date < me.today).slice(0, 4)]
   const nested = pathname.includes('/t/')
 
   useEffect(() => {

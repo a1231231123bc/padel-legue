@@ -6,6 +6,7 @@ import clsx from 'clsx'
 import { acc, aed, day, money, plural, statusNote } from './api'
 import type { Overview, TournamentRow } from './api'
 import { EntryDialog } from './EntryDialog'
+import { NewGameDialog } from './NewGameDialog'
 import { ExportButton } from './ExportButton'
 import { Button, Card, CategoryBars, Chips, Kpi, Loading, Progress } from './ui'
 
@@ -22,6 +23,9 @@ function periodStart(period: Period, today: string): string | null {
 export function OverviewPage({ today }: { today: string }) {
   const [period, setPeriod] = useState<Period>('quarter')
   const [adding, setAdding] = useState<'income' | 'expense' | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [created, setCreated] = useState(0)
+  const navigate = useNavigate()
   const from = periodStart(period, today)
   const query = useQuery({ queryKey: ['acc', 'overview', from], queryFn: () => acc.overview(from) })
   const data = query.data
@@ -32,6 +36,7 @@ export function OverviewPage({ today }: { today: string }) {
         <h1>Обзор</h1>
         <div className="acc-actions">
           <ExportButton />
+          <Button onClick={() => setCreating(true)}>Создать игру</Button>
           <Button onClick={() => setAdding('income')}>Добавить доход</Button>
           <Button variant="primary" onClick={() => setAdding('expense')}>Добавить расход</Button>
         </div>
@@ -42,8 +47,24 @@ export function OverviewPage({ today }: { today: string }) {
         options={[['quarter', '3 месяца'], ['year', 'Этот год'], ['all', 'Всё время']]}
         onChange={setPeriod}
       />
+      {created > 0 && (
+        <p className="acc-note" role="status">
+          Создали {plural(created, 'игру', 'игры', 'игр')}. Они в списке «Все турниры» и в приложении.
+        </p>
+      )}
       {data ? <Content data={data} /> : <Loading error={query.error} retry={() => void query.refetch()} />}
       {adding && <EntryDialog kind={adding} today={today} onClose={() => setAdding(null)} />}
+      {creating && (
+        <NewGameDialog
+          today={today}
+          onClose={() => setCreating(false)}
+          onCreated={(ids) => {
+            setCreating(false)
+            if (ids.length === 1) navigate(`/accounting/t/${ids[0]}`)
+            else setCreated(ids.length)
+          }}
+        />
+      )}
     </>
   )
 }
