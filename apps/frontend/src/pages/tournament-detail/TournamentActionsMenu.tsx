@@ -13,7 +13,7 @@ interface Props {
   /** Show "Leave tournament" button. */
   canLeave: boolean
   isLeaving: boolean
-  hasTournamentPrice: boolean
+  leaveConfirmText: string
   onLeave: () => void
   canEdit: boolean
   onEdit: () => void
@@ -31,7 +31,7 @@ export function TournamentActionsMenu({
   onCopyCode,
   canLeave,
   isLeaving,
-  hasTournamentPrice,
+  leaveConfirmText,
   onLeave,
   canEdit,
   onEdit,
@@ -66,10 +66,7 @@ export function TournamentActionsMenu({
           <button
             onClick={() => {
               onClose()
-              const confirmMsg = hasTournamentPrice
-                ? tr('Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.')
-                : tr('Точно выйти из турнира?')
-              if (window.confirm(confirmMsg)) onLeave()
+              if (window.confirm(leaveConfirmText)) onLeave()
             }}
             disabled={isLeaving}
             className="w-full mt-1 rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 active:opacity-70 inline-flex items-center gap-2 disabled:opacity-60"

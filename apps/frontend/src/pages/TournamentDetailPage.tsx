@@ -316,6 +316,10 @@ export function TournamentDetailPage() {
     ? { label: tr('Запуск турнира'), onClick: () => navigate(`/tournaments/${id}/start`) }
     : null
 
+  const leaveConfirmText = myParticipant?.paid
+    ? tr('Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.')
+    : tr('Точно выйти из турнира?')
+
   const primaryAction = useMemo(() => {
     if (!currentTournament) return null
 
@@ -329,7 +333,8 @@ export function TournamentDetailPage() {
       }
     }
 
-    if (isOrganizer && currentTournament.status === 'registration' && isFull) {
+    // Bloom has its own «Запуск турнира» button, next to the organizer's join/leave.
+    if (!isBloom && isOrganizer && currentTournament.status === 'registration' && isFull) {
       const isSocialGames = currentTournament.format === 'social_games'
       const startAction = {
         label: tr('Запустить турнир'),
@@ -409,8 +414,18 @@ export function TournamentDetailPage() {
     }
 
     if (isParticipant && !isWaitlisted && !isInvited && currentTournament.status === 'registration') {
-      // If paid status is known and false, show Pay (user joined via callback, needs to pay in app)
-      if (hasTournamentPrice && myParticipant?.paid === false) {
+      const leaveAction = {
+        label: tr('Выйти из турнира'),
+        icon: LogOut,
+        onClick: () => {
+          if (window.confirm(leaveConfirmText)) leave()
+        },
+        disabled: isLeaving,
+        tone: 'secondary' as const,
+      }
+      // Joined through the bot and has not paid yet. With cash only there is
+      // nothing to pay in the app, so leaving stays the main action.
+      if (CARD_PAYMENTS_ENABLED && hasTournamentPrice && myParticipant?.paid === false) {
         return {
           label: tr('Оплатить'),
           icon: CreditCard,
@@ -420,21 +435,10 @@ export function TournamentDetailPage() {
           },
           disabled: false,
           tone: 'accent' as const,
+          secondary: leaveAction,
         }
       }
-      const confirmMsg = hasTournamentPrice
-        ? tr('Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.')
-        : tr('Точно выйти из турнира?')
-      return {
-        label: tr('Выйти из турнира'),
-        icon: LogOut,
-        onClick: () => {
-          if (!window.confirm(confirmMsg)) return
-          leave()
-        },
-        disabled: isLeaving,
-        tone: 'secondary' as const,
-      }
+      return leaveAction
     }
 
     return null
@@ -445,6 +449,7 @@ export function TournamentDetailPage() {
     isFull,
     hasTournamentPrice,
     myParticipant,
+    leaveConfirmText,
     isParticipant,
     isWaitlisted,
     isInvited,
@@ -689,7 +694,7 @@ export function TournamentDetailPage() {
           && currentTournament.status === 'registration'
         }
         isLeaving={isLeaving}
-        hasTournamentPrice={hasTournamentPrice}
+        leaveConfirmText={leaveConfirmText}
         onLeave={leave}
         canEdit={canEditTournament}
         onEdit={() => navigate(`/tournaments/${currentTournament.id}/edit`)}
@@ -971,11 +976,7 @@ export function TournamentDetailPage() {
             label={bloomStartAction.label}
             tone="accent"
             onClick={bloomStartAction.onClick}
-            secondary={primaryAction && primaryAction.label !== tr('Закрыть регистрацию') && primaryAction.label !== tr('Запустить турнир') ? {
-              label: primaryAction.label,
-              onClick: primaryAction.onClick,
-              disabled: primaryAction.disabled,
-            } : undefined}
+            secondary={primaryAction ?? undefined}
           />
         ) : primaryAction ? (
           <BloomActionBar
@@ -983,6 +984,7 @@ export function TournamentDetailPage() {
             tone={primaryAction.tone}
             onClick={primaryAction.onClick}
             disabled={primaryAction.disabled}
+            secondary={'secondary' in primaryAction ? primaryAction.secondary : undefined}
           />
         ) : null
       )}

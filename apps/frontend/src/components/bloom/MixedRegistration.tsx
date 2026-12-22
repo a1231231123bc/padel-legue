@@ -65,7 +65,7 @@ function Row({ label, taken, half, waiting, color }: { label: string; taken: num
 export function MixedRegistrationCard({ tournament }: { tournament: Tournament }) {
   const c = mixedCounts(tournament)
   return (
-    <BloomCard label={tr('Микс-пары')} className="mt-6">
+    <BloomCard label={tr('Микс-пары')} className="mt-9">
       <div className="flex flex-col gap-3.5">
         <Row label={tr('Девушки')} taken={c.women} half={c.half} waiting={c.womenWaiting} color="#F5689B" />
         <Row label={tr('Парни')} taken={c.men} half={c.half} waiting={c.menWaiting} color="#BC9EA4" />
