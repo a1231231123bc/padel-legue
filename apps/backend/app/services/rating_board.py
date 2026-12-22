@@ -16,7 +16,9 @@ TREND_DAYS = 30
 
 
 def _ranked_filter(level: str | None):
-    conds = [User.is_active.is_(True), User.games_count > 0]
+    # Everyone active is on the board; players without matches show their
+    # starting rating (from their level) until they play.
+    conds = [User.is_active.is_(True)]
     if level:
         # Filter by the level band of the rating, not the self-assessed level.
         low, high = rating_band(level)
@@ -62,7 +64,7 @@ async def get_rating_board(
     limit: int = 100,
     offset: int = 0,
 ) -> RatingBoard:
-    """Players who've played at least one match, best rating first.
+    """All active players, best rating first.
 
     Ties: more games first (a more reliable rating), then lower id.
     """
@@ -84,7 +86,7 @@ async def get_rating_board(
 
     me_entry: RatingEntry | None = None
     if me is not None:
-        in_scope = me.is_active and me.games_count > 0 and (not level or level_for_rating(me.rating) == level)
+        in_scope = me.is_active and (not level or level_for_rating(me.rating) == level)
         rank: int | None = None
         if in_scope:
             better = await db.execute(
