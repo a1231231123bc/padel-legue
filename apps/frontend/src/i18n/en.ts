@@ -616,4 +616,10 @@ export const EN: Record<string, string> = {
   "Возврат за бронь": "Booking refund",
   "Операция": "Transaction",
   "Оплатить с баланса": "Pay from balance",
+  "Можно завершить турнир раньше, прямо во время игры": "You can end the tournament early, right during play",
+  "Меньше раундов": "Fewer rounds",
+  "Больше раундов": "More rounds",
+  "Завершить после раунда {n}": "Finish after round {n}",
+  "Раунд {n} станет последним, следующие раунды не будут сыграны. Продолжить?": "Round {n} will be the last one; later rounds will not be played. Continue?",
+  "Не получилось завершить турнир": "Could not finish the tournament",
 }

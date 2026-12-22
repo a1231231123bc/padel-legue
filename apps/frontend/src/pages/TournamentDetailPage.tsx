@@ -214,6 +214,17 @@ export function TournamentDetailPage() {
     mutationFn: () => tournamentsApi.cancel(Number(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
+  const { mutate: finishAfterRound, isPending: isFinishing } = useMutation({
+    mutationFn: () => tournamentsApi.finishAfterRound(Number(id)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+    },
+    onError: (err: unknown) => {
+      const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+      window.alert(typeof detail === 'string' ? detail : tr('Не получилось завершить турнир'))
+    },
+  })
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const { mutate: kickParticipant, isPending: isKickingParticipant } = useMutation({
     mutationFn: (userId: number) => tournamentsApi.kickParticipant(Number(id), userId),
@@ -329,6 +340,32 @@ export function TournamentDetailPage() {
     : isRefundOver
       ? tr('Выйти из турнира?\nСрок отказа с возвратом прошёл, оплата не вернётся.')
       : tr('Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.')
+
+  // Bloom: organizers and admins can end a running tournament early — the
+  // round being played now becomes the last one.
+  const bloomFinishAction = useMemo(() => {
+    if (!isBloom || !(isOrganizer || isAdmin) || !currentTournament) return null
+    if (currentTournament.status !== 'active' || currentTournament.format === 'single_elimination') return null
+    const matches = currentTournament.matches ?? []
+    if (matches.length === 0) return null
+    const playable = (m: (typeof matches)[number]) =>
+      m.team1_player1 != null && m.team1_player2 != null && m.team2_player1 != null && m.team2_player2 != null
+    const lastRound = Math.max(...matches.map((m) => m.round))
+    const unfinished = matches.filter((m) => playable(m) && m.status !== 'completed').map((m) => m.round)
+    const currentRound = unfinished.length > 0 ? Math.min(...unfinished) : lastRound
+    const plannedRounds = Number(currentTournament.format_settings?.rounds)
+    const moreRoundsComing = lastRound > currentRound
+      || (Number.isFinite(plannedRounds) && plannedRounds > currentRound && currentTournament.format !== 'americano')
+    if (!moreRoundsComing) return null
+    return {
+      label: tr('Завершить после раунда {n}', { n: currentRound }),
+      onClick: () => {
+        if (!window.confirm(tr('Раунд {n} станет последним, следующие раунды не будут сыграны. Продолжить?', { n: currentRound }))) return
+        finishAfterRound()
+      },
+      disabled: isFinishing,
+    }
+  }, [isOrganizer, isAdmin, currentTournament, finishAfterRound, isFinishing])
 
   const primaryAction = useMemo(() => {
     if (!currentTournament) return null
@@ -983,6 +1020,14 @@ export function TournamentDetailPage() {
       </div>
 
       {/* Bloom: gender prompt for mixed-pairs tournaments */}
+      {bloomFinishAction && !primaryAction && !bloomStartAction && (
+        <BloomActionBar
+          label={bloomFinishAction.label}
+          tone="secondary"
+          onClick={bloomFinishAction.onClick}
+          disabled={bloomFinishAction.disabled}
+        />
+      )}
       {isBloom && (primaryAction || bloomStartAction) && !showPaymentModal && !showAddParticipantModal && !genderPromptOpen && (
         bloomStartAction ? (
           <BloomActionBar

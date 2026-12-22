@@ -291,6 +291,57 @@ class TournamentRepository:
         await self._db.refresh(tournament)
         return tournament
 
+    async def finish_after_current_round(self, tournament: Tournament) -> tuple[Tournament, int]:
+        """End an active tournament once the round being played now is done.
+
+        The current round is the first round that still has unfinished
+        matches (or the last round, if every match is done). Matches of
+        later rounds are removed and ``format_settings.rounds`` is capped
+        at the current round, so round-by-round formats stop building new
+        rounds. If the current round is already complete, the tournament
+        is completed right away.
+
+        Returns the tournament and the round it ends on.
+        Raises ``ValueError`` with a user-facing message when not allowed.
+        """
+        if tournament.status != TournamentStatus.active:
+            raise ValueError('Завершить можно только идущий турнир')
+        if tournament.format == TournamentFormat.single_elimination:
+            raise ValueError('Турнир на выбывание нельзя завершить досрочно')
+        if not tournament.matches:
+            raise ValueError('В турнире ещё нет матчей')
+
+        def _playable(m: TournamentMatch) -> bool:
+            return None not in (
+                m.team1_player1_id, m.team1_player2_id,
+                m.team2_player1_id, m.team2_player2_id,
+            )
+
+        unfinished = [
+            m for m in tournament.matches
+            if _playable(m) and m.status != MatchStatus.completed
+        ]
+        last_round = max(m.round for m in tournament.matches)
+        current_round = min((m.round for m in unfinished), default=last_round)
+
+        later = [m for m in tournament.matches if m.round > current_round]
+        if any(m.status != MatchStatus.scheduled or m.score_team1 for m in later):
+            raise ValueError('В следующих раундах уже есть результаты, завершить после этого раунда нельзя')
+        for m in later:
+            tournament.matches.remove(m)  # delete-orphan cascade removes the row
+
+        settings = dict(tournament.format_settings or {})
+        settings['rounds'] = current_round
+        tournament.format_settings = settings
+
+        if not any(m.round <= current_round for m in unfinished):
+            tournament.status = TournamentStatus.completed
+            tournament.completed_at = datetime.now(UTC)
+
+        await self._db.commit()
+        refreshed = await self.get(tournament.id)
+        return refreshed or tournament, current_round
+
     async def maybe_auto_complete_if_overdue(self, tournament: Tournament) -> bool:
         """If tournament is active and 2h past planned start, set to completed. Return True if updated."""
         if tournament.status != TournamentStatus.active:

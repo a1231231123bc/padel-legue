@@ -8,7 +8,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
 import { AnnouncementImageField } from '@/components/tournaments/AnnouncementImageField'
 import { isBloom } from '@/lib/theme'
-import { defaultRefundHours, MixedPairsOption, RefundDeadlineOption, ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
+import { defaultRefundHours, MixedPairsOption, RefundDeadlineOption, ScoreEntryOption, readBloomOptions, readRounds, RoundsOption, type ScoreEntry } from '@/components/bloom/TournamentOptions'
 import { tr } from '@/i18n'
 
 // Bloom Padel offers only the formats its players know (+ «Король корта»).
@@ -76,6 +76,7 @@ export function CreateTournamentPage() {
   const [customAnnouncement, setCustomAnnouncement] = useState<string | null>(null)
   const [announcementImage, setAnnouncementImage] = useState<string | null>(null)
   const [isImageUploading, setIsImageUploading] = useState(false)
+  const [rounds, setRounds] = useState<number | null>(() => readRounds(DEFAULT_FORMAT, null))
 
   // Step 2 — venue & courts
   const [date, setDate] = useState('')
@@ -124,6 +125,7 @@ export function CreateTournamentPage() {
   function handleFormatChange(nextFormat: TournamentFormat) {
     if (isEditMode) return
     setFormat(nextFormat)
+    setRounds(readRounds(nextFormat, null))
     if (nextFormat === 'escalera' && courtsCount < ESCALERA_COURTS) {
       setCourtsCount(ESCALERA_COURTS)
     }
@@ -148,6 +150,7 @@ export function CreateTournamentPage() {
       setMixedPairs(opts.mixedPairs)
       setScoreEntry(opts.scoreEntry)
       setRefundHours(opts.refundHours)
+      setRounds(readRounds(editingTournament.format, editingTournament.format_settings))
     }
 
     setDate(editingTournament.date)
@@ -182,6 +185,7 @@ export function CreateTournamentPage() {
       ...(refundHours !== null ? { refund_deadline_hours: refundHours } : {}),
       announcement_text,
       announcement_image: announcementImage ?? '',
+      ...(rounds != null ? { rounds } : {}),
     }
   }
 
@@ -432,6 +436,7 @@ export function CreateTournamentPage() {
 
               {isBloom && (
                 <>
+                  {rounds != null && <RoundsOption format={format} value={rounds} onChange={setRounds} />}
                   <MixedPairsOption value={mixedPairs} onChange={setMixedPairs} />
                   <ScoreEntryOption value={scoreEntry} onChange={setScoreEntry} />
                 </>
@@ -605,6 +610,7 @@ export function CreateTournamentPage() {
               <Row label={tr('Формат')} value={tr(selectedFormatOption?.label ?? format)} />
               <Row label={tr('Уровни')} value={`${minLevel} - ${maxLevel}`} />
               <Row label={tr('Цена участия')} value={`${normalizedPriceAed} AED`} />
+              {isBloom && rounds != null && <Row label={tr('Раунды')} value={String(rounds)} />}
               {isBloom && <Row label={tr('Микс-пары')} value={mixedPairs ? tr('Да') : tr('Нет')} />}
               {isBloom && (
                 <Row label={tr('Игроки вносят счёт')} value={scoreEntry === 'participants' ? tr('Да') : tr('Нет')} />

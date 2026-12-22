@@ -28,6 +28,46 @@ export function readBloomOptions(settings: Record<string, unknown> | undefined |
   }
 }
 
+/** Round limits per format, as validated by the backend. Null = rounds follow from the format. */
+const ROUND_LIMITS: Partial<Record<string, { min: number; max: number; def: number }>> = {
+  americano: { min: 1, max: 20, def: 6 },
+  mexicano: { min: 2, max: 30, def: 6 },
+  king_of_court: { min: 3, max: 40, def: 8 },
+}
+
+export function roundLimits(format: string) {
+  return ROUND_LIMITS[format] ?? null
+}
+
+/** Rounds stored in format_settings, clamped to the format's limits. */
+export function readRounds(format: string, settings: Record<string, unknown> | undefined | null): number | null {
+  const lim = roundLimits(format)
+  if (!lim) return null
+  const raw = Number((settings ?? {}).rounds)
+  if (!Number.isFinite(raw)) return lim.def
+  return Math.min(lim.max, Math.max(lim.min, Math.round(raw)))
+}
+
+export function RoundsOption({ format, value, onChange }: { format: string; value: number; onChange: (v: number) => void }) {
+  const lim = roundLimits(format)
+  if (!lim) return null
+  const step = (d: number) => onChange(Math.min(lim.max, Math.max(lim.min, value + d)))
+  const btn = 'w-10 h-10 rounded-full border border-tg-border text-tg-text text-[20px] font-bold leading-none disabled:opacity-30'
+  return (
+    <div className="rounded-[14px] border border-tg-border bg-tg-card px-4 py-3.5 flex items-center gap-3">
+      <div className="flex-1 min-w-0">
+        <p className="text-tg-text font-semibold text-[15px]">{tr('Раунды')}</p>
+        <p className="text-tg-muted text-[12px] leading-snug mt-0.5">
+          {tr('Можно завершить турнир раньше, прямо во время игры')}
+        </p>
+      </div>
+      <button type="button" aria-label={tr('Меньше раундов')} className={btn} disabled={value <= lim.min} onClick={() => step(-1)}>−</button>
+      <span className="w-8 text-center text-tg-text font-extrabold text-[18px] tabular-nums" aria-live="polite">{value}</span>
+      <button type="button" aria-label={tr('Больше раундов')} className={btn} disabled={value >= lim.max} onClick={() => step(1)}>+</button>
+    </div>
+  )
+}
+
 export function BloomSwitch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button

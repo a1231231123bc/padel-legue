@@ -105,4 +105,10 @@ EN: dict[str, str] = {
     "Ваш баланс пополнен на {amount} AED.": "Your balance was topped up by {amount} AED.",
     "С вашего баланса списано {amount} AED.": "{amount} AED was taken off your balance.",
     "У вас есть деньги на балансе. Сначала заберите их у организатора.": "You still have money on your balance. Get it back from the organizer first.",
+    "Завершить можно только идущий турнир": "Only a running tournament can be finished",
+    "Турнир на выбывание нельзя завершить досрочно": "A knockout tournament cannot be finished early",
+    "В турнире ещё нет матчей": "The tournament has no matches yet",
+    "В следующих раундах уже есть результаты, завершить после этого раунда нельзя": "Later rounds already have results, so the tournament cannot end after this round",
+    "⏱ Последний раунд: {title}": "⏱ Last round: {title}",
+    "Организатор завершает турнир после раунда {n}": "The organizer is ending the tournament after round {n}",
 }
