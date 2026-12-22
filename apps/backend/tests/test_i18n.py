@@ -114,3 +114,20 @@ async def test_app_switch_is_saved(client, make_user):
     client.user = await make_user(first_name="Kate")
     r = await client.patch("/users/me", json={"language": "en"})
     assert r.status_code == 200 and r.json()["language"] == "en"
+
+
+async def test_bot_language_pick_is_saved(client, db, make_user, monkeypatch):
+    monkeypatch.setattr(settings, "bot_secret", "s3cret")
+    user = await make_user(first_name="Omar", language="ru")
+    body = {"telegram_id": user.telegram_id, "first_name": "Omar", "language": "en"}
+    r = await client.post("/internal/set-language", json=body)
+    assert r.status_code in (401, 403)
+    r = await client.post("/internal/set-language", json=body, headers={"X-Bot-Secret": "s3cret"})
+    assert r.json() == {"ok": True, "language": "en"}
+    await db.refresh(user)
+    assert user.language == "en"
+
+    # someone who never opened the app gets an account with that language
+    new = {"telegram_id": 987654, "first_name": "New", "language": "en"}
+    r = await client.post("/internal/set-language", json=new, headers={"X-Bot-Secret": "s3cret"})
+    assert r.json()["language"] == "en"

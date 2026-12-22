@@ -47,6 +47,12 @@ def tr(ru: str, lang: str | None, **values: object) -> str:
 
 
 EN: dict[str, str] = {
+    # /language, /start
+    "Здесь будут приходить записи на игры и напоминания.":
+        "Game sign-ups and reminders will arrive here.",
+    "Готово": "Done",
+    "✅ Язык: английский. Бот, уведомления и приложение теперь на английском.":
+        "✅ Language: English. The bot, notifications and the app are now in English.",
     "Ошибка": "Error",
     "Неверная ссылка": "Invalid link",
     "Сервис временно недоступен": "The service is temporarily unavailable",
