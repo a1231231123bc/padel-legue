@@ -41,6 +41,7 @@ from app.services.roster_notices import (
     notify_organizer,
 )
 from app.services.telegram_notifications import (
+    announcement_image_url,
     community_announcement_reply_markup,
     edit_pay_dm_to_paid,
     edit_telegram_message,
@@ -183,6 +184,7 @@ async def join_from_callback(
         text=new_text,
         parse_mode="HTML",
         reply_markup=reply_markup,
+        image_url=announcement_image_url(tournament),
     )
     if not tournament.community_announcement_message_id:
         tournament.community_announcement_message_id = body.message_id

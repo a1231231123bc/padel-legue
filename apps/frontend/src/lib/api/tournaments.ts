@@ -175,6 +175,12 @@ export const tournamentsApi = {
   /** Standard group announcement for these settings, as editable plain text. */
   announcementText: (data: TournamentCreate) =>
     api.post<{ text: string }>('/tournaments/announcement-text', data).then((r) => r.data.text),
+  setScoreEntry: (id: number, scoreEntry: 'participants' | 'organizer') =>
+    api.put<Tournament>(`/tournaments/${id}/score-entry`, { score_entry: scoreEntry }).then((r) => r.data),
+  uploadAnnouncementImage: (jpeg: Blob) =>
+    api
+      .post<{ token: string }>('/announcement-images/', jpeg, { headers: { 'Content-Type': 'image/jpeg' } })
+      .then((r) => r.data.token),
   open: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/open`).then((r) => r.data),
   join: (entryCode: string) =>

@@ -23,6 +23,7 @@ from app.schemas.tournament import (
     ManualParticipantAddRequest,
     MatchResponse,
     ReplaceParticipantRequest,
+    ScoreEntryRequest,
     StartTournamentRequest,
     SubmitScoreRequest,
     TournamentCreate,
@@ -394,6 +395,27 @@ async def default_announcement_text(
 def _participants_enter_scores(tournament) -> bool:
     """Organizer allowed match participants to enter results themselves."""
     return (tournament.format_settings or {}).get('score_entry') == 'participants'
+
+
+@router.put('/{tournament_id}/score-entry', response_model=TournamentResponse)
+async def set_score_entry(
+    tournament_id: int,
+    body: ScoreEntryRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    """Let players enter their own scores or stop it, also while the game is on."""
+    tournament = await TournamentRepository(db).get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    # A new dict: SQLAlchemy does not see changes inside a JSON value.
+    tournament.format_settings = {
+        **(tournament.format_settings or {}), 'score_entry': body.score_entry,
+    }
+    await db.commit()
+    return _to_response(tournament)
 
 
 # ── Get detail ────────────────────────────────────────────────────────────────

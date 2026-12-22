@@ -1,5 +1,3 @@
-import { cn } from '@/lib/utils'
-
 export type ScoreEntry = 'participants' | 'organizer'
 
 /** Read Bloom-only tournament options from format_settings. */
@@ -59,29 +57,20 @@ export function MixedPairsOption({
 }
 
 export function ScoreEntryOption({ value, onChange }: { value: ScoreEntry; onChange: (v: ScoreEntry) => void }) {
-  const options: Array<[ScoreEntry, string]> = [
-    ['participants', 'Участники матча'],
-    ['organizer', 'Только организатор'],
-  ]
+  const checked = value === 'participants'
   return (
-    <div>
-      <p className="ui-label mb-2">Кто вносит счёт</p>
-      <div className="flex gap-1 p-1 rounded-[14px] border border-tg-border bg-tg-card">
-        {options.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={value === key}
-            onClick={() => onChange(key)}
-            className={cn(
-              'flex-1 h-10 rounded-[10px] text-[14px] font-bold',
-              value === key ? 'bg-tg-accent text-tg-btn-text' : 'text-tg-muted',
-            )}
-          >
-            {label}
-          </button>
-        ))}
+    <div className="rounded-[14px] border border-tg-border bg-tg-card px-4 py-3.5 flex items-center gap-3">
+      <div className="flex-1 min-w-0">
+        <p className="text-tg-text font-semibold text-[15px]">Игроки вносят счёт</p>
+        <p className="text-tg-muted text-[12px] leading-snug mt-0.5">
+          {checked ? 'Каждый вносит счёт своих матчей' : 'Счёт вносят только организатор и админы'}
+        </p>
       </div>
+      <BloomSwitch
+        checked={checked}
+        onChange={(on) => onChange(on ? 'participants' : 'organizer')}
+        label="Игроки вносят счёт"
+      />
     </div>
   )
 }

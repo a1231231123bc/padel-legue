@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
+from httpx import ASGITransport, AsyncClient, Request, Response
+from sqlalchemy import select, text
 
 from app.config import settings
 from app.database import get_db
@@ -22,6 +22,7 @@ from app.services import telegram_notifications
 from app.services.attendance import ask_at, confirm_attendance, process_attendance, report_at
 from app.services.outbox_handlers import _build_send_payload
 
+_REAL_EDIT = telegram_notifications.edit_telegram_message
 CHAT = -100500
 THREAD = 7
 DATE, TIME = "2027-03-10", "19:00:00"  # 15:00 UTC in Dubai
@@ -325,3 +326,56 @@ def test_no_messages_at_night(start_time, ask, report):
 def test_steps_can_be_switched_off(monkeypatch):
     monkeypatch.setattr(settings, "attendance_confirm_hours", 0)
     assert ask_at(START) is None and report_at(START) is None
+
+
+async def test_announcement_image(client, organizer, db, session_factory, make_user, monkeypatch):
+    calls = []
+
+    class _FakeTelegram(AsyncClient):
+        async def post(self, url, *, json):
+            calls.append((url.rsplit("/", 1)[1], json))
+            return Response(200, json={"ok": True, "result": {"message_id": 77}},
+                            request=Request("POST", url))
+
+    # The module-wide fixture stubs editing; this test looks at the real payload.
+    monkeypatch.setattr(telegram_notifications, "edit_telegram_message", _REAL_EDIT)
+    monkeypatch.setattr(telegram_notifications.httpx, "AsyncClient", _FakeTelegram)
+    monkeypatch.setattr(settings, "webapp_url", "https://bloom.example/app/")
+
+    jpeg = b"\xff\xd8\xff\xe0picture"
+    client.user = await make_user()
+    assert (await client.post("/announcement-images/", content=jpeg)).status_code == 403
+    client.user = organizer
+    assert (await client.post("/announcement-images/", content=b"<svg/>")).status_code == 400
+    too_big = b"\xff\xd8\xff" + b"0" * (2 * 1024 * 1024)
+    assert (await client.post("/announcement-images/", content=too_big)).status_code == 413
+    token = (await client.post("/announcement-images/", content=jpeg)).json()["token"]
+
+    r = await client.get(f"/announcement-images/{token}.jpg")
+    assert r.content == jpeg and r.headers["content-type"] == "image/jpeg"
+    assert (await client.get(f"/announcement-images/{'0' * 32}.jpg")).status_code == 404
+    r = await client.post("/tournaments/", json=_form(announcement_image="../x"))
+    assert r.status_code == 422
+
+    tid = (await client.post("/tournaments/", json=_form(announcement_image=token))).json()["id"]
+    assert (await client.post(f"/tournaments/{tid}/open")).status_code == 200
+    method, sent = calls[-1]
+    assert method == "sendMessage"
+    assert sent["link_preview_options"] == {
+        "url": f"https://bloom.example/api/v1/announcement-images/{token}.jpg",
+        "prefer_large_media": True, "show_above_text": True,
+    }
+
+    # An old picture in use survives the next upload's clean-up; an unused one does not.
+    unused = (await client.post("/announcement-images/", content=jpeg)).json()["token"]
+    await db.execute(text("UPDATE announcement_images SET created_at = now() - interval '2 days'"))
+    await db.commit()
+    await client.post("/announcement-images/", content=jpeg)
+    assert (await client.get(f"/announcement-images/{token}.jpg")).status_code == 200
+    assert (await client.get(f"/announcement-images/{unused}.jpg")).status_code == 404
+
+    # Removing the picture updates the post.
+    await client.patch(f"/tournaments/{tid}", json=_form(announcement_image=""))
+    method, edited = calls[-1]
+    assert method == "editMessageText"
+    assert edited["link_preview_options"] == {"is_disabled": True}

@@ -1216,15 +1216,16 @@ class TournamentRepository:
 
     def _normalize_format_settings(self, tournament_format: TournamentFormat, raw: dict) -> dict:
         """Delegate to the format strategy registry, then keep the settings
-        shared by every format (mixed pairs, who enters scores, announcement text)."""
+        shared by every format (mixed pairs, who enters scores, announcement)."""
         raw = raw or {}
         settings = get_format(tournament_format).normalize_settings(raw)
         if raw.get('mixed_pairs'):
             settings['mixed_pairs'] = True
         if raw.get('score_entry') in ('participants', 'organizer'):
             settings['score_entry'] = raw['score_entry']
-        if raw.get('announcement_text'):
-            settings['announcement_text'] = raw['announcement_text']
+        for key in ('announcement_text', 'announcement_image'):
+            if raw.get(key):
+                settings[key] = raw[key]
         return settings
 
     # ── Mixed pairs helpers ──────────────────────────────────────────────────

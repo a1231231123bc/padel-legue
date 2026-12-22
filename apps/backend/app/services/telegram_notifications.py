@@ -2,7 +2,7 @@ import logging
 from collections.abc import Iterable
 from datetime import datetime
 from html import escape
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -82,6 +82,26 @@ def tournament_pay_link(entry_code: str) -> str:
     return tournament_pay_deep_link(entry_code)
 
 
+def announcement_image_url(tournament) -> str | None:
+    """Public address of the announcement picture, if the organizer added one."""
+    token = (tournament.format_settings or {}).get("announcement_image")
+    base = urlsplit(settings.webapp_url.strip())
+    if not token or not base.netloc:
+        return None
+    return f"{base.scheme}://{base.netloc}/api/v1/announcement-images/{token}.jpg"
+
+
+def _link_preview(image_url: str | None) -> dict[str, object]:
+    """Show ``image_url`` as a large picture above the text.
+
+    A real photo message would cap the text at 1024 characters, too few for an
+    announcement with its roster; a link preview keeps the limit at 4096.
+    """
+    if not image_url:
+        return {"is_disabled": True}
+    return {"url": image_url, "prefer_large_media": True, "show_above_text": True}
+
+
 async def send_telegram_message(
     *,
     chat_id: int,
@@ -92,12 +112,13 @@ async def send_telegram_message(
     button_callback_data: str | None = None,
     message_thread_id: int | None = None,
     parse_mode: str | None = None,
+    image_url: str | None = None,
 ) -> int | None:
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
     payload: dict[str, object] = {
         "chat_id": chat_id,
         "text": text,
-        "disable_web_page_preview": True,
+        "link_preview_options": _link_preview(image_url),
     }
     if parse_mode:
         payload["parse_mode"] = parse_mode
@@ -137,13 +158,14 @@ async def edit_telegram_message(
     text: str,
     parse_mode: str | None = None,
     reply_markup: dict | None = None,
+    image_url: str | None = None,
 ) -> None:
     api_url = f"https://api.telegram.org/bot{settings.bot_token}/editMessageText"
     payload: dict[str, object] = {
         "chat_id": chat_id,
         "message_id": message_id,
         "text": text,
-        "disable_web_page_preview": True,
+        "link_preview_options": _link_preview(image_url),
     }
     if parse_mode:
         payload["parse_mode"] = parse_mode
@@ -292,6 +314,7 @@ async def send_community_announcement(
         button_callback_data=callback_data,
         message_thread_id=message_thread_id,
         parse_mode="HTML",
+        image_url=announcement_image_url(tournament),
     )
 
 
@@ -351,6 +374,7 @@ async def refresh_community_announcement(
         text=new_text,
         parse_mode="HTML",
         reply_markup=reply_markup,
+        image_url=announcement_image_url(tournament),
     )
 
 

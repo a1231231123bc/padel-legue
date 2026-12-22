@@ -7,6 +7,7 @@ from app.domains.payments.models import (
     UserWallet,
     WalletTransaction,
 )
+from app.models.announcement_image import AnnouncementImage
 from app.models.booking import Booking, BookingPlayer, BookingStatus
 from app.models.court import Court
 from app.models.notification import Notification
@@ -24,7 +25,7 @@ from app.models.user import User, UserLevel, UserRole
 
 __all__ = [
     "User", "UserRole", "UserLevel", "Court", "Booking", "BookingPlayer", "BookingStatus",
-    "Notification",
+    "Notification", "AnnouncementImage",
     "Outbox", "OutboxStatus",
     "Tournament", "TournamentParticipant",
     "TournamentMatch", "TournamentFormat", "TournamentStatus", "MatchStatus",

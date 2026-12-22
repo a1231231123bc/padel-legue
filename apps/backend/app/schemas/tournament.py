@@ -1,4 +1,6 @@
+import re
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -86,6 +88,10 @@ class TournamentCreate(BaseModel):
                     f'announcement_text must be a text of up to {ANNOUNCEMENT_MAX_LENGTH} characters'
                 )
             settings['announcement_text'] = announcement.strip()
+
+        image = settings.get('announcement_image')
+        if image and not (isinstance(image, str) and re.fullmatch(r'[0-9a-f]{32}', image)):
+            raise ValueError('announcement_image must be the token of an uploaded picture')
 
         _require_required_int('participation_price_aed', 1, 100_000)
 
@@ -213,6 +219,10 @@ class MatchResponse(BaseModel):
     is_walkover: bool = False
 
     model_config = {'from_attributes': True}
+
+
+class ScoreEntryRequest(BaseModel):
+    score_entry: Literal['participants', 'organizer']
 
 
 class SubmitScoreRequest(BaseModel):

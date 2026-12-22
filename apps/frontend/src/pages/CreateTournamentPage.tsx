@@ -6,6 +6,7 @@ import { courtsApi, tournamentsApi, type TournamentCreate, type TournamentFormat
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
+import { AnnouncementImageField } from '@/components/tournaments/AnnouncementImageField'
 import { isBloom } from '@/lib/theme'
 import { MixedPairsOption, ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
 
@@ -71,6 +72,8 @@ export function CreateTournamentPage() {
 
   // Organizer's own group announcement; null = the standard text
   const [customAnnouncement, setCustomAnnouncement] = useState<string | null>(null)
+  const [announcementImage, setAnnouncementImage] = useState<string | null>(null)
+  const [isImageUploading, setIsImageUploading] = useState(false)
 
   // Step 2 — venue & courts
   const [date, setDate] = useState('')
@@ -136,6 +139,8 @@ export function CreateTournamentPage() {
     setParticipationPriceAed(typeof price === 'number' ? String(price) : '')
     const savedAnnouncement = editingTournament.format_settings?.announcement_text
     setCustomAnnouncement(typeof savedAnnouncement === 'string' && savedAnnouncement ? savedAnnouncement : null)
+    const savedImage = editingTournament.format_settings?.announcement_image
+    setAnnouncementImage(typeof savedImage === 'string' && savedImage ? savedImage : null)
     if (isBloom) {
       const opts = readBloomOptions(editingTournament.format_settings)
       setMixedPairs(opts.mixedPairs)
@@ -164,7 +169,7 @@ export function CreateTournamentPage() {
 
   function buildFormatSettings(): Record<string, number | string | boolean> {
     const announcement_text = customAnnouncement?.trim() ?? ''
-    if (!isBloom) return { participation_price_aed: normalizedPriceAed, announcement_text }
+    if (!isBloom) return { participation_price_aed: normalizedPriceAed, announcement_text, announcement_image: announcementImage ?? '' }
     // Keep the tournament's other settings (rounds etc.) when editing.
     return {
       ...(isEditMode ? editingTournament?.format_settings ?? {} : {}),
@@ -172,6 +177,7 @@ export function CreateTournamentPage() {
       mixed_pairs: mixedPairs,
       score_entry: scoreEntry,
       announcement_text,
+      announcement_image: announcementImage ?? '',
     }
   }
 
@@ -594,7 +600,7 @@ export function CreateTournamentPage() {
               <Row label="Цена участия" value={`${normalizedPriceAed} AED`} />
               {isBloom && <Row label="Микс-пары" value={mixedPairs ? 'Да' : 'Нет'} />}
               {isBloom && (
-                <Row label="Счёт вносят" value={scoreEntry === 'participants' ? 'Участники матча' : 'Только организатор'} />
+                <Row label="Игроки вносят счёт" value={scoreEntry === 'participants' ? 'Да' : 'Нет'} />
               )}
               <Row label="Дата" value={`${date ? formatDate(date) : ''} · ${startTime}`} />
               <Row label="Место" value={finalVenueName} />
@@ -632,6 +638,11 @@ export function CreateTournamentPage() {
                   : ''}
                 Список участников и кнопку «Записаться» бот добавит сам.
               </p>
+              <AnnouncementImageField
+                token={announcementImage}
+                onChange={setAnnouncementImage}
+                onUploadingChange={setIsImageUploading}
+              />
             </div>
 
             <div className="pt-2">
@@ -658,7 +669,7 @@ export function CreateTournamentPage() {
                   if (isPastDate) return
                   saveTournament()
                 }}
-                disabled={isPending || isPastDate || !isPriceValid}
+                disabled={isPending || isPastDate || !isPriceValid || isImageUploading}
                 className="flex-1 bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
               >
                 {isPending ? <Spinner className="w-4 h-4" /> : <Trophy className="h-4 w-4" strokeWidth={2} />}

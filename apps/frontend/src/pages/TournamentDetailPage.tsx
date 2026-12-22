@@ -26,7 +26,7 @@ import { ChampionBanner } from './tournament-detail/ChampionBanner'
 import { GroupTabs } from '@/components/bloom/LevelGroups'
 import { groupTournament } from '@/lib/levelGroups'
 import { BLOOM, isBloom } from '@/lib/theme'
-import { readBloomOptions } from '@/components/bloom/TournamentOptions'
+import { ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
 import { GenderPicker, MixedRegistrationCard, mixedCounts, type Gender } from '@/components/bloom/MixedRegistration'
 import { BloomActionBar } from '@/components/bloom/BloomActionBar'
 import { BloomTournamentInfoCard } from '@/components/bloom/TournamentInfoCard'
@@ -227,6 +227,11 @@ export function TournamentDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
     },
+  })
+  const { mutate: setScoreEntry, variables: pendingScoreEntry, isPending: isSavingScoreEntry } = useMutation({
+    mutationFn: (value: ScoreEntry) => tournamentsApi.setScoreEntry(Number(id), value),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+    onError: () => window.alert('Не удалось сохранить. Попробуйте ещё раз.'),
   })
   const walkoverMutation = useMutation({
     mutationFn: ({ matchId, winnerTeam }: { matchId: number; winnerTeam: 1 | 2 }) =>
@@ -922,6 +927,13 @@ export function TournamentDetailPage() {
 
         {(tab === 'matches' || tab === 'leaderboard') && shownGroup && (
           <GroupTabs groups={groups} value={shownGroup.no} onChange={setPickedGroup} />
+        )}
+
+        {tab === 'matches' && isBloom && canModerateMatches && (
+          <ScoreEntryOption
+            value={isSavingScoreEntry && pendingScoreEntry ? pendingScoreEntry : bloomOptions.scoreEntry}
+            onChange={(v) => !isSavingScoreEntry && setScoreEntry(v)}
+          />
         )}
 
         {tab === 'matches' && currentTournament && (
