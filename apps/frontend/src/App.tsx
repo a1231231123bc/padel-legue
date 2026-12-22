@@ -57,6 +57,7 @@ export default function App() {
   const navigate = useNavigate()
   const location = useLocation()
   const lang = useLang((s) => s.lang)
+  const setLang = useLang((s) => s.setLang)
   const deepLinkHandledRef = useRef(false)
   const [isBootstrapping, setIsBootstrapping] = useState(true)
   const [showOnboarding, setShowOnboarding] = useState(false)
@@ -161,10 +162,19 @@ export default function App() {
     if (meFailed) setOnboardingResolved(true)
   }, [meFailed])
 
-  // The bot writes to players in the language they use in the app.
+  // One language for the app, the bot and notifications, saved on the server.
+  // On start the saved one wins (the player may have picked it in the bot);
+  // the switch in the app saves a new choice itself (LanguageSwitcher).
+  const langSynced = useRef(false)
   useEffect(() => {
-    if (me && me.language !== lang) void usersApi.updateMe({ language: lang }).catch(() => {})
-  }, [me, lang])
+    if (!me || langSynced.current) return
+    langSynced.current = true
+    if (me.language === 'ru' || me.language === 'en') {
+      if (me.language !== lang) setLang(me.language)
+    } else {
+      void usersApi.updateMe({ language: lang }).catch(() => {})
+    }
+  }, [me, lang, setLang])
 
   if (isBootstrapping || !onboardingResolved) {
     return (
