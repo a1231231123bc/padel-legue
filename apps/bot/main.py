@@ -14,6 +14,7 @@ from handlers.attendance_callback import router as attendance_callback_router
 from handlers.decline_callback import router as decline_callback_router
 from handlers.join_callback import router as join_callback_router
 from handlers.link import router as link_router
+from handlers.web_login import router as web_login_router
 
 
 async def main() -> None:
@@ -26,6 +27,7 @@ async def main() -> None:
     dp.include_router(decline_callback_router)
     dp.include_router(attendance_callback_router)
     dp.include_router(link_router)
+    dp.include_router(web_login_router)
 
     logger.info("Starting PadelBook Bot...")
     await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

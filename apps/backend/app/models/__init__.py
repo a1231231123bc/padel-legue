@@ -1,3 +1,4 @@
+from app.domains.accounting.models import AccountingBook, AccountingEntry, WebSession
 from app.domains.payments.models import (
     Payment,
     PaymentStatus,
@@ -29,4 +30,5 @@ __all__ = [
     "Payment", "PaymentStatus",
     "TransactionType", "UserWallet", "WalletTransaction",
     "RatingChange",
+    "AccountingBook", "AccountingEntry", "WebSession",
 ]
