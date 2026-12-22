@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate, formatTime } from '@/lib/utils'
+import { tr } from '@/i18n'
 
 const PAYMENT_METHODS = [
   { value: 'card', label: 'Картой на месте', icon: CreditCard },
@@ -57,25 +58,25 @@ export function ConfirmPage() {
 
   return (
     <div className="flex flex-col">
-      <PageHeader title="Подтверждение" backTo="/booking/players" />
+      <PageHeader title={tr('Подтверждение')} backTo="/booking/players" />
 
       <div className="px-4 flex flex-col gap-4 pb-6">
         {/* Summary card */}
         <div className="bg-tg-card rounded-tg p-4">
-          <p className="ui-label mb-3">Детали брони</p>
+          <p className="ui-label mb-3">{tr('Детали брони')}</p>
 
           <div className="flex flex-col gap-2.5">
-            <Row label="Корт" value={draft.court?.name ?? '—'} />
-            <Row label="Дата" value={draft.date ? formatDate(draft.date) : '—'} />
+            <Row label={tr('Корт')} value={draft.court?.name ?? '—'} />
+            <Row label={tr('Дата')} value={draft.date ? formatDate(draft.date) : '—'} />
             <Row
-              label="Время"
-              value={draft.startTime ? `${formatTime(draft.startTime)} – ${calcEndTime()} (${draft.durationHours}ч)` : '—'}
+              label={tr('Время')}
+              value={draft.startTime ? `${formatTime(draft.startTime)} – ${calcEndTime()} (${draft.durationHours}${tr('ч')})` : '—'}
             />
-            <Row label="Поверхность" value={draft.court?.surface ?? '—'} />
+            <Row label={tr('Поверхность')} value={draft.court?.surface ?? '—'} />
           </div>
 
           <div className="border-t border-tg-border mt-3 pt-3 flex items-center justify-between">
-            <p className="text-tg-muted text-sm">Итого</p>
+            <p className="text-tg-muted text-sm">{tr('Итого')}</p>
             <p>
               <span className="text-tg-accent font-extrabold text-xl">{totalPrice}</span>
               <span className="text-tg-muted text-sm"> {currency}</span>
@@ -87,14 +88,14 @@ export function ConfirmPage() {
         {draft.players.length > 0 && (
           <div className="bg-tg-card rounded-tg p-4">
             <p className="ui-label mb-3">
-              Игроки ({draft.players.length + 1})
+              {tr('Игроки')} ({draft.players.length + 1})
             </p>
             <div className="flex gap-3 flex-wrap">
               <div className="flex flex-col items-center gap-1">
                 <div className="w-10 h-10 rounded-full bg-tg-accent flex items-center justify-center">
-                  <span className="text-tg-btn-text font-extrabold text-sm">Я</span>
+                  <span className="text-tg-btn-text font-extrabold text-sm">{tr('Я')}</span>
                 </div>
-                <span className="text-[10px] text-tg-muted">Вы</span>
+                <span className="text-[10px] text-tg-muted">{tr('Вы')}</span>
               </div>
               {draft.players.map((p) => (
                 <div key={p.id} className="flex flex-col items-center gap-1">
@@ -108,7 +109,7 @@ export function ConfirmPage() {
 
         {/* Payment method */}
         <div className="bg-tg-card rounded-tg p-4">
-          <p className="ui-label mb-3">Способ оплаты</p>
+          <p className="ui-label mb-3">{tr('Способ оплаты')}</p>
           <div className="flex flex-col gap-2">
             {PAYMENT_METHODS.map((m) => (
               <button
@@ -132,7 +133,7 @@ export function ConfirmPage() {
                 <span className={cn('text-sm font-semibold', payment === m.value ? 'text-tg-text' : 'text-tg-muted')}>
                   <span className="inline-flex items-center gap-2">
                     <m.icon className="h-4 w-4" strokeWidth={2} />
-                    {m.label}
+                    {tr(m.label)}
                   </span>
                 </span>
               </button>
@@ -141,7 +142,7 @@ export function ConfirmPage() {
         </div>
 
         {isError && (
-          <p className="text-red-400 text-sm text-center">Ошибка при создании брони. Попробуй ещё раз.</p>
+          <p className="text-red-400 text-sm text-center">{tr('Ошибка при создании брони. Попробуй ещё раз.')}</p>
         )}
 
         {/* Submit */}
@@ -151,7 +152,7 @@ export function ConfirmPage() {
           className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 flex items-center justify-center gap-2 disabled:opacity-70"
         >
           {isPending ? <Spinner className="w-5 h-5" /> : null}
-          Забронировать за {totalPrice} {currency}
+          {tr('Забронировать за')} {totalPrice} {currency}
         </button>
       </div>
     </div>

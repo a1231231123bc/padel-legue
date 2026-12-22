@@ -2,8 +2,8 @@ import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Bell, Check, ChevronRight, CircleHelp, Info, MessageCircle, Pencil, PencilLine, Shield, Trash2, Wallet, X } from 'lucide-react'
-import { notificationsApi, paymentsApiClient, usersApi } from '@/lib/api'
+import { Bell, Check, ChevronRight, CircleHelp, Info, MessageCircle, Pencil, PencilLine, ScrollText, Shield, Trash2, X } from 'lucide-react'
+import { notificationsApi, usersApi } from '@/lib/api'
 import { APP_VERSION } from '@/lib/changelog'
 import { getTgUser, TELEGRAM_BOT_USERNAME } from '@/lib/telegram'
 import { Avatar } from '@/components/ui/Avatar'
@@ -11,9 +11,13 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { BRAND_NAME, isBloom } from '@/lib/theme'
 import { BloomCard, LeafSprig, LotusDivider } from '@/components/bloom/Ornaments'
 import { GenderPicker } from '@/components/bloom/MixedRegistration'
+import { WalletCard } from '@/components/WalletCard'
+import { tr } from '@/i18n'
+import { useRules } from '@/components/bloom/RulesConsent'
+import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 
 type MenuItem = {
-  icon: 'bell' | 'info' | 'support' | 'shield' | 'trash'
+  icon: 'bell' | 'info' | 'support' | 'shield' | 'trash' | 'rules'
   label: string
   to?: string
   href?: string
@@ -22,7 +26,8 @@ type MenuItem = {
 
 const ADMIN_MENU_ITEMS: MenuItem[] = [
   { icon: 'bell', label: 'Уведомления', to: '/notifications' },
-  { icon: 'info', label: 'О приложении', to: '/about' },
+  // Only the version and PadelBook's changelog, so Bloom doesn't show it.
+  ...(isBloom ? [] : [{ icon: 'info', label: 'О приложении', to: '/about' } as MenuItem]),
 ]
 const BASE_MENU_ITEMS: MenuItem[] = [
   { icon: 'support', label: 'Поддержка', href: `https://t.me/${TELEGRAM_BOT_USERNAME}` },
@@ -45,11 +50,7 @@ export function ProfilePage() {
     staleTime: 15_000,
     enabled: !!user && (user.role === 'admin' || user.role === 'superadmin'),
   })
-  const { data: wallet } = useQuery({
-    queryKey: ['wallet'],
-    queryFn: paymentsApiClient.getWallet,
-    staleTime: 30_000,
-  })
+  const rulesText = useRules()
   const { mutate: updateLevel, isPending: isUpdatingLevel } = useMutation({
     mutationFn: (level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+') => usersApi.updateMe({ level }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
@@ -78,7 +79,7 @@ export function ProfilePage() {
     },
     onError: (err) => {
       const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
-      setDeleteError(msg || 'Ошибка при удалении аккаунта')
+      setDeleteError(msg || tr('Ошибка при удалении аккаунта'))
     },
   })
   const [showEditNameDialog, setShowEditNameDialog] = useState(false)
@@ -111,30 +112,31 @@ export function ProfilePage() {
       key: 'rating',
       node: (
         <button type="button" className="w-full active:opacity-70" onClick={() => navigate('/rating')}>
-          <StatItem value={(user?.rating ?? 0).toFixed(2)} label={isBloom ? 'рейтинг' : 'Рейтинг'} />
+          <StatItem value={(user?.rating ?? 0).toFixed(2)} label={`${isBloom ? tr('рейтинг') : tr('Рейтинг')}${user?.rating_level ? ` · ${user.rating_level}` : ''}`} />
         </button>
       ),
     },
     {
       key: 'games',
-      node: <StatItem value={user?.games_count ?? 0} label={isBloom ? 'матчей' : 'Матчи'} />,
+      node: <StatItem value={user?.games_count ?? 0} label={isBloom ? tr('матчей') : tr('Матчи')} />,
     },
     ...(showWins
       ? [{
           key: 'wins',
-          node: <StatItem value={user?.wins_count ?? 0} label={isBloom ? 'побед' : 'Победы'} />,
+          node: <StatItem value={user?.wins_count ?? 0} label={isBloom ? tr('побед') : tr('Победы')} />,
         }]
       : []),
   ]
   const menuItems: MenuItem[] = [
     ...(isAdmin ? [
-      { icon: 'shield', label: 'Дашборд', to: '/admin/dashboard' } as MenuItem,
-      { icon: 'shield', label: 'Управление', to: '/admin/access' } as MenuItem,
-      ...(isBloom ? [{ icon: 'shield', label: 'Бухгалтерия', to: '/accounting' } as MenuItem] : []),
+      { icon: 'shield', label: tr('Дашборд'), to: '/admin/dashboard' } as MenuItem,
+      { icon: 'shield', label: tr('Управление'), to: '/admin/access' } as MenuItem,
+      ...(isBloom ? [{ icon: 'shield', label: tr('Бухгалтерия'), to: '/accounting' } as MenuItem] : []),
     ] : []),
     ...(isAdmin ? ADMIN_MENU_ITEMS : []),
+    ...(isBloom && (isAdmin || rulesText) ? [{ icon: 'rules', label: tr('Правила'), to: '/rules' } as MenuItem] : []),
     ...BASE_MENU_ITEMS,
-    { icon: 'trash', label: 'Удалить аккаунт', action: () => setShowDeleteConfirmDialog(true) },
+    { icon: 'trash', label: tr('Удалить аккаунт'), action: () => setShowDeleteConfirmDialog(true) },
   ]
 
   return (
@@ -165,7 +167,7 @@ export function ProfilePage() {
               setShowEditNameDialog(true)
             }}
             className="p-1 rounded-full text-tg-muted hover:text-tg-text active:opacity-70 transition-colors"
-            aria-label="Редактировать имя"
+            aria-label={tr('Редактировать имя')}
           >
             <Pencil className="w-4 h-4" strokeWidth={2} />
           </button>
@@ -209,9 +211,9 @@ export function ProfilePage() {
 
       {isBloom && user && !user.gender && (
         <div className="mx-4 mb-4">
-          <BloomCard label="Пол" style={{ padding: '22px 14px 14px' }}>
+          <BloomCard label={tr('Пол')} style={{ padding: '22px 14px 14px' }}>
             <GenderPicker value={user?.gender} onChange={(g) => updateGender(g)} disabled={isUpdatingGender} />
-            <p className="text-tg-muted text-xs mt-2.5 text-center">Нужен для турниров с микс-парами</p>
+            <p className="text-tg-muted text-xs mt-2.5 text-center">{tr('Нужен для турниров с микс-парами')}</p>
           </BloomCard>
         </div>
       )}
@@ -224,10 +226,10 @@ export function ProfilePage() {
               <MessageCircle className="h-5 w-5 text-tg-accent" strokeWidth={2} />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-tg-text font-extrabold text-sm mb-1">Чат для анонсов</p>
+              <p className="text-tg-text font-extrabold text-sm mb-1">{tr('Чат для анонсов')}</p>
               {user?.community_chat_id ? (
                 <>
-                  <p className="text-tg-muted text-xs mb-2">При открытии регистрации анонс уйдёт в привязанный чат.</p>
+                  <p className="text-tg-muted text-xs mb-2">{tr('При открытии регистрации анонс уйдёт в привязанный чат.')}</p>
                   <a
                     href={(() => {
                       const id = user.community_chat_id!
@@ -238,7 +240,7 @@ export function ProfilePage() {
                     rel="noopener noreferrer"
                     className="text-tg-accent text-xs font-semibold block mb-3 active:opacity-70"
                   >
-                    Открыть чат →
+                    {tr('Открыть чат')} →
                   </a>
                   <button
                     type="button"
@@ -246,12 +248,16 @@ export function ProfilePage() {
                     disabled={isUnlinkingChat}
                     className="text-red-500 text-xs font-semibold active:opacity-70"
                   >
-                    {isUnlinkingChat ? 'Отвязка...' : 'Отвязать чат'}
+                    {isUnlinkingChat ? tr('Отвязка...') : tr('Отвязать чат')}
                   </button>
                 </>
+              ) : isBloom ? (
+                <p className="text-tg-muted text-xs">
+                  {tr('Добавьте бота в группу. Когда откроется запись на новую игру, анонс придёт туда.')}
+                </p>
               ) : (
                 <p className="text-tg-muted text-xs">
-                  Добавьте бота в группу вашего комьюнити и отправьте <code className="bg-tg-secondary px-1 rounded">/link</code> — при открытии регистрации на ваши турниры анонс будет публиковаться в этот чат.
+                  {tr('Добавьте бота в группу вашего комьюнити и отправьте')} <code className="bg-tg-secondary px-1 rounded">/link</code> {tr('— при открытии регистрации на ваши турниры анонс будет публиковаться в этот чат.')}
                 </p>
               )}
             </div>
@@ -259,20 +265,9 @@ export function ProfilePage() {
         </div>
       )}
 
-      {/* Wallet */}
-      {wallet && wallet.balance > 0 && (
-        <div className="mx-4 mb-4 bg-tg-card border border-tg-border rounded-tg p-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-tg-accent/15 flex items-center justify-center">
-              <Wallet className="h-5 w-5 text-tg-accent" strokeWidth={2} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-tg-muted text-xs font-semibold">Баланс</p>
-              <p className="text-tg-text font-extrabold text-lg leading-tight">{wallet.balance_display}</p>
-            </div>
-          </div>
-        </div>
-      )}
+      <WalletCard />
+
+      <LanguageSwitcher className="mx-4 mb-4" />
 
       {/* Menu */}
       <div className={isBloom ? 'mx-4 bg-[#4C2131] border border-[#6E3A4C] rounded-[14px] overflow-hidden mb-4 px-4' : 'mx-4 bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg overflow-hidden mb-4'}>
@@ -285,7 +280,7 @@ export function ProfilePage() {
                 <MenuIcon type={item.icon} />
               </span>
               <span className={`flex-1 ${isBloom ? 'text-[15px] font-semibold' : 'text-sm font-semibold'} ${isBloom ? (isDestructive ? 'text-[#F5689B]' : 'text-tg-text') : isDestructive ? 'text-red-500' : 'text-tg-text'}`}>
-                {item.label}
+                {tr(item.label)}
               </span>
               {item.to === '/notifications' && (unread?.count ?? 0) > 0 && (
                 <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-tg-accent text-tg-btn-text text-[11px] leading-none font-extrabold text-center">
@@ -331,30 +326,32 @@ export function ProfilePage() {
         })}
       </div>
 
-      {/* Version */}
+      {/* Version (not shown on Bloom) */}
       <LotusDivider className="mb-2" />
-      <p className="text-center ui-text-secondary opacity-50">{BRAND_NAME} v{APP_VERSION}</p>
+      {!isBloom && (
+        <p className="text-center ui-text-secondary opacity-50">{BRAND_NAME} v{APP_VERSION}</p>
+      )}
 
       {showDeleteConfirmDialog && createPortal(
         <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-4">
           <button
-            aria-label="Закрыть"
+            aria-label={tr('Закрыть')}
             className="absolute inset-0 bg-black/60"
             onClick={() => !isDeleting && setShowDeleteConfirmDialog(false)}
           />
           <div className="relative w-full max-w-md bg-tg-card border border-tg-border rounded-tg p-4">
             <div className="mb-4 flex items-start justify-between gap-3">
-              <p className="text-tg-text text-base font-bold">Удалить аккаунт?</p>
+              <p className="text-tg-text text-base font-bold">{tr('Удалить аккаунт?')}</p>
               <button
                 onClick={() => !isDeleting && setShowDeleteConfirmDialog(false)}
                 className="text-tg-muted active:opacity-70"
-                aria-label="Закрыть"
+                aria-label={tr('Закрыть')}
               >
                 <X className="h-4 w-4" strokeWidth={2} />
               </button>
             </div>
             <p className="text-tg-muted text-sm mb-4">
-              Все ваши данные будут удалены из приложения. При следующем входе будет создан новый аккаунт.
+              {tr('Все ваши данные будут удалены из приложения. При следующем входе будет создан новый аккаунт.')}
             </p>
             {deleteError && (
               <p className="text-red-500 text-sm mb-3">{deleteError}</p>
@@ -365,13 +362,13 @@ export function ProfilePage() {
                 disabled={isDeleting}
                 className="w-full py-3 rounded-tg-sm bg-red-600 text-white font-bold text-base active:opacity-80 disabled:opacity-50"
               >
-                {isDeleting ? 'Удаление...' : 'Удалить аккаунт'}
+                {isDeleting ? tr('Удаление...') : tr('Удалить аккаунт')}
               </button>
               <button
                 onClick={() => !isDeleting && setShowDeleteConfirmDialog(false)}
                 className="w-full py-2.5 rounded-tg-sm border border-tg-border text-tg-muted font-medium active:opacity-70"
               >
-                Отмена
+                {tr('Отмена')}
               </button>
             </div>
           </div>
@@ -386,7 +383,7 @@ export function ProfilePage() {
             onClick={e => e.stopPropagation()}
           >
             <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
-            <h3 className="text-tg-text font-extrabold text-lg mb-4">Изменить имя</h3>
+            <h3 className="text-tg-text font-extrabold text-lg mb-4">{tr('Изменить имя')}</h3>
             <input
               type="text"
               inputMode="text"
@@ -394,7 +391,7 @@ export function ProfilePage() {
               autoFocus
               value={editNameValue}
               onChange={(e) => setEditNameValue(e.target.value)}
-              placeholder="Имя и фамилия"
+              placeholder={tr('Имя и фамилия')}
               className="w-full bg-tg-card border border-tg-border rounded-tg px-4 py-3 text-tg-text placeholder:text-tg-muted mb-4 outline-none focus:border-tg-accent/50 transition-colors"
             />
             <div className="flex gap-3">
@@ -403,7 +400,7 @@ export function ProfilePage() {
                 onClick={() => setShowEditNameDialog(false)}
                 className="flex-1 bg-tg-card text-tg-text font-bold text-sm py-3 rounded-tg border border-tg-border active:opacity-70"
               >
-                Отмена
+                {tr('Отмена')}
               </button>
               <button
                 type="button"
@@ -416,7 +413,7 @@ export function ProfilePage() {
                 disabled={!editNameValue.trim().split(/\s+/)[0] || isUpdatingName}
                 className="flex-1 bg-tg-accent text-tg-btn-text font-bold text-sm py-3 rounded-tg active:opacity-70 disabled:opacity-50"
               >
-                {isUpdatingName ? 'Сохранение...' : 'Сохранить'}
+                {isUpdatingName ? tr('Сохранение...') : tr('Сохранить')}
               </button>
             </div>
           </div>
@@ -463,7 +460,7 @@ function LevelStatItem({
         ))}
       </select>
       <span className={isBloom ? 'text-tg-muted text-[12px] mt-1 inline-flex items-center gap-1' : 'text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))] text-xs font-semibold inline-flex items-center gap-1'}>
-        {isBloom ? 'уровень' : 'Уровень'}
+        {isBloom ? tr('уровень') : tr('Уровень')}
         <PencilLine className="w-3 h-3" strokeWidth={2} />
       </span>
     </label>
@@ -478,6 +475,7 @@ function MenuIcon({ type }: { type: MenuItem['icon'] }) {
   if (type === 'bell') return <Bell className="w-4 h-4" strokeWidth={2} />
   if (type === 'info') return <Info className="w-4 h-4" strokeWidth={2} />
   if (type === 'shield') return <Shield className="w-4 h-4" strokeWidth={2} />
+  if (type === 'rules') return <ScrollText className="w-4 h-4" strokeWidth={2} />
   if (type === 'trash') return <Trash2 className="w-4 h-4" strokeWidth={2} />
   return <CircleHelp className="w-4 h-4" strokeWidth={2} />
 }

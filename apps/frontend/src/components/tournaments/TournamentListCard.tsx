@@ -4,17 +4,8 @@ import { Trash2 } from 'lucide-react'
 import { type Tournament } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { BLOOM, isBloom } from '@/lib/theme'
-
-const FORMAT_LABELS: Record<string, string> = {
-  round_robin: 'Круговой',
-  single_elimination: 'Олимпийка',
-  americano: 'Американо',
-  mexicano: 'Мексикано',
-  king_of_court: 'Король корта',
-  doubles_matches: 'Парные матчи',
-  social_games: 'Social Games',
-  escalera: 'Escalera',
-}
+import { formatLabel } from '@/pages/tournament-detail/utils'
+import { tr, getLang } from '@/i18n'
 
 const MAX_SWIPE_REVEAL = 92
 const SWIPE_OPEN_THRESHOLD = 56
@@ -38,26 +29,27 @@ function formatParticipationPrice(t: Tournament): string {
 }
 
 function bloomMeta(t: Tournament): string {
-  return [t.venue_name, FORMAT_LABELS[t.format] ?? t.format, `${t.min_level} / ${t.max_level}`]
+  return [t.venue_name, formatLabel(t), `${t.min_level} / ${t.max_level}`]
     .filter(Boolean)
     .join(' · ')
 }
 
 function bloomStatus(t: Tournament, spotsLeft: number, isParticipating: boolean): string {
-  if (t.status === 'cancelled') return 'Отменён'
-  if (t.status === 'active') return 'Идёт'
-  if (t.status === 'completed') return 'Завершён'
-  if (t.status === 'draft') return 'Черновик'
-  if (isParticipating) return 'Участвую'
+  if (t.status === 'cancelled') return tr('Отменён')
+  if (t.status === 'active') return tr('Идёт')
+  if (t.status === 'completed') return tr('Завершён')
+  if (t.status === 'draft') return tr('Черновик')
+  if (isParticipating) return tr('Участвую')
   return spotsLabel(spotsLeft)
 }
 
 function placesWord(n: number): string {
   const m = n % 100
   const m10 = n % 10
-  if (m10 === 1 && m !== 11) return 'место'
-  if (m10 >= 2 && m10 <= 4 && (m < 10 || m >= 20)) return 'места'
-  return 'мест'
+  if (getLang() === 'en') return n === 1 ? 'spot' : 'spots'
+  if (m10 === 1 && m !== 11) return tr('место')
+  if (m10 >= 2 && m10 <= 4 && (m < 10 || m >= 20)) return tr('места')
+  return tr('мест')
 }
 
 function slotsTone(spotsLeft: number): string {
@@ -67,7 +59,8 @@ function slotsTone(spotsLeft: number): string {
 }
 
 function spotsLabel(spotsLeft: number): string {
-  if (spotsLeft <= 0) return 'Лист ожидания'
+  if (spotsLeft <= 0) return tr('Лист ожидания')
+  if (getLang() === 'en') return `${spotsLeft} ${spotsLeft === 1 ? 'spot' : 'spots'} left`
   const n = spotsLeft % 100
   const n10 = n % 10
   if (n10 === 1 && n !== 11) return `Осталось ${spotsLeft} место`
@@ -110,8 +103,8 @@ export function TournamentListCardSkeleton({ chatList = false }: { chatList?: bo
 }
 
 export function TournamentListCard(
-  { t, canDelete = false, deleting = false, onDelete, chatList = false, isParticipating = false }:
-  { t: Tournament; canDelete?: boolean; deleting?: boolean; onDelete?: (t: Tournament) => void; chatList?: boolean; isParticipating?: boolean }
+  { t, canDelete = false, onDelete, chatList = false, isParticipating = false }:
+  { t: Tournament; canDelete?: boolean; onDelete?: (t: Tournament) => void; chatList?: boolean; isParticipating?: boolean }
 ) {
   const navigate = useNavigate()
   const spotsLeft = Math.max(0, t.max_participants - t.participant_count)
@@ -185,7 +178,7 @@ export function TournamentListCard(
           <p className="text-tg-text font-semibold text-[19px] leading-tight">{t.title}</p>
           {t.venue_name && <p className="text-[13px] text-tg-muted truncate">{t.venue_name}</p>}
           <p className="text-[13px] text-tg-muted truncate">
-            {FORMAT_LABELS[t.format] ?? t.format} · {t.min_level} / {t.max_level}
+            {formatLabel(t)} · {t.min_level} / {t.max_level}
             {priceLabel ? ` · ${priceLabel}` : ''}
           </p>
         </div>
@@ -218,12 +211,11 @@ export function TournamentListCard(
               event.stopPropagation()
               onDelete?.(t)
             }}
-            disabled={deleting}
             className="inline-flex flex-col items-center gap-1 text-red-300 active:opacity-70 disabled:opacity-50"
-            aria-label="Удалить турнир"
+            aria-label={tr('Удалить турнир')}
           >
             <Trash2 className="h-4 w-4" strokeWidth={2} />
-            <span className="text-[10px] font-bold">{deleting ? '...' : 'Удалить'}</span>
+            <span className="text-[10px] font-bold">{tr('Удалить')}</span>
           </button>
         </div>
       )}
@@ -251,22 +243,22 @@ export function TournamentListCard(
             <p className="text-[16px] leading-snug text-tg-text">{formatMetaDateTime(t.date, t.start_time)}</p>
             {t.status === 'cancelled' ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-red-100 text-red-700 border-red-300 dark:bg-red-400/20 dark:text-red-400 dark:border-red-400/30">
-                Отменен
+                {tr('Отменён')}
               </span>
             ) : t.status === 'active' ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-400/20 dark:text-yellow-300 dark:border-yellow-300/30">
-                Активен
+                {tr('Идёт')}
               </span>
             ) : t.status === 'completed' ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-slate-200 text-slate-700 border-slate-300 dark:bg-white/10 dark:text-slate-300 dark:border-white/15">
-                Завершен
+                {tr('Завершён')}
               </span>
             ) : t.status !== 'draft' && (
               <p className={cn(
                 'text-[13px] font-semibold',
                 isParticipating ? 'text-tg-accent' : spotsLeft > 0 ? slotsTone(spotsLeft) : 'text-red-400',
               )}>
-                {isParticipating ? 'Участвую' : spotsLabel(spotsLeft)}
+                {isParticipating ? tr('Участвую') : spotsLabel(spotsLeft)}
               </p>
             )}
           </div>
@@ -281,7 +273,7 @@ export function TournamentListCard(
 
           <div className="flex items-center gap-3">
             <div className="text-[16px] leading-snug text-tg-muted inline-flex items-center min-w-0">
-              <span className="truncate">{FORMAT_LABELS[t.format] ?? t.format}</span>
+              <span className="truncate">{formatLabel(t)}</span>
               <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
               <span className="truncate">{t.min_level}/{t.max_level}</span>
               {priceLabel && (

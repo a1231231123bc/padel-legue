@@ -119,6 +119,8 @@ class TournamentParticipant(Base):
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey('users.id'), nullable=False)
     partner_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('users.id'), nullable=True)
     seed: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Level group (see app/domains/tournaments/level_groups.py); NULL = not split.
+    group_no: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default=ParticipantStatus.confirmed.value)
     waitlisted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     pay_dm_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
@@ -148,6 +150,7 @@ class TournamentMatch(Base):
     court_id: Mapped[int | None] = mapped_column(Integer, ForeignKey('courts.id'), nullable=True)
     round: Mapped[int] = mapped_column(Integer, nullable=False)
     match_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    group_no: Mapped[int | None] = mapped_column(Integer, nullable=True)  # level group
     court_number: Mapped[int | None] = mapped_column(Integer, nullable=True)  # court number at venue (e.g. 1, 2, 4)
     scheduled_time: Mapped[str | None] = mapped_column(String(8), nullable=True)
 

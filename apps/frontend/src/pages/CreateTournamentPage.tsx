@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Trophy } from 'lucide-react'
-import { courtsApi, tournamentsApi, type TournamentFormat } from '@/lib/api'
+import { courtsApi, tournamentsApi, type TournamentCreate, type TournamentFormat } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
+import { AnnouncementImageField } from '@/components/tournaments/AnnouncementImageField'
 import { isBloom } from '@/lib/theme'
-import { MixedPairsOption, ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
+import { defaultRefundHours, MixedPairsOption, RefundDeadlineOption, ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
+import { tr } from '@/i18n'
 
 // Bloom Padel offers only the formats its players know (+ «Король корта»).
 const BLOOM_FORMATS: TournamentFormat[] = ['americano', 'mexicano', 'king_of_court', 'round_robin']
@@ -45,6 +47,9 @@ const LEVEL_RANK: Record<PlayerLevel, number> = {
   'C+': 5,
 }
 
+// Same limit as on the server
+const ANNOUNCEMENT_MAX_LENGTH = 1500
+
 // Steps: info → venue → confirm
 type Step = 'info' | 'venue' | 'confirm'
 
@@ -65,6 +70,12 @@ export function CreateTournamentPage() {
   // Bloom-only options (stored in format_settings)
   const [mixedPairs, setMixedPairs] = useState(false)
   const [scoreEntry, setScoreEntry] = useState<ScoreEntry>('participants')
+  const [refundHours, setRefundHours] = useState<number | null>(null)
+
+  // Organizer's own group announcement; null = the standard text
+  const [customAnnouncement, setCustomAnnouncement] = useState<string | null>(null)
+  const [announcementImage, setAnnouncementImage] = useState<string | null>(null)
+  const [isImageUploading, setIsImageUploading] = useState(false)
 
   // Step 2 — venue & courts
   const [date, setDate] = useState('')
@@ -128,10 +139,15 @@ export function CreateTournamentPage() {
     setMaxLevel(editingTournament.max_level as PlayerLevel)
     const price = editingTournament.format_settings?.participation_price_aed
     setParticipationPriceAed(typeof price === 'number' ? String(price) : '')
+    const savedAnnouncement = editingTournament.format_settings?.announcement_text
+    setCustomAnnouncement(typeof savedAnnouncement === 'string' && savedAnnouncement ? savedAnnouncement : null)
+    const savedImage = editingTournament.format_settings?.announcement_image
+    setAnnouncementImage(typeof savedImage === 'string' && savedImage ? savedImage : null)
     if (isBloom) {
       const opts = readBloomOptions(editingTournament.format_settings)
       setMixedPairs(opts.mixedPairs)
       setScoreEntry(opts.scoreEntry)
+      setRefundHours(opts.refundHours)
     }
 
     setDate(editingTournament.date)
@@ -155,43 +171,49 @@ export function CreateTournamentPage() {
   }, [isEditMode, editingTournament, availableCourts, isFormHydrated])
 
   function buildFormatSettings(): Record<string, number | string | boolean> {
-    if (!isBloom) return { participation_price_aed: normalizedPriceAed }
+    const announcement_text = customAnnouncement?.trim() ?? ''
+    if (!isBloom) return { participation_price_aed: normalizedPriceAed, announcement_text, announcement_image: announcementImage ?? '' }
     // Keep the tournament's other settings (rounds etc.) when editing.
     return {
       ...(isEditMode ? editingTournament?.format_settings ?? {} : {}),
       participation_price_aed: normalizedPriceAed,
       mixed_pairs: mixedPairs,
       score_entry: scoreEntry,
+      ...(refundHours !== null ? { refund_deadline_hours: refundHours } : {}),
+      announcement_text,
+      announcement_image: announcementImage ?? '',
     }
   }
 
+  function buildPayload(): TournamentCreate {
+    return {
+      title,
+      description: description || undefined,
+      format,
+      format_settings: buildFormatSettings(),
+      date,
+      start_time: startTime,
+      venue_name: finalVenueName,
+      courts_count: effectiveCourtsCount,
+      min_level: minLevel,
+      max_level: maxLevel,
+    }
+  }
+
+  // Standard announcement for the current settings. Until the organizer edits
+  // it, nothing is stored and the announcement follows the tournament's data.
+  const { data: standardAnnouncement } = useQuery({
+    queryKey: ['announcement-text', title, description, date, startTime, finalVenueName, minLevel, maxLevel, participationPriceAed],
+    queryFn: () => tournamentsApi.announcementText(buildPayload()),
+    enabled: step === 'confirm',
+  })
+  const announcement = customAnnouncement ?? standardAnnouncement ?? ''
+
   const { mutate: saveTournament, isPending, isError, error } = useMutation({
     mutationFn: () =>
-      (isEditMode
-        ? tournamentsApi.update(editTournamentId, {
-          title,
-          description: description || undefined,
-          format,
-          format_settings: buildFormatSettings(),
-          date,
-          start_time: startTime,
-          venue_name: finalVenueName,
-          courts_count: effectiveCourtsCount,
-          min_level: minLevel,
-          max_level: maxLevel,
-        })
-        : tournamentsApi.create({
-          title,
-          description: description || undefined,
-          format,
-          format_settings: buildFormatSettings(),
-          date,
-          start_time: startTime,
-          venue_name: finalVenueName,
-          courts_count: effectiveCourtsCount,
-          min_level: minLevel,
-          max_level: maxLevel,
-        })),
+      isEditMode
+        ? tournamentsApi.update(editTournamentId, buildPayload())
+        : tournamentsApi.create(buildPayload()),
     onSuccess: (t) => {
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
       queryClient.invalidateQueries({ queryKey: ['tournament', t.id] })
@@ -201,7 +223,7 @@ export function CreateTournamentPage() {
 
   const maxParticipants = isEscalera ? ESCALERA_PLAYERS : courtsCount * 4
   const selectedFormatOption = FORMAT_OPTIONS.find((opt) => opt.value === format)
-  const errorMsg = isError ? (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? 'Ошибка сохранения' : null
+  const errorMsg = isError ? (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? tr('Ошибка сохранения') : null
 
   function handleMinLevelChange(nextLevel: PlayerLevel) {
     setMinLevel(nextLevel)
@@ -219,9 +241,9 @@ export function CreateTournamentPage() {
 
   // ── Step indicators ─────────────────────────────────────────────────────
   const steps: { key: Step; label: string; caption: string }[] = [
-    { key: 'info', label: 'Инфо', caption: 'Название, уровни и цена участия' },
-    { key: 'venue', label: 'Место', caption: 'Когда, где и сколько кортов' },
-    { key: 'confirm', label: 'Итог', caption: 'Проверь сводку и опубликуй турнир' },
+    { key: 'info', label: tr('Инфо'), caption: tr('Название, уровни и цена участия') },
+    { key: 'venue', label: tr('Место'), caption: tr('Когда, где и сколько кортов') },
+    { key: 'confirm', label: tr('Итог'), caption: tr('Проверь сводку и опубликуй турнир') },
   ]
   const stepIdx = steps.findIndex(s => s.key === step)
   const currentStep = steps[stepIdx]
@@ -229,7 +251,7 @@ export function CreateTournamentPage() {
   if (isEditMode && isLoadingEditingTournament) {
     return (
       <div className="flex flex-col min-h-full">
-        <PageHeader title="Редактирование турнира" backTo={`/tournaments/${editTournamentId}`} />
+        <PageHeader title={tr('Редактирование турнира')} backTo={`/tournaments/${editTournamentId}`} />
         <div className="flex-1 flex items-center justify-center">
           <Spinner className="w-6 h-6" />
         </div>
@@ -239,7 +261,7 @@ export function CreateTournamentPage() {
 
   return (
     <div className="flex flex-col min-h-full">
-      <PageHeader title={isEditMode ? 'Редактирование турнира' : 'Новый турнир'} backTo={isEditMode ? `/tournaments/${editTournamentId}` : '/tournaments'} />
+      <PageHeader title={isEditMode ? tr('Редактирование турнира') : tr('Новый турнир')} backTo={isEditMode ? `/tournaments/${editTournamentId}` : '/tournaments'} />
 
       {/* Step tabs */}
       <div className="px-4 mb-3">
@@ -290,7 +312,7 @@ export function CreateTournamentPage() {
           <>
             <div>
               <label className="ui-label block mb-2">
-                Формат турнира *
+                {tr('Формат турнира *')}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {FORMAT_OPTIONS.filter((opt) => !isBloom || BLOOM_FORMATS.includes(opt.value) || opt.value === format).map((opt) => {
@@ -315,40 +337,40 @@ export function CreateTournamentPage() {
                           isSelected ? 'text-tg-accent' : 'text-tg-text',
                         )}
                       >
-                        {opt.label}
+                        {tr(opt.label)}
                       </p>
-                      <p className="text-[11px] text-tg-muted mt-0.5 leading-snug">{opt.blurb}</p>
+                      <p className="text-[11px] text-tg-muted mt-0.5 leading-snug">{tr(opt.blurb)}</p>
                     </button>
                   )
                 })}
               </div>
               {isEditMode && (
-                <p className="text-tg-muted text-[11px] mt-1.5">Формат нельзя сменить после создания турнира</p>
+                <p className="text-tg-muted text-[11px] mt-1.5">{tr('Формат нельзя сменить после создания турнира')}</p>
               )}
             </div>
 
             <div className="ui-stack-4 border-t border-[rgba(142,142,147,0.3)] pt-4">
               <div>
                 <label className="ui-label block mb-1.5">
-                  Название *
+                  {tr('Название *')}
                 </label>
                 <input
                   type="text"
                   value={title}
                   onChange={e => setTitle(e.target.value)}
-                  placeholder="Летний кубок по падел"
+                  placeholder={tr('Летний кубок по падел')}
                   className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
                 />
               </div>
 
               <div>
                 <label className="ui-label block mb-1.5">
-                  Описание
+                  {tr('Описание')}
                 </label>
                 <textarea
                   value={description}
                   onChange={e => setDescription(e.target.value)}
-                  placeholder="Правила, призы, дресс-код..."
+                  placeholder={tr('Правила, призы, дресс-код...')}
                   rows={3}
                   className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors resize-none"
                 />
@@ -358,10 +380,10 @@ export function CreateTournamentPage() {
 
             <div className="ui-stack-4 border-t border-[rgba(142,142,147,0.3)] pt-4">
               <div>
-                <p className="ui-label mb-2">Уровни участников</p>
+                <p className="ui-label mb-2">{tr('Уровни участников')}</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="text-tg-muted text-[11px] mb-1 block">От</label>
+                    <label className="text-tg-muted text-[11px] mb-1 block">{tr('От')}</label>
                     <select
                       value={minLevel}
                       onChange={(e) => handleMinLevelChange(e.target.value as PlayerLevel)}
@@ -373,7 +395,7 @@ export function CreateTournamentPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="text-tg-muted text-[11px] mb-1 block">До</label>
+                    <label className="text-tg-muted text-[11px] mb-1 block">{tr('До')}</label>
                     <select
                       value={maxLevel}
                       onChange={(e) => handleMaxLevelChange(e.target.value as PlayerLevel)}
@@ -389,7 +411,7 @@ export function CreateTournamentPage() {
 
               <div>
                 <label className="ui-label block mb-1.5">
-                  Цена участия (AED) *
+                  {tr('Цена участия (AED) *')}
                 </label>
                 <div className="relative">
                   <input
@@ -398,13 +420,13 @@ export function CreateTournamentPage() {
                     step={1}
                     value={participationPriceAed}
                     onChange={(e) => setParticipationPriceAed(e.target.value)}
-                    placeholder="Например: 120"
+                    placeholder={tr('Например: 120')}
                     className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 pr-14 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 ui-text-secondary font-semibold">AED</span>
                 </div>
                 {!isPriceValid && participationPriceAed.trim().length > 0 && (
-                  <p className="text-red-400 text-xs mt-1">Укажи цену больше 0 AED</p>
+                  <p className="text-red-400 text-xs mt-1">{tr('Укажи цену больше 0 AED')}</p>
                 )}
               </div>
 
@@ -425,7 +447,7 @@ export function CreateTournamentPage() {
                 title.trim() && isPriceValid ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
               )}
             >
-              Далее
+              {tr('Далее')}
               <ArrowRight className="h-4 w-4" strokeWidth={2} />
             </button>
           </>
@@ -436,21 +458,21 @@ export function CreateTournamentPage() {
           <>
             <div className="ui-stack-3 w-full">
               <div>
-                <p className="ui-label mb-1.5">Дата и время *</p>
+                <p className="ui-label mb-1.5">{tr('Дата и время *')}</p>
                 <div className="flex gap-2 min-w-0">
                   <input
                     type="date"
                     value={date}
                     onChange={e => setDate(e.target.value)}
                     min={todayLocalISO}
-                    aria-label="Дата"
+                    aria-label={tr('Дата')}
                     className="flex-1 min-w-0 bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors [&::-webkit-date-and-time-value]:text-left"
                   />
                   <input
                     type="time"
                     value={startTime}
                     onChange={e => setStartTime(e.target.value)}
-                    aria-label="Время"
+                    aria-label={tr('Время')}
                     className="flex-shrink-0 w-[140px] bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors [&::-webkit-date-and-time-value]:text-left"
                   />
                 </div>
@@ -458,7 +480,7 @@ export function CreateTournamentPage() {
 
               <div className="border-t border-[rgba(142,142,147,0.3)] pt-3 w-full">
                 <label className="ui-label block mb-1.5">
-                  Место проведения *
+                  {tr('Место проведения *')}
                 </label>
                 <div className={cn('flex items-center gap-5 mb-2', hasNoCourts && 'hidden')}>
                   <button
@@ -471,7 +493,7 @@ export function CreateTournamentPage() {
                         : 'text-tg-text/70 border-transparent',
                     )}
                   >
-                    Из наших кортов
+                    {tr('Из наших кортов')}
                   </button>
                   <button
                     type="button"
@@ -483,7 +505,7 @@ export function CreateTournamentPage() {
                         : 'text-tg-text/70 border-transparent',
                     )}
                   >
-                    Свой вариант
+                    {tr('Свой вариант')}
                   </button>
                 </div>
 
@@ -494,7 +516,7 @@ export function CreateTournamentPage() {
                     disabled={isCourtsLoading}
                     className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors"
                   >
-                    <option value="">{isCourtsLoading ? 'Загрузка кортов...' : 'Выбери корт'}</option>
+                    <option value="">{isCourtsLoading ? tr('Загрузка кортов...') : tr('Выбери корт')}</option>
                     {availableCourts?.map((court) => (
                       <option key={court.id} value={court.id}>
                         {court.name}
@@ -506,7 +528,7 @@ export function CreateTournamentPage() {
                     type="text"
                     value={customVenueName}
                     onChange={e => setCustomVenueName(e.target.value)}
-                    placeholder="Например: Padel Club JBR"
+                    placeholder={tr('Например: Padel Club JBR')}
                     className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 transition-colors"
                   />
                 )}
@@ -514,7 +536,7 @@ export function CreateTournamentPage() {
 
               <div className="border-t border-[rgba(142,142,147,0.3)] pt-3">
                 <label className="ui-label block mb-2">
-                  Количество кортов *
+                  {tr('Количество кортов *')}
                 </label>
                 <div className="flex items-center gap-4">
                   <button
@@ -533,19 +555,22 @@ export function CreateTournamentPage() {
                     +
                   </button>
                   <div className="ml-2">
-                    <p className="ui-body-strong">{isEscalera ? 'Ровно' : 'до'} {maxParticipants} уч.</p>
-                    <p className="ui-text-secondary">{isEscalera ? '4 корта × 4 игрока' : `${courtsCount} × 4 игрока`}</p>
+                    <p className="ui-body-strong">{isEscalera ? tr('Ровно') : tr('до')} {maxParticipants} {tr('уч.')}</p>
+                    <p className="ui-text-secondary">{isEscalera ? tr('4 корта × 4 игрока') : `${courtsCount} × ${tr('4 игрока')}`}</p>
                   </div>
                 </div>
                 {isEscalera && (
-                  <p className="text-tg-muted text-[11px] mt-2">Формат Escalera требует ровно 16 игроков и 4 корта</p>
+                  <p className="text-tg-muted text-[11px] mt-2">{tr('Формат Escalera требует ровно 16 игроков и 4 корта')}</p>
                 )}
               </div>
 
+              {isBloom && (
+                <RefundDeadlineOption hours={refundHours} startTime={startTime} onChange={setRefundHours} />
+              )}
             </div>
 
             {isPastDate && (
-              <p className="text-red-400 text-sm text-center">Нельзя выбрать прошедшую дату</p>
+              <p className="text-red-400 text-sm text-center">{tr('Нельзя выбрать прошедшую дату')}</p>
             )}
 
             <div className="flex gap-3 mt-auto w-full">
@@ -554,7 +579,7 @@ export function CreateTournamentPage() {
                 className="flex-1 bg-transparent border border-tg-border text-tg-text/90 font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-1.5"
               >
                 <ArrowLeft className="h-4 w-4" strokeWidth={2} />
-                Назад
+                {tr('Назад')}
               </button>
               <button
                 onClick={() => setStep('confirm')}
@@ -564,7 +589,7 @@ export function CreateTournamentPage() {
                   canProceedFromVenue ? 'bg-tg-accent text-tg-btn-text active:opacity-70' : 'bg-tg-card text-tg-muted cursor-not-allowed',
                 )}
               >
-                Далее
+                {tr('Далее')}
                 <ArrowRight className="h-4 w-4" strokeWidth={2} />
               </button>
             </div>
@@ -575,28 +600,63 @@ export function CreateTournamentPage() {
         {step === 'confirm' && (
           <>
             <div className="flex flex-col gap-3">
-              <p className="ui-label">Сводка турнира</p>
-              <Row label="Название" value={title} />
-              <Row label="Формат" value={selectedFormatOption?.label ?? format} />
-              <Row label="Уровни" value={`${minLevel} - ${maxLevel}`} />
-              <Row label="Цена участия" value={`${normalizedPriceAed} AED`} />
-              {isBloom && <Row label="Микс-пары" value={mixedPairs ? 'Да' : 'Нет'} />}
+              <p className="ui-label">{tr('Сводка турнира')}</p>
+              <Row label={tr('Название')} value={title} />
+              <Row label={tr('Формат')} value={tr(selectedFormatOption?.label ?? format)} />
+              <Row label={tr('Уровни')} value={`${minLevel} - ${maxLevel}`} />
+              <Row label={tr('Цена участия')} value={`${normalizedPriceAed} AED`} />
+              {isBloom && <Row label={tr('Микс-пары')} value={mixedPairs ? tr('Да') : tr('Нет')} />}
               {isBloom && (
-                <Row label="Счёт вносят" value={scoreEntry === 'participants' ? 'Участники матча' : 'Только организатор'} />
+                <Row label={tr('Игроки вносят счёт')} value={scoreEntry === 'participants' ? tr('Да') : tr('Нет')} />
               )}
-              <Row label="Дата" value={`${date ? formatDate(date) : ''} · ${startTime}`} />
-              <Row label="Место" value={finalVenueName} />
-              <Row label="Кортов" value={`${effectiveCourtsCount} шт.`} />
+              {isBloom && <Row label={tr('Отказ с возвратом денег')} value={tr('за {n} ч', { n: refundHours ?? defaultRefundHours(startTime) })} />}
+              <Row label={tr('Дата')} value={`${date ? formatDate(date) : ''} · ${startTime}`} />
+              <Row label={tr('Место')} value={finalVenueName} />
+              <Row label={tr('Кортов')} value={`${effectiveCourtsCount}`} />
               <div className="border-t border-tg-border pt-3 flex justify-between">
-                <span className="text-tg-muted text-sm">{isEscalera ? 'Участников' : 'Участников макс.'}</span>
+                <span className="text-tg-muted text-sm">{isEscalera ? tr('Участников') : tr('Участников макс.')}</span>
                 <span className="text-tg-accent font-extrabold text-lg">{maxParticipants}</span>
               </div>
             </div>
 
+            <div className="border-t border-tg-border pt-4">
+              <div className="flex items-baseline justify-between gap-3 mb-1.5">
+                <label htmlFor="announcement" className="ui-label">{tr('Анонс в группе')}</label>
+                {customAnnouncement !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomAnnouncement(null)}
+                    className="text-tg-accent text-xs font-semibold active:opacity-70"
+                  >
+                    {tr('Вернуть стандартный')}
+                  </button>
+                )}
+              </div>
+              <textarea
+                id="announcement"
+                value={announcement}
+                onChange={(e) => setCustomAnnouncement(e.target.value === standardAnnouncement ? null : e.target.value)}
+                rows={10}
+                maxLength={ANNOUNCEMENT_MAX_LENGTH}
+                className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors resize-none"
+              />
+              <p className="text-tg-muted text-[11px] mt-1 leading-snug">
+                {customAnnouncement !== null
+                  ? `${tr('Свой текст не меняется сам: если поправите дату, место или цену, обновите и его.')} `
+                  : ''}
+                {tr('Список участников и кнопку «Записаться» бот добавит сам.')} {tr('Анонс уйдёт в группу, когда вы откроете запись.')}
+              </p>
+              <AnnouncementImageField
+                token={announcementImage}
+                onChange={setAnnouncementImage}
+                onUploadingChange={setIsImageUploading}
+              />
+            </div>
+
             <div className="pt-2">
               <p className="ui-text-secondary text-center">
-                После создания турнир будет в статусе <span className="text-tg-text font-bold">Черновик</span>.
-                Открой регистрацию и поделись кодом с участниками.
+                {tr('После создания турнир будет в статусе')} <span className="text-tg-text font-bold">{tr('Черновик')}</span>.{' '}
+                {tr('Открой регистрацию и поделись кодом с участниками.')}
               </p>
             </div>
 
@@ -610,18 +670,18 @@ export function CreateTournamentPage() {
                 className="flex-1 bg-transparent border border-tg-border text-tg-text/90 font-bold text-[15px] py-3.5 rounded-3xl active:opacity-70 inline-flex items-center justify-center gap-1.5"
               >
                 <ArrowLeft className="h-4 w-4" strokeWidth={2} />
-                Назад
+                {tr('Назад')}
               </button>
               <button
                 onClick={() => {
                   if (isPastDate) return
                   saveTournament()
                 }}
-                disabled={isPending || isPastDate || !isPriceValid}
+                disabled={isPending || isPastDate || !isPriceValid || isImageUploading}
                 className="flex-1 bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
               >
                 {isPending ? <Spinner className="w-4 h-4" /> : <Trophy className="h-4 w-4" strokeWidth={2} />}
-                {isEditMode ? 'Сохранить' : 'Создать'}
+                {isEditMode ? tr('Сохранить') : tr('Создать')}
               </button>
             </div>
           </>

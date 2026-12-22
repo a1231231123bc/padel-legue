@@ -7,6 +7,7 @@ import { useBookingStore } from '@/stores/bookingStore'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
+import { tr, locale } from '@/i18n'
 
 const DURATION_OPTIONS = [1, 1.5, 2]
 
@@ -19,7 +20,7 @@ function buildCalendarDays(): { dateStr: string; day: number; weekday: string }[
     d.setDate(today.getDate() + i)
     const dateStr = d.toISOString().slice(0, 10)
     const day = d.getDate()
-    const weekday = d.toLocaleDateString('ru-RU', { weekday: 'short' })
+    const weekday = d.toLocaleDateString(locale(), { weekday: 'short' })
     result.push({ dateStr, day, weekday })
   }
   return result
@@ -55,7 +56,7 @@ export function DateTimePage() {
 
   return (
     <div className="flex flex-col">
-      <PageHeader title="Дата и время" backTo={`/courts/${courtId ?? ''}`} />
+      <PageHeader title={tr('Дата и время')} backTo={`/courts/${courtId ?? ''}`} />
 
       {/* Court info */}
       {draft.court && (
@@ -65,14 +66,14 @@ export function DateTimePage() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-tg-text font-bold text-sm truncate">{draft.court.name}</p>
-            <p className="ui-text-secondary">{draft.court.price_per_hour} {draft.court.currency}/час</p>
+            <p className="ui-text-secondary">{draft.court.price_per_hour} {draft.court.currency}/{tr('час')}</p>
           </div>
         </div>
       )}
 
       {/* Date picker */}
       <div className="px-4 mb-4">
-        <p className="ui-label mb-2">Дата</p>
+        <p className="ui-label mb-2">{tr('Дата')}</p>
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none -mx-0">
           {calendarDays.map(({ dateStr, day, weekday }) => {
             const isSelected = dateStr === selectedDate
@@ -102,7 +103,7 @@ export function DateTimePage() {
 
       {/* Duration */}
       <div className="px-4 mb-4">
-        <p className="ui-label mb-2">Продолжительность</p>
+        <p className="ui-label mb-2">{tr('Продолжительность')}</p>
         <div className="flex gap-2">
           {DURATION_OPTIONS.map((d) => (
             <button
@@ -115,7 +116,7 @@ export function DateTimePage() {
                   : 'bg-tg-card text-tg-muted',
               )}
             >
-              {d}ч
+              {d}{tr('ч')}
             </button>
           ))}
         </div>
@@ -124,7 +125,7 @@ export function DateTimePage() {
       {/* Time slots */}
       <div className="px-4 mb-6">
         <p className="ui-label mb-2">
-          Время начала
+          {tr('Время начала')}
           {isFetching && <Spinner className="inline ml-2 w-3 h-3" />}
         </p>
         {slots && slots.length > 0 ? (
@@ -152,7 +153,7 @@ export function DateTimePage() {
         ) : (
           !isFetching && (
             <p className="text-tg-muted text-sm text-center py-4">
-              Нет доступных слотов на этот день
+              {tr('Нет доступных слотов на этот день')}
             </p>
           )
         )}
@@ -163,9 +164,9 @@ export function DateTimePage() {
         {canContinue && (
           <div className="bg-tg-card rounded-tg-sm p-3 mb-3 flex items-center justify-between">
             <div>
-              <p className="ui-text-secondary">Итого</p>
+              <p className="ui-text-secondary">{tr('Итого')}</p>
               <p className="text-tg-text font-bold text-sm">
-                {selectedTime} · {duration}ч
+                {selectedTime} · {duration}{tr('ч')}
               </p>
             </div>
             {draft.court && (
@@ -188,7 +189,7 @@ export function DateTimePage() {
               : 'bg-tg-card text-tg-muted cursor-not-allowed',
           )}
         >
-          Далее — Игроки
+          {tr('Далее — Игроки')}
         </button>
       </div>
     </div>

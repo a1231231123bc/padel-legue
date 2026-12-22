@@ -1,4 +1,5 @@
 from app.domains.accounting.models import AccountingBook, AccountingEntry, WebSession
+from app.domains.assistant.models import AssistantClient, AssistantConnection, AssistantToken
 from app.domains.payments.models import (
     Payment,
     PaymentStatus,
@@ -6,11 +7,13 @@ from app.domains.payments.models import (
     UserWallet,
     WalletTransaction,
 )
+from app.models.announcement_image import AnnouncementImage
 from app.models.booking import Booking, BookingPlayer, BookingStatus
 from app.models.court import Court
 from app.models.notification import Notification
 from app.models.outbox import Outbox, OutboxStatus
 from app.models.rating import RatingChange
+from app.models.site_text import SiteText
 from app.models.tournament import (
     MatchStatus,
     Tournament,
@@ -23,12 +26,13 @@ from app.models.user import User, UserLevel, UserRole
 
 __all__ = [
     "User", "UserRole", "UserLevel", "Court", "Booking", "BookingPlayer", "BookingStatus",
-    "Notification",
+    "Notification", "AnnouncementImage",
     "Outbox", "OutboxStatus",
     "Tournament", "TournamentParticipant",
     "TournamentMatch", "TournamentFormat", "TournamentStatus", "MatchStatus",
     "Payment", "PaymentStatus",
     "TransactionType", "UserWallet", "WalletTransaction",
-    "RatingChange",
+    "RatingChange", "SiteText",
     "AccountingBook", "AccountingEntry", "WebSession",
+    "AssistantClient", "AssistantConnection", "AssistantToken",
 ]

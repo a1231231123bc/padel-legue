@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.rating import RatingChange
 from app.models.user import User
 from app.schemas.user import RatingBoard, RatingEntry
+from app.services.rating import level_for_rating, rating_band
 
 TREND_DAYS = 30
 
@@ -17,7 +18,10 @@ TREND_DAYS = 30
 def _ranked_filter(level: str | None):
     conds = [User.is_active.is_(True), User.games_count > 0]
     if level:
-        conds.append(User.level == level)
+        # Filter by the level band of the rating, not the self-assessed level.
+        low, high = rating_band(level)
+        conds.append(User.rating >= low)
+        conds.append(User.rating < high)
     return conds
 
 
@@ -43,6 +47,7 @@ def _entry(u: User, rank: int | None, delta: float) -> RatingEntry:
         photo_url=u.photo_url,
         level=u.level,
         rating=round(u.rating, 2),
+        rating_level=level_for_rating(u.rating),
         games_count=u.games_count,
         wins_count=u.wins_count,
         delta_30d=delta,
@@ -79,7 +84,7 @@ async def get_rating_board(
 
     me_entry: RatingEntry | None = None
     if me is not None:
-        in_scope = me.is_active and me.games_count > 0 and (not level or me.level == level)
+        in_scope = me.is_active and me.games_count > 0 and (not level or level_for_rating(me.rating) == level)
         rank: int | None = None
         if in_scope:
             better = await db.execute(

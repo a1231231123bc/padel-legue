@@ -1,5 +1,6 @@
 import type { Tournament } from '@/lib/api'
 import { BloomCard } from './Ornaments'
+import { tr, getLang } from '@/i18n'
 
 export type Gender = 'female' | 'male'
 
@@ -33,9 +34,10 @@ export function mixedCounts(t: Tournament): MixedCounts {
 }
 
 function placesLeft(n: number): string {
-  if (n <= 0) return 'Мест нет'
+  if (n <= 0) return tr('Мест нет')
   const m = n % 100
   const m10 = n % 10
+  if (getLang() === 'en') return `${n} ${n === 1 ? 'spot' : 'spots'} left`
   if (m10 === 1 && m !== 11) return `Осталось ${n} место`
   if (m10 >= 2 && m10 <= 4 && (m < 10 || m >= 20)) return `Осталось ${n} места`
   return `Осталось ${n} мест`
@@ -47,14 +49,14 @@ function Row({ label, taken, half, waiting, color }: { label: string; taken: num
     <div>
       <div className="flex items-baseline justify-between">
         <span className="text-tg-text font-bold text-[15px]">{label}</span>
-        <span className="text-tg-text font-bold text-[14px] tabular-nums">{taken} из {half}</span>
+        <span className="text-tg-text font-bold text-[14px] tabular-nums">{tr('{a} из {b}', { a: taken, b: half })}</span>
       </div>
       <div className="mt-1.5 h-1.5 rounded-full bg-[#6E3A4C] overflow-hidden">
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
       </div>
       <p className="mt-1.5 text-[13px] text-tg-muted">
         {placesLeft(half - taken)}
-        {waiting > 0 ? ` · ${waiting} в листе ожидания` : ''}
+        {waiting > 0 ? ` · ${tr('{n} в листе ожидания', { n: waiting })}` : ''}
       </p>
     </div>
   )
@@ -63,10 +65,10 @@ function Row({ label, taken, half, waiting, color }: { label: string; taken: num
 export function MixedRegistrationCard({ tournament }: { tournament: Tournament }) {
   const c = mixedCounts(tournament)
   return (
-    <BloomCard label="Микс-пары" className="mt-6">
+    <BloomCard label={tr('Микс-пары')} className="mt-9">
       <div className="flex flex-col gap-3.5">
-        <Row label="Девушки" taken={c.women} half={c.half} waiting={c.womenWaiting} color="#F5689B" />
-        <Row label="Парни" taken={c.men} half={c.half} waiting={c.menWaiting} color="#BC9EA4" />
+        <Row label={tr('Девушки')} taken={c.women} half={c.half} waiting={c.womenWaiting} color="#F5689B" />
+        <Row label={tr('Парни')} taken={c.men} half={c.half} waiting={c.menWaiting} color="#BC9EA4" />
       </div>
     </BloomCard>
   )
@@ -82,8 +84,8 @@ export function GenderPicker({
   disabled?: boolean
 }) {
   const options: Array<[Gender, string]> = [
-    ['female', 'Девушка'],
-    ['male', 'Парень'],
+    ['female', tr('Девушка')],
+    ['male', tr('Парень')],
   ]
   return (
     <div className="flex gap-2">

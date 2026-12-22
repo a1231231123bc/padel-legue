@@ -8,8 +8,10 @@ from app.services.rating import (
     PROVISIONAL_GAMES,
     RATING_MAX,
     expected_score,
+    level_for_rating,
     margin_multiplier,
     match_rating_update,
+    rating_band,
     rating_for_level,
 )
 
@@ -27,9 +29,29 @@ def _play(ratings, winner=1, s1="6-4, 6-4", s2="4-6, 4-6", games=None):
 
 
 def test_level_mapping():
-    assert rating_for_level("D-") == 2.0
-    assert rating_for_level("c+") == 3.25
-    assert rating_for_level(None) == 3.0
+    assert rating_for_level("D-") == 1.75
+    assert rating_for_level("c+") == 4.35
+    assert rating_for_level(None) == 3.75
+
+
+@pytest.mark.parametrize(
+    ("rating", "level"),
+    [
+        (1.0, "D-"), (1.5, "D-"), (1.99, "D-"), (2.0, "D"), (2.49, "D"),
+        (2.5, "D+"), (2.99, "D+"), (3.0, "C-"), (3.49, "C-"), (3.5, "C"),
+        (3.99, "C"), (4.0, "C+"), (4.74, "C+"), (4.75, "B"), (5.49, "B"),
+        (6.5, "B"),
+    ],
+)
+def test_level_bands_match_club_table(rating, level):
+    assert level_for_rating(rating) == level
+
+
+def test_start_rating_sits_inside_its_band():
+    for level in ("D-", "D", "D+", "C-", "C", "C+"):
+        assert level_for_rating(rating_for_level(level)) == level
+        low, high = rating_band(level)
+        assert low <= rating_for_level(level) < high
 
 
 def test_expected_is_symmetric():

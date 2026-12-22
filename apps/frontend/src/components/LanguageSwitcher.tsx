@@ -1,0 +1,69 @@
+import { LANGS, useLang } from '@/i18n'
+import { isBloom } from '@/lib/theme'
+import { cn } from '@/lib/utils'
+
+/** RU / EN segmented toggle. `compact` is the small pill used on onboarding. */
+export function LanguageSwitcher({ compact = false, className }: { compact?: boolean; className?: string }) {
+  const lang = useLang((s) => s.lang)
+  const setLang = useLang((s) => s.setLang)
+
+  const toggle = (
+    <div
+      role="radiogroup"
+      aria-label="Language"
+      className={cn(
+        'inline-flex p-0.5 rounded-full border',
+        isBloom ? 'border-[#6E3A4C] bg-[#3A1420]' : 'border-tg-border bg-tg-secondary',
+        compact ? '' : 'shrink-0',
+      )}
+    >
+      {LANGS.map((l) => {
+        const active = l.code === lang
+        return (
+          <button
+            key={l.code}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => {
+              if (active) return
+              window.Telegram?.WebApp?.HapticFeedback?.selectionChanged()
+              setLang(l.code)
+            }}
+            className={cn(
+              'rounded-full font-bold uppercase tracking-wide transition-colors',
+              compact ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs',
+              active
+                ? isBloom
+                  ? 'bg-[#8F2752] text-[#FFF3EE]'
+                  : 'bg-tg-accent text-tg-btn-text'
+                : 'text-tg-muted',
+            )}
+          >
+            {l.code}
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  if (compact) return <div className={className}>{toggle}</div>
+
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-3',
+        isBloom ? 'bg-[#4C2131] border border-[#6E3A4C] rounded-[14px] px-4 h-[54px]' : 'bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg px-4 py-2.5',
+        className,
+      )}
+    >
+      <span className={cn('w-6 h-6 flex items-center justify-center text-base', isBloom ? '' : '')} aria-hidden>
+        🌐
+      </span>
+      <span className={cn('flex-1 text-tg-text', isBloom ? 'text-[15px] font-semibold' : 'text-sm font-semibold')}>
+        {lang === 'en' ? 'Language' : 'Язык'}
+      </span>
+      {toggle}
+    </div>
+  )
+}

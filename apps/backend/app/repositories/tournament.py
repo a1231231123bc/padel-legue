@@ -1,16 +1,32 @@
 import random
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.domains.tournaments import level_groups
 from app.domains.tournaments.formats import get_format
 from app.domains.tournaments.formats._mixed import (
     GENDERS,
     is_mixed,
     mixed_pairs_random,
 )
+from app.domains.tournaments.level_groups import (
+    MAX_GROUPS,
+    MIN_GROUPS,
+    GroupView,
+    build_group,
+    check_courts,
+    check_group_size,
+    generate_group_matches,
+    group_by_no,
+    groups_of,
+    match_context,
+    on_group_match_completed,
+)
+from app.i18n import tr
 from app.models.tournament import (
     MatchStatus,
     ParticipantStatus,
@@ -21,7 +37,7 @@ from app.models.tournament import (
     TournamentStatus,
 )
 from app.models.user import User
-from app.schemas.tournament import LeaderboardEntry, UserSnippet
+from app.schemas.tournament import LeaderboardEntry, LevelGroupInput, UserSnippet
 from app.services.attendance import confirmation_is_due
 
 # Formats that score players by raw games-won per match. Walkovers in
@@ -157,6 +173,9 @@ class TournamentRepository:
         tournament.courts_count = courts_count
         tournament.min_level = min_level
         tournament.max_level = max_level
+        if groups := groups_of(tournament):
+            # Groups are changed only through ``set_setup``.
+            normalized_settings[level_groups.SETTINGS_KEY] = groups
         tournament.format_settings = normalized_settings
         tournament.max_participants = max_participants
 
@@ -170,6 +189,12 @@ class TournamentRepository:
             .where(Tournament.id == tournament_id)
         )
         return result.scalar_one_or_none()
+
+    async def get_for_update(self, tournament_id: int) -> Tournament | None:
+        """Like ``get``, but nobody can join or change the tournament meanwhile."""
+        if await self._lock_tournament(tournament_id) is None:
+            return None
+        return await self.get(tournament_id)
 
     async def get_by_code(self, code: str) -> Tournament | None:
         result = await self._db.execute(
@@ -348,7 +373,7 @@ class TournamentRepository:
             # gender has its own wait list.
             gender = await self._user_gender(user_id)
             if gender not in GENDERS:
-                raise ValueError('Укажите пол в профиле: в этом турнире микс-пары')
+                raise ValueError(tr('Укажите пол в профиле: в этом турнире микс-пары'))
             per_gender = locked.max_participants // 2
             is_full = await self._confirmed_count_by_gender(tournament.id, gender) >= per_gender
         else:
@@ -387,6 +412,7 @@ class TournamentRepository:
             raise ValueError('You are not registered in this tournament')
         was_confirmed = participant.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
         freed_gender = await self._user_gender(user_id) if is_mixed(locked) else None
+        await self._unpair(tournament.id, user_id)
         await self._db.delete(participant)
         await self._db.flush()
         promoted = None
@@ -406,6 +432,7 @@ class TournamentRepository:
             raise ValueError('Participant not found')
         was_confirmed = participant.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
         freed_gender = await self._user_gender(user_id) if is_mixed(locked) else None
+        await self._unpair(tournament.id, user_id)
         await self._db.delete(participant)
         await self._db.flush()
         promoted = None
@@ -426,8 +453,11 @@ class TournamentRepository:
         if any(p.user_id == new_user.id for p in tournament.participants):
             raise ValueError('Replacement user is already in tournament')
 
+        await self._unpair(tournament.id, old_user_id)
         participant.user_id = new_user.id
         participant.partner_id = None
+        # Another player may be of another level: the organizer decides again.
+        participant.group_no = None
         participant.seed = None
         # The new player has to answer for themselves.
         participant.attendance_requested_at = None
@@ -448,7 +478,7 @@ class TournamentRepository:
             if gender in GENDERS and (
                 await self._confirmed_count_by_gender(tournament.id, gender) >= locked.max_participants // 2
             ):
-                raise ValueError('Места для этого пола заняты (микс-пары)')
+                raise ValueError(tr('Места для этого пола заняты (микс-пары)'))
         if await self._find_participant_fresh(tournament.id, user_id) is not None:
             raise ValueError('Participant is already in tournament')
 
@@ -516,6 +546,7 @@ class TournamentRepository:
         if participant.status != ParticipantStatus.invited.value:
             raise ValueError('No pending invitation')
         freed_gender = await self._user_gender(user_id) if is_mixed(tournament) else None
+        await self._unpair(tournament.id, user_id)
         await self._db.delete(participant)
         await self._db.flush()
         promoted = await self._promote_next_waitlisted(tournament, gender=freed_gender)
@@ -532,68 +563,187 @@ class TournamentRepository:
         if len(participants) < 4:
             raise ValueError('Need at least 4 participants to start')
 
-        strategy = get_format(tournament.format)
-        mixed = is_mixed(tournament)
-        if mixed:
-            women = [p for p in participants if p.user is not None and p.user.gender == 'female']
-            men = [p for p in participants if p.user is not None and p.user.gender == 'male']
-            if len(women) + len(men) != len(participants):
-                raise ValueError('Микс-пары: не у всех участников указан пол')
-            if len(women) != len(men):
-                raise ValueError(
-                    f'Микс-пары: нужно поровну девушек и парней (сейчас {len(women)} и {len(men)}). '
-                    'Выключите микс-пары или дождитесь участников'
+        groups = groups_of(tournament)
+        if groups:
+            check_courts(groups, tournament.courts_count)
+            known = {g['no'] for g in groups}
+            lost = [p for p in participants if p.group_no not in known]
+            if lost:
+                names = ', '.join(p.user.first_name for p in lost if p.user)
+                raise ValueError(tr('Не распределены по группам: {names}', names=names))
+            for group in groups:
+                members = [p for p in participants if p.group_no == group['no']]
+                check_group_size(group, len(members))
+                await generate_group_matches(
+                    self._db,
+                    tournament=tournament,
+                    group=group,
+                    teams=await self._build_teams(
+                        tournament, members, TournamentFormat(group['format']), label=group['name']
+                    ),
+                    participants=members,
                 )
-        # Pair-based formats need an even player count; solo formats
-        # (Americano, Mexicano, King of Court) can run with odd counts —
-        # the leftover sits out the round and gets the average score.
-        if strategy.needs_partners and len(participants) % 2 != 0:
-            raise ValueError('Need even number of participants')
-
-        teams: list[tuple[int, int]] = []
-        if strategy.needs_partners:
-            # If every confirmed participant already has a partner_id
-            # (e.g. Escalera registered as pairs), honour those pairs.
-            # Otherwise (Single Elimination's "register solo, get paired
-            # randomly at start" flow) assign random pairs.
-            all_partnered = all(p.partner_id is not None for p in participants)
-            if mixed and not all_partnered:
-                by_id = {p.user_id: p for p in participants}
-                for w_id, m_id in mixed_pairs_random(
-                    [p.user_id for p in women], [p.user_id for p in men]
-                ):
-                    by_id[w_id].partner_id = m_id
-                    by_id[m_id].partner_id = w_id
-                await self._db.flush()
-            elif not all_partnered:
-                shuffled = participants.copy()
-                random.shuffle(shuffled)
-                for i in range(0, len(shuffled) - 1, 2):
-                    shuffled[i].partner_id = shuffled[i + 1].user_id
-                    shuffled[i + 1].partner_id = shuffled[i].user_id
-
-                await self._db.flush()
-
-            # Build teams: list of (player1_id, player2_id)
-            seen: set[int] = set()
-            for p in participants:
-                if p.user_id not in seen and p.partner_id is not None:
-                    teams.append((p.user_id, p.partner_id))
-                    seen.add(p.user_id)
-                    seen.add(p.partner_id)
-
-        court_numbers = _court_numbers_for_start(tournament)
-        await strategy.generate_matches(
-            self._db,
-            tournament=tournament,
-            teams=teams,
-            participants=participants,
-            court_numbers=court_numbers,
-        )
+        else:
+            teams = await self._build_teams(tournament, participants, tournament.format)
+            await get_format(tournament.format).generate_matches(
+                self._db,
+                tournament=tournament,
+                teams=teams,
+                participants=participants,
+                court_numbers=_court_numbers_for_start(tournament),
+            )
 
         tournament.status = TournamentStatus.active
         await self._db.commit()
         return await self.get(tournament.id)  # type: ignore[return-value]
+
+    async def _build_teams(
+        self,
+        tournament: Tournament,
+        participants: list[TournamentParticipant],
+        fmt: TournamentFormat,
+        *,
+        label: str | None = None,
+    ) -> list[tuple[int, int]]:
+        """Fixed teams for pair formats: pairs chosen by hand (or registered
+        together) stay, everybody else is paired at random.
+
+        Returns ``[]`` for formats that re-pair players every round. Raises
+        ``ValueError`` when the players can't be paired; ``label`` is the
+        level group's name for the message.
+        """
+        prefix = f'{label}: ' if label else ''
+        mixed = is_mixed(tournament)
+        women: list[TournamentParticipant] = []
+        men: list[TournamentParticipant] = []
+        if mixed:
+            women = [p for p in participants if p.user is not None and p.user.gender == 'female']
+            men = [p for p in participants if p.user is not None and p.user.gender == 'male']
+            if len(women) + len(men) != len(participants):
+                raise ValueError(prefix + tr('Микс-пары: не у всех участников указан пол'))
+            if len(women) != len(men):
+                raise ValueError(prefix + tr(
+                    'Микс-пары: нужно поровну девушек и парней (сейчас {w} и {m}). '
+                    'Выключите микс-пары или дождитесь участников',
+                    w=len(women), m=len(men),
+                ))
+
+        if not get_format(fmt).needs_partners:
+            for p in participants:
+                p.partner_id = None  # left over from another format
+            return []
+        # Pair-based formats need an even player count; solo formats
+        # (Americano, Mexicano, King of Court) can run with odd counts —
+        # the leftover sits out the round and gets the average score.
+        if len(participants) % 2 != 0:
+            raise ValueError('Need even number of participants')
+
+        by_id = {p.user_id: p for p in participants}
+        teams: list[tuple[int, int]] = []
+        paired: set[int] = set()
+        for p in participants:
+            partner = by_id.get(p.partner_id)
+            if p.user_id in paired or partner is None or partner.partner_id != p.user_id:
+                continue
+            if mixed and p.user.gender == partner.user.gender:
+                raise ValueError(prefix + tr(
+                    'Микс-пары: {a} и {b} не могут играть вместе, нужны девушка и парень',
+                    a=p.user.first_name, b=partner.user.first_name,
+                ))
+            teams.append((p.user_id, partner.user_id))
+            paired |= {p.user_id, partner.user_id}
+
+        if mixed:
+            random_teams = mixed_pairs_random(
+                [p.user_id for p in women if p.user_id not in paired],
+                [p.user_id for p in men if p.user_id not in paired],
+            )
+        else:
+            rest = [p.user_id for p in participants if p.user_id not in paired]
+            random.shuffle(rest)
+            random_teams = list(zip(rest[::2], rest[1::2], strict=True))
+        for a, b in random_teams:
+            by_id[a].partner_id = b
+            by_id[b].partner_id = a
+        await self._db.flush()
+        return teams + random_teams
+
+    # ── Setup before start ───────────────────────────────────────────────────
+
+    async def _unpair(self, tournament_id: int, user_id: int) -> None:
+        """Free the partner of a player who is leaving the tournament."""
+        await self._db.execute(
+            update(TournamentParticipant)
+            .where(
+                TournamentParticipant.tournament_id == tournament_id,
+                TournamentParticipant.partner_id == user_id,
+            )
+            .values(partner_id=None)
+        )
+
+    async def set_setup(
+        self,
+        tournament: Tournament,
+        *,
+        groups: list[LevelGroupInput],
+        pairs: list[tuple[int, int]],
+    ) -> Tournament:
+        """Save level groups and hand-picked pairs; replaces the previous setup.
+
+        Players who are no longer in the tournament are ignored: somebody
+        may leave while the organizer has the screen open.
+        """
+        await self._lock_tournament(tournament.id)
+        await self._db.refresh(tournament)
+        if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
+            raise ValueError(tr('Группы и пары можно менять только до старта турнира'))
+
+        stored: list[dict] = []
+        group_of: dict[int, int] = {}
+        if groups:
+            if not MIN_GROUPS <= len(groups) <= MAX_GROUPS:
+                raise ValueError(tr('Групп может быть от {a} до {b}', a=MIN_GROUPS, b=MAX_GROUPS))
+            for no, g in enumerate(groups, start=1):
+                stored.append(build_group(
+                    no, name=g.name, fmt=g.format, court_numbers=g.court_numbers, rounds=g.rounds
+                ))
+                for uid in g.user_ids:
+                    if uid in group_of:
+                        raise ValueError(tr('Игрок не может быть в двух группах'))
+                    group_of[uid] = no
+            check_courts(stored, tournament.courts_count)
+
+        partner_of: dict[int, int] = {}
+        for a, b in pairs:
+            if a == b or a in partner_of or b in partner_of:
+                raise ValueError(tr('Игрок не может быть в двух парах'))
+            if stored and group_of.get(a) != group_of.get(b):
+                raise ValueError(tr('Пара должна быть из одной группы'))
+            partner_of[a] = b
+            partner_of[b] = a
+
+        result = await self._db.execute(
+            select(TournamentParticipant)
+            .where(TournamentParticipant.tournament_id == tournament.id)
+            .execution_options(populate_existing=True)
+        )
+        rows = result.scalars().all()
+        present = {p.user_id for p in rows if p.status != ParticipantStatus.waitlisted.value}
+        for p in rows:
+            here = p.user_id in present
+            partner = partner_of.get(p.user_id)
+            p.group_no = group_of.get(p.user_id) if here else None
+            p.partner_id = partner if here and partner in present else None
+
+        settings = dict(tournament.format_settings or {})
+        settings.pop(level_groups.SETTINGS_KEY, None)
+        if stored:
+            settings[level_groups.SETTINGS_KEY] = stored
+        tournament.format_settings = settings
+        tournament_id = tournament.id
+        await self._db.commit()
+        self._db.expire_all()  # partners were loaded before the change
+        return await self.get(tournament_id)  # type: ignore[return-value]
 
     # ── Score submission ──────────────────────────────────────────────────────
 
@@ -622,8 +772,9 @@ class TournamentRepository:
         score2: str | None = None
         if match.tournament_id is not None:
             t = await self.get(match.tournament_id)
-            if t and t.format in _SOLO_PER_GAME_FORMATS:
-                target = int((t.format_settings or {}).get("target_games", 21))
+            played_by = match_context(t, match) if t else None
+            if played_by and played_by.format in _SOLO_PER_GAME_FORMATS:
+                target = int(played_by.format_settings.get("target_games", 21))
                 if winner_team == 1:
                     score1, score2 = f"{target}-0", f"0-{target}"
                 else:
@@ -710,10 +861,17 @@ class TournamentRepository:
         if tournament is None:
             return
 
-        strategy = get_format(tournament.format)
-        champion_ids = await strategy.on_match_completed(
-            self._db, tournament=tournament, completed_match=match
-        )
+        champion_ids = None
+        group = group_by_no(tournament, match.group_no)
+        if group is not None:
+            await on_group_match_completed(
+                self._db, tournament=tournament, group=group, completed_match=match
+            )
+        else:
+            strategy = get_format(tournament.format)
+            champion_ids = await strategy.on_match_completed(
+                self._db, tournament=tournament, completed_match=match
+            )
 
         if champion_ids:
             tournament.champion_user_ids = list(champion_ids)
@@ -763,6 +921,27 @@ class TournamentRepository:
                 if uid in winner_ids:
                     user.wins_count += 1
 
+    async def revert_player_stats(self, tournament: Tournament) -> None:
+        """Undo ``_update_leaderboard_stats`` for every counted match. Does not commit."""
+        from app.models.user import User
+        from app.services.rating import revert_match_rating
+
+        games: Counter[int] = Counter()
+        wins: Counter[int] = Counter()
+        for m in tournament.matches:
+            if m.status != MatchStatus.completed or m.is_walkover:
+                continue  # never counted
+            await revert_match_rating(self._db, m.id)
+            t1 = [i for i in (m.team1_player1_id, m.team1_player2_id) if i]
+            t2 = [i for i in (m.team2_player1_id, m.team2_player2_id) if i]
+            games.update(t1 + t2)
+            wins.update(t1 if m.winner_team == 1 else t2)
+        if not games:
+            return
+        for user in await self._db.scalars(select(User).where(User.id.in_(games))):
+            user.games_count = max(0, user.games_count - games[user.id])
+            user.wins_count = max(0, user.wins_count - wins[user.id])
+
     # ── Leaderboard ───────────────────────────────────────────────────────────
 
     async def get_match(self, match_id: int) -> TournamentMatch | None:
@@ -779,6 +958,18 @@ class TournamentRepository:
         return result.scalar_one_or_none()
 
     def compute_leaderboard(self, tournament: Tournament) -> list[LeaderboardEntry]:
+        """Leaderboard; for a split tournament, each group's own table in turn."""
+        groups = groups_of(tournament)
+        if not groups:
+            return self._leaderboard(tournament)
+        entries: list[LeaderboardEntry] = []
+        for group in groups:
+            for entry in self._leaderboard(GroupView(tournament, group)):
+                entry.group_no = group['no']
+                entries.append(entry)
+        return entries
+
+    def _leaderboard(self, tournament: Tournament | GroupView) -> list[LeaderboardEntry]:
         """Compute leaderboard from completed matches with format-specific scoring."""
         # {user_id: {wins, losses, points, sets_won, sets_lost}}
         stats: dict[int, dict] = {}
@@ -1055,13 +1246,18 @@ class TournamentRepository:
 
     def _normalize_format_settings(self, tournament_format: TournamentFormat, raw: dict) -> dict:
         """Delegate to the format strategy registry, then keep the settings
-        shared by every format (mixed pairs, who enters scores)."""
+        shared by every format (mixed pairs, who enters scores, announcement)."""
         raw = raw or {}
         settings = get_format(tournament_format).normalize_settings(raw)
         if raw.get('mixed_pairs'):
             settings['mixed_pairs'] = True
         if raw.get('score_entry') in ('participants', 'organizer'):
             settings['score_entry'] = raw['score_entry']
+        if raw.get('refund_deadline_hours') is not None:
+            settings['refund_deadline_hours'] = int(raw['refund_deadline_hours'])
+        for key in ('announcement_text', 'announcement_image'):
+            if raw.get(key):
+                settings[key] = raw[key]
         return settings
 
     # ── Mixed pairs helpers ──────────────────────────────────────────────────

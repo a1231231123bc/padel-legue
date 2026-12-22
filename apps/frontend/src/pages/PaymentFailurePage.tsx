@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { tg, TELEGRAM_BOT_USERNAME } from '@/lib/telegram'
+import { tr } from '@/i18n'
 
 function buildMiniAppUrl(tournamentCode?: string | null): string {
   const botUsername = TELEGRAM_BOT_USERNAME
@@ -48,16 +49,16 @@ export function PaymentFailurePage() {
   return (
     <>
       {canNavigateToTournament && (
-        <PageHeader title="Ошибка оплаты" backTo={`/tournaments/${tournamentId}`} />
+        <PageHeader title={tr('Ошибка оплаты')} backTo={`/tournaments/${tournamentId}`} />
       )}
       <div className="flex flex-col items-center px-4 pt-12 pb-6 min-h-full">
       <div className="w-20 h-20 rounded-full bg-red-500/20 flex items-center justify-center mb-5">
         <AlertTriangle className="h-10 w-10 text-red-500" strokeWidth={2} />
       </div>
 
-      <h1 className="text-tg-text font-extrabold text-2xl mb-2">Ошибка оплаты</h1>
+      <h1 className="text-tg-text font-extrabold text-2xl mb-2">{tr('Ошибка оплаты')}</h1>
       <p className="text-tg-muted text-sm mb-8 text-center max-w-[280px]">
-        Не удалось обработать платёж. Попробуйте снова из приложения.
+        {tr('Не удалось обработать платёж. Попробуйте снова из приложения.')}
       </p>
 
       <button
@@ -65,7 +66,7 @@ export function PaymentFailurePage() {
         onClick={handleReturn}
         className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3 text-center"
       >
-        Вернуться в приложение
+        {tr('Вернуться в приложение')}
       </button>
     </div>
     </>

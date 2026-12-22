@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select, text
 
 from app.database import AsyncSessionFactory
+from app.i18n import tr
 from app.models.tournament import (
     Tournament,
     TournamentStatus,
@@ -135,12 +136,13 @@ async def _send_match_reminders() -> None:
                 if r[k]:
                     player_ids.add(r[k])
         tg_map_rows = (await db.execute(
-            text("SELECT id, telegram_id FROM users WHERE id = ANY(:ids) AND telegram_id IS NOT NULL AND telegram_id > 0"),
+            text("SELECT id, telegram_id, language FROM users WHERE id = ANY(:ids) AND telegram_id IS NOT NULL AND telegram_id > 0"),
             {"ids": list(player_ids)},
         )).mappings().all()
         # Synthetic bot users (Test_Bot_N, admin-tools fill_with_bots) live on
         # negative telegram_ids — they have no real chat, sending would 400.
         tg_by_pid = {r["id"]: int(r["telegram_id"]) for r in tg_map_rows if r["telegram_id"] and r["telegram_id"] > 0}
+        lang_by_tg = {int(r["telegram_id"]): r["language"] for r in tg_map_rows if r["telegram_id"]}
 
         sent = 0
         for r in rows:
@@ -149,15 +151,19 @@ async def _send_match_reminders() -> None:
                     if r[k]]
             chat_ids = {tg_by_pid[p] for p in pids if p in tg_by_pid}
             for chat_id in chat_ids:
+                lang = lang_by_tg.get(chat_id)
                 await enqueue_telegram_message(
                     db,
                     chat_id=chat_id,
-                    text=(
-                        f"⏰ Через 15 минут — ваш матч в турнире «{r['title']}»\n"
-                        f"Раунд {r['round']}, матч {r['match_number']} · "
-                        f"{r['scheduled_time'][:5] if r['scheduled_time'] else ''}"
+                    text=tr(
+                        "⏰ Через 15 минут — ваш матч в турнире «{title}»\nРаунд {round}, матч {match} · {time}",
+                        lang,
+                        title=r["title"],
+                        round=r["round"],
+                        match=r["match_number"],
+                        time=r["scheduled_time"][:5] if r["scheduled_time"] else "",
                     ),
-                    button_text="Открыть турнир",
+                    button_text=tr("Открыть турнир", lang),
                     button_url=None,  # leave plain — entry code is on the page
                 )
             await db.execute(
