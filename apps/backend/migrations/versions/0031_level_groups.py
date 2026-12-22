@@ -5,16 +5,16 @@ format and leaderboard) the player / match belongs to. NULL = the
 tournament is not split. Group settings are in
 ``tournaments.format_settings.level_groups``.
 
-Revision ID: 0030_level_groups
-Revises: 0029
+Revision ID: 0031_level_groups
+Revises: 0030_accounting
 Create Date: 2026-12-22
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0030_level_groups"
-down_revision = "0029"
+revision = "0031_level_groups"
+down_revision = "0030_accounting"
 branch_labels = None
 depends_on = None
 
