@@ -1,13 +1,14 @@
 import { useEffect } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BarChart3, Bot, ChevronLeft, LogOut, Wallet } from 'lucide-react'
+import { BarChart3, Bot, ChevronLeft, LogOut, Users, Wallet } from 'lucide-react'
 import clsx from 'clsx'
 import { getInitData } from '@/lib/apiClient'
 import { initTelegram } from '@/lib/telegram'
 import { acc, day, httpStatus, statusNote } from './api'
 import type { Me } from './api'
 import { AssistantPage } from './AssistantPage'
+import { BalancesPage } from './BalancesPage'
 import { CashPage } from './CashPage'
 import { ConnectPage } from './ConnectPage'
 import { LoginPage } from './LoginPage'
@@ -101,6 +102,7 @@ function Shell({ me }: { me: Me }) {
         <nav aria-label="Разделы">
           <NavLink end to="/accounting"><BarChart3 size={20} aria-hidden />Обзор</NavLink>
           <NavLink to="/accounting/cash"><Wallet size={20} aria-hidden />Касса</NavLink>
+          <NavLink to="/accounting/balances"><Users size={20} aria-hidden />Балансы</NavLink>
           {assistant.data && <NavLink to="/accounting/assistant"><Bot size={20} aria-hidden />ИИ-ассистент</NavLink>}
           {recent.length > 0 && <span className="acc-side-label">Турниры</span>}
           {recent.map((t) => (
@@ -134,12 +136,14 @@ function Shell({ me }: { me: Me }) {
           <nav className="acc-segment" aria-label="Разделы">
             <NavLink end to="/accounting">Обзор</NavLink>
             <NavLink to="/accounting/cash">Касса</NavLink>
+            <NavLink to="/accounting/balances">Балансы</NavLink>
             {assistant.data && <NavLink to="/accounting/assistant">ИИ</NavLink>}
           </nav>
         )}
         <Routes>
           <Route path="/accounting" element={<OverviewPage today={me.today} />} />
           <Route path="/accounting/cash" element={<CashPage today={me.today} />} />
+          <Route path="/accounting/balances" element={<BalancesPage />} />
           <Route path="/accounting/assistant" element={<AssistantPage />} />
           <Route path="/accounting/t/:id" element={<TournamentPage today={me.today} />} />
           <Route path="/accounting/t/:id/:tab" element={<TournamentPage today={me.today} />} />

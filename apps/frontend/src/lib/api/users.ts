@@ -15,12 +15,17 @@ export interface User {
   games_count: number
   wins_count: number
   rating: number
+  /** Level band of the rating (D- … C+, B) */
+  rating_level?: UserLevel | 'B' | null
   /** 'female' | 'male' | null — used by mixed-pairs tournaments */
   gender?: 'female' | 'male' | null
   language?: 'ru' | 'en' | null
 }
 
 export type UserLevel = User['level']
+
+/** Level band a rating falls into (club table): D- … C+, plus B from 4.75 */
+export type RatingLevel = UserLevel | 'B'
 
 export interface RatingEntry {
   /** null until the player has played a rated match */
@@ -33,6 +38,7 @@ export interface RatingEntry {
   level: UserLevel
   /** Global rating on the 1.0–7.0 padel scale */
   rating: number
+  rating_level: RatingLevel
   games_count: number
   wins_count: number
   /** Rating change over the last 30 days */
@@ -46,7 +52,7 @@ export interface RatingBoard {
 }
 
 export const usersApi = {
-  rating: (params: { level?: UserLevel; limit?: number; offset?: number } = {}) =>
+  rating: (params: { level?: RatingLevel; limit?: number; offset?: number } = {}) =>
     api.get<RatingBoard>('/users/rating', { params }).then((r) => r.data),
   me: () => api.get<User>('/users/me').then((r) => r.data),
   updateMe: (

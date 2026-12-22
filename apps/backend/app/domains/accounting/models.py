@@ -9,7 +9,7 @@ so names are copied into the entry.
 import enum
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Index, Integer, String, func, text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Index, Integer, String, false, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -19,6 +19,9 @@ class EntryKind(str, enum.Enum):
     fee = "fee"  # a player's entry fee
     income = "income"  # sponsor and other income
     expense = "expense"
+    # A player's own money kept by the club: moves the cash box, not the profit.
+    deposit = "deposit"  # cash put on a player's balance
+    payout = "payout"  # cash given back from the balance
 
 
 class AccountingEntry(Base):
@@ -35,6 +38,12 @@ class AccountingEntry(Base):
     # False = an expense still to be paid / income not received yet: it counts
     # in the profit but not in the common cash box.
     is_paid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # A fee taken from the player's balance: that cash came in as a deposit.
+    from_balance: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # Makes a repeated tap on "top up" harmless.
+    request_id: Mapped[str | None] = mapped_column(String(36), unique=True, nullable=True)
     occurred_on: Mapped[date] = mapped_column(Date, nullable=False)
     due_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     has_receipt: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

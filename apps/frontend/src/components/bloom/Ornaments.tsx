@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import type { CSSProperties, ReactNode } from 'react'
 import { BLOOM, isBloom } from '@/lib/theme'
 
@@ -86,14 +87,14 @@ export function BloomCard({
   if (!isBloom) return <>{children}</>
   return (
     <div
-      className={className}
+      // A class, not a style: callers set their own top margin with mt-*.
+      className={cn(label && 'mt-3.5', className)}
       style={{
         position: 'relative',
         border: `1px solid ${BLOOM.border}`,
         borderRadius: 14,
         background: BLOOM.card,
         padding: label ? '24px 16px 14px' : '14px 16px',
-        marginTop: label ? 14 : 0,
         ...style,
       }}
     >

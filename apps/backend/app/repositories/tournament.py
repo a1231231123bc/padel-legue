@@ -1253,6 +1253,8 @@ class TournamentRepository:
             settings['mixed_pairs'] = True
         if raw.get('score_entry') in ('participants', 'organizer'):
             settings['score_entry'] = raw['score_entry']
+        if raw.get('refund_deadline_hours') is not None:
+            settings['refund_deadline_hours'] = int(raw['refund_deadline_hours'])
         for key in ('announcement_text', 'announcement_image'):
             if raw.get(key):
                 settings[key] = raw[key]

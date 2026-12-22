@@ -98,6 +98,8 @@ export interface Tournament {
   min_level: Level
   max_level: Level
   format_settings: Record<string, number | string | boolean>
+  refund_deadline_hours: number
+  refund_until: string | null
   level_groups?: LevelGroup[]
   max_participants: number
   entry_code: string
