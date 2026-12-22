@@ -32,6 +32,7 @@ import { GenderPicker, MixedRegistrationCard, mixedCounts, type Gender } from '@
 import { RulesConsent, useRules } from '@/components/bloom/RulesConsent'
 import { BloomActionBar } from '@/components/bloom/BloomActionBar'
 import { BloomTournamentInfoCard } from '@/components/bloom/TournamentInfoCard'
+import { LinkedText } from '@/components/ui/LinkedText'
 import { tr } from '@/i18n'
 
 // Online card payments (Ziina). An instance without a Ziina account builds
@@ -895,7 +896,7 @@ export function TournamentDetailPage() {
                   !isDescriptionExpanded && hasLongDescription && 'overflow-hidden [display:-webkit-box] [-webkit-line-clamp:4] [-webkit-box-orient:vertical]',
                 )}
               >
-                {currentTournament.description}
+                <LinkedText text={currentTournament.description} />
               </p>
               {hasLongDescription && (
                 <button

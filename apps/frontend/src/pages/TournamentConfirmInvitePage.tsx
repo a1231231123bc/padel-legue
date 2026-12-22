@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { tg } from '@/lib/telegram'
 import { formatLabel } from '@/pages/tournament-detail/utils'
 import { RulesConsent } from '@/components/bloom/RulesConsent'
+import { LinkedText } from '@/components/ui/LinkedText'
 import { tr } from '@/i18n'
 
 const STATUS_LABEL: Record<string, string> = {
@@ -233,7 +234,7 @@ export function TournamentConfirmInvitePage() {
           {tournament.description && (
             <div className="mt-4">
               <p className="text-tg-text text-sm leading-relaxed whitespace-pre-line overflow-hidden [display:-webkit-box] [-webkit-line-clamp:4] [-webkit-box-orient:vertical]">
-                {tournament.description}
+                <LinkedText text={tournament.description} />
               </p>
             </div>
           )}
