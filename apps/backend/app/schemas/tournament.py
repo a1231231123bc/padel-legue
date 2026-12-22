@@ -117,6 +117,7 @@ class TournamentResponse(BaseModel):
     min_level: UserLevel = UserLevel.d_minus
     max_level: UserLevel = UserLevel.c_plus
     format_settings: dict = Field(default_factory=dict)
+    level_groups: list['LevelGroupResponse'] = []
     max_participants: int
     entry_code: str
     organizer: UserSnippet
@@ -130,6 +131,37 @@ class TournamentResponse(BaseModel):
     model_config = {'from_attributes': True}
 
 
+# ── Level groups ─────────────────────────────────────────────────────────────
+
+class LevelGroupResponse(BaseModel):
+    no: int
+    name: str
+    format: TournamentFormat
+    court_numbers: list[int]
+    rounds: int | None = None
+
+
+class LevelGroupInput(BaseModel):
+    name: str = Field('', max_length=100)
+    format: TournamentFormat
+    court_numbers: list[int] = Field(..., max_length=50)
+    rounds: int | None = None
+    user_ids: list[int] = []
+
+    @field_validator('court_numbers')
+    @classmethod
+    def check_court_numbers(cls, v: list[int]) -> list[int]:
+        if not all(1 <= x <= 99 for x in v):
+            raise ValueError('court_numbers must be between 1 and 99')
+        return v
+
+
+class TournamentSetupRequest(BaseModel):
+    """Whole setup of the organizer's start screen; replaces the previous one."""
+    groups: list[LevelGroupInput] = []          # empty = not split
+    pairs: list[tuple[int, int]] = []           # fixed pairs chosen by hand (user ids)
+
+
 # ── Participant ──────────────────────────────────────────────────────────────
 
 class ParticipantResponse(BaseModel):
@@ -137,6 +169,7 @@ class ParticipantResponse(BaseModel):
     user: UserSnippet
     partner: UserSnippet | None = None
     seed: int | None = None
+    group_no: int | None = None
     status: str = 'confirmed'
     paid: bool | None = None  # True/False when tournament has price; None otherwise
 
@@ -149,6 +182,7 @@ class MatchResponse(BaseModel):
     id: int
     round: int
     match_number: int
+    group_no: int | None = None
     court_number: int | None = None
     scheduled_time: str | None = None
     court_id: int | None = None
@@ -253,7 +287,8 @@ class ManualParticipantAddRequest(BaseModel):
 # ── Leaderboard ──────────────────────────────────────────────────────────────
 
 class LeaderboardEntry(BaseModel):
-    rank: int
+    rank: int           # inside the level group when the tournament is split
+    group_no: int | None = None
     user: UserSnippet
     partner: UserSnippet | None = None
     wins: int

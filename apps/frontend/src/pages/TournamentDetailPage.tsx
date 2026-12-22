@@ -9,7 +9,7 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
 import { haptic, shareTournamentInvite, tg } from '@/lib/telegram'
 import {
-  FORMAT_LABELS,
+  formatLabel,
   PLAYER_LEVELS,
   STATUS_LABEL,
   STATUS_TEXT_CLASS,
@@ -23,6 +23,8 @@ import { ParticipantsSection } from './tournament-detail/ParticipantsSection'
 import { MatchesSection } from './tournament-detail/MatchesSection'
 import { LeaderboardSection } from './tournament-detail/LeaderboardSection'
 import { ChampionBanner } from './tournament-detail/ChampionBanner'
+import { GroupTabs } from '@/components/bloom/LevelGroups'
+import { groupTournament } from '@/lib/levelGroups'
 import { BLOOM, isBloom } from '@/lib/theme'
 import { readBloomOptions } from '@/components/bloom/TournamentOptions'
 import { GenderPicker, MixedRegistrationCard, mixedCounts, type Gender } from '@/components/bloom/MixedRegistration'
@@ -39,6 +41,7 @@ export function TournamentDetailPage() {
   const location = useLocation()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('info')
+  const [pickedGroup, setPickedGroup] = useState<number | null>(null)
   const [actionsOpen, setActionsOpen] = useState(false)
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
@@ -251,6 +254,14 @@ export function TournamentDetailPage() {
     && currentTournament.participant_count < currentTournament.max_participants
   const myParticipant = currentTournament?.participants?.find(p => p.user.id === me?.id) ?? null
   const isParticipant = !!myParticipant
+  // Split by level: matches and table show one group, the viewer's own first.
+  const groups = currentTournament?.level_groups ?? []
+  const shownGroup = groups.find((g) => g.no === pickedGroup)
+    ?? groups.find((g) => g.no === myParticipant?.group_no)
+    ?? groups[0]
+  const shownTournament = currentTournament && shownGroup
+    ? groupTournament(currentTournament, shownGroup)
+    : currentTournament
   const isWaitlisted = myParticipant?.status === 'waitlisted'
   const isInvited = myParticipant?.status === 'invited'
   const bloomOptions = readBloomOptions(currentTournament?.format_settings)
@@ -760,7 +771,7 @@ export function TournamentDetailPage() {
             <BloomTournamentInfoCard
               date={formatMetaDate(currentTournament.date).replace(/\//g, '.')}
               time={currentTournament.start_time.slice(0, 5)}
-              format={FORMAT_LABELS[currentTournament.format]}
+              format={formatLabel(currentTournament)}
               levels={`${currentTournament.min_level} / ${currentTournament.max_level}`}
               venue={currentTournament.venue_name || 'Локация не указана'}
               price={formatParticipationPrice(currentTournament.format_settings)}
@@ -785,7 +796,7 @@ export function TournamentDetailPage() {
                 {formatMetaDate(currentTournament.date)} <span className="text-[14px] leading-none opacity-80 mx-1">•</span> {currentTournament.start_time.slice(0, 5)}
               </p>
               <p className="text-[16px] text-tg-text leading-snug mt-2">
-                {FORMAT_LABELS[currentTournament.format]} <span className="text-[14px] leading-none opacity-80 mx-1">•</span> {currentTournament.min_level} / {currentTournament.max_level}
+                {formatLabel(currentTournament)} <span className="text-[14px] leading-none opacity-80 mx-1">•</span> {currentTournament.min_level} / {currentTournament.max_level}
               </p>
               <p className="text-[16px] text-tg-text font-semibold leading-snug mt-2">
                 {formatParticipationPrice(currentTournament.format_settings)}
@@ -909,9 +920,14 @@ export function TournamentDetailPage() {
           />
         )}
 
+        {(tab === 'matches' || tab === 'leaderboard') && shownGroup && (
+          <GroupTabs groups={groups} value={shownGroup.no} onChange={setPickedGroup} />
+        )}
+
         {tab === 'matches' && currentTournament && (
           <MatchesSection
-            tournament={currentTournament}
+            key={shownGroup?.no}
+            tournament={shownTournament ?? currentTournament}
             myUserId={me?.id}
             canModerate={canModerateMatches}
             participantsEnterScores={isBloom ? bloomOptions.scoreEntry === 'participants' : undefined}
@@ -923,7 +939,7 @@ export function TournamentDetailPage() {
         )}
 
         {tab === 'leaderboard' && currentTournament && (
-          <LeaderboardSection tournament={currentTournament} myUserId={me?.id} />
+          <LeaderboardSection tournament={shownTournament ?? currentTournament} myUserId={me?.id} />
         )}
 
       </div>

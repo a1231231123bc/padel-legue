@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, Info } from 'lucide-react'
-import { tournamentsApi, usersApi, type Tournament, type TournamentFormat } from '@/lib/api'
+import { tournamentsApi, usersApi, type Tournament, type TournamentFormat, type TournamentSetup } from '@/lib/api'
 import { cn, formatDate } from '@/lib/utils'
 import { BloomCard } from '@/components/bloom/Ornaments'
 import { mixedCounts } from '@/components/bloom/MixedRegistration'
@@ -17,6 +17,8 @@ import {
   readBloomOptions,
   type ScoreEntry,
 } from '@/components/bloom/TournamentOptions'
+import { LevelGroupsEditor, PairsEditor } from '@/components/bloom/LevelGroups'
+import { groupProblem, hasUnplaced, placedPlayers, setupOf } from '@/lib/levelGroups'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { BloomButton } from '@/components/bloom/BloomActionBar'
 import { Spinner } from '@/components/ui/Spinner'
@@ -88,8 +90,24 @@ export function TournamentStartPage() {
     onError: (e) => setError(errorText(e)),
   })
 
+  const setup = useMutation({
+    mutationFn: (next: TournamentSetup) => tournamentsApi.setup(Number(id), next),
+    onMutate: () => setError(null),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['tournament', id], (old: Tournament | undefined) => ({ ...(old ?? {}), ...updated }))
+    },
+    onError: (e) => {
+      setError(errorText(e))
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+    },
+  })
+
   const start = useMutation({
-    mutationFn: () => tournamentsApi.start(Number(id)),
+    mutationFn: async () => {
+      // Players who signed up after the split are shown in a group by level: save that.
+      if (t && hasUnplaced(t)) await tournamentsApi.setup(Number(id), setupOf(t))
+      return tournamentsApi.start(Number(id))
+    },
     onMutate: () => setError(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
@@ -111,7 +129,15 @@ export function TournamentStartPage() {
   const opts = readBloomOptions(t.format_settings)
   const confirmed = (t.participants ?? []).filter((p) => p.status === 'confirmed').length
   const c = opts.mixedPairs ? mixedCounts(t) : null
-  const busy = save.isPending || start.isPending
+  const busy = save.isPending || setup.isPending || start.isPending
+  const locked = busy || !isModerator
+  const plan = setupOf(t)
+  const split = plan.groups.length > 0
+  const players = placedPlayers(t)
+  const confirmedIds = new Set(players.filter((p) => p.status === 'confirmed').map((p) => p.user.id))
+  const groupsReady = plan.groups.every(
+    (g) => !groupProblem(g.format, g.court_numbers.length, g.user_ids.filter((x) => confirmedIds.has(x)).length),
+  )
 
   let warning: string | null = null
   if (c) {
@@ -178,23 +204,41 @@ export function TournamentStartPage() {
         </div>
       </BloomCard>
 
-      <p className="ui-label mt-6 mb-2">Формат</p>
-      <div className="flex flex-wrap gap-2">
-        {FORMATS.map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            disabled={busy || !isModerator}
-            onClick={() => value !== t.format && save.mutate({ format: value })}
-            className={cn(
-              'h-9 px-4 rounded-full text-[14px] font-semibold border disabled:opacity-70',
-              t.format === value ? 'bg-tg-accent text-tg-btn-text border-transparent' : 'border-tg-border text-tg-text',
-            )}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="mt-6">
+        <LevelGroupsEditor tournament={t} disabled={locked} onChange={(next) => setup.mutate(next)} />
       </div>
+
+      {!split && (
+        <>
+          <p className="ui-label mt-6 mb-2">Формат</p>
+          <div className="flex flex-wrap gap-2">
+            {FORMATS.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                disabled={busy || !isModerator}
+                onClick={() => value !== t.format && save.mutate({ format: value })}
+                className={cn(
+                  'h-9 px-4 rounded-full text-[14px] font-semibold border disabled:opacity-70',
+                  t.format === value ? 'bg-tg-accent text-tg-btn-text border-transparent' : 'border-tg-border text-tg-text',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {t.format === 'round_robin' && players.length > 1 && (
+            <div className="mt-6">
+              <PairsEditor
+                players={players}
+                pairs={plan.pairs}
+                disabled={locked}
+                onChange={(pairs) => setup.mutate({ groups: [], pairs })}
+              />
+            </div>
+          )}
+        </>
+      )}
 
       <div className="mt-6">
         <MixedPairsOption
@@ -215,7 +259,7 @@ export function TournamentStartPage() {
 
       <div className="mt-auto pt-8 flex flex-col gap-3">
         <BloomButton
-          disabled={busy || !isModerator || t.status !== 'registration'}
+          disabled={locked || !groupsReady || t.status !== 'registration'}
           onClick={() => start.mutate()}
         >
           {start.isPending ? 'Запускаем…' : 'Запустить турнир'}

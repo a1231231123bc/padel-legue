@@ -11,6 +11,7 @@ from app.dependencies import (
     require_organizer_or_admin,
     require_tournament_creator,
 )
+from app.domains.tournaments.level_groups import groups_of
 from app.models.tournament import MatchStatus, ParticipantStatus, TournamentStatus
 from app.models.user import User, UserRole
 from app.repositories.court import CourtRepository
@@ -26,6 +27,7 @@ from app.schemas.tournament import (
     TournamentCreate,
     TournamentDetailResponse,
     TournamentResponse,
+    TournamentSetupRequest,
 )
 from app.services.notifications import enqueue_telegram_broadcast
 from app.services.roster_notices import (
@@ -68,6 +70,7 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
                 'user': p.user,
                 'partner': p.partner,
                 'seed': p.seed,
+                'group_no': p.group_no,
                 'status': p.status,
                 'paid': participants_paid.get(p.user_id, False),
             }
@@ -89,6 +92,7 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
         'min_level': t.min_level,
         'max_level': t.max_level,
         'format_settings': t.format_settings or {},
+        'level_groups': groups_of(t),
         'max_participants': t.max_participants,
         'entry_code': t.entry_code,
         'created_at': t.created_at,
@@ -689,6 +693,29 @@ async def leave_tournament(
             tournament=tournament,
         )
     await _refresh_community_announcement_if_exists(db, tournament)
+    return _to_response(tournament)
+
+
+# ── Setup before start (level groups, fixed pairs) ────────────────────────────
+
+@router.put('/{tournament_id}/setup', response_model=TournamentResponse)
+async def set_tournament_setup(
+    tournament_id: int,
+    body: TournamentSetupRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    """Split players into level groups and/or choose fixed pairs by hand."""
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    try:
+        tournament = await repo.set_setup(tournament, groups=body.groups, pairs=body.pairs)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     return _to_response(tournament)
 
 

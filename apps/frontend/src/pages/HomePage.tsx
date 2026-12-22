@@ -8,17 +8,7 @@ import { tournamentsApi, usersApi } from '@/lib/api'
 import { getTgUser } from '@/lib/telegram'
 import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tournaments/TournamentListCard'
 import { Avatar } from '@/components/ui/Avatar'
-
-const FORMAT_LABELS: Record<string, string> = {
-  round_robin: 'Круговой',
-  social_games: 'Social Games',
-  single_elimination: 'Олимпийка',
-  americano: 'Американо',
-  mexicano: 'Мексикано',
-  king_of_court: 'Король корта',
-  doubles_matches: 'Парные матчи',
-  escalera: 'Escalera',
-}
+import { formatLabel } from '@/pages/tournament-detail/utils'
 
 function formatCountdown(ms: number): string {
   if (ms <= 0) return 'сейчас'
@@ -135,7 +125,7 @@ export function HomePage() {
             <p className="mt-1.5 flex items-center gap-2 text-[14px] text-tg-muted">
               <CalendarDays className="h-4 w-4 flex-shrink-0" strokeWidth={1.7} />
               <span>
-                {myNextTournament.date.split('-').reverse().join('.')} · {myNextTournament.start_time.slice(0, 5)} · {FORMAT_LABELS[myNextTournament.format] ?? myNextTournament.format}
+                {myNextTournament.date.split('-').reverse().join('.')} · {myNextTournament.start_time.slice(0, 5)} · {formatLabel(myNextTournament)}
               </span>
             </p>
             <div className="mt-3 pt-3 border-t border-tg-border flex items-baseline justify-between">
@@ -170,7 +160,7 @@ export function HomePage() {
                 </p>
               )}
               <div className="text-[16px] leading-snug text-tg-text inline-flex items-center">
-                <span>{FORMAT_LABELS[myNextTournament.format] ?? myNextTournament.format}</span>
+                <span>{formatLabel(myNextTournament)}</span>
                 <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
                 <span>{myNextTournament.min_level}/{myNextTournament.max_level}</span>
               </div>

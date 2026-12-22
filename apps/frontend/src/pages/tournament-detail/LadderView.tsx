@@ -33,9 +33,9 @@ function isMyMatch(m: TournamentMatch, myId: number | undefined): boolean {
   ].includes(myId)
 }
 
-function courtRank(courtNo: number, totalCourts: number): string {
-  if (courtNo === 1) return totalCourts > 1 ? '👑 Корт 1 (Трон)' : 'Корт 1'
-  if (courtNo === totalCourts) return `Корт ${courtNo} (Подвал)`
+function courtRank(courtNo: number, courts: number[]): string {
+  if (courts.length > 1 && courtNo === courts[0]) return `👑 Корт ${courtNo} (Трон)`
+  if (courts.length > 1 && courtNo === courts[courts.length - 1]) return `Корт ${courtNo} (Подвал)`
   return `Корт ${courtNo}`
 }
 
@@ -47,7 +47,10 @@ export function LadderView({
 }: Props) {
   const navigate = useNavigate()
   const matches = tournament.matches ?? []
-  const totalCourts = Math.max(1, tournament.courts_count)
+  // A level group plays on its own courts, e.g. 3 and 4; otherwise the ladder is 1..N.
+  const courts = tournament.level_groups?.length && tournament.court_numbers
+    ? tournament.court_numbers
+    : Array.from({ length: Math.max(1, tournament.courts_count) }, (_, i) => i + 1)
 
   const byRound = useMemo(() => {
     const m = new Map<number, TournamentMatch[]>()
@@ -101,7 +104,7 @@ export function LadderView({
     <div className="flex flex-col gap-3">
       <p className="text-tg-muted text-xs">
         {isKoC
-          ? 'Победитель — на корт выше, проигравший — на корт ниже. На Корте 1 и в подвале остаются.'
+          ? 'Победитель — на корт выше, проигравший — на корт ниже. На верхнем корте и в подвале остаются.'
           : 'Команды поднимаются и опускаются по корту после каждого раунда. Пары не меняются.'}
       </p>
 
@@ -167,7 +170,7 @@ export function LadderView({
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="text-tg-text text-sm font-semibold">
-                  {courtRank(courtNo, totalCourts)}
+                  {courtRank(courtNo, courts)}
                 </span>
                 <div className="flex items-center gap-2">
                   {m.is_walkover && (
@@ -295,7 +298,7 @@ export function LadderView({
                     <div className="flex flex-col gap-2 p-3">
                       {rm.map((m) => (
                         <div key={m.id} className="text-xs text-tg-muted">
-                          <span className="text-tg-text">{courtRank(m.court_number ?? 0, totalCourts)}:</span>{' '}
+                          <span className="text-tg-text">{courtRank(m.court_number ?? 0, courts)}:</span>{' '}
                           {playerLabel(m.team1_player1)} + {playerLabel(m.team1_player2)}{' '}
                           <span className="font-mono">
                             {m.score_team1 ?? '?'}:{m.score_team2 ?? '?'}

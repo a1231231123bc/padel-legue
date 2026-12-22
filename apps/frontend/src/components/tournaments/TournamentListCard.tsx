@@ -4,17 +4,7 @@ import { Trash2 } from 'lucide-react'
 import { type Tournament } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { BLOOM, isBloom } from '@/lib/theme'
-
-const FORMAT_LABELS: Record<string, string> = {
-  round_robin: 'Круговой',
-  single_elimination: 'Олимпийка',
-  americano: 'Американо',
-  mexicano: 'Мексикано',
-  king_of_court: 'Король корта',
-  doubles_matches: 'Парные матчи',
-  social_games: 'Social Games',
-  escalera: 'Escalera',
-}
+import { formatLabel } from '@/pages/tournament-detail/utils'
 
 const MAX_SWIPE_REVEAL = 92
 const SWIPE_OPEN_THRESHOLD = 56
@@ -38,7 +28,7 @@ function formatParticipationPrice(t: Tournament): string {
 }
 
 function bloomMeta(t: Tournament): string {
-  return [t.venue_name, FORMAT_LABELS[t.format] ?? t.format, `${t.min_level} / ${t.max_level}`]
+  return [t.venue_name, formatLabel(t), `${t.min_level} / ${t.max_level}`]
     .filter(Boolean)
     .join(' · ')
 }
@@ -185,7 +175,7 @@ export function TournamentListCard(
           <p className="text-tg-text font-semibold text-[19px] leading-tight">{t.title}</p>
           {t.venue_name && <p className="text-[13px] text-tg-muted truncate">{t.venue_name}</p>}
           <p className="text-[13px] text-tg-muted truncate">
-            {FORMAT_LABELS[t.format] ?? t.format} · {t.min_level} / {t.max_level}
+            {formatLabel(t)} · {t.min_level} / {t.max_level}
             {priceLabel ? ` · ${priceLabel}` : ''}
           </p>
         </div>
@@ -281,7 +271,7 @@ export function TournamentListCard(
 
           <div className="flex items-center gap-3">
             <div className="text-[16px] leading-snug text-tg-muted inline-flex items-center min-w-0">
-              <span className="truncate">{FORMAT_LABELS[t.format] ?? t.format}</span>
+              <span className="truncate">{formatLabel(t)}</span>
               <span className="text-[14px] leading-none opacity-80 mx-1">•</span>
               <span className="truncate">{t.min_level}/{t.max_level}</span>
               {priceLabel && (

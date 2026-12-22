@@ -7,17 +7,8 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
 import { tg } from '@/lib/telegram'
+import { formatLabel } from '@/pages/tournament-detail/utils'
 
-const FORMAT_LABELS: Record<string, string> = {
-  round_robin: 'Круговой',
-  single_elimination: 'Олимпийка',
-  americano: 'Американо',
-  mexicano: 'Мексикано',
-  king_of_court: 'Король корта',
-  doubles_matches: 'Парные матчи',
-  social_games: 'Social Games',
-  escalera: 'Escalera',
-}
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Черновик',
   registration: 'Регистрация',
@@ -216,7 +207,7 @@ export function TournamentConfirmInvitePage() {
                 {formatMetaDate(tournament.date)} <span className="text-[14px] leading-none opacity-80 mx-1">•</span> {tournament.start_time.slice(0, 5)}
               </p>
               <p className="text-[16px] text-tg-text leading-snug mt-2">
-                {FORMAT_LABELS[tournament.format]} <span className="text-[14px] leading-none opacity-80 mx-1">•</span> {tournament.min_level} / {tournament.max_level}
+                {formatLabel(tournament)} <span className="text-[14px] leading-none opacity-80 mx-1">•</span> {tournament.min_level} / {tournament.max_level}
               </p>
               <p className="text-[16px] text-tg-text font-semibold leading-snug mt-2">
                 {formatParticipationPrice(tournament.format_settings)}
