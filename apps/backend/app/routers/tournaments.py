@@ -293,6 +293,20 @@ async def _notify(
         )
 
 
+async def _notify_finished(db: AsyncSession, tournament: Tournament) -> None:
+    """The one message players get after the start: the final table is ready."""
+    await _notify(
+        db=db,
+        user_ids=_participant_user_ids(tournament),
+        chat_ids=_participant_telegram_ids(tournament),
+        type="tournament_completed",
+        title=Msg("🏁 Турнир завершен: {title}", title=tournament.title),
+        body=Msg("Проверьте итоговую таблицу"),
+        link_url=tournament_deep_link(tournament.entry_code),
+        button_text=Msg("Открыть турнир"),
+    )
+
+
 # ── List ──────────────────────────────────────────────────────────────────────
 
 @router.get('/', response_model=list[TournamentResponse])
@@ -970,17 +984,7 @@ async def complete_tournament(
         raise HTTPException(status_code=400, detail='Not all matches are completed yet')
 
     tournament = await repo.set_status(tournament, TournamentStatus.completed)
-    deep_link = tournament_deep_link(tournament.entry_code)
-    await _notify(
-        db=db,
-        user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
-        type="tournament_completed",
-        title=Msg("🏁 Турнир завершен: {title}", title=tournament.title),
-        body=Msg("Проверьте итоговую таблицу"),
-        link_url=deep_link,
-        button_text=Msg("Открыть турнир"),
-    )
+    await _notify_finished(db, tournament)
     return _to_response(tournament)
 
 
@@ -1003,24 +1007,19 @@ async def finish_after_current_round(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=tr(str(exc)))
 
-    deep_link = tournament_deep_link(tournament.entry_code)
-    completed = tournament.status == TournamentStatus.completed
-    await _notify(
-        db=db,
-        user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
-        type="tournament_completed" if completed else "tournament_last_round",
-        title=(
-            Msg("🏁 Турнир завершен: {title}", title=tournament.title) if completed
-            else Msg("⏱ Последний раунд: {title}", title=tournament.title)
-        ),
-        body=(
-            Msg("Проверьте итоговую таблицу") if completed
-            else Msg("Организатор завершает турнир после раунда {n}", n=last_round)
-        ),
-        link_url=deep_link,
-        button_text=Msg("Открыть турнир"),
-    )
+    if tournament.status == TournamentStatus.completed:
+        await _notify_finished(db, tournament)
+    else:
+        # Mid-game news stays in the app; the bot writes only at start and end.
+        await _notify(
+            db=db,
+            user_ids=_participant_user_ids(tournament),
+            chat_ids=[],
+            type="tournament_last_round",
+            title=Msg("⏱ Последний раунд: {title}", title=tournament.title),
+            body=Msg("Организатор завершает турнир после раунда {n}", n=last_round),
+            link_url=tournament_deep_link(tournament.entry_code),
+        )
     leaderboard = repo.compute_leaderboard(tournament)
     return _to_response(tournament, leaderboard=leaderboard)
 
@@ -1328,6 +1327,7 @@ async def declare_walkover(
     if not match or match.tournament_id != tournament_id:
         raise HTTPException(status_code=404, detail='Match not found')
 
+    initial_status = tournament.status
     try:
         match = await repo.walkover(
             match, winner_team=body.winner_team, submitter_id=current_user.id
@@ -1336,6 +1336,12 @@ async def declare_walkover(
         raise HTTPException(status_code=400, detail=str(exc))
 
     refreshed_tournament = await repo.get(tournament_id)
+    if (
+        refreshed_tournament
+        and initial_status == TournamentStatus.active
+        and refreshed_tournament.status == TournamentStatus.completed
+    ):
+        await _notify_finished(db, refreshed_tournament)
     return MatchResponse.model_validate(match) if refreshed_tournament else None
 
 
@@ -1386,10 +1392,11 @@ async def submit_score(
         raise HTTPException(status_code=400, detail=str(exc))
 
     deep_link = tournament_deep_link(tournament.entry_code)
+    # Shown in the app only: a bot message per score is ~30 a player an evening.
     await _notify(
         db=db,
         user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
+        chat_ids=[],
         type="match_completed",
         title=(
             Msg("✅ Организатор внес результат матча в турнире {title}", title=tournament.title)
@@ -1410,16 +1417,7 @@ async def submit_score(
         and initial_status == TournamentStatus.active
         and refreshed_tournament.status == TournamentStatus.completed
     ):
-        await _notify(
-            db=db,
-            user_ids=_participant_user_ids(refreshed_tournament),
-            chat_ids=_participant_telegram_ids(refreshed_tournament),
-            type="tournament_completed",
-            title=Msg("🏁 Турнир завершен: {title}", title=refreshed_tournament.title),
-            body=Msg("Проверьте итоговую таблицу"),
-            link_url=tournament_deep_link(refreshed_tournament.entry_code),
-            button_text=Msg("Открыть турнир"),
-        )
+        await _notify_finished(db, refreshed_tournament)
     return match
 
 

@@ -123,10 +123,10 @@ async def _send_match_reminders() -> None:
               AND m.status = 'scheduled'
               AND m.scheduled_time IS NOT NULL
               AND m.reminder_sent_at IS NULL
-              -- Later rounds of these formats start when the previous one
-              -- ends, so their planned time is only a guess.
-              AND (m.round = 1 OR t.format::text NOT IN
-                   ('round_robin', 'americano', 'mexicano', 'king_of_court'))
+              -- These formats play round after round, and their players
+              -- hear from the bot only at the start and at the end.
+              AND t.format::text NOT IN
+                  ('round_robin', 'americano', 'mexicano', 'king_of_court')
               AND ((t.date || ' ' || m.scheduled_time)::timestamp at time zone :tz)
                   BETWEEN :ws AND :we
         """), {"ws": window_start, "we": window_end, "tz": tournament_tz().key})).mappings().all()

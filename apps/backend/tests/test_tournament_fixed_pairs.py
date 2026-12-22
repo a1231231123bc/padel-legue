@@ -23,7 +23,8 @@ from app.models.tournament import (
 from app.models.user import User
 from app.repositories.tournament import TournamentRepository
 from app.repositories.user import UserRepository
-from app.schemas.tournament import LevelGroupInput
+from app.routers import tournaments as routes
+from app.schemas.tournament import LevelGroupInput, SubmitScoreRequest
 
 F = TournamentFormat
 
@@ -190,22 +191,66 @@ async def test_groups_end_early_each_on_its_own_round(session_factory, make_user
     assert max(m.round for m in t.matches) == 3
 
 
-async def test_reminder_uses_club_time_and_skips_later_rounds(session_factory, make_user, monkeypatch):
+@pytest.mark.parametrize("fmt, reminded", [(F.single_elimination, True), (F.round_robin, False)])
+async def test_reminder_uses_club_time_and_only_for_brackets(
+    session_factory, make_user, monkeypatch, fmt, reminded
+):
     monkeypatch.setattr(scheduler, "AsyncSessionFactory", session_factory)
     users = [await make_user() for _ in range(8)]
     start = datetime.now(tournament_tz()) + timedelta(minutes=15)
-    tid = await _game(session_factory, users, courts=2, start=start)
-    t = await _call(session_factory, tid, "start")
-    async with session_factory() as s:  # a later round planned for the same minute
+    tid = await _game(session_factory, users, fmt=fmt, courts=2, start=start)
+    await _call(session_factory, tid, "start")
+    async with session_factory() as s:
         for m in (await TournamentRepository(s).get(tid)).matches:
             m.scheduled_time = start.strftime("%H:%M:%S")
         await s.commit()
     await scheduler._send_match_reminders()
     await scheduler._send_match_reminders()
+    sent = [r.payload["chat_id"] for r in await _bot_messages(session_factory)]
+    assert sorted(sent) == (sorted(u.telegram_id for u in users) if reminded else [])
+
+
+async def _bot_messages(session_factory):
     async with session_factory() as s:
-        sent = [r.payload["chat_id"] for r in await s.scalars(select(Outbox))]
-    assert sorted(sent) == sorted(u.telegram_id for u in users)
-    assert len({m.round for m in t.matches}) == 3
+        return list(await s.scalars(select(Outbox).order_by(Outbox.id)))
+
+
+@pytest.mark.parametrize("last", ["score", "walkover", "finish early"])
+async def test_the_bot_writes_only_at_the_start_and_at_the_end(session_factory, make_user, last):
+    users = [await make_user() for _ in range(8)]
+    tid = await _game(session_factory, users, courts=2)
+
+    async def api(endpoint, *args, **kwargs):
+        async with session_factory() as s:
+            me = await s.get(User, users[0].id)
+            await endpoint(tid, *args, background_tasks=None, db=s, current_user=me, **kwargs)
+            await s.commit()
+
+    def score(one, two):
+        return SubmitScoreRequest(score_team1=str(one), score_team2=str(two), winner_team=1 if one > two else 2)
+
+    await api(routes.start_tournament, body=None)
+    matches = sorted((await _get(session_factory, tid)).matches, key=lambda m: (m.round, m.match_number))
+    if last == "finish early":
+        await api(routes.submit_score, matches[0].id, score(6, 4))
+        await api(routes.finish_after_current_round)
+        matches = matches[:2]
+    else:
+        for m in matches[:-1]:
+            await api(routes.submit_score, m.id, score(6, 4))
+    assert len(await _bot_messages(session_factory)) == 8  # the start, one each
+
+    if last == "walkover":
+        await api(routes.declare_walkover, matches[-1].id, routes._WalkoverRequest(winner_team=1))
+    else:
+        await api(routes.submit_score, matches[-1].id, score(6, 4))
+    assert (await _get(session_factory, tid)).status == TournamentStatus.completed
+    if last != "walkover":  # correcting a result after the end stays quiet too
+        await api(routes.submit_score, matches[-1].id, score(4, 6))
+
+    sent = await _bot_messages(session_factory)
+    assert Counter(r.payload["chat_id"] for r in sent) == {u.telegram_id: 2 for u in users}
+    assert all("Турнир завершен" in r.payload["text"] for r in sent[8:])
 
 
 async def test_adding_a_known_player_keeps_their_rating(session_factory, make_user):
