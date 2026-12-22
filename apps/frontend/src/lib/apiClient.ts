@@ -26,6 +26,10 @@ export function getInitData(): string {
   return ''
 }
 
+/** Public address of an announcement picture. */
+export const announcementImageUrl = (token: string) =>
+  `${BASE_URL}/api/v1/announcement-images/${token}.jpg`
+
 export const api = axios.create({
   baseURL: `${BASE_URL}/api/v1`,
 })

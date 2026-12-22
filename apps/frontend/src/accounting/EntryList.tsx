@@ -22,11 +22,13 @@ export function EntryList({ rows, today, locked, showTournament }: {
       <ul className="acc-list">
         {rows.map((e) => {
           const isExpense = e.kind === 'expense'
-          const editable = !locked && e.kind !== 'fee'
+          const isOut = isExpense || e.kind === 'payout'
+          const onBalance = e.kind === 'deposit' || e.kind === 'payout'
+          const editable = !locked && e.kind !== 'fee' && !onBalance
           const note = [
             day(e.occurred_on),
-            e.kind === 'fee' ? 'взнос' : isExpense ? CATEGORIES[e.category].toLowerCase() : 'доход',
-            showTournament && (e.tournament ?? (e.tournament_id ? 'турнир удалён' : 'без турнира')),
+            e.kind === 'fee' ? 'взнос' : e.kind === 'deposit' ? 'пополнение баланса' : e.kind === 'payout' ? 'возврат с баланса' : isExpense ? CATEGORIES[e.category].toLowerCase() : 'доход',
+            showTournament && !onBalance && (e.tournament ?? (e.tournament_id ? 'турнир удалён' : 'без турнира')),
             e.author,
             isExpense && e.is_paid && !e.has_receipt && 'нет чека',
           ].filter(Boolean).join(', ')
@@ -51,7 +53,7 @@ export function EntryList({ rows, today, locked, showTournament }: {
                 </span>
               )}
               <span className="acc-list-sum">
-                <b className={clsx(!isExpense && 'acc-plus')}>{money(isExpense ? -e.amount : e.amount, true)}</b>
+                <b className={clsx(!isOut && 'acc-plus')}>{money(isOut ? -e.amount : e.amount, true)}</b>
                 {e.balance !== undefined && <small>в кассе {money(e.balance)}</small>}
               </span>
             </li>

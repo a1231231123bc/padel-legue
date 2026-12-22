@@ -39,3 +39,9 @@ Check: `curl -i https://<address>/mcp` answers 401 with `WWW-Authenticate`.
 
 ## Restore a dump
 `docker compose exec -T postgres pg_restore -U bloom -d bloom --clean < backups/<file>.dump`
+
+## Community group
+
+`COMMUNITY_CHAT_SHARED` in `docker-compose.yml` makes one Telegram group serve the
+whole club: an admin adds the bot to the group (or sends `/link` there), and
+everybody's games are announced in it. The group linked last wins.

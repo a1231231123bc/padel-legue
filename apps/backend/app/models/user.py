@@ -82,10 +82,23 @@ class User(Base):
         return value
 
     @property
+    def rating_level(self) -> str:
+        """Level band the current rating falls into (D- … C+, B)."""
+        from app.services.rating import level_for_rating
+
+        return level_for_rating(self.rating)
+
+    @property
     def full_name(self) -> str:
         if self.last_name:
             return f"{self.first_name} {self.last_name}"
         return self.first_name
+
+    @property
+    def can_link_community_chat(self) -> bool:
+        if self.role == UserRole.organizer.value:
+            return self.organizer_approved
+        return self.role in (UserRole.admin.value, UserRole.superadmin.value)
 
     def __repr__(self) -> str:
         return f"<User id={self.id} tg={self.telegram_id} name={self.full_name!r}>"

@@ -4,8 +4,10 @@
    "Буду" / "Не смогу". Anyone who signs up after that moment counts as
    confirmed: they have just said they are coming.
 2. ``attendance_report_hours`` before the start the players who have not
-   answered are listed in the organizer's community chat (with the same
-   buttons, for those the bot can't DM) and in a DM to the organizer.
+   answered are listed in a DM to the organizer. The community chat gets nothing.
+
+With ``attendance_auto_confirm_hours`` set there is no list: at that moment the
+silent players become confirmed. The organizer hears only about those who refuse.
 
 Nobody is removed automatically: that decision stays with the organizer.
 Neither message is sent at night, see ``ask_at`` and ``report_at``.
@@ -151,25 +153,8 @@ async def _report(db: AsyncSession, tournament: Tournament, start: datetime, now
 
     tournament.attendance_reported_at = now
     organizer = tournament.organizer
-    # The group and the organizer read the organizer's language.
     lang = lang_of(organizer)
     header = f"⚠️ <b>{escape(tournament.title)}</b>, {_when(tournament, lang)}"
-
-    if reachable and organizer and organizer.community_chat_id:
-        await enqueue_telegram_message(
-            db,
-            chat_id=organizer.community_chat_id,
-            message_thread_id=organizer.community_chat_thread_id,
-            text="\n".join([
-                header,
-                tr("Ещё не подтвердили участие:", lang),
-                *(f"• {_mention(p.user)}" for p in reachable),
-                "",
-                tr("Ответьте кнопкой ниже.", lang),
-            ]),
-            parse_mode="HTML",
-            reply_markup=attendance_keyboard(tournament.entry_code, lang),
-        )
 
     by_hand = [p for p in pending if p.user and not _has_chat(p.user)]
     if (reachable or by_hand) and _has_chat(organizer):
@@ -190,6 +175,13 @@ async def _report(db: AsyncSession, tournament: Tournament, start: datetime, now
             button_url=tournament_deep_link(tournament.entry_code),
         )
     return True
+
+
+def _auto_confirm(tournament: Tournament, now: datetime) -> None:
+    for p in tournament.participants:
+        # ``invited`` players never accepted their place, so silence is not a yes.
+        if p.status == ParticipantStatus.confirmed.value and not p.attendance_confirmed_at:
+            p.attendance_confirmed_at = now
 
 
 async def process_attendance(db: AsyncSession, now: datetime | None = None) -> int:
@@ -217,6 +209,10 @@ async def process_attendance(db: AsyncSession, now: datetime | None = None) -> i
         if start is None or now >= start or not confirmation_is_due(t, now):
             continue
         asked += await _ask(db, t, now)
+        if (auto := settings.attendance_auto_confirm_hours) > 0:
+            if now >= start - timedelta(hours=auto):
+                _auto_confirm(t, now)
+            continue
         due = report_at(start)
         if due is not None and now >= due and t.attendance_reported_at is None:
             await _report(db, t, start, now)

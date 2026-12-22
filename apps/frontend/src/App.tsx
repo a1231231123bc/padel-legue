@@ -14,6 +14,7 @@ import { ConfirmPage } from '@/pages/ConfirmPage'
 import { SuccessPage } from '@/pages/SuccessPage'
 import { BookingsPage } from '@/pages/BookingsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
+import { RulesPage } from '@/pages/RulesPage'
 import { TournamentsPage } from '@/pages/TournamentsPage'
 import { TournamentDetailPage } from '@/pages/TournamentDetailPage'
 import { OnboardingPage } from '@/pages/OnboardingPage'
@@ -230,7 +231,7 @@ function AppRoutes() {
         <Route path="/bookings" element={<BookingsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/rating" element={<RatingPage />} />
-        <Route path="/about" element={<AppInfoPage />} />
+        {!isBloom && <Route path="/about" element={<AppInfoPage />} />}
         <Route path="/admin/access" element={<AdminAccessPage />} />
         <Route path="/admin" element={<AdminLoginPage />} />
         <Route
@@ -267,6 +268,7 @@ function AppRoutes() {
         <Route path="/tournaments/create" element={<CreateTournamentPage />} />
         <Route path="/tournaments/:id/edit" element={<CreateTournamentPage />} />
         <Route path="/tournaments/:id/confirm-invite" element={<TournamentConfirmInvitePage />} />
+        {isBloom && <Route path="/rules" element={<RulesPage />} />}
         {isBloom && <Route path="/tournaments/:id/start" element={<TournamentStartPage />} />}
         <Route path="/tournaments/:id" element={<TournamentDetailPage />} />
         <Route path="/tournaments/:tournamentId/matches/:matchId/score" element={<SubmitScorePage />} />

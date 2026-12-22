@@ -93,9 +93,10 @@ async def test_each_player_hears_in_their_language(client, db, session_factory, 
     to = {p["chat_id"]: p for p in sent}
     assert to[john.telegram_id]["button_text"] == "Open tournament"
     assert to[ivan.telegram_id]["button_text"] == "Открыть турнир"
-    # The group reads the organizer's language.
-    group = [p["text"] for p in sent if p["chat_id"] == CHAT]
-    assert group and all("New sign-up" in text for text in group)
+    # Roster notices go to the organizer, in their language, and not to the group.
+    to_org = [p["text"] for p in sent if p["chat_id"] == org.telegram_id]
+    assert to_org and all("New sign-up" in text for text in to_org)
+    assert CHAT not in to
 
 
 async def test_errors_follow_x_lang(client, db, make_user):

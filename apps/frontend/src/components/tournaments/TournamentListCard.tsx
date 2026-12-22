@@ -103,8 +103,8 @@ export function TournamentListCardSkeleton({ chatList = false }: { chatList?: bo
 }
 
 export function TournamentListCard(
-  { t, canDelete = false, deleting = false, onDelete, chatList = false, isParticipating = false }:
-  { t: Tournament; canDelete?: boolean; deleting?: boolean; onDelete?: (t: Tournament) => void; chatList?: boolean; isParticipating?: boolean }
+  { t, canDelete = false, onDelete, chatList = false, isParticipating = false }:
+  { t: Tournament; canDelete?: boolean; onDelete?: (t: Tournament) => void; chatList?: boolean; isParticipating?: boolean }
 ) {
   const navigate = useNavigate()
   const spotsLeft = Math.max(0, t.max_participants - t.participant_count)
@@ -211,12 +211,11 @@ export function TournamentListCard(
               event.stopPropagation()
               onDelete?.(t)
             }}
-            disabled={deleting}
             className="inline-flex flex-col items-center gap-1 text-red-300 active:opacity-70 disabled:opacity-50"
             aria-label={tr('Удалить турнир')}
           >
             <Trash2 className="h-4 w-4" strokeWidth={2} />
-            <span className="text-[10px] font-bold">{deleting ? '...' : tr('Удалить')}</span>
+            <span className="text-[10px] font-bold">{tr('Удалить')}</span>
           </button>
         </div>
       )}

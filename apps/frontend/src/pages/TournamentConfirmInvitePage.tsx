@@ -8,6 +8,7 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
 import { tg } from '@/lib/telegram'
 import { formatLabel } from '@/pages/tournament-detail/utils'
+import { RulesConsent } from '@/components/bloom/RulesConsent'
 import { tr } from '@/i18n'
 
 const STATUS_LABEL: Record<string, string> = {
@@ -252,6 +253,8 @@ export function TournamentConfirmInvitePage() {
             {tr('Подтвердите участие, чтобы занять место.')}
           </p>
         </div>
+
+        <RulesConsent className="mb-4" />
 
         <div className="flex flex-col gap-3">
           <button

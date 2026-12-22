@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Trophy } from 'lucide-react'
-import { courtsApi, tournamentsApi, type TournamentFormat } from '@/lib/api'
+import { courtsApi, tournamentsApi, type TournamentCreate, type TournamentFormat } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
+import { AnnouncementImageField } from '@/components/tournaments/AnnouncementImageField'
 import { isBloom } from '@/lib/theme'
-import { MixedPairsOption, ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
+import { defaultRefundHours, MixedPairsOption, RefundDeadlineOption, ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
 import { tr } from '@/i18n'
 
 // Bloom Padel offers only the formats its players know (+ «Король корта»).
@@ -46,6 +47,9 @@ const LEVEL_RANK: Record<PlayerLevel, number> = {
   'C+': 5,
 }
 
+// Same limit as on the server
+const ANNOUNCEMENT_MAX_LENGTH = 1500
+
 // Steps: info → venue → confirm
 type Step = 'info' | 'venue' | 'confirm'
 
@@ -66,6 +70,12 @@ export function CreateTournamentPage() {
   // Bloom-only options (stored in format_settings)
   const [mixedPairs, setMixedPairs] = useState(false)
   const [scoreEntry, setScoreEntry] = useState<ScoreEntry>('participants')
+  const [refundHours, setRefundHours] = useState<number | null>(null)
+
+  // Organizer's own group announcement; null = the standard text
+  const [customAnnouncement, setCustomAnnouncement] = useState<string | null>(null)
+  const [announcementImage, setAnnouncementImage] = useState<string | null>(null)
+  const [isImageUploading, setIsImageUploading] = useState(false)
 
   // Step 2 — venue & courts
   const [date, setDate] = useState('')
@@ -129,10 +139,15 @@ export function CreateTournamentPage() {
     setMaxLevel(editingTournament.max_level as PlayerLevel)
     const price = editingTournament.format_settings?.participation_price_aed
     setParticipationPriceAed(typeof price === 'number' ? String(price) : '')
+    const savedAnnouncement = editingTournament.format_settings?.announcement_text
+    setCustomAnnouncement(typeof savedAnnouncement === 'string' && savedAnnouncement ? savedAnnouncement : null)
+    const savedImage = editingTournament.format_settings?.announcement_image
+    setAnnouncementImage(typeof savedImage === 'string' && savedImage ? savedImage : null)
     if (isBloom) {
       const opts = readBloomOptions(editingTournament.format_settings)
       setMixedPairs(opts.mixedPairs)
       setScoreEntry(opts.scoreEntry)
+      setRefundHours(opts.refundHours)
     }
 
     setDate(editingTournament.date)
@@ -156,43 +171,49 @@ export function CreateTournamentPage() {
   }, [isEditMode, editingTournament, availableCourts, isFormHydrated])
 
   function buildFormatSettings(): Record<string, number | string | boolean> {
-    if (!isBloom) return { participation_price_aed: normalizedPriceAed }
+    const announcement_text = customAnnouncement?.trim() ?? ''
+    if (!isBloom) return { participation_price_aed: normalizedPriceAed, announcement_text, announcement_image: announcementImage ?? '' }
     // Keep the tournament's other settings (rounds etc.) when editing.
     return {
       ...(isEditMode ? editingTournament?.format_settings ?? {} : {}),
       participation_price_aed: normalizedPriceAed,
       mixed_pairs: mixedPairs,
       score_entry: scoreEntry,
+      ...(refundHours !== null ? { refund_deadline_hours: refundHours } : {}),
+      announcement_text,
+      announcement_image: announcementImage ?? '',
     }
   }
 
+  function buildPayload(): TournamentCreate {
+    return {
+      title,
+      description: description || undefined,
+      format,
+      format_settings: buildFormatSettings(),
+      date,
+      start_time: startTime,
+      venue_name: finalVenueName,
+      courts_count: effectiveCourtsCount,
+      min_level: minLevel,
+      max_level: maxLevel,
+    }
+  }
+
+  // Standard announcement for the current settings. Until the organizer edits
+  // it, nothing is stored and the announcement follows the tournament's data.
+  const { data: standardAnnouncement } = useQuery({
+    queryKey: ['announcement-text', title, description, date, startTime, finalVenueName, minLevel, maxLevel, participationPriceAed],
+    queryFn: () => tournamentsApi.announcementText(buildPayload()),
+    enabled: step === 'confirm',
+  })
+  const announcement = customAnnouncement ?? standardAnnouncement ?? ''
+
   const { mutate: saveTournament, isPending, isError, error } = useMutation({
     mutationFn: () =>
-      (isEditMode
-        ? tournamentsApi.update(editTournamentId, {
-          title,
-          description: description || undefined,
-          format,
-          format_settings: buildFormatSettings(),
-          date,
-          start_time: startTime,
-          venue_name: finalVenueName,
-          courts_count: effectiveCourtsCount,
-          min_level: minLevel,
-          max_level: maxLevel,
-        })
-        : tournamentsApi.create({
-          title,
-          description: description || undefined,
-          format,
-          format_settings: buildFormatSettings(),
-          date,
-          start_time: startTime,
-          venue_name: finalVenueName,
-          courts_count: effectiveCourtsCount,
-          min_level: minLevel,
-          max_level: maxLevel,
-        })),
+      isEditMode
+        ? tournamentsApi.update(editTournamentId, buildPayload())
+        : tournamentsApi.create(buildPayload()),
     onSuccess: (t) => {
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
       queryClient.invalidateQueries({ queryKey: ['tournament', t.id] })
@@ -543,6 +564,9 @@ export function CreateTournamentPage() {
                 )}
               </div>
 
+              {isBloom && (
+                <RefundDeadlineOption hours={refundHours} startTime={startTime} onChange={setRefundHours} />
+              )}
             </div>
 
             {isPastDate && (
@@ -583,8 +607,9 @@ export function CreateTournamentPage() {
               <Row label={tr('Цена участия')} value={`${normalizedPriceAed} AED`} />
               {isBloom && <Row label={tr('Микс-пары')} value={mixedPairs ? tr('Да') : tr('Нет')} />}
               {isBloom && (
-                <Row label={tr('Счёт вносят')} value={scoreEntry === 'participants' ? tr('Участники матча') : tr('Только организатор')} />
+                <Row label={tr('Игроки вносят счёт')} value={scoreEntry === 'participants' ? tr('Да') : tr('Нет')} />
               )}
+              {isBloom && <Row label={tr('Отказ с возвратом денег')} value={tr('за {n} ч', { n: refundHours ?? defaultRefundHours(startTime) })} />}
               <Row label={tr('Дата')} value={`${date ? formatDate(date) : ''} · ${startTime}`} />
               <Row label={tr('Место')} value={finalVenueName} />
               <Row label={tr('Кортов')} value={`${effectiveCourtsCount}`} />
@@ -594,9 +619,43 @@ export function CreateTournamentPage() {
               </div>
             </div>
 
+            <div className="border-t border-tg-border pt-4">
+              <div className="flex items-baseline justify-between gap-3 mb-1.5">
+                <label htmlFor="announcement" className="ui-label">{tr('Анонс в группе')}</label>
+                {customAnnouncement !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomAnnouncement(null)}
+                    className="text-tg-accent text-xs font-semibold active:opacity-70"
+                  >
+                    {tr('Вернуть стандартный')}
+                  </button>
+                )}
+              </div>
+              <textarea
+                id="announcement"
+                value={announcement}
+                onChange={(e) => setCustomAnnouncement(e.target.value === standardAnnouncement ? null : e.target.value)}
+                rows={10}
+                maxLength={ANNOUNCEMENT_MAX_LENGTH}
+                className="w-full bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2.5 text-tg-text text-sm outline-none focus:border-tg-accent/50 transition-colors resize-none"
+              />
+              <p className="text-tg-muted text-[11px] mt-1 leading-snug">
+                {customAnnouncement !== null
+                  ? `${tr('Свой текст не меняется сам: если поправите дату, место или цену, обновите и его.')} `
+                  : ''}
+                {tr('Список участников и кнопку «Записаться» бот добавит сам.')} {tr('Анонс уйдёт в группу, когда вы откроете запись.')}
+              </p>
+              <AnnouncementImageField
+                token={announcementImage}
+                onChange={setAnnouncementImage}
+                onUploadingChange={setIsImageUploading}
+              />
+            </div>
+
             <div className="pt-2">
               <p className="ui-text-secondary text-center">
-                {tr('После создания турнир будет в статусе')} <span className="text-tg-text font-bold">{tr('Черновик')}</span>.
+                {tr('После создания турнир будет в статусе')} <span className="text-tg-text font-bold">{tr('Черновик')}</span>.{' '}
                 {tr('Открой регистрацию и поделись кодом с участниками.')}
               </p>
             </div>
@@ -618,7 +677,7 @@ export function CreateTournamentPage() {
                   if (isPastDate) return
                   saveTournament()
                 }}
-                disabled={isPending || isPastDate || !isPriceValid}
+                disabled={isPending || isPastDate || !isPriceValid || isImageUploading}
                 className="flex-1 bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
               >
                 {isPending ? <Spinner className="w-4 h-4" /> : <Trophy className="h-4 w-4" strokeWidth={2} />}

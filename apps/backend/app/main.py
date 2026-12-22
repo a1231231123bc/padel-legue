@@ -19,10 +19,12 @@ from app.middleware import RequestContextMiddleware
 from app.routers import (
     admin,
     admin_tools,
+    announcement_images,
     bookings,
     courts,
     internal,
     notifications,
+    rules,
     tournaments,
     users,
 )
@@ -127,6 +129,10 @@ app.include_router(users.router, prefix="/api/v1/users", tags=["users"])
 app.include_router(courts.router, prefix="/api/v1/courts", tags=["courts"])
 app.include_router(bookings.router, prefix="/api/v1/bookings", tags=["bookings"])
 app.include_router(tournaments.router, prefix="/api/v1/tournaments", tags=["tournaments"])
+app.include_router(
+    announcement_images.router, prefix="/api/v1/announcement-images", tags=["tournaments"]
+)
+app.include_router(rules.router, prefix="/api/v1/rules", tags=["rules"])
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["notifications"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["admin"])
 app.include_router(internal.router, prefix="/api/v1/internal", tags=["internal"])
