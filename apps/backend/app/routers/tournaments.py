@@ -148,7 +148,7 @@ def _participant_user_ids(tournament) -> list[int]:
 def _can_moderate_tournament(current_user: User, tournament) -> bool:
     if tournament.organizer_id == current_user.id:
         return True
-    return current_user.role in {UserRole.admin.value, UserRole.superadmin.value}
+    return current_user.acting_role in {UserRole.admin.value, UserRole.superadmin.value}
 
 
 def _has_tournament_price(tournament) -> bool:

@@ -260,7 +260,8 @@ export function TournamentDetailPage() {
   })
 
   const currentTournament = tournament ?? null
-  const isOrganizer = currentTournament ? me?.id === currentTournament.organizer.id : false
+  // A plain player can't run games, even their own (an admin with god mode off).
+  const isOrganizer = currentTournament ? me?.id === currentTournament.organizer.id && me.role !== 'user' : false
   const isAdmin = me?.role === 'admin' || me?.role === 'superadmin'
   // In Bloom the admins run each other's games.
   const canManage = isOrganizer || (isBloom && isAdmin)

@@ -49,7 +49,7 @@ async def grant_user_access(
             )
         )
 
-    if payload.role == UserRole.superadmin and current_user.role != UserRole.superadmin.value:
+    if payload.role == UserRole.superadmin and current_user.acting_role != UserRole.superadmin.value:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only superadmin can assign superadmin")
 
     target.role = payload.role.value

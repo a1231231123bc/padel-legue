@@ -358,7 +358,7 @@ export function TournamentsPage() {
               <TournamentListCard
                 t={t}
                 chatList={!isBloom}
-                canDelete={Boolean(me && (t.organizer.id === me.id || me.role === 'admin' || me.role === 'superadmin'))}
+                canDelete={Boolean(me && me.role !== 'user' && (t.organizer.id === me.id || me.role === 'admin' || me.role === 'superadmin'))}
                 onDelete={setTournamentToDelete}
                 isParticipating={!!me && (t.participants?.some((p) => p.user.id === me.id && p.status !== 'waitlisted') ?? false)}
               />

@@ -128,7 +128,7 @@ export function TournamentStartPage() {
     )
   }
 
-  const isModerator = me && (me.id === t.organizer.id || me.role === 'admin' || me.role === 'superadmin')
+  const isModerator = me && me.role !== 'user' && (me.id === t.organizer.id || me.role === 'admin' || me.role === 'superadmin')
   const opts = readBloomOptions(t.format_settings)
   const confirmed = (t.participants ?? []).filter((p) => p.status === 'confirmed').length
   const c = opts.mixedPairs ? mixedCounts(t) : null

@@ -129,7 +129,7 @@ def require_roles(*roles: UserRole) -> Callable[..., User]:
     allowed_roles = {role.value for role in roles}
 
     async def _checker(current_user: User = Depends(get_current_user)) -> User:
-        if current_user.role not in allowed_roles:
+        if current_user.acting_role not in allowed_roles:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
         return current_user
 
@@ -137,13 +137,13 @@ def require_roles(*roles: UserRole) -> Callable[..., User]:
 
 
 async def require_admin(current_user: User = Depends(get_current_user)) -> User:
-    if current_user.role not in {UserRole.admin.value, UserRole.superadmin.value}:
+    if current_user.acting_role not in {UserRole.admin.value, UserRole.superadmin.value}:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
     return current_user
 
 
 async def require_organizer_or_admin(current_user: User = Depends(get_current_user)) -> User:
-    if current_user.role not in {
+    if current_user.acting_role not in {
         UserRole.organizer.value,
         UserRole.admin.value,
         UserRole.superadmin.value,
@@ -153,9 +153,9 @@ async def require_organizer_or_admin(current_user: User = Depends(get_current_us
 
 
 async def require_tournament_creator(current_user: User = Depends(get_current_user)) -> User:
-    if current_user.role in {UserRole.admin.value, UserRole.superadmin.value}:
+    if current_user.acting_role in {UserRole.admin.value, UserRole.superadmin.value}:
         return current_user
-    if current_user.role == UserRole.organizer.value and current_user.organizer_approved:
+    if current_user.acting_role == UserRole.organizer.value and current_user.organizer_approved:
         return current_user
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,

@@ -28,6 +28,7 @@ class UserUpdate(BaseModel):
     level: UserLevel | None = None
     gender: Literal["female", "male"] | None = None
     language: Literal["ru", "en"] | None = None
+    god_mode: bool = True  # applied only when sent
 
     @field_validator("level", mode="before")
     @classmethod
@@ -74,6 +75,14 @@ class UserOut(UserBase):
         if self.last_name:
             return f"{self.first_name} {self.last_name}"
         return self.first_name
+
+
+class MeOut(UserOut):
+    """The caller's own profile. ``role`` is the one in force right now: a
+    player's while an admin keeps god mode off."""
+
+    can_god_mode: bool = False
+    god_mode: bool = False
 
 
 class RatingEntry(BaseModel):
