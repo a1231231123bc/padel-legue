@@ -199,7 +199,7 @@ async def test_announcement_text_can_be_edited(
     client.user = organizer
 
     standard = (await client.post("/tournaments/announcement-text", json=_form())).json()["text"]
-    for part in ("Среда, 10 марта в 19:00", "Bloom <1>", "120 AED", "D- / C+", "Мячи & вода"):
+    for part in ("🏆 Игра\n", "Среда, 10 марта в 19:00", "Bloom <1>", "120 AED", "D- / C+", "Мячи & вода"):
         assert part in standard
 
     mine = "Играем <вечером>!"
@@ -217,6 +217,7 @@ async def test_announcement_text_can_be_edited(
     r = await client.patch(f"/tournaments/{tid}", json=_form(announcement_text=""))
     assert r.status_code == 200 and "announcement_text" not in r.json()["format_settings"]
     assert len(posted) == 1 and edited[-1]["message_id"] == 77
+    assert "<b>🏆 Игра</b>" in edited[-1]["text"]
     assert "120 AED" in edited[-1]["text"] and "Bloom &lt;1&gt;" in edited[-1]["text"]
 
     r = await client.post("/tournaments/", json=_form(announcement_text="я" * 1501))

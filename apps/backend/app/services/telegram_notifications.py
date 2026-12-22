@@ -232,6 +232,7 @@ def default_announcement_intro(
     lines = [
         tr("🎾 Открыта запись на игру!", lang),
         "",
+        f"🏆 {tournament.title}",
         f"🗓 {when}",
         f"📍 {tournament.venue_name or tr('Место уточняется', lang)}",
         *([maps_url] if maps_url else []),
@@ -287,6 +288,7 @@ def format_community_announcement(
     lines = [
         f"<b>{tr('🎾 Открыта запись на игру!', lang)}</b>",
         "",
+        f"<b>🏆 {escape(tournament.title)}</b>",
         f"<b>🗓 {when}</b>",
         f"<b>📍 {venue}</b>",
         f"<b>💰 {price}</b>",
