@@ -104,4 +104,5 @@ EN: dict[str, str] = {
     "На балансе: {balance} AED.": "Balance: {balance} AED.",
     "Ваш баланс пополнен на {amount} AED.": "Your balance was topped up by {amount} AED.",
     "С вашего баланса списано {amount} AED.": "{amount} AED was taken off your balance.",
+    "У вас есть деньги на балансе. Сначала заберите их у организатора.": "You still have money on your balance. Get it back from the organizer first.",
 }

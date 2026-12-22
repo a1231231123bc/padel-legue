@@ -151,3 +151,10 @@ async def test_admin_dashboards_show_balances(api, world):  # noqa: F811
     d = (await api.get("/admin/dashboard")).json()["payments"]
     assert (d["wallets_total"], d["wallets_balance_sum"], d["wallets_nonzero"]) == (1, 100_000, 1)
     assert (await api.get(f"/admin/users/{p.id}/dashboard")).json()["wallet"]["balance"] == 100_000
+
+
+async def test_account_with_money_is_not_deleted(api, world):  # noqa: F811
+    p = world.players[0]
+    await _move(api, p, 100)
+    app.dependency_overrides[get_current_user] = lambda: p
+    assert (await api.delete("/users/me")).status_code == 409
