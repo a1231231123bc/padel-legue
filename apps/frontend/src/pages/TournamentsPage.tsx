@@ -109,6 +109,9 @@ export function TournamentsPage() {
     return `${year}-${month}-${day}`
   }, [])
 
+  // In Bloom the admins run the games together, so they see everyone's, drafts included.
+  const seesAllGames = isBloom && (me?.role === 'admin' || me?.role === 'superadmin')
+
   const visibleTournaments = useMemo(() => {
     if (!tournaments) return []
 
@@ -120,7 +123,7 @@ export function TournamentsPage() {
       // now shouldn't disappear from the list the moment its date passes.
       const isOngoing = t.status === 'draft' || t.status === 'registration' || t.status === 'active'
       const isUpcomingOrLive = isOngoing || t.date >= todayYmd
-      if (tab === 'my') return t.organizer.id === me.id && isUpcomingOrLive
+      if (tab === 'my') return (seesAllGames || t.organizer.id === me.id) && isUpcomingOrLive
       if (tab === 'participating') {
         return (t.participants?.some((p) => p.user.id === me.id) ?? false)
           && isUpcomingOrLive
@@ -130,7 +133,7 @@ export function TournamentsPage() {
     })
 
     return sortByNearestFuture(filtered)
-  }, [tournaments, tab, me, todayYmd])
+  }, [tournaments, tab, me, todayYmd, seesAllGames])
 
   const { mutate: join, isPending: isJoining } = useMutation({
     mutationFn: () => tournamentsApi.join(joinCode.trim().toUpperCase()),
@@ -144,17 +147,17 @@ export function TournamentsPage() {
   const canCreateTournament = me
     ? (me.role === 'admin' || me.role === 'superadmin' || (me.role === 'organizer' && me.organizer_approved))
     : false
-  const hasOwnTournaments = Boolean(me && tournaments?.some((t) => t.organizer.id === me.id))
+  const hasOwnTournaments = Boolean(me && tournaments?.some((t) => seesAllGames || t.organizer.id === me.id))
   const canSeeMyTab = canCreateTournament && hasOwnTournaments
   const tabItems = useMemo(() => {
     const items: Array<{ key: 'my' | 'participating' | 'open'; label: string }> = []
     if (canSeeMyTab) {
-      items.push({ key: 'my', label: tr('Мои') })
+      items.push({ key: 'my', label: seesAllGames ? tr('Все') : tr('Мои') })
     }
     items.push({ key: 'open', label: tr('Открыта запись') })
     items.push({ key: 'participating', label: tr('Я участвую') })
     return items
-  }, [canSeeMyTab])
+  }, [canSeeMyTab, seesAllGames])
 
   useEffect(() => {
     const header = stickyHeaderRef.current

@@ -261,6 +261,8 @@ export function TournamentDetailPage() {
   const currentTournament = tournament ?? null
   const isOrganizer = currentTournament ? me?.id === currentTournament.organizer.id : false
   const isAdmin = me?.role === 'admin' || me?.role === 'superadmin'
+  // In Bloom the admins run each other's games.
+  const canManage = isOrganizer || (isBloom && isAdmin)
   const canModerateParticipants = !!currentTournament
     && (isOrganizer || isAdmin)
     && (currentTournament.status === 'draft' || currentTournament.status === 'registration')
@@ -298,9 +300,9 @@ export function TournamentDetailPage() {
     : false
   const statusLabel = STATUS_LABEL[currentTournament?.status ?? 'draft'] ?? STATUS_LABEL.draft
   const statusTextClass = STATUS_TEXT_CLASS[currentTournament?.status ?? 'draft'] ?? 'text-tg-muted'
-  const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
+  const canCancel = !!currentTournament && canManage && ['draft', 'registration', 'active'].includes(currentTournament.status)
   const canDeleteTournament = !!currentTournament && (isOrganizer || isAdmin)
-  const canEditTournament = !!currentTournament && isOrganizer && ['draft', 'registration'].includes(currentTournament.status)
+  const canEditTournament = !!currentTournament && canManage && ['draft', 'registration'].includes(currentTournament.status)
   const availableTabs: Tab[] = useMemo(() => {
     const base: Tab[] = ['info']
     const hasMatches = (currentTournament?.matches?.length ?? 0) > 0
@@ -370,7 +372,7 @@ export function TournamentDetailPage() {
   const primaryAction = useMemo(() => {
     if (!currentTournament) return null
 
-    if (isOrganizer && currentTournament.status === 'draft') {
+    if (canManage && currentTournament.status === 'draft') {
       return {
         label: tr('Открыть регистрацию'),
         icon: Play,
@@ -494,6 +496,7 @@ export function TournamentDetailPage() {
     id,
     currentTournament,
     isOrganizer,
+    canManage,
     isFull,
     hasTournamentPrice,
     canPayInApp,
