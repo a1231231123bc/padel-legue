@@ -244,3 +244,55 @@ async def test_bot_endpoints_need_the_secret(api):
     r = await api.post("/internal/web-login/answer",
                        json={"token": token, "code": code, "telegram_id": 1})
     assert r.status_code == 401
+
+
+# ── Creating games ───────────────────────────────────────────────────────────
+
+
+def _games(*days, **extra):
+    return {
+        "title": " Игра недели ", "dates": [str(date.today() + timedelta(days=d)) for d in days],
+        "start_time": "19:00", "venue_name": "Padel Club", "courts_count": 3, "price_aed": 120,
+        **extra,
+    }
+
+
+async def test_create_a_series_of_games(api, world, db):
+    r = await api.post(f"{A}/games", json=_games(*range(2, 12), mixed_pairs=True))
+    assert r.status_code == 201 and len(r.json()["ids"]) == 10
+    games = (await db.scalars(select(Tournament).where(Tournament.id.in_(r.json()["ids"])))).all()
+    assert {g.status for g in games} == {TournamentStatus.draft}
+    g = games[0]
+    assert (g.title, g.max_participants, g.organizer_id) == ("Игра недели", 12, world.maria.id)
+    assert g.format_settings["participation_price_aed"] == 120 and g.format_settings["rounds"]
+    rows = (await api.get(f"{A}/overview")).json()["tournaments"]
+    assert [t["status"] for t in rows].count("draft") == 10
+    last = (await api.get(f"{A}/games/last")).json()
+    assert (last["venue_name"], last["price_aed"], last["mixed_pairs"]) == ("Padel Club", 120, True)
+
+
+async def test_create_open_game_and_drafts(api, world, db):
+    [opened] = (await api.post(f"{A}/games", json=_games(3, open_registration=True))).json()["ids"]
+    d = (await api.get(f"{A}/tournaments/{opened}")).json()
+    assert d["status"] == "registration" and "tournament_" in d["link"]
+    assert (await api.delete(f"{A}/games/{opened}")).status_code == 409
+
+    ids = (await api.post(f"{A}/games", json=_games(4, 5, 5))).json()["ids"]
+    assert len(ids) == 2  # the same day twice is one game
+    assert (await api.post(f"{A}/games/{ids[0]}/open")).status_code == 200
+    assert (await api.post(f"{A}/games/{ids[0]}/open")).status_code == 409
+    e = (await _expense(api, world, 100, tournament_id=ids[1])).json()
+    assert (await api.delete(f"{A}/games/{ids[1]}")).status_code == 409
+    await api.delete(f"{A}/entries/{e['id']}")
+    assert (await api.delete(f"{A}/games/{ids[1]}")).status_code == 200
+    assert (await api.get(f"{A}/tournaments/{ids[1]}")).status_code == 404
+
+
+async def test_create_games_validation(api, world):
+    for bad, code in [
+        (_games(-1), 400), (_games(500), 400), (_games(1, price_aed=0), 422),
+        (_games(1, min_level="C", max_level="D"), 400), (_games(1, title="  "), 422),
+        (_games(1, start_time="25:00"), 422), (_games(*range(1, 33)), 422),
+    ]:
+        assert (await api.post(f"{A}/games", json=bad)).status_code == code, bad
+    assert len((await api.get(f"{A}/tournaments")).json()) == 1

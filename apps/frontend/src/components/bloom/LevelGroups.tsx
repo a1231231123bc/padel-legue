@@ -13,6 +13,7 @@ import {
 } from '@/lib/levelGroups'
 import { BloomCard } from './Ornaments'
 import { BloomSwitch } from './TournamentOptions'
+import { tr } from '@/i18n'
 
 const FORMATS: Array<[TournamentFormat, string]> = [
   ['americano', 'Американо'],
@@ -73,11 +74,11 @@ export function PairsEditor({
 
   return (
     <div>
-      <p className="ui-label mb-1">Пары</p>
+      <p className="ui-label mb-1">{tr('Пары')}</p>
       <p className="text-tg-muted text-[12px] leading-snug mb-2">
         {free.length > 1
-          ? 'Нажмите на двух игроков, чтобы поставить их в пару. Остальных приложение соединит случайно.'
-          : 'Все пары собраны.'}
+          ? tr('Нажмите на двух игроков, чтобы поставить их в пару. Остальных приложение соединит случайно.')
+          : tr('Все пары собраны.')}
       </p>
       {mine.map(([a, b]) => (
         <div key={a} className="flex items-center gap-2 py-2 border-b border-tg-border text-[14px] text-tg-text">
@@ -87,7 +88,7 @@ export function PairsEditor({
           <button
             type="button"
             disabled={disabled}
-            aria-label={`Разбить пару: ${fullName(byId.get(a)!)} и ${fullName(byId.get(b)!)}`}
+            aria-label={tr('Разбить пару: {a} и {b}', { a: fullName(byId.get(a)!), b: fullName(byId.get(b)!) })}
             onClick={() => onChange(pairs.filter(([x]) => x !== a))}
             className="w-9 h-9 inline-flex items-center justify-center text-tg-muted active:opacity-70"
           >
@@ -118,7 +119,7 @@ export function LevelGroupsEditor({ tournament, disabled, onChange }: EditorProp
   function toggle(on: boolean) {
     if (disabled) return
     if (on) onChange(splitByLevel(tournament))
-    else if (window.confirm('Убрать группы? Все будут играть вместе.')) onChange({ groups: [], pairs: setup.pairs })
+    else if (window.confirm(tr('Убрать группы? Все будут играть вместе.'))) onChange({ groups: [], pairs: setup.pairs })
   }
 
   const patch = (index: number, change: Partial<GroupDraft>) =>
@@ -148,14 +149,14 @@ export function LevelGroupsEditor({ tournament, disabled, onChange }: EditorProp
     <div>
       <div className="rounded-[14px] border border-tg-border bg-tg-card px-4 py-3.5 flex items-center gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-tg-text font-semibold text-[15px]">Разделить по уровням</p>
+          <p className="text-tg-text font-semibold text-[15px]">{tr('Разделить по уровням')}</p>
           <p className="text-tg-muted text-[12px] leading-snug mt-0.5">
             {possible
-              ? 'Группы играют на своих кортах и не пересекаются. У каждой свой формат и своя таблица.'
-              : 'Нужно минимум 2 корта.'}
+              ? tr('Группы играют на своих кортах и не пересекаются. У каждой свой формат и своя таблица.')
+              : tr('Нужно минимум 2 корта.')}
           </p>
         </div>
-        {(possible || split) && <BloomSwitch checked={split} onChange={toggle} label="Разделить по уровням" />}
+        {(possible || split) && <BloomSwitch checked={split} onChange={toggle} label={tr('Разделить по уровням')} />}
       </div>
 
       {setup.groups.map((g, i) => (
@@ -217,7 +218,7 @@ function GroupCard({
     <BloomCard label={`${group.name} · ${count}`} className="mt-9">
       <div className="flex flex-col gap-4">
         <label className="block">
-          <span className="ui-label block mb-1.5">Название, его увидят игроки</span>
+          <span className="ui-label block mb-1.5">{tr('Название, его увидят игроки')}</span>
           <input
             key={group.name}
             type="text"
@@ -234,7 +235,7 @@ function GroupCard({
         </label>
 
         <div>
-          <p className="ui-label mb-2">Формат</p>
+          <p className="ui-label mb-2">{tr('Формат')}</p>
           <div className="flex flex-wrap gap-2">
             {FORMATS.map(([value, label]) => (
               <Chip
@@ -244,14 +245,14 @@ function GroupCard({
                 onClick={() => value !== group.format && onPatch({ format: value, rounds: null })}
                 className="px-3.5"
               >
-                {label}
+                {tr(label)}
               </Chip>
             ))}
           </div>
         </div>
 
         <div>
-          <p className="ui-label mb-2">Корты</p>
+          <p className="ui-label mb-2">{tr('Корты')}</p>
           <div className="flex flex-wrap gap-2">
             {courts.map((court) => {
               const on = group.court_numbers.includes(court)
@@ -259,7 +260,7 @@ function GroupCard({
                 <Chip
                   key={court}
                   on={on}
-                  aria-label={`Корт ${court}`}
+                  aria-label={`${tr('Корт')} ${court}`}
                   disabled={disabled || (!on && !canTakeCourt(court))}
                   onClick={() => !on && onTakeCourt(court)}
                   className="w-11 disabled:opacity-40"
@@ -273,27 +274,27 @@ function GroupCard({
 
         <div className="flex items-center gap-3">
           <p className="flex-1 min-w-0 text-tg-text font-semibold text-[14px] leading-snug">
-            {group.format === 'round_robin' ? 'Сколько раз встречаются пары' : 'Раунды'}
+            {group.format === 'round_robin' ? tr('Сколько раз встречаются пары') : tr('Раунды')}
           </p>
-          <button type="button" aria-label="Меньше" className={stepper} disabled={disabled || rounds.value <= rounds.min} onClick={() => setRounds(rounds.value - 1)}>−</button>
+          <button type="button" aria-label={tr('Меньше')} className={stepper} disabled={disabled || rounds.value <= rounds.min} onClick={() => setRounds(rounds.value - 1)}>−</button>
           <span className="w-7 text-center text-tg-text font-bold text-[16px] tabular-nums">{rounds.value}</span>
-          <button type="button" aria-label="Больше" className={stepper} disabled={disabled || rounds.value >= rounds.max} onClick={() => setRounds(rounds.value + 1)}>+</button>
+          <button type="button" aria-label={tr('Больше')} className={stepper} disabled={disabled || rounds.value >= rounds.max} onClick={() => setRounds(rounds.value + 1)}>+</button>
         </div>
 
         <div>
-          <p className="ui-label mb-1">Игроки</p>
-          {players.length === 0 && <p className="text-tg-muted text-[13px]">Пока никого. Перенесите игроков из другой группы.</p>}
+          <p className="ui-label mb-1">{tr('Игроки')}</p>
+          {players.length === 0 && <p className="text-tg-muted text-[13px]">{tr('Пока никого. Перенесите игроков из другой группы.')}</p>}
           {players.map((p) => (
             <div key={p.user.id} className="flex items-center gap-2 py-1.5 border-b border-tg-border last:border-b-0">
               <span className="flex-1 min-w-0 truncate text-tg-text text-[14px] font-semibold">
                 {fullName(p)}
                 <span className="text-tg-muted"> · {p.user.level}</span>
-                {p.status === 'invited' && <span className="text-tg-muted font-normal"> · приглашён</span>}
+                {p.status === 'invited' && <span className="text-tg-muted font-normal"> {tr('· приглашён')}</span>}
               </span>
               <button
                 type="button"
                 disabled={disabled}
-                aria-label={`Перенести: ${fullName(p)} в «${otherName}»`}
+                aria-label={tr('Перенести: {name} в «{group}»', { name: fullName(p), group: otherName })}
                 onClick={() => onMovePlayer(p.user.id)}
                 className="h-9 px-2 inline-flex items-center gap-1 text-[12px] text-tg-muted active:opacity-70"
               >
@@ -311,7 +312,7 @@ function GroupCard({
         {(problem || resting > 0) && (
           <p className="flex gap-2 text-[12px] text-tg-muted leading-snug">
             <Info className="h-4 w-4 shrink-0 mt-px" strokeWidth={1.7} />
-            {problem ?? `Мест на кортах меньше, чем игроков: в каждом раунде отдыхают ${resting}.`}
+            {problem ?? tr('Мест на кортах меньше, чем игроков: в каждом раунде отдыхают {n}.', { n: resting })}
           </p>
         )}
       </div>

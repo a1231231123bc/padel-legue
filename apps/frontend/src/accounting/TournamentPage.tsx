@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink, useParams } from 'react-router-dom'
+import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Check as CheckIcon, ChevronLeft, Clock } from 'lucide-react'
 import clsx from 'clsx'
@@ -42,6 +42,7 @@ export function TournamentPage({ today }: { today: string }) {
           </p>
         </div>
       </header>
+      {(t.status === 'draft' || t.status === 'registration') && <GameStatus key={`g${id}`} t={t} />}
       <nav className="acc-tabs" aria-label="Разделы турнира">
         {TABS.map(([key, label]) => (
           <NavLink key={key} to={`/accounting/t/${id}/${key}`} className={clsx(key === tab && 'active')} aria-current={key === tab ? 'page' : undefined}>
@@ -60,6 +61,60 @@ export function TournamentPage({ today }: { today: string }) {
   )
 }
 
+/** A draft can be opened or deleted here; an open game has a link to share. */
+function GameStatus({ t }: { t: TournamentDetail }) {
+  const navigate = useNavigate()
+  const [asking, setAsking] = useState<'open' | 'delete' | null>(null)
+  const [copied, setCopied] = useState(false)
+  const open = useSave(() => acc.openGame(t.id), () => setAsking(null))
+  const remove = useSave(async () => {
+    await acc.deleteGame(t.id)
+    navigate('/accounting', { replace: true })
+  })
+  const copy = () => {
+    void navigator.clipboard.writeText(t.link).then(() => setCopied(true), () => setCopied(false))
+  }
+  if (t.status === 'registration') {
+    return (
+      <div className="acc-note acc-row">
+        <span>Записались {t.players} из {t.max_players}. Поделитесь ссылкой, чтобы игроки записались.</span>
+        <Button onClick={copy}>{copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}</Button>
+      </div>
+    )
+  }
+  return (
+    <div className="acc-note acc-row">
+      <span>Это черновик, записаться пока нельзя.</span>
+      <span className="acc-actions">
+        <Button variant="quiet" onClick={() => setAsking('delete')}>Удалить</Button>
+        <Button variant="primary" onClick={() => setAsking('open')}>Открыть запись</Button>
+      </span>
+      {asking === 'open' && (
+        <Confirm
+          title="Открыть запись?"
+          text="Игроки смогут записаться. Если к организатору привязан чат группы, бот отправит туда объявление."
+          action="Открыть"
+          busy={open.isPending}
+          error={open.error}
+          onConfirm={() => open.mutate(undefined)}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking === 'delete' && (
+        <Confirm
+          title="Удалить игру?"
+          text={`«${t.title}», ${day(t.date, true)}. Вернуть её будет нельзя.`}
+          action="Удалить"
+          busy={remove.isPending}
+          error={remove.error}
+          onConfirm={() => remove.mutate(undefined)}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </div>
+  )
+}
+
 const REMIND_PAUSE = 12 * 3600_000
 
 function FeesTab({ t }: { t: TournamentDetail }) {
@@ -68,6 +123,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
   const [asking, setAsking] = useState(false)
   const [sent, setSent] = useState<string | null>(null)
   const record = useSave((playerId: number) => acc.recordFee(t.id, playerId))
+  const fromBalance = useSave((playerId: number) => acc.feeFromBalance(t.id, playerId))
   const undo = useSave((feeId: number) => acc.remove(feeId))
   const remind = useSave(
     () => acc.remind(t.id),
@@ -119,7 +175,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
         )}
       </div>
       {sent && <p className="acc-note" role="status">{sent}</p>}
-      <ErrorNote error={record.error ?? undo.error} />
+      <ErrorNote error={record.error ?? fromBalance.error ?? undo.error} />
       <Card>
         <ul className="acc-list">
           {rows.map((p) => (
@@ -128,8 +184,8 @@ function FeesTab({ t }: { t: TournamentDetail }) {
                 <b>{p.name}</b>
                 <small className={clsx(!p.fee && t.started && 'acc-warn')}>
                   {p.fee
-                    ? <><CheckIcon size={14} aria-hidden /> {p.fee.amount ? `${aed(p.fee.amount)}, ${day(p.fee.occurred_on)}` : 'взнос не берём'}{p.left && ', снялся с турнира'}</>
-                    : <><Clock size={14} aria-hidden /> ждём{t.price > 0 && ` ${aed(t.price)}`}</>}
+                    ? <><CheckIcon size={14} aria-hidden /> {p.fee.amount ? `${aed(p.fee.amount)}, ${day(p.fee.occurred_on)}${p.fee.from_balance ? ', с баланса' : ''}` : 'взнос не берём'}{p.left && ', снялся с турнира'}</>
+                    : <><Clock size={14} aria-hidden /> ждём{t.price > 0 && ` ${aed(t.price)}`}{p.balance > 0 && `, на балансе ${money(p.balance)}`}</>}
                 </small>
               </span>
               {!locked && (p.fee ? (
@@ -137,9 +193,14 @@ function FeesTab({ t }: { t: TournamentDetail }) {
               ) : (
                 <span className="acc-pay">
                   {t.price > 0 && <Button variant="quiet" onClick={() => setCustom(p)}>Другая сумма</Button>}
+                  {t.price > 0 && p.balance >= t.price && (
+                    <Button disabled={fromBalance.isPending || record.isPending} onClick={() => fromBalance.mutate(p.id)}>
+                      С баланса
+                    </Button>
+                  )}
                   <Button
                     variant="primary"
-                    disabled={record.isPending}
+                    disabled={record.isPending || fromBalance.isPending}
                     onClick={() => (t.price > 0 ? record.mutate(p.id) : setCustom(p))}
                   >
                     Сдал взнос

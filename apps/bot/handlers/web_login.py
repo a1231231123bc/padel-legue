@@ -12,6 +12,7 @@ from aiogram.types import (
     Message,
 )
 from config import bot_settings
+from i18n import lang_of, tr
 
 logger = logging.getLogger(__name__)
 
@@ -50,23 +51,27 @@ async def _call(path: str, payload: dict) -> httpx.Response | None:
 async def start_login(message: Message, command: CommandObject) -> None:
     token = (command.args or "").removeprefix(_PREFIX)
     resp = await _call("options", {"token": token})
+    lang = lang_of(message.from_user)
     if resp is None or resp.status_code not in (200, 404):
-        await message.answer(_UNAVAILABLE)
+        await message.answer(tr(_UNAVAILABLE, lang))
         return
     if resp.status_code == 404:
-        await message.answer(_EXPIRED)
+        await message.answer(tr(_EXPIRED, lang))
         return
     options = resp.json()["options"]
     await message.answer(
-        "Вход в бухгалтерию на сайте. Какое число сейчас у вас на экране?\n\n"
-        "Если вы не открывали сайт, нажмите «Это не я».",
+        tr(
+            "Вход в бухгалтерию на сайте. Какое число сейчас у вас на экране?\n\n"
+            "Если вы не открывали сайт, нажмите «Это не я».",
+            lang,
+        ),
         reply_markup=InlineKeyboardMarkup(
             inline_keyboard=[
                 [
                     InlineKeyboardButton(text=code, callback_data=f"weblogin:{code}:{token}")
                     for code in options
                 ],
-                [InlineKeyboardButton(text="Это не я", callback_data=f"weblogin:no:{token}")],
+                [InlineKeyboardButton(text=tr("Это не я", lang), callback_data=f"weblogin:no:{token}")],
             ]
         ),
     )
@@ -87,12 +92,13 @@ async def answer_login(callback: CallbackQuery) -> None:
             "username": user.username,
         },
     )
+    lang = lang_of(user)
     if resp is not None and resp.status_code == 200:
-        text = _RESULT.get(resp.json().get("status", ""), _UNAVAILABLE)
+        text = tr(_RESULT.get(resp.json().get("status", ""), _UNAVAILABLE), lang)
     elif resp is not None and resp.status_code == 404:
-        text = _EXPIRED
+        text = tr(_EXPIRED, lang)
     else:
-        await callback.answer(_UNAVAILABLE, show_alert=True)
+        await callback.answer(tr(_UNAVAILABLE, lang), show_alert=True)
         return
     await callback.answer()
     if isinstance(callback.message, Message):

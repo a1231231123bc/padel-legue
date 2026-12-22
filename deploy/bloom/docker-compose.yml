@@ -73,6 +73,10 @@ services:
       DATABASE_URL: postgresql+asyncpg://bloom:${POSTGRES_PASSWORD}@postgres:5432/bloom
       REDIS_URL: redis://redis:6379/0
       ENVIRONMENT: production
+      MCP_ENABLED: "true"
+      COMMUNITY_CHAT_SHARED: "true"
+      REFUND_DEADLINE_HOURS: "5"
+      REFUND_DEADLINE_MORNING_HOURS: "24"
     ports:
       - "127.0.0.1:8100:8000"
     depends_on:

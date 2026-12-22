@@ -12,6 +12,7 @@ import {
 import { adminApi, type AdminDashboardData } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { BLOOM, BRAND_NAME, isBloom } from '@/lib/theme'
+import { tr, locale } from '@/i18n'
 
 // Success / positive colour: PadelBook green, Bloom accent.
 const OK_COLOR = isBloom ? BLOOM.accent : '#14b875'
@@ -54,17 +55,17 @@ export function AdminDashboardPage() {
     const status = axErr?.response?.status
     const detail = axErr?.response?.data?.detail ?? axErr?.message ?? ''
     const errMsg = status === 403
-      ? 'Нет доступа (требуется роль admin)'
-      : 'Ошибка загрузки данных'
+      ? tr('Нет доступа (требуется роль admin)')
+      : tr('Ошибка загрузки данных')
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 gap-4">
         <p className="text-red-400 font-semibold">{errMsg}</p>
         {detail && <p className="text-tg-muted text-xs text-center max-w-xs break-all">{status}: {detail}</p>}
         <button onClick={() => refetch()} className="text-tg-accent font-bold text-sm">
-          Попробовать снова
+          {tr('Попробовать снова')}
         </button>
         <button onClick={() => navigate(-1)} className="text-tg-muted text-sm">
-          Назад
+          {tr('Назад')}
         </button>
       </div>
     )
@@ -118,12 +119,12 @@ function Header({ onLogout, onRefresh, isFetching }: { onLogout: () => void; onR
 
 function KpiCards({ data }: { data: AdminDashboardData }) {
   const kpis = [
-    { icon: Users, label: 'Пользователи', value: data.users.total, sub: `+${data.users.new_week} за неделю`, color: OK_COLOR },
-    { icon: Trophy, label: 'Турниры', value: data.tournaments.total, sub: `${data.tournaments.by_status.active ?? 0} активных`, color: '#0e98ba' },
-    { icon: CreditCard, label: 'Платежи', value: data.payments.total, sub: `GMV ${formatAmount(data.payments.gmv)}`, color: '#f59e0b' },
-    { icon: Wallet, label: 'Кошельки', value: data.payments.wallets_total, sub: `Баланс ${formatAmount(data.payments.wallets_balance_sum)}`, color: '#8b5cf6' },
-    { icon: Calendar, label: 'Бронирования', value: data.bookings.total, sub: `${data.bookings.by_status.confirmed ?? 0} подтв.`, color: '#ec4899' },
-    { icon: Bell, label: 'Уведомления', value: data.notifications.total, sub: `${data.notifications.unread} непрочит.`, color: '#06b6d4' },
+    { icon: Users, label: tr('Пользователи'), value: data.users.total, sub: `+${data.users.new_week} ${tr('за неделю')}`, color: OK_COLOR },
+    { icon: Trophy, label: tr('Турниры'), value: data.tournaments.total, sub: `${data.tournaments.by_status.active ?? 0} ${tr('активных')}`, color: '#0e98ba' },
+    { icon: CreditCard, label: tr('Платежи'), value: data.payments.total, sub: `GMV ${formatAmount(data.payments.gmv)}`, color: '#f59e0b' },
+    { icon: Wallet, label: tr('Кошельки'), value: data.payments.wallets_total, sub: `${tr('Баланс')} ${formatAmount(data.payments.wallets_balance_sum)}`, color: '#8b5cf6' },
+    { icon: Calendar, label: tr('Бронирования'), value: data.bookings.total, sub: `${data.bookings.by_status.confirmed ?? 0} ${tr('подтв.')}`, color: '#ec4899' },
+    { icon: Bell, label: tr('Уведомления'), value: data.notifications.total, sub: `${data.notifications.unread} ${tr('непрочит.')}`, color: '#06b6d4' },
   ]
 
   return (
@@ -151,7 +152,7 @@ function UserGrowthChart({ data }: { data: Array<{ date: string; count: number }
   }, [])
 
   return (
-    <ChartCard title="Рост пользователей" subtitle="За 30 дней" icon={TrendingUp}>
+    <ChartCard title={tr('Рост пользователей')} subtitle={tr('За 30 дней')} icon={TrendingUp}>
       <ResponsiveContainer width="100%" height={180}>
         <AreaChart data={cumulative} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
           <defs>
@@ -175,7 +176,7 @@ function TournamentGrowthChart({ data }: { data: Array<{ date: string; count: nu
   const formatted = data.map((d) => ({ date: d.date.slice(5), count: d.count }))
 
   return (
-    <ChartCard title="Турниры" subtitle="За 30 дней" icon={Trophy}>
+    <ChartCard title={tr('Турниры')} subtitle={tr('За 30 дней')} icon={Trophy}>
       <ResponsiveContainer width="100%" height={160}>
         <BarChart data={formatted} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
           <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#8b8b8b' }} axisLine={false} tickLine={false} />
@@ -194,7 +195,7 @@ function TournamentsByStatusPie({ data }: { data: Record<string, number> }) {
   const chartData = entries.map(([name, value]) => ({ name, value }))
 
   return (
-    <MiniPieCard title="По статусу" data={chartData} />
+    <MiniPieCard title={tr('По статусу')} data={chartData} />
   )
 }
 
@@ -204,7 +205,7 @@ function TournamentsByFormatPie({ data }: { data: Record<string, number> }) {
   const chartData = entries.map(([name, value]) => ({ name, value }))
 
   return (
-    <MiniPieCard title="По формату" data={chartData} />
+    <MiniPieCard title={tr('По формату')} data={chartData} />
   )
 }
 
@@ -250,7 +251,7 @@ function LevelDistribution({ data }: { data: Record<string, number> }) {
     <div className="bg-tg-card border border-tg-border rounded-tg p-4">
       <div className="flex items-center gap-2 mb-3">
         <BarChart3 className="w-4 h-4 text-tg-accent" strokeWidth={2} />
-        <p className="text-tg-text text-sm font-bold">Уровни игроков</p>
+        <p className="text-tg-text text-sm font-bold">{tr('Уровни игроков')}</p>
       </div>
       <div className="space-y-2">
         {levels.map((level, i) => {
@@ -282,16 +283,16 @@ function LevelDistribution({ data }: { data: Record<string, number> }) {
 function PaymentsOverview({ data }: { data: AdminDashboardData['payments'] }) {
   const stats = [
     { label: 'GMV', value: formatAmount(data.gmv), icon: DollarSign, color: OK_COLOR },
-    { label: 'Средний чек', value: formatAmount(data.avg_amount), icon: Zap, color: '#0e98ba' },
-    { label: 'Рефанды', value: `${data.refunds_count} (${formatAmount(data.refunds_sum)})`, icon: RefreshCw, color: '#ef4444' },
-    { label: 'Комиссия', value: `${data.total_fees.toFixed(2)} AED`, icon: CreditCard, color: '#f59e0b' },
+    { label: tr('Средний чек'), value: formatAmount(data.avg_amount), icon: Zap, color: '#0e98ba' },
+    { label: tr('Рефанды'), value: `${data.refunds_count} (${formatAmount(data.refunds_sum)})`, icon: RefreshCw, color: '#ef4444' },
+    { label: tr('Комиссия'), value: `${data.total_fees.toFixed(2)} AED`, icon: CreditCard, color: '#f59e0b' },
   ]
 
   return (
     <div className="bg-tg-card border border-tg-border rounded-tg p-4">
       <div className="flex items-center gap-2 mb-4">
         <CreditCard className="w-4 h-4 text-tg-accent" strokeWidth={2} />
-        <p className="text-tg-text text-sm font-bold">Платежи</p>
+        <p className="text-tg-text text-sm font-bold">{tr('Платежи')}</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
         {stats.map((s) => (
@@ -334,7 +335,7 @@ function TopPlayersTable({ players }: { players: AdminDashboardData['users']['to
     <div className="bg-tg-card border border-tg-border rounded-tg p-4">
       <div className="flex items-center gap-2 mb-3">
         <Award className="w-4 h-4 text-tg-accent" strokeWidth={2} />
-        <p className="text-tg-text text-sm font-bold">Топ игроки</p>
+        <p className="text-tg-text text-sm font-bold">{tr('Топ игроки')}</p>
       </div>
       <div className="space-y-2">
         {players.map((p, i) => (
@@ -350,7 +351,7 @@ function TopPlayersTable({ players }: { players: AdminDashboardData['users']['to
             <div className="flex-1 min-w-0">
               <p className="text-tg-text text-sm font-bold truncate">{p.name}</p>
               <p className="text-tg-muted text-[10px]">
-                {p.level} · {p.games} игр · {p.wins} побед · ★{p.rating}
+                {p.level} · {p.games} {tr('игр')} · {p.wins} {tr('побед')} · ★{p.rating}
               </p>
             </div>
             <span className="text-tg-accent text-sm font-extrabold">{p.games}</span>
@@ -369,7 +370,7 @@ function RecentTournaments({ tournaments }: { tournaments: AdminDashboardData['t
     <div className="bg-tg-card border border-tg-border rounded-tg p-4">
       <div className="flex items-center gap-2 mb-3">
         <LayoutGrid className="w-4 h-4 text-tg-accent" strokeWidth={2} />
-        <p className="text-tg-text text-sm font-bold">Последние турниры</p>
+        <p className="text-tg-text text-sm font-bold">{tr('Последние турниры')}</p>
       </div>
       <div className="space-y-2">
         {tournaments.map((t) => (
@@ -402,9 +403,9 @@ function RecentPayments({ payments }: { payments: AdminDashboardData['payments']
     <div className="bg-tg-card border border-tg-border rounded-tg p-4">
       <div className="flex items-center gap-2 mb-3">
         <CreditCard className="w-4 h-4 text-tg-accent" strokeWidth={2} />
-        <p className="text-tg-text text-sm font-bold flex-1">Последние платежи</p>
+        <p className="text-tg-text text-sm font-bold flex-1">{tr('Последние платежи')}</p>
         <button onClick={() => navigate('/admin/payments')} className="text-tg-accent text-xs font-bold active:opacity-70">
-          Все →
+          {tr('Все →')}
         </button>
       </div>
       <div className="space-y-2">
@@ -412,10 +413,10 @@ function RecentPayments({ payments }: { payments: AdminDashboardData['payments']
           <div key={p.id} className="flex items-center gap-3 py-1">
             <div className="flex-1 min-w-0">
               <p className="text-tg-text text-sm font-bold">
-                #{p.id} {p.tournament_id ? `· Турнир #${p.tournament_id}` : ''}
+                #{p.id} {p.tournament_id ? `· ${tr('Турнир')} #${p.tournament_id}` : ''}
               </p>
               <p className="text-tg-muted text-[10px]">
-                User #{p.user_id} · {p.created_at ? new Date(p.created_at).toLocaleDateString('ru') : '—'}
+                User #{p.user_id} · {p.created_at ? new Date(p.created_at).toLocaleDateString(locale()) : '—'}
               </p>
             </div>
             <div className="text-right">

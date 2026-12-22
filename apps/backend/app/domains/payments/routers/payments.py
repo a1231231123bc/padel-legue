@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user, require_admin
+from app.domains.accounting.service import price_fils
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
 from app.domains.payments.schemas.payment import (
@@ -38,6 +39,8 @@ from app.domains.payments.schemas.payment import (
     RefundRequest,
     RefundResponse,
 )
+from app.domains.payments.services.balance import BalanceError, pay_fee_from_balance
+from app.domains.payments.services.leave_refund import refund_on_leave
 from app.domains.payments.services.post_payment import (
     edit_tournament_pay_dm_to_paid,
 )
@@ -48,6 +51,8 @@ from app.domains.payments.services.wallet import (
     get_or_create_wallet,
 )
 from app.domains.payments.services.ziina import ZiinaError, ziina_client
+from app.i18n import tr
+from app.models.tournament import ParticipantStatus, Tournament, TournamentParticipant
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
@@ -595,22 +600,16 @@ async def _tournament_checkout_impl(
 ) -> dict:
     user_id = current_user.id
 
-    t_row = (await db.execute(
-        text("SELECT format_settings FROM tournaments WHERE id = :tid"),
-        {"tid": body.tournament_id},
-    )).mappings().first()
-    if not t_row:
+    tournament = await db.get(Tournament, body.tournament_id)
+    if not tournament:
         raise HTTPException(status_code=404, detail="Tournament not found")
 
-    fs = t_row["format_settings"] or {}
-    expected_price_aed = fs.get("participation_price_aed")
-    if expected_price_aed is not None:
-        expected_fils = int(expected_price_aed) * 100
-        if body.amount != expected_fils:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Amount mismatch: expected {expected_fils} fils, got {body.amount}",
-            )
+    expected_fils = price_fils(tournament)
+    if expected_fils and body.amount != expected_fils:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Amount mismatch: expected {expected_fils} fils, got {body.amount}",
+        )
 
     amount_fils = body.amount
 
@@ -691,26 +690,26 @@ async def _tournament_checkout_impl(
     card_amount = amount_fils - wallet_apply
 
     if wallet_apply >= amount_fils:
-        await debit_wallet(
-            db, user_id, amount_fils,
-            tx_type=TransactionType.tournament_debit,
-            reference_type="tournament",
-            reference_id=body.tournament_id,
-            description=f"Payment for tournament #{body.tournament_id}",
+        place = await db.scalar(
+            select(TournamentParticipant.status).where(
+                TournamentParticipant.tournament_id == body.tournament_id,
+                TournamentParticipant.user_id == user_id,
+            )
         )
-
-        payment = Payment(
-            tournament_id=body.tournament_id,
-            user_id=user_id,
-            ziina_intent_id=f"wallet-tournament-{body.tournament_id}-{user_id}-{uuid4().hex[:8]}",
-            amount=amount_fils,
-            wallet_amount=amount_fils,
-            currency=body.currency,
-            status=PaymentStatus.completed,
-            paid_at=datetime.now(UTC),
+        if place != ParticipantStatus.confirmed.value:
+            raise HTTPException(status_code=409, detail=tr("Сначала запишитесь на турнир"))
+        try:
+            payment, new = await pay_fee_from_balance(
+                db, tournament_id=body.tournament_id, player=current_user, amount=amount_fils,
+                actor_id=user_id, currency=body.currency,
+            )
+        except BalanceError as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        if not new:
+            return {"status": "already_paid", "payment_id": payment.id, "redirect_url": ""}
+        await edit_tournament_pay_dm_to_paid(
+            db, user_id=user_id, tournament_id=body.tournament_id
         )
-        db.add(payment)
-        await db.flush()
 
         logger.info("Tournament %s paid from wallet (user %s)", body.tournament_id, user_id)
         return {
@@ -800,41 +799,14 @@ async def _tournament_refund_impl(
     current_user: User,
     db: AsyncSession,
 ) -> dict:
-    user_id = current_user.id
-
-    payment = (await db.execute(
-        select(Payment)
-        .where(
-            Payment.tournament_id == body.tournament_id,
-            Payment.user_id == user_id,
-            Payment.status == PaymentStatus.completed,
-        )
-        .with_for_update()
-    )).scalar_one_or_none()
-
-    if not payment:
-        return {"status": "no_payment", "credited": 0}
-
-    await credit_wallet(
-        db, user_id, payment.amount,
-        tx_type=TransactionType.tournament_refund_credit,
-        reference_type="tournament",
-        reference_id=body.tournament_id,
-        description=f"Refund for leaving tournament #{body.tournament_id}",
-    )
-
-    payment.status = PaymentStatus.refunded
-    payment.refunded_at = datetime.now(UTC)
-    await db.flush()
-
-    logger.info(
-        "Tournament %s: user %s left, %s fils credited to wallet",
-        body.tournament_id, user_id, payment.amount,
-    )
+    """Kept for app versions that ask for the refund before leaving; the leave
+    endpoint does it itself now."""
+    tournament = await db.get(Tournament, body.tournament_id)
+    credited = await refund_on_leave(db, tournament, current_user.id) if tournament else 0
     return {
-        "status": "refunded_to_wallet",
-        "credited": payment.amount,
-        "currency": payment.currency,
+        "status": "refunded_to_wallet" if credited else "no_refund",
+        "credited": credited,
+        "currency": "AED",
     }
 
 

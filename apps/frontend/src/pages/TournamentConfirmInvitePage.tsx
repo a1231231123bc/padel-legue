@@ -8,6 +8,8 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
 import { tg } from '@/lib/telegram'
 import { formatLabel } from '@/pages/tournament-detail/utils'
+import { RulesConsent } from '@/components/bloom/RulesConsent'
+import { tr } from '@/i18n'
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Черновик',
@@ -65,7 +67,7 @@ function formatParticipationPrice(settings: Record<string, number | string | boo
   if (typeof value === 'string' && value.trim()) {
     return value.trim()
   }
-  return 'Цена не указана'
+  return tr('Цена не указана')
 }
 
 export function TournamentConfirmInvitePage() {
@@ -155,7 +157,7 @@ export function TournamentConfirmInvitePage() {
   }
 
   function handleDecline() {
-    if (!window.confirm('Отказаться от места в турнире?')) return
+    if (!window.confirm(tr('Отказаться от места в турнире?'))) return
     declineWaitlist()
   }
 
@@ -183,12 +185,12 @@ export function TournamentConfirmInvitePage() {
             {tournament.title}
           </h1>
           <p className={cn('text-[16px] font-semibold leading-tight mt-2', statusTextClass)}>
-            {statusLabel}
+            {tr(statusLabel)}
           </p>
           <p className="text-[16px] text-tg-muted leading-tight mt-1">
-            {tournament.participant_count} / {tournament.max_participants} участников
+            {tournament.participant_count} / {tournament.max_participants} {tr('участников')}
             {tournament.waitlist_count > 0 && (
-              <span className="ml-2 text-tg-accent font-semibold">+{tournament.waitlist_count} в ожидании</span>
+              <span className="ml-2 text-tg-accent font-semibold">+{tournament.waitlist_count} {tr('в ожидании')}</span>
             )}
           </p>
 
@@ -218,11 +220,11 @@ export function TournamentConfirmInvitePage() {
                   onClick={handleOpenVenueMap}
                   className="text-[16px] text-tg-muted leading-snug mt-2 text-left active:opacity-70 underline underline-offset-2 decoration-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]/40"
                 >
-                  {tournament.venue_name || 'Локация не указана'}
+                  {tournament.venue_name || tr('Локация не указана')}
                 </button>
               ) : (
                 <p className="text-[16px] text-tg-muted leading-snug mt-2">
-                  {tournament.venue_name || 'Локация не указана'}
+                  {tournament.venue_name || tr('Локация не указана')}
                 </p>
               )}
             </div>
@@ -238,19 +240,21 @@ export function TournamentConfirmInvitePage() {
         </div>
 
         <div className="px-4 mt-4 mb-3">
-          <h2 className="text-[18px] font-semibold text-tg-text">Подтверждение участия</h2>
+          <h2 className="text-[18px] font-semibold text-tg-text">{tr('Подтверждение участия')}</h2>
         </div>
       </div>
 
       <div className="px-4 pb-6 flex-1">
         <div className="bg-tg-accent/10 border border-tg-accent/30 rounded-tg-sm p-4 mb-4">
           <p className="text-tg-text text-base font-semibold leading-snug">
-            Место освободилось! Вы приглашены в турнир.
+            {tr('Место освободилось! Вы приглашены в турнир.')}
           </p>
           <p className="text-tg-muted text-sm mt-2 leading-relaxed">
-            Подтвердите участие, чтобы занять место.
+            {tr('Подтвердите участие, чтобы занять место.')}
           </p>
         </div>
+
+        <RulesConsent className="mb-4" />
 
         <div className="flex flex-col gap-3">
           <button
@@ -258,14 +262,14 @@ export function TournamentConfirmInvitePage() {
             disabled={isConfirming || isDeclining}
             className="w-full py-4 rounded-tg-sm font-bold text-base bg-tg-accent text-[var(--brand-dark,#121438)] active:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isConfirming ? 'Подтверждение...' : 'Да, участвую'}
+            {isConfirming ? tr('Подтверждение...') : tr('Да, участвую')}
           </button>
           <button
             onClick={handleDecline}
             disabled={isConfirming || isDeclining}
             className="w-full py-4 rounded-tg-sm font-bold text-base border border-red-500/50 text-red-500 bg-red-500/5 active:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isDeclining ? 'Отказ...' : 'Нет, отказываюсь'}
+            {isDeclining ? tr('Отказ...') : tr('Нет, отказываюсь')}
           </button>
         </div>
       </div>

@@ -1,4 +1,4 @@
-"""Group notices about roster changes and attendance confirmation."""
+"""Organizer notices about roster changes, attendance, group announcement."""
 
 from __future__ import annotations
 
@@ -6,14 +6,15 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
+from httpx import ASGITransport, AsyncClient, Request, Response
+from sqlalchemy import select, text
 
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.domains.tournaments.timeutil import tournament_start_utc
 from app.main import app
+from app.models.notification import Notification
 from app.models.outbox import Outbox
 from app.models.tournament import Tournament, TournamentFormat, TournamentStatus
 from app.repositories.tournament import TournamentRepository
@@ -21,6 +22,7 @@ from app.services import telegram_notifications
 from app.services.attendance import ask_at, confirm_attendance, process_attendance, report_at
 from app.services.outbox_handlers import _build_send_payload
 
+_REAL_EDIT = telegram_notifications.edit_telegram_message
 CHAT = -100500
 THREAD = 7
 DATE, TIME = "2027-03-10", "19:00:00"  # 15:00 UTC in Dubai
@@ -35,6 +37,7 @@ def _config(monkeypatch):
     monkeypatch.setattr(settings, "tournament_timezone", "Asia/Dubai")
     monkeypatch.setattr(settings, "attendance_confirm_hours", 10)
     monkeypatch.setattr(settings, "attendance_report_hours", 3)
+    monkeypatch.setattr(settings, "attendance_auto_confirm_hours", 0)
     monkeypatch.setattr(settings, "bot_secret", "s3cret")
     monkeypatch.setattr(telegram_notifications, "edit_telegram_message", _no_send)
 
@@ -78,7 +81,7 @@ async def client(session_factory):
     app.dependency_overrides.clear()
 
 
-async def _sent(session_factory, chat_id=CHAT) -> list[dict]:
+async def _sent(session_factory, chat_id) -> list[dict]:
     async with session_factory() as s:
         rows = (await s.execute(select(Outbox).order_by(Outbox.id))).scalars().all()
         return [r.payload for r in rows if r.payload["chat_id"] == chat_id]
@@ -97,8 +100,8 @@ async def _join(session_factory, t, user):
         return await repo.join(await repo.get(t.id), user.id)
 
 
-async def test_group_hears_about_join_waitlist_leave(
-    client, session_factory, make_tournament, make_user
+async def test_organizer_hears_about_join_waitlist_leave_and_group_does_not(
+    client, organizer, session_factory, make_tournament, make_user
 ):
     t = await make_tournament(places=1)
     anna, boris = await make_user(first_name="Анна <3"), await make_user(first_name="Борис")
@@ -108,19 +111,25 @@ async def test_group_hears_about_join_waitlist_leave(
     # Used to be a 500 whenever somebody was on the wait list.
     assert (await client.post(f"/tournaments/{t.id}/leave")).status_code == 200
 
-    joined, waiting, left = await _sent(session_factory)
+    joined, waiting, left = await _sent(session_factory, organizer.telegram_id)
     assert joined["text"] == "✅ Новая запись: <b>Анна &lt;3</b>\n🎾 Кубок &lt;A&gt; · 1/1"
-    assert joined["message_thread_id"] == THREAD
     assert "В листе ожидания: <b>Борис</b>" in waiting["text"]
     assert "Запись отменена: <b>Анна" in left["text"]
     assert "Место предложено из листа ожидания: <b>Борис</b>" in left["text"]
+    # In-app copies are plain text.
+    async with session_factory() as s:
+        rows = (await s.execute(
+            select(Notification).where(Notification.user_id == organizer.id).order_by(Notification.id)
+        )).scalars().all()
+    assert rows[0].title == "✅ Новая запись: Анна <3"
     # ...and Boris himself is told.
     assert any("Место освободилось" in p["text"]
                for p in await _sent(session_factory, boris.telegram_id))
+    assert not await _sent(session_factory, CHAT)
 
 
-async def test_bot_decline_notifies_group_and_next_in_line(
-    client, session_factory, make_tournament, make_user
+async def test_bot_decline_notifies_organizer_and_next_in_line(
+    client, organizer, session_factory, make_tournament, make_user
 ):
     t = await make_tournament(places=1)
     anna, boris = await make_user(first_name="Анна"), await make_user(first_name="Борис")
@@ -132,20 +141,105 @@ async def test_bot_decline_notifies_group_and_next_in_line(
         headers={"X-Bot-Secret": "s3cret"},
     )
     assert resp.status_code == 200
-    (notice,) = await _sent(session_factory)
+    (notice,) = await _sent(session_factory, organizer.telegram_id)
     assert "Анна" in notice["text"] and "Борис" in notice["text"]
     assert await _sent(session_factory, boris.telegram_id)
+    assert not await _sent(session_factory, CHAT)
 
 
-async def test_no_notice_without_linked_chat(
-    client, db, organizer, session_factory, make_tournament, make_user
+async def test_roster_edits_reach_the_organizer_only(
+    client, organizer, session_factory, make_tournament, make_user
 ):
-    organizer.community_chat_id = None
-    await db.commit()
     t = await make_tournament()
-    client.user = await make_user()
-    assert (await client.post(f"/tournaments/join/{t.entry_code}")).status_code == 200
-    assert not await _sent(session_factory)
+    bystander, anna = await make_user(first_name="Зритель"), await make_user(first_name="Анна")
+    boris = await make_user(first_name="Борис")
+    await _join(session_factory, t, bystander)
+    client.user = await make_user(first_name="Admin2", role="admin")
+    base = f"/tournaments/{t.id}/participants"
+    assert (await client.post(f"{base}/manual", json={"user_id": anna.id})).status_code == 200
+    r = await client.post(f"{base}/{anna.id}/replace", json={"new_user_id": boris.id})
+    assert r.status_code == 200
+    assert (await client.post(f"{base}/{boris.id}/kick")).status_code == 200
+
+    texts = [p["text"] for p in await _sent(session_factory, organizer.telegram_id)]
+    assert [x.split(":")[0] for x in texts] == [
+        "✅ Новая запись", "♻️ Замена", "⛔ Админ убрал из состава",
+    ]
+    assert not await _sent(session_factory, bystander.telegram_id)
+    assert not await _sent(session_factory, CHAT)
+
+    client.user = organizer  # no message about one's own action
+    assert (await client.post(f"{base}/manual", json={"user_id": anna.id})).status_code == 200
+    assert len(await _sent(session_factory, organizer.telegram_id)) == 3
+
+
+def _form(**overrides) -> dict:
+    return {
+        "title": "Игра", "format": "americano", "date": DATE, "start_time": "19:00",
+        "venue_name": "Bloom <1>", "courts_count": 1, "min_level": "D-", "max_level": "C+",
+        "description": "Мячи & вода",
+        "format_settings": {"participation_price_aed": 120, **overrides},
+    }
+
+
+async def test_announcement_text_can_be_edited(
+    client, organizer, session_factory, make_tournament, make_user, monkeypatch
+):
+    posted, edited = [], []
+
+    async def _send(**kwargs):
+        posted.append(kwargs)
+        return 77
+
+    async def _edit(**kwargs):
+        edited.append(kwargs)
+
+    monkeypatch.setattr(telegram_notifications, "send_telegram_message", _send)
+    monkeypatch.setattr(telegram_notifications, "edit_telegram_message", _edit)
+    client.user = organizer
+
+    standard = (await client.post("/tournaments/announcement-text", json=_form())).json()["text"]
+    for part in ("Среда, 10 марта в 19:00", "Bloom <1>", "120 AED", "D- / C+", "Мячи & вода"):
+        assert part in standard
+
+    mine = "Играем <вечером>!"
+    r = await client.post("/tournaments/", json=_form(announcement_text=f"  {mine} "))
+    assert r.json()["format_settings"]["announcement_text"] == mine
+    tid = r.json()["id"]
+    assert (await client.post(f"/tournaments/{tid}/open")).status_code == 200
+    (post,) = posted
+    assert post["chat_id"] == CHAT and post["message_thread_id"] == THREAD
+    assert post["button_text"] == "Записаться"
+    assert post["text"].startswith("Играем &lt;вечером&gt;!\n\n<b>[□□□□] 0/4</b>")
+    assert "120 AED" not in post["text"]
+
+    # Editing the game updates the post in place; blank brings the standard text back.
+    r = await client.patch(f"/tournaments/{tid}", json=_form(announcement_text=""))
+    assert r.status_code == 200 and "announcement_text" not in r.json()["format_settings"]
+    assert len(posted) == 1 and edited[-1]["message_id"] == 77
+    assert "120 AED" in edited[-1]["text"] and "Bloom &lt;1&gt;" in edited[-1]["text"]
+
+    r = await client.post("/tournaments/", json=_form(announcement_text="я" * 1501))
+    assert r.status_code == 422
+
+
+async def test_english_organizer_gets_english_texts(
+    client, session_factory, make_tournament, make_user, organizer, db
+):
+    organizer.language = "en"
+    await db.commit()
+    client.user = organizer
+    standard = (await client.post("/tournaments/announcement-text", json=_form())).json()["text"]
+    assert "Wednesday, 10 March" in standard and "Открыта" not in standard
+
+    t = await make_tournament()
+    client.user = await make_user(first_name="Anna")
+    await _join(session_factory, t, client.user)
+    assert (await client.post(f"/tournaments/{t.id}/leave")).status_code == 200
+    dm = (await _sent(session_factory, organizer.telegram_id))[-1]
+    assert "Anna" in dm["text"] and "Запись отменена" not in dm["text"]
+    assert dm["button_text"] == "Open tournament"
+    assert not await _sent(session_factory, CHAT)
 
 
 async def test_ask_once_then_report_only_silent_players(
@@ -171,37 +265,78 @@ async def test_ask_once_then_report_only_silent_players(
         r = await client.post(
             "/internal/confirm-attendance", json=body, headers={"X-Bot-Secret": "s3cret"}
         )
-        assert r.json() == {"ok": True, "already_confirmed": already}
+        assert r.json() == {"ok": True, "already_confirmed": already, "language": "ru"}
 
     for _ in range(2):  # the second tick must not repeat the list
         await _tick(session_factory, START - timedelta(hours=3))
-    (group,) = await _sent(session_factory)
-    assert f'tg://user?id={silent.telegram_id}">Молчун' in group["text"]
-    assert "Да</a>" not in group["text"] and "Гость" not in group["text"]
     (org_dm,) = await _sent(session_factory, organizer.telegram_id)
-    assert "Молчун" in org_dm["text"] and "Гость" in org_dm["text"]
+    assert f'tg://user?id={silent.telegram_id}">Молчун' in org_dm["text"]
+    assert "Да</a>" not in org_dm["text"] and "Гость" in org_dm["text"]
+    assert not await _sent(session_factory, CHAT)
 
 
-async def test_late_signup_counts_as_confirmed(session_factory, make_tournament, make_user):
+async def test_silent_players_are_confirmed_automatically(
+    client, db, organizer, session_factory, make_tournament, make_user, monkeypatch
+):
+    monkeypatch.setattr(settings, "attendance_confirm_hours", 24)
+    monkeypatch.setattr(settings, "attendance_auto_confirm_hours", 10)
+    t = await make_tournament()
+    yes, silent, offered = [await make_user(first_name=n) for n in ("Да", "Молчун", "Резерв")]
+    for u in (yes, silent, offered):
+        await _join(session_factory, t, u)
+    await db.execute(text("UPDATE tournament_participants SET status = 'invited' WHERE user_id = :u"),
+                     {"u": offered.id})
+    await db.commit()
+
+    assert await _tick(session_factory, START - timedelta(hours=24, minutes=1)) == 0
+    assert await _tick(session_factory, START - timedelta(hours=24)) == 2
+
+    async def confirmed():
+        async with session_factory() as s:
+            return {p.user_id for p in (await TournamentRepository(s).get(t.id)).participants
+                    if p.attendance_confirmed_at}
+
+    async with session_factory() as s:
+        await confirm_attendance(s, await TournamentRepository(s).get(t.id), yes.id)
+        await s.commit()
+    await _tick(session_factory, START - timedelta(hours=10, minutes=1))
+    assert await confirmed() == {yes.id}
+    for hours in (10, 3):
+        await _tick(session_factory, START - timedelta(hours=hours))
+    assert await confirmed() == {yes.id, silent.id}
+    assert len(await _sent(session_factory, silent.telegram_id)) == 1
+    assert not await _sent(session_factory, organizer.telegram_id)
+
+    # Refusing still works afterwards, and the organizer hears about it.
+    r = await client.post(
+        "/internal/leave-from-callback", headers={"X-Bot-Secret": "s3cret"},
+        json={"telegram_id": silent.telegram_id, "tournament_code": t.entry_code},
+    )
+    assert r.status_code == 200
+    (org_dm,) = await _sent(session_factory, organizer.telegram_id)
+    assert "Молчун" in org_dm["text"]
+
+
+async def test_late_signup_counts_as_confirmed(organizer, session_factory, make_tournament, make_user):
     soon = datetime.now(UTC) + timedelta(hours=1)
     local = soon.astimezone(ZoneInfo("Asia/Dubai"))
     t = await make_tournament(date=local.strftime("%Y-%m-%d"), start_time=local.strftime("%H:%M:%S"))
     p = await _join(session_factory, t, await make_user())
     assert p.attendance_confirmed_at is not None
     assert await _tick(session_factory, datetime.now(UTC)) == 0
-    assert not await _sent(session_factory)
+    assert not await _sent(session_factory, organizer.telegram_id)
 
 
 async def test_freshly_asked_players_get_time_to_answer(
-    session_factory, make_tournament, make_user
+    organizer, session_factory, make_tournament, make_user
 ):
     t = await make_tournament()
     await _join(session_factory, t, await make_user())
     now = START - timedelta(hours=2)  # e.g. the server was down at the 10 hour mark
     assert await _tick(session_factory, now) == 1
-    assert not await _sent(session_factory)
+    assert not await _sent(session_factory, organizer.telegram_id)
     await _tick(session_factory, now + timedelta(minutes=31))
-    assert len(await _sent(session_factory)) == 1
+    assert len(await _sent(session_factory, organizer.telegram_id)) == 1
 
 
 async def test_moved_start_asks_again(session_factory, make_tournament, make_user):
@@ -253,3 +388,56 @@ def test_no_messages_at_night(start_time, ask, report):
 def test_steps_can_be_switched_off(monkeypatch):
     monkeypatch.setattr(settings, "attendance_confirm_hours", 0)
     assert ask_at(START) is None and report_at(START) is None
+
+
+async def test_announcement_image(client, organizer, db, session_factory, make_user, monkeypatch):
+    calls = []
+
+    class _FakeTelegram(AsyncClient):
+        async def post(self, url, *, json):
+            calls.append((url.rsplit("/", 1)[1], json))
+            return Response(200, json={"ok": True, "result": {"message_id": 77}},
+                            request=Request("POST", url))
+
+    # The module-wide fixture stubs editing; this test looks at the real payload.
+    monkeypatch.setattr(telegram_notifications, "edit_telegram_message", _REAL_EDIT)
+    monkeypatch.setattr(telegram_notifications.httpx, "AsyncClient", _FakeTelegram)
+    monkeypatch.setattr(settings, "webapp_url", "https://bloom.example/app/")
+
+    jpeg = b"\xff\xd8\xff\xe0picture"
+    client.user = await make_user()
+    assert (await client.post("/announcement-images/", content=jpeg)).status_code == 403
+    client.user = organizer
+    assert (await client.post("/announcement-images/", content=b"<svg/>")).status_code == 400
+    too_big = b"\xff\xd8\xff" + b"0" * (2 * 1024 * 1024)
+    assert (await client.post("/announcement-images/", content=too_big)).status_code == 413
+    token = (await client.post("/announcement-images/", content=jpeg)).json()["token"]
+
+    r = await client.get(f"/announcement-images/{token}.jpg")
+    assert r.content == jpeg and r.headers["content-type"] == "image/jpeg"
+    assert (await client.get(f"/announcement-images/{'0' * 32}.jpg")).status_code == 404
+    r = await client.post("/tournaments/", json=_form(announcement_image="../x"))
+    assert r.status_code == 422
+
+    tid = (await client.post("/tournaments/", json=_form(announcement_image=token))).json()["id"]
+    assert (await client.post(f"/tournaments/{tid}/open")).status_code == 200
+    method, sent = calls[-1]
+    assert method == "sendMessage"
+    assert sent["link_preview_options"] == {
+        "url": f"https://bloom.example/api/v1/announcement-images/{token}.jpg",
+        "prefer_large_media": True, "show_above_text": True,
+    }
+
+    # An old picture in use survives the next upload's clean-up; an unused one does not.
+    unused = (await client.post("/announcement-images/", content=jpeg)).json()["token"]
+    await db.execute(text("UPDATE announcement_images SET created_at = now() - interval '2 days'"))
+    await db.commit()
+    await client.post("/announcement-images/", content=jpeg)
+    assert (await client.get(f"/announcement-images/{token}.jpg")).status_code == 200
+    assert (await client.get(f"/announcement-images/{unused}.jpg")).status_code == 404
+
+    # Removing the picture updates the post.
+    await client.patch(f"/tournaments/{tid}", json=_form(announcement_image=""))
+    method, edited = calls[-1]
+    assert method == "editMessageText"
+    assert edited["link_preview_options"] == {"is_disabled": True}

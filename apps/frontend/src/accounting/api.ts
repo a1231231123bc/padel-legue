@@ -2,7 +2,7 @@ import { isAxiosError } from 'axios'
 import { api } from '@/lib/apiClient'
 
 /** All amounts are in fils (1 AED = 100). */
-export type Kind = 'fee' | 'income' | 'expense'
+export type Kind = 'fee' | 'income' | 'expense' | 'deposit' | 'payout'
 export type Category = 'courts' | 'balls' | 'prizes' | 'photo' | 'food' | 'other'
 
 export interface Entry {
@@ -14,6 +14,8 @@ export interface Entry {
   amount: number
   player_id: number | null
   is_paid: boolean
+  /** A fee taken from the player's balance, not handed over in cash. */
+  from_balance: boolean
   occurred_on: string
   due_on: string | null
   has_receipt: boolean
@@ -63,7 +65,9 @@ export interface TournamentDetail extends TournamentRow {
   plan: Plan | null
   previous_plan: Plan | null
   reminded_at: string | null
-  roster: { id: number; name: string; fee: Entry | null; left?: boolean }[]
+  /** Opens the game in the Mini App, for sharing with players. */
+  link: string
+  roster: { id: number; name: string; balance: number; fee: Entry | null; left?: boolean }[]
   entries: Entry[]
   settled: boolean
 }
@@ -88,8 +92,26 @@ export interface Move extends Entry {
   balance: number
 }
 
+export interface PlayerBalance {
+  id: number
+  name: string
+  username: string | null
+  balance: number
+}
+
+export interface BalanceMove {
+  id: number
+  amount: number
+  type: string
+  tournament: string | null
+  balance_after: number
+  created_at: string
+}
+
 export interface Cash {
   total: number
+  /** Part of the box that still belongs to the players. */
+  on_balances: number
   to_receive: number
   to_pay: number
   pending: (Entry & { tournament: string | null })[]
@@ -108,10 +130,39 @@ export interface EntryInput {
   has_receipt: boolean
 }
 
+export type Level = 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
+export type GameFormat = 'americano' | 'mexicano' | 'king_of_court' | 'round_robin'
+
+export interface GameSettings {
+  format: string
+  start_time: string
+  venue_name: string
+  courts_count: number
+  min_level: Level
+  max_level: Level
+  price_aed: number
+  mixed_pairs: boolean
+  score_entry: 'participants' | 'organizer'
+}
+
+export interface GamesInput extends GameSettings {
+  title: string
+  description: string | null
+  dates: string[]
+  open_registration: boolean
+}
+
 export interface Me {
   id: number
   name: string
   today: string
+}
+
+export interface AssistantConnection {
+  id: number
+  name: string
+  created_at: string
+  last_used_at: string | null
 }
 
 const A = '/accounting'
@@ -130,6 +181,12 @@ export const acc = {
   savePlan: (id: number, plan: Plan) => api.put(`${A}/tournaments/${id}/plan`, plan),
   recordFee: (id: number, playerId: number, amount?: number) =>
     api.put(`${A}/tournaments/${id}/fees/${playerId}`, { amount }),
+  feeFromBalance: (id: number, playerId: number) =>
+    api.post(`${A}/tournaments/${id}/fees/${playerId}/from-balance`),
+  balances: () => get<{ total: number; players: PlayerBalance[] }>('/balances'),
+  balance: (playerId: number) => get<{ balance: number; moves: BalanceMove[] }>(`/balances/${playerId}`),
+  changeBalance: (playerId: number, body: { amount: number; direction: 'in' | 'out'; request_id: string }) =>
+    api.post<{ balance: number }>(`${A}/balances/${playerId}`, body),
   remind: (id: number) =>
     api.post<{ sent: number; unreachable: number }>(`${A}/tournaments/${id}/remind`).then((r) => r.data),
   close: (id: number) => api.post(`${A}/tournaments/${id}/close`),
@@ -138,6 +195,17 @@ export const acc = {
     id ? api.put(`${A}/entries/${id}`, body) : api.post(`${A}/entries`, body),
   pay: (id: number) => api.post(`${A}/entries/${id}/pay`),
   remove: (id: number) => api.delete(`${A}/entries/${id}`),
+  assistant: () => get<{ url: string; connections: AssistantConnection[] }>('/assistant'),
+  disconnectAssistant: (id: number) => api.delete(`${A}/assistant/${id}`),
+  connectRequest: (request: string) =>
+    api.post<{ name: string; site: string }>(`${A}/assistant/request`, { request }).then((r) => r.data),
+  answerConnect: (request: string, allow: boolean) =>
+    api.post<{ redirect: string }>(`${A}/assistant/answer`, { request, allow }).then((r) => r.data),
+  lastGame: () => get<GameSettings | null>('/games/last'),
+  createGames: (body: GamesInput) =>
+    api.post<{ ids: number[] }>(`${A}/games`, body).then((r) => r.data.ids),
+  openGame: (id: number) => api.post(`${A}/games/${id}/open`),
+  deleteGame: (id: number) => api.delete(`${A}/games/${id}`),
   exportCsv: () => api.get<Blob>(`${A}/export.csv`, { responseType: 'blob' }).then((r) => r.data),
 }
 
@@ -207,6 +275,7 @@ export const FORMATS: Record<string, string> = {
 export function statusNote(t: Pick<TournamentRow, 'status' | 'started' | 'closed_at'>): string {
   if (t.closed_at) return 'закрыт'
   if (t.status === 'cancelled') return 'отменён'
+  if (t.status === 'draft') return 'черновик'
   if (t.status === 'completed') return 'не закрыт'
   return t.started ? 'идёт' : 'идёт запись'
 }

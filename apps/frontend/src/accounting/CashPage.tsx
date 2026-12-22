@@ -16,7 +16,7 @@ export function CashPage({ today }: { today: string }) {
   const query = useQuery({ queryKey: ['acc', 'cash'], queryFn: acc.cash })
   const data = query.data
   const moves = (data?.moves ?? []).filter(
-    (m) => filter === 'all' || (m.kind === 'expense') === (filter === 'out'),
+    (m) => filter === 'all' || (m.kind === 'expense' || m.kind === 'payout') === (filter === 'out'),
   )
 
   return (
@@ -32,7 +32,9 @@ export function CashPage({ today }: { today: string }) {
       {!data ? <Loading error={query.error} retry={() => void query.refetch()} /> : (
         <>
           <div className="acc-kpis acc-kpis-3">
-            <Kpi hero label="Сейчас в кассе" value={aed(data.total)} note="Всё, что получили, минус всё, что оплатили" />
+            <Kpi hero label="Сейчас в кассе" value={aed(data.total)} note={data.on_balances > 0
+              ? `Из них ${aed(data.on_balances)} лежат на балансах игроков`
+              : 'Всё, что получили, минус всё, что оплатили'} />
             <Kpi label="Ещё придёт" value={aed(data.to_receive)} note="Долги по взносам и обещанные деньги" />
             <Kpi label="Нужно заплатить" value={aed(data.to_pay)} note="Записанные, но не оплаченные расходы" />
           </div>
@@ -47,7 +49,7 @@ export function CashPage({ today }: { today: string }) {
               <Chips
                 label="Показать"
                 value={filter}
-                options={[['all', 'Всё'], ['in', 'Доходы'], ['out', 'Расходы']]}
+                options={[['all', 'Всё'], ['in', 'Пришло'], ['out', 'Ушло']]}
                 onChange={setFilter}
               />
             }

@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Trophy } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { tournamentsApi } from '@/lib/api'
+import { tr } from '@/i18n'
 
 const FORMAT_LABELS: Record<string, string> = {
   round_robin: 'Круговой',
@@ -33,7 +34,7 @@ export function ChampionsRibbon({ limit = 10 }: { limit?: number }) {
       <div className="flex items-center gap-2 mb-3">
         <Trophy className="h-4 w-4 text-amber-400" strokeWidth={2.5} />
         <h2 className="text-tg-text font-semibold text-sm uppercase tracking-wide">
-          Зал славы
+          {tr('Зал славы')}
         </h2>
       </div>
       <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x snap-mandatory">
@@ -47,7 +48,7 @@ export function ChampionsRibbon({ limit = 10 }: { limit?: number }) {
               {entry.title}
             </p>
             <p className="text-tg-muted text-[11px] mb-2">
-              {FORMAT_LABELS[entry.format] ?? entry.format} · {entry.date}
+              {tr(FORMAT_LABELS[entry.format] ?? entry.format)} · {entry.date}
             </p>
             <div className="flex flex-col gap-1">
               {entry.champions.map((c) => (

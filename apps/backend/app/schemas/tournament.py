@@ -1,4 +1,6 @@
+import re
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -6,6 +8,9 @@ from app.models.tournament import MatchStatus, TournamentFormat, TournamentStatu
 from app.models.user import UserLevel
 
 LEVEL_ORDER = ['D-', 'D', 'D+', 'C-', 'C', 'C+']
+# Leaves room for the roster within Telegram's 4096 characters.
+ANNOUNCEMENT_MAX_LENGTH = 1500
+
 LEVEL_RANK = {level: idx for idx, level in enumerate(LEVEL_ORDER)}
 
 # ── Shared user snippet ──────────────────────────────────────────────────────
@@ -75,7 +80,22 @@ class TournamentCreate(BaseModel):
                 raise ValueError(f'{key} must be between {minimum} and {maximum}')
             return value
 
+        # The organizer's own announcement text; blank means the standard one.
+        announcement = settings.get('announcement_text')
+        if announcement is not None:
+            if not isinstance(announcement, str) or len(announcement.strip()) > ANNOUNCEMENT_MAX_LENGTH:
+                raise ValueError(
+                    f'announcement_text must be a text of up to {ANNOUNCEMENT_MAX_LENGTH} characters'
+                )
+            settings['announcement_text'] = announcement.strip()
+
+        image = settings.get('announcement_image')
+        if image and not (isinstance(image, str) and re.fullmatch(r'[0-9a-f]{32}', image)):
+            raise ValueError('announcement_image must be the token of an uploaded picture')
+
         _require_required_int('participation_price_aed', 1, 100_000)
+        if settings.get('refund_deadline_hours') is not None:
+            _require_required_int('refund_deadline_hours', 0, 168)
 
         if self.format == TournamentFormat.americano:
             _require_int('points_per_match', 8, 40, 24)
@@ -103,6 +123,10 @@ class TournamentCreate(BaseModel):
         return self
 
 
+class AnnouncementTextResponse(BaseModel):
+    text: str
+
+
 class TournamentResponse(BaseModel):
     id: int
     title: str
@@ -117,6 +141,9 @@ class TournamentResponse(BaseModel):
     min_level: UserLevel = UserLevel.d_minus
     max_level: UserLevel = UserLevel.c_plus
     format_settings: dict = Field(default_factory=dict)
+    # Paid players who leave later than this get no money back.
+    refund_deadline_hours: int = 0
+    refund_until: datetime | None = None
     level_groups: list['LevelGroupResponse'] = []
     max_participants: int
     entry_code: str
@@ -199,6 +226,10 @@ class MatchResponse(BaseModel):
     model_config = {'from_attributes': True}
 
 
+class ScoreEntryRequest(BaseModel):
+    score_entry: Literal['participants', 'organizer']
+
+
 class SubmitScoreRequest(BaseModel):
     score_team1: str = Field(..., max_length=100)
     score_team2: str = Field(..., max_length=100)
@@ -247,6 +278,7 @@ class ReplaceParticipantRequest(BaseModel):
 
 
 class ManualParticipantAddRequest(BaseModel):
+    user_id: int | None = None  # a player already in the app
     username: str | None = Field(None, max_length=100)
     name: str | None = Field(None, max_length=200)
     level: str | None = None
@@ -279,8 +311,8 @@ class ManualParticipantAddRequest(BaseModel):
 
     @model_validator(mode='after')
     def validate_payload(self):
-        if not self.username and not self.name:
-            raise ValueError('Provide username or name')
+        if self.user_id is None and not self.username and not self.name:
+            raise ValueError('Provide user_id, username or name')
         return self
 
 

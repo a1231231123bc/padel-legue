@@ -4,7 +4,9 @@ Rules:
 - a past or started tournament owes price × confirmed players; a fee entry
   replaces that player's debt, whatever its amount (0 = the fee was waived);
 - a future tournament has no debts yet, only the money already received;
-- there is one common cash box: everything received minus everything paid.
+- there is one common cash box: everything received minus everything paid;
+- cash put on a player's balance is in the box but is not income until a fee is
+  taken from the balance.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from app.models.user import User
 
 CATEGORIES = ("courts", "balls", "prizes", "photo", "food", "other")
 FEE, INCOME, EXPENSE = EntryKind.fee.value, EntryKind.income.value, EntryKind.expense.value
+DEPOSIT, PAYOUT = EntryKind.deposit.value, EntryKind.payout.value
 
 
 def today() -> date:
@@ -94,6 +97,9 @@ def summarize(entries: Iterable[AccountingEntry], tournament: Tournament | None 
     t = Totals()
     paid_players: set[int | None] = set()
     for e in entries:
+        if e.kind in (DEPOSIT, PAYOUT):
+            t.cash += e.amount if e.kind == DEPOSIT else -e.amount
+            continue
         if e.kind == EXPENSE:
             t.expenses += e.amount
             t.by_category[e.category] += e.amount
@@ -107,6 +113,8 @@ def summarize(entries: Iterable[AccountingEntry], tournament: Tournament | None 
             paid_players.add(e.player_id)
         else:
             t.other_income += e.amount
+        if e.from_balance:
+            continue  # the cash came in with the deposit
         if e.is_paid:
             t.cash += e.amount
         else:
@@ -122,6 +130,21 @@ def summarize(entries: Iterable[AccountingEntry], tournament: Tournament | None 
 # ── Queries ──────────────────────────────────────────────────────────────────
 
 
+async def has_entries(
+    db: AsyncSession, tournament_id: int, *, besides_balance_fees: bool = False
+) -> bool:
+    """Money is recorded for the game, so it must not be deleted.
+
+    Fees taken from balances can be left out where deleting returns them.
+    """
+    query = select(AccountingEntry.id).where(
+        AccountingEntry.tournament_id == tournament_id, AccountingEntry.deleted_at.is_(None)
+    )
+    if besides_balance_fees:
+        query = query.where(AccountingEntry.from_balance.is_(False))
+    return await db.scalar(query.limit(1)) is not None
+
+
 async def load_entries(db: AsyncSession, tournament_id: int | None = None) -> list[AccountingEntry]:
     query = select(AccountingEntry).where(AccountingEntry.deleted_at.is_(None))
     if tournament_id is not None:
@@ -135,7 +158,6 @@ async def load_tournaments(db: AsyncSession) -> list[Tournament]:
 
     query = (
         select(Tournament)
-        .where(Tournament.status != TournamentStatus.draft)
         .options(selectinload(Tournament.participants).selectinload(TournamentParticipant.user))
         .order_by(Tournament.date.desc(), Tournament.id.desc())
     )

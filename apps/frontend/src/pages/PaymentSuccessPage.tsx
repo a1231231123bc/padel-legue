@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Volleyball } from 'lucide-react'
 import { paymentsApiClient, tournamentsApi } from '@/lib/api'
 import { tg } from '@/lib/telegram'
+import { tr } from '@/i18n'
 
 const AUTO_REDIRECT_MS = 3000
 const INITIAL_POLL_DELAY_MS = 1500
@@ -124,9 +125,9 @@ export function PaymentSuccessPage() {
         <CheckCircle2 className="h-10 w-10 text-tg-accent" strokeWidth={2} />
       </div>
 
-      <h1 className="text-tg-text font-extrabold text-2xl mb-2">Оплата прошла!</h1>
+      <h1 className="text-tg-text font-extrabold text-2xl mb-2">{tr('Оплата прошла!')}</h1>
       <p className="text-tg-muted text-sm mb-8 text-center max-w-[280px]">
-        Платёж успешно обработан. Спасибо за оплату!
+        {tr('Платёж успешно обработан. Спасибо за оплату!')}
       </p>
 
       <div className="w-full bg-tg-card rounded-tg p-5 mb-6 relative overflow-hidden">
@@ -134,10 +135,10 @@ export function PaymentSuccessPage() {
         <div className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-tg-bg rounded-full" />
 
         <div className="text-center mb-4">
-          <p className="ui-label mb-1">Статус</p>
+          <p className="ui-label mb-1">{tr('Статус')}</p>
           <div className="flex items-center justify-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-tg-accent" />
-            <span className="text-tg-accent font-extrabold text-lg">Оплачено</span>
+            <span className="text-tg-accent font-extrabold text-lg">{tr('Оплачено')}</span>
           </div>
         </div>
 
@@ -157,11 +158,11 @@ export function PaymentSuccessPage() {
         onClick={handleReturn}
         className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mb-3 text-center"
       >
-        Вернуться в приложение
+        {tr('Вернуться в приложение')}
       </button>
 
       <p className="text-tg-muted text-xs text-center">
-        Автоматический возврат через несколько секунд…
+        {tr('Автоматический возврат через несколько секунд…')}
       </p>
     </div>
   )

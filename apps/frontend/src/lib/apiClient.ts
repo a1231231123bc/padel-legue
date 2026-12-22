@@ -1,3 +1,4 @@
+import { getLang } from '@/i18n'
 /**
  * Single backend axios client + Telegram initData injection.
  *
@@ -25,6 +26,10 @@ export function getInitData(): string {
   return ''
 }
 
+/** Public address of an announcement picture. */
+export const announcementImageUrl = (token: string) =>
+  `${BASE_URL}/api/v1/announcement-images/${token}.jpg`
+
 export const api = axios.create({
   baseURL: `${BASE_URL}/api/v1`,
 })
@@ -34,6 +39,8 @@ api.interceptors.request.use((config) => {
   if (initData) {
     config.headers['X-Init-Data'] = initData
   }
+  // Server-side texts (errors, notifications) follow the app language.
+  config.headers['X-Lang'] = getLang()
   return config
 })
 
