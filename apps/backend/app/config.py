@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # confirmed, and nobody is listed at report_hours.
     attendance_auto_confirm_hours: int = 0
 
+    # One group for the whole club: a chat linked by any organizer or admin gets
+    # the announcements of everybody's games. Off: each organizer links their own.
+    community_chat_shared: bool = False
+
     # MCP server: admins connect ChatGPT, Claude and other assistants. Needs
     # ``webapp_url`` (the public https address) and the /mcp, OAuth and
     # /.well-known paths proxied to the backend (see deploy/bloom).

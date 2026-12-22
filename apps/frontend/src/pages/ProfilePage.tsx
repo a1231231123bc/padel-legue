@@ -252,6 +252,10 @@ export function ProfilePage() {
                     {isUnlinkingChat ? tr('Отвязка...') : tr('Отвязать чат')}
                   </button>
                 </>
+              ) : isBloom ? (
+                <p className="text-tg-muted text-xs">
+                  {tr('Добавьте бота в группу. Когда откроется запись на новую игру, анонс придёт туда.')}
+                </p>
               ) : (
                 <p className="text-tg-muted text-xs">
                   {tr('Добавьте бота в группу вашего комьюнити и отправьте')} <code className="bg-tg-secondary px-1 rounded">/link</code> {tr('— при открытии регистрации на ваши турниры анонс будет публиковаться в этот чат.')}

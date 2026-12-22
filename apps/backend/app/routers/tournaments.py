@@ -587,11 +587,13 @@ async def open_registration(
         link_url=deep_link,
         button_text=Msg("Открыть турнир"),
     )
-    # Announce to organizer's community chat (only tournaments by this organizer)
+    # Announce to the organizer's community chat, or to the club's shared one
     org = tournament.organizer
-    chat_id = getattr(org, "community_chat_id", None) if org else None
-    thread_id = getattr(org, "community_chat_thread_id", None) if org else None
-    if chat_id:
+    chat = await UserRepository(db).community_chat(org)
+    if chat is None:
+        logger.warning("No community chat linked, tournament %s not announced", tournament.id)
+    else:
+        chat_id, thread_id = chat
         participants_count = await repo.count_participants(tournament.id)
         court_repo = CourtRepository(db)
         court = await court_repo.get_by_name(tournament.venue_name or "")

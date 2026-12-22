@@ -27,7 +27,6 @@ from app.domains.payments.services.wallet_reconcile import (
     summary as wallet_summary,
 )
 from app.i18n import Msg, lang_of, normalize_lang, tr, use_user_language
-from app.models.user import UserRole
 from app.repositories.court import CourtRepository
 from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
@@ -64,6 +63,7 @@ class OrganizerCommunityChatBody(BaseModel):
     telegram_id: int
     chat_id: int
     message_thread_id: int | None = None
+    auto: bool = False  # the bot was added to the group, nobody typed /link
 
 
 class JoinFromCallbackBody(BaseModel):
@@ -105,19 +105,43 @@ async def set_organizer_community_chat(
     _: None = Depends(_verify_bot_secret),
     db: AsyncSession = Depends(get_db),
 ):
-    """Link a group/channel chat to an organizer. Called by the bot when /link is used."""
+    """Link a group/channel chat to an organizer: on /link, or when they add the bot."""
+    if body.auto and not settings.community_chat_shared:
+        return {"ok": False}
     repo = UserRepository(db)
     user = await repo.get_by_telegram_id(body.telegram_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    if user.role not in (UserRole.organizer.value, UserRole.admin.value, UserRole.superadmin.value):
-        raise HTTPException(status_code=403, detail="Only organizers can link community chat")
-    if not user.organizer_approved and user.role == UserRole.organizer.value:
-        raise HTTPException(status_code=403, detail="Organizer not approved")
-    user.community_chat_id = body.chat_id
-    user.community_chat_thread_id = body.message_thread_id
+    if not user.can_link_community_chat:
+        raise HTTPException(status_code=403, detail="Only approved organizers can link community chat")
+    current = await repo.community_chat(user)
+    # Added again to the same group: keep the topic chosen with /link.
+    if not (body.auto and current and current[0] == body.chat_id):
+        await repo.link_community_chat(user, body.chat_id, body.message_thread_id)
     await db.commit()
-    return {"ok": True, "chat_id": body.chat_id, "language": lang_of(user)}
+    return {
+        "ok": True,
+        "chat_id": body.chat_id,
+        "language": lang_of(user),
+        "shared": settings.community_chat_shared,
+    }
+
+
+class CommunityChatMovedBody(BaseModel):
+    old_chat_id: int
+    new_chat_id: int
+
+
+@router.post("/community-chat-moved")
+async def community_chat_moved(
+    body: CommunityChatMovedBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+):
+    """Telegram gave the group a new id (it became a supergroup)."""
+    await UserRepository(db).move_community_chat(body.old_chat_id, body.new_chat_id)
+    await db.commit()
+    return {"ok": True}
 
 
 @router.post("/join-from-callback")
@@ -191,7 +215,9 @@ async def join_from_callback(
         reply_markup=reply_markup,
         image_url=announcement_image_url(tournament),
     )
-    if not tournament.community_announcement_message_id:
+    chat = await user_repo.community_chat(tournament.organizer)
+    # A button in a chat that is no longer linked must not become the main post.
+    if not tournament.community_announcement_message_id and chat and chat[0] == body.chat_id:
         tournament.community_announcement_message_id = body.message_id
 
     deep_link = tournament_deep_link(tournament.entry_code)

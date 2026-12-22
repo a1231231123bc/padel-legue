@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.user import User, UserLevel
+from app.repositories.user import UserRepository
 from app.schemas.user import RatingBoard, UserOut, UserUpdate
 from app.services.rating_board import get_rating_board
 from app.services.user import UserService
@@ -27,8 +28,14 @@ async def delete_me(
 @router.get("/me", response_model=UserOut)
 async def get_me(
     current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
 ) -> UserOut:
-    return UserOut.model_validate(current_user)
+    out = UserOut.model_validate(current_user)
+    if current_user.can_link_community_chat:
+        # With one chat for the club, everybody who runs games sees it as linked.
+        chat = await UserRepository(session).community_chat(current_user)
+        out.community_chat_id = chat[0] if chat else None
+    return out
 
 
 @router.patch("/me", response_model=UserOut)

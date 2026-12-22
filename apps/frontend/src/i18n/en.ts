@@ -586,4 +586,6 @@ export const EN: Record<string, string> = {
   "Участники получат сообщение об отмене. Оплата картой вернётся им на баланс.": "Players will be told it is cancelled. Card payments go back to their balance.",
   "Сыгранные матчи перестанут учитываться в рейтинге игроков.": "Its matches will no longer count towards player ratings.",
   "Не удалось удалить турнир. Попробуйте ещё раз.": "Could not delete the tournament. Please try again.",
+  "Добавьте бота в группу. Когда откроется запись на новую игру, анонс придёт туда.": "Add the bot to a group. When sign-up for a new game opens, the announcement will be posted there.",
+  "Анонс уйдёт в группу, когда вы откроете запись.": "The announcement goes to the group when you open sign-up.",
 }
