@@ -54,6 +54,8 @@ EN: dict[str, str] = {
     "🎾 Турнир «{title}» начался!": "🎾 “{title}” has started!",
     "Сетка сформирована. Открой турнир — посмотри свой матч.": "The draw is ready. Open the tournament to see your match.",
     "⛔ Турнир отменен: {title}": "⛔ Tournament cancelled: {title}",
+    "У этой игры есть записи в бухгалтерии. Сначала удалите их там.":
+        "This game has accounting entries. Delete them there first.",
     "🏁 Турнир завершен: {title}": "🏁 Tournament finished: {title}",
     "Проверьте итоговую таблицу": "Check the final standings",
     "✅ Вы добавлены в турнир: {title}": "✅ You've been added to: {title}",

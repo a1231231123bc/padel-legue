@@ -122,6 +122,16 @@ def summarize(entries: Iterable[AccountingEntry], tournament: Tournament | None 
 # ── Queries ──────────────────────────────────────────────────────────────────
 
 
+async def has_entries(db: AsyncSession, tournament_id: int) -> bool:
+    """Money is recorded for the game, so it must not be deleted."""
+    found = await db.scalar(
+        select(AccountingEntry.id)
+        .where(AccountingEntry.tournament_id == tournament_id, AccountingEntry.deleted_at.is_(None))
+        .limit(1)
+    )
+    return found is not None
+
+
 async def load_entries(db: AsyncSession, tournament_id: int | None = None) -> list[AccountingEntry]:
     query = select(AccountingEntry).where(AccountingEntry.deleted_at.is_(None))
     if tournament_id is not None:
