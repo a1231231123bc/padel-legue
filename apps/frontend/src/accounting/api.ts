@@ -184,6 +184,11 @@ export interface Stats {
     women: number
     men: number
     levels: { level: Level; count: number }[]
+    came_without_game: number
+    /** Whatever period is chosen on the page. */
+    new_today: number
+    new_week: number
+    new_month: number
     unreachable: {
       id: number
       name: string
@@ -194,7 +199,7 @@ export interface Stats {
     }[]
     top: { id: number; name: string; games: number }[]
   }
-  events: { new: number; joined: number; waitlisted: number; left: number; removed: number }
+  events: { new: number; joined: number; waitlisted: number; left: number; left_late: number; removed: number }
   days: StatsDay[]
   games: StatsGame[]
   messages: { sent: number; unreachable: number; failed: number; waiting: number }

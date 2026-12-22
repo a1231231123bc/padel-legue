@@ -89,6 +89,7 @@ ul.acc-guide { list-style: disc; }
 .acc-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .acc-kpis { display: grid; grid-template-columns: minmax(250px, 1.5fr) repeat(3, minmax(0, 1fr)); gap: 16px; }
 .acc-kpis-3 { grid-template-columns: minmax(250px, 1.5fr) repeat(2, minmax(0, 1fr)); }
+.acc-kpis-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .acc-kpi { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
 .acc-kpi strong { font-size: 26px; line-height: 1.1; font-weight: 700; }
 .acc-kpi-hero strong { font-size: 40px; color: var(--bloom-accent); }
@@ -190,7 +191,7 @@ button.acc-list-text:hover b { text-decoration: underline; }
 .acc-loading { width: 36px; height: 36px; margin: 48px auto; border-radius: 50%; border: 3px solid var(--bloom-border); border-top-color: var(--bloom-accent); animation: acc-spin 1s linear infinite; }
 
 @media (max-width: 1100px) {
-  .acc-kpis { grid-template-columns: 1fr 1fr; }
+  .acc-kpis, .acc-kpis-4 { grid-template-columns: 1fr 1fr; }
   .acc-cols { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 960px) {
@@ -210,6 +211,7 @@ button.acc-list-text:hover b { text-decoration: underline; }
   .acc-kpis { gap: 12px; }
   .acc-kpis > .acc-kpi-hero { grid-column: 1 / -1; }
   .acc-kpis > :last-child:nth-child(even) { grid-column: 1 / -1; }
+  .acc-kpis-4 > :last-child:nth-child(even) { grid-column: auto; }
   .acc-kpi strong { font-size: 21px; }
   .acc-kpi-hero strong { font-size: 38px; }
   .acc-tabs { justify-content: space-between; gap: 8px; }

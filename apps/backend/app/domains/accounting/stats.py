@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.domains.accounting import service as svc
 from app.domains.accounting.auth import accounting_user
-from app.domains.tournaments.timeutil import tournament_tz
+from app.domains.tournaments.timeutil import tournament_start_utc, tournament_tz
 from app.models.notification import Notification
 from app.models.outbox import Outbox, OutboxStatus
 from app.models.tournament import ParticipantStatus, Tournament, TournamentStatus
@@ -40,6 +40,8 @@ EVENTS = {
 }
 #: Telegram's answers when the player never pressed Start, or blocked the bot.
 UNREACHABLE = "chat not found|initiate conversation|blocked by the user|user is deactivated"
+#: A refusal closer to the start than this leaves little time to find a replacement.
+LATE = timedelta(hours=24)
 HELD = {TournamentStatus.active, TournamentStatus.completed}
 
 
@@ -161,6 +163,7 @@ async def stats(
 
     # ── Sign-ups and departures ──────────────────────────────────────────────
     codes = {t.entry_code: t.id for t in tournaments}
+    starts = {t.id: tournament_start_utc(t.date, t.start_time) for t in tournaments}
     query = select(Notification.type, Notification.created_at, Notification.link_url).where(
         Notification.type.in_(EVENTS)
     )
@@ -176,6 +179,10 @@ async def stats(
         if since is None or created_at >= since:
             total[event] += 1
             by_day[_local_day(created_at)][event] += 1
+            start = starts[game_id]
+            if event == "left" and start and start - created_at < LATE:
+                total["left_late"] += 1
+    arrived = [_local_day(u.created_at) for u in came]
     for u in came:
         if since is None or u.created_at >= since:
             total["new"] += 1
@@ -206,10 +213,16 @@ async def stats(
             "women": sum(1 for u in users if u.gender == "female"),
             "men": sum(1 for u in users if u.gender == "male"),
             "levels": [{"level": lv.value, "count": levels[lv.value]} for lv in UserLevel],
+            "came_without_game": sum(1 for u in came if u.id not in signed_up),
+            "new_today": sum(1 for d in arrived if d == today),
+            "new_week": sum(1 for d in arrived if d > today - timedelta(days=7)),
+            "new_month": sum(1 for d in arrived if d > today - timedelta(days=30)),
             "unreachable": unreachable,
             "top": [{"id": u.id, "name": u.full_name, "games": games[u.id]} for u in top[:10]],
         },
-        "events": {key: total[key] for key in ("new", "joined", "waitlisted", "left", "removed")},
+        "events": {key: total[key] for key in (
+            "new", "joined", "waitlisted", "left", "left_late", "removed"
+        )},
         "days": [
             {"date": d, "new": by_day[d]["new"], "joined": by_day[d]["joined"],
              "left": by_day[d]["left"] + by_day[d]["removed"]}

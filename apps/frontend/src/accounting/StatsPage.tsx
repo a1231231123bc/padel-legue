@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { acc, day, plural } from './api'
 import type { Stats, StatsDay, StatsGame } from './api'
@@ -27,10 +27,12 @@ export function StatsPage({ today }: { today: string }) {
     queryKey: ['acc', 'stats', from],
     queryFn: () => acc.stats(from),
     refetchInterval: 60_000,
+    placeholderData: keepPreviousData, // the numbers stay put while the period changes
   })
   return (
     <>
       <header className="acc-head"><h1>Статистика</h1></header>
+      {query.data && <People data={query.data} />}
       <Chips
         label="Период"
         value={period}
@@ -52,37 +54,51 @@ function filled(games: StatsGame[]) {
   return { taken, places, percent: percent(taken, places) }
 }
 
+function People({ data }: { data: Stats }) {
+  const p = data.players
+  const added = p.total - p.came
+  return (
+    <div className="acc-kpis">
+      <Kpi
+        hero
+        label="Людей в боте"
+        value={p.came}
+        note={added
+          ? `Сами открыли бота или приложение. Ещё ${added} добавили организаторы, всего в базе ${p.total}`
+          : 'Все сами открыли бота или приложение'}
+      />
+      <Kpi label="Новых сегодня" value={p.new_today} />
+      <Kpi label="Новых за 7 дней" value={p.new_week} />
+      <Kpi label="Новых за 30 дней" value={p.new_month} />
+    </div>
+  )
+}
+
 function Content({ data, note, today }: { data: Stats; note: string; today: string }) {
   const { players: p, events: e, messages: m } = data
-  const gone = e.left + e.removed
   const open = data.games.filter((g) => g.status === 'registration' && g.date >= today)
   const held = data.games.filter((g) => !open.includes(g))
   const main = filled(open.length ? open : held)
-  const notCame = p.total - p.came
   const step = { 1: 'по дням', 7: 'по неделям', 30: 'по месяцам' }[bucketSize(data.days.length)]
 
   return (
     <>
-      <div className="acc-kpis">
+      <div className="acc-kpis acc-kpis-4">
+        <Kpi label={`Записи ${note}`} value={e.joined} note={e.waitlisted ? `Ещё в лист ожидания ${e.waitlisted}` : undefined} />
         <Kpi
-          hero
-          label="Всего игроков"
-          value={p.total}
-          note={notCame ? `Сами зашли ${p.came}, ещё ${notCame} добавили организаторы` : 'Все зашли сами'}
-        />
-        <Kpi label={`Новые игроки ${note}`} value={e.new} note="Сами открыли бота или приложение" />
-        <Kpi
-          label={`Записи на игры ${note}`}
-          value={e.joined}
-          note={gone
-            ? `Отказались ${e.left}${e.removed ? `, убрали организаторы ${e.removed}` : ''}`
-            : 'Отказов не было'}
+          label={`Отказы ${note}`}
+          value={e.left}
+          note={[
+            e.left_late && `Меньше чем за сутки ${e.left_late}`,
+            e.removed && `Убрали организаторы ${e.removed}`,
+          ].filter(Boolean).join('. ') || undefined}
         />
         <Kpi
           label={open.length ? 'Заполнены ближайшие игры' : 'Заполняемость игр'}
           value={main.places ? `${main.percent}%` : '—'}
           note={main.places ? `Занято ${main.taken} из ${plural(main.places, 'места', 'мест', 'мест')}` : 'Игр за этот период нет'}
         />
+        <Kpi label="В боте, но без игр" value={p.came_without_game} note="Ещё ни разу не записались" />
       </div>
 
       <div className="acc-cols acc-cols-even">
@@ -287,30 +303,38 @@ function GamesTable({ games, today }: { games: StatsGame[]; today: string }) {
 }
 
 const REASONS = {
-  never_came: 'бот и приложение ещё ни разу не открыты',
-  bot_closed: 'бот не запущен или заблокирован',
-  no_telegram: 'нет привязки к Telegram',
+  never_came: 'Бот и приложение ещё ни разу не открыты',
+  bot_closed: 'Бот не запущен или заблокирован',
+  no_telegram: 'Нет привязки к Telegram',
 }
 
 function Unreachable({ data }: { data: Stats }) {
-  const [all, setAll] = useState(false)
+  const [open, setOpen] = useState(false)
   const rows = data.players.unreachable
   if (!rows.length) return <p className="acc-muted">Недоступных игроков нет.</p>
+  const reasons = Object.keys(REASONS) as (keyof typeof REASONS)[]
   return (
     <>
       <h2>Не получат сообщения: {rows.length}</h2>
-      <ul className="acc-list">
-        {(all ? rows : rows.slice(0, 5)).map((r) => (
-          <li key={r.id}>
-            <span className="acc-list-text">
-              <b>{r.name}</b>
-              <small>{r.username && `@${r.username}, `}{REASONS[r.reason]}</small>
-            </span>
-            {r.waiting_for_game && <small>есть в ближайшей игре</small>}
-          </li>
+      <dl className="acc-facts">
+        {reasons.map((key) => (
+          <div key={key}><dt>{REASONS[key]}</dt><dd>{rows.filter((r) => r.reason === key).length}</dd></div>
         ))}
-      </ul>
-      {rows.length > 5 && <Button onClick={() => setAll(!all)}>{all ? 'Свернуть' : `Показать всех, ${rows.length}`}</Button>}
+      </dl>
+      {open && (
+        <ul className="acc-list">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <span className="acc-list-text">
+                <b>{r.name}</b>
+                <small>{r.username && `@${r.username}, `}{REASONS[r.reason].toLowerCase()}</small>
+              </span>
+              {r.waiting_for_game && <small>есть в ближайшей игре</small>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button onClick={() => setOpen(!open)}>{open ? 'Скрыть имена' : 'Показать имена'}</Button>
     </>
   )
 }

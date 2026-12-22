@@ -34,6 +34,7 @@ async def test_players_and_reach(api, db, world, make_user):  # noqa: F811
     p = world.players
     p[0].language = "ru"
     p[1].photo_url = "https://t.me/i/1.jpg"
+    p[1].created_at = datetime.now(UTC) - timedelta(days=3)
     db.add_all(p[:2])
     hand = await make_user(first_name="Вручную", telegram_id=-5)
     db.add_all([
@@ -49,6 +50,7 @@ async def test_players_and_reach(api, db, world, make_user):  # noqa: F811
     players = s["players"]
     assert (players["total"], players["came"], players["signed_up"], players["played"]) == (6, 2, 4, 4)
     assert (players["can_write"], players["returned"]) == (1, 0)
+    assert [players[k] for k in ("new_today", "new_week", "new_month", "came_without_game")] == [1, 2, 2, 0]
     reasons = {r["id"]: r["reason"] for r in players["unreachable"]}
     assert reasons[p[1].id] == "bot_closed"
     assert reasons[p[2].id] == "never_came"
@@ -87,7 +89,7 @@ async def test_events_games_and_period(api, db, world):  # noqa: F811
     await db.commit()
 
     s = await _stats(api)
-    assert s["events"] == {"new": 0, "joined": 3, "waitlisted": 1, "left": 1, "removed": 1}
+    assert s["events"] == {"new": 0, "joined": 3, "waitlisted": 1, "left": 1, "left_late": 1, "removed": 1}
     assert sum(d["joined"] for d in s["days"]) == 3
     assert len(s["days"]) in (20, 21, 22)
     assert [g["title"] for g in s["games"]] == ["Скоро", "Кубок"]
@@ -116,7 +118,7 @@ async def test_leaving_through_the_bot_is_counted(api, db, world, monkeypatch): 
     )
     assert r.status_code == 200, r.text
     s = await _stats(api)
-    assert s["events"]["left"] == 1
+    assert (s["events"]["left"], s["events"]["left_late"]) == (1, 0)  # three days ahead
     assert s["games"][0]["left"] == 1
 
 
