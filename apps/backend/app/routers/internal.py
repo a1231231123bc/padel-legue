@@ -356,6 +356,13 @@ async def leave_from_callback(
             raise HTTPException(status_code=400, detail="You are not in this tournament")
         raise HTTPException(status_code=400, detail=str(exc))
 
+    # The same record as leaving from the app: the statistics count both.
+    await NotificationRepository(db).create_many(
+        user_ids=[user.id],
+        type="tournament_left",
+        title=Msg("↩️ Вы вышли из турнира: {title}", title=tournament.title),
+        link_url=tournament_deep_link(tournament.entry_code),
+    )
     lines = [left_line(user)]
     if promoted and promoted.user:
         lines.append(invited_line(promoted.user))

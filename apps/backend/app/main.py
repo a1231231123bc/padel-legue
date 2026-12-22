@@ -11,6 +11,7 @@ from app.config import settings
 from app.domains.accounting import auth as accounting_auth
 from app.domains.accounting import games as accounting_games
 from app.domains.accounting import router as accounting
+from app.domains.accounting import stats as accounting_stats
 from app.domains.assistant import router as assistant
 from app.domains.payments.routers import payments as payments_router
 from app.domains.payments.routers import wallet as wallet_router
@@ -146,6 +147,7 @@ app.include_router(accounting_auth.router, prefix="/api/v1/accounting/auth", tag
 app.include_router(accounting_auth.bot_router, prefix="/api/v1/internal", tags=["internal"])
 app.include_router(accounting_games.router, prefix="/api/v1/accounting/games", tags=["accounting"])
 app.include_router(accounting.router, prefix="/api/v1/accounting", tags=["accounting"])
+app.include_router(accounting_stats.router, prefix="/api/v1/accounting", tags=["accounting"])
 app.include_router(
     assistant.router, prefix="/api/v1/accounting/assistant", tags=["assistant"]
 )
