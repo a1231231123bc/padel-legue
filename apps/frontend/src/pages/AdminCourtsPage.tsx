@@ -5,6 +5,7 @@ import { ArrowLeft, MapPin, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { adminApi, type Court } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/utils'
+import { tr } from '@/i18n'
 
 const COURT_TYPE_LABELS: Record<string, string> = {
   indoor: 'Крытый',
@@ -51,7 +52,7 @@ export function AdminCourtsPage() {
     },
     onError: (err) => {
       const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
-      setDeleteError(msg || 'Не удалось удалить')
+      setDeleteError(msg || tr('Не удалось удалить'))
     },
   })
 
@@ -68,10 +69,10 @@ export function AdminCourtsPage() {
     const detail = axErr?.response?.data?.detail ?? axErr?.message ?? ''
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 gap-4">
-        <p className="text-red-400 font-semibold">Ошибка загрузки</p>
+        <p className="text-red-400 font-semibold">{tr('Ошибка загрузки')}</p>
         {detail && <p className="text-tg-muted text-xs text-center max-w-xs break-all">{detail}</p>}
-        <button onClick={() => refetch()} className="text-tg-accent font-bold text-sm">Попробовать снова</button>
-        <button onClick={() => navigate(-1)} className="text-tg-muted text-sm">Назад</button>
+        <button onClick={() => refetch()} className="text-tg-accent font-bold text-sm">{tr('Попробовать снова')}</button>
+        <button onClick={() => navigate(-1)} className="text-tg-muted text-sm">{tr('Назад')}</button>
       </div>
     )
   }
@@ -86,8 +87,8 @@ export function AdminCourtsPage() {
           <ArrowLeft className="w-4 h-4" strokeWidth={2} />
         </button>
         <div className="flex-1 min-w-0">
-          <h1 className="text-tg-text text-lg font-extrabold">Корты</h1>
-          <p className="text-tg-muted text-xs">{courts.length} кортов</p>
+          <h1 className="text-tg-text text-lg font-extrabold">{tr('Корты')}</h1>
+          <p className="text-tg-muted text-xs">{tr('{n} кортов', { n: courts.length })}</p>
         </div>
         <button
           onClick={() => refetch()}
@@ -110,11 +111,11 @@ export function AdminCourtsPage() {
               <div className="flex items-center gap-2">
                 <p className="text-tg-text font-extrabold text-base truncate">{court.name}</p>
                 {!court.is_active && (
-                  <span className="text-tg-muted text-xs font-medium shrink-0">(скрыт)</span>
+                  <span className="text-tg-muted text-xs font-medium shrink-0">{tr('(скрыт)')}</span>
                 )}
               </div>
               <p className="text-tg-muted text-xs mt-0.5">
-                {COURT_TYPE_LABELS[court.court_type] ?? court.court_type} · {court.price_per_hour} {court.currency}/ч
+                {tr(COURT_TYPE_LABELS[court.court_type] ?? court.court_type)} · {court.price_per_hour} {court.currency}/{tr('ч')}
               </p>
               {court.maps_url && (
                 <a
@@ -124,7 +125,7 @@ export function AdminCourtsPage() {
                   className="inline-flex items-center gap-1 text-tg-accent text-xs mt-1 active:opacity-70"
                 >
                   <MapPin className="w-3 h-3" strokeWidth={2} />
-                  Карты
+                  {tr('Карты')}
                 </a>
               )}
             </div>
@@ -132,14 +133,14 @@ export function AdminCourtsPage() {
               <button
                 onClick={() => openEdit(court)}
                 className="w-9 h-9 rounded-full bg-tg-secondary border border-tg-border flex items-center justify-center text-tg-text active:opacity-70"
-                aria-label="Редактировать"
+                aria-label={tr('Редактировать')}
               >
                 <Pencil className="w-4 h-4" strokeWidth={2} />
               </button>
               <button
                 onClick={() => setDeleteConfirmId(court.id)}
                 className="w-9 h-9 rounded-full bg-red-500/20 border border-red-500/50 flex items-center justify-center text-red-400 active:opacity-70"
-                aria-label="Удалить"
+                aria-label={tr('Удалить')}
               >
                 <Trash2 className="w-4 h-4" strokeWidth={2} />
               </button>
@@ -148,7 +149,7 @@ export function AdminCourtsPage() {
         ))}
 
         {courts.length === 0 && (
-          <p className="text-tg-muted text-sm text-center py-8">Нет кортов. Добавьте корт в разделе «Управление».</p>
+          <p className="text-tg-muted text-sm text-center py-8">{tr('Нет кортов. Добавьте корт в разделе «Управление».')}</p>
         )}
       </div>
 
@@ -163,11 +164,11 @@ export function AdminCourtsPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
-            <h3 className="text-tg-text font-extrabold text-lg mb-4">Редактировать корт</h3>
+            <h3 className="text-tg-text font-extrabold text-lg mb-4">{tr('Редактировать корт')}</h3>
 
             <div className="space-y-4 mb-6">
               <div>
-                <label className="text-tg-muted text-xs font-medium block mb-1.5">Название</label>
+                <label className="text-tg-muted text-xs font-medium block mb-1.5">{tr('Название')}</label>
                 <input
                   type="text"
                   value={editName}
@@ -177,7 +178,7 @@ export function AdminCourtsPage() {
                 />
               </div>
               <div>
-                <label className="text-tg-muted text-xs font-medium block mb-1.5">Ссылка на карты</label>
+                <label className="text-tg-muted text-xs font-medium block mb-1.5">{tr('Ссылка на карты')}</label>
                 <input
                   type="url"
                   value={editMapsUrl}
@@ -193,7 +194,7 @@ export function AdminCourtsPage() {
                   onChange={(e) => setEditIsActive(e.target.checked)}
                   className="accent-[#4de8b0]"
                 />
-                Активен (отображается в списке)
+                {tr('Активен (отображается в списке)')}
               </label>
             </div>
 
@@ -203,7 +204,7 @@ export function AdminCourtsPage() {
                 onClick={() => setEditingCourt(null)}
                 className="flex-1 bg-tg-card text-tg-text font-bold text-sm py-3 rounded-tg border border-tg-border active:opacity-70"
               >
-                Отмена
+                {tr('Отмена')}
               </button>
               <button
                 type="button"
@@ -211,7 +212,7 @@ export function AdminCourtsPage() {
                 disabled={editName.trim().length < 2 || isUpdating}
                 className="flex-1 bg-tg-accent text-tg-btn-text font-bold text-sm py-3 rounded-tg active:opacity-70 disabled:opacity-50"
               >
-                {isUpdating ? 'Сохранение...' : 'Сохранить'}
+                {isUpdating ? tr('Сохранение...') : tr('Сохранить')}
               </button>
             </div>
           </div>
@@ -229,9 +230,9 @@ export function AdminCourtsPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
-            <h3 className="text-tg-text font-extrabold text-lg mb-2">Удалить корт?</h3>
+            <h3 className="text-tg-text font-extrabold text-lg mb-2">{tr('Удалить корт?')}</h3>
             <p className="text-tg-muted text-sm mb-2">
-              Невозможно удалить корт, если есть бронирования. Отмените их сначала.
+              {tr('Невозможно удалить корт, если есть бронирования. Отмените их сначала.')}
             </p>
             {deleteError && <p className="text-red-400 text-sm mb-4">{deleteError}</p>}
             <div className="flex gap-3 mt-6">
@@ -240,7 +241,7 @@ export function AdminCourtsPage() {
                 onClick={() => setDeleteConfirmId(null)}
                 className="flex-1 bg-tg-card text-tg-text font-bold text-sm py-3 rounded-tg border border-tg-border active:opacity-70"
               >
-                Отмена
+                {tr('Отмена')}
               </button>
               <button
                 type="button"
@@ -248,7 +249,7 @@ export function AdminCourtsPage() {
                 disabled={isDeleting}
                 className="flex-1 bg-red-500 text-white font-bold text-sm py-3 rounded-tg active:opacity-70 disabled:opacity-50"
               >
-                {isDeleting ? 'Удаление...' : 'Удалить'}
+                {isDeleting ? tr('Удаление...') : tr('Удалить')}
               </button>
             </div>
           </div>

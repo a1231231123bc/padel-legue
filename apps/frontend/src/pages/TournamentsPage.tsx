@@ -8,6 +8,7 @@ import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tou
 import { ChampionsRibbon } from '@/components/tournaments/ChampionsRibbon'
 import { cn } from '@/lib/utils'
 import { isBloom } from '@/lib/theme'
+import { tr } from '@/i18n'
 
 function withAlpha(color: string, alpha: number): string {
   const value = color.trim()
@@ -160,15 +161,15 @@ export function TournamentsPage() {
   const tabItems = useMemo(() => {
     const items: Array<{ key: 'my' | 'participating' | 'open'; label: string }> = []
     if (canSeeMyTab) {
-      items.push({ key: 'my', label: 'Мои' })
+      items.push({ key: 'my', label: tr('Мои') })
     }
-    items.push({ key: 'open', label: 'Открыта запись' })
-    items.push({ key: 'participating', label: 'Я участвую' })
+    items.push({ key: 'open', label: tr('Открыта запись') })
+    items.push({ key: 'participating', label: tr('Я участвую') })
     return items
   }, [canSeeMyTab])
 
   function handleDeleteTournament(tournament: Tournament) {
-    const ok = window.confirm(`Удалить турнир "${tournament.title}" навсегда?`)
+    const ok = window.confirm(tr('Удалить турнир «{title}» навсегда?', { title: tournament.title }))
     if (!ok) return
     deleteTournament(tournament.id)
   }
@@ -275,13 +276,13 @@ export function TournamentsPage() {
           >
             <div className="flex items-center justify-between">
               <p className="bloom-title text-tg-text font-semibold text-[35px] leading-[1.14] inline-flex items-center gap-2">
-                Турниры
+                {tr('Турниры')}
               </p>
               {isBloom && canCreateTournament && (
                 <button
                   onClick={() => navigate('/tournaments/create')}
                   className="ml-auto mr-2 w-11 h-11 rounded-full border-[1.5px] border-[#6E3A4C] text-tg-text inline-flex items-center justify-center active:opacity-70"
-                  aria-label="Создать турнир"
+                  aria-label={tr('Создать турнир')}
                 >
                   <Plus className="h-5 w-5" strokeWidth={2.2} />
                 </button>
@@ -289,7 +290,7 @@ export function TournamentsPage() {
               <button
                 onClick={() => setActionsOpen((prev) => !prev)}
                 className={isBloom ? 'w-11 h-11 rounded-full border-[1.5px] border-[#6E3A4C] inline-flex items-center justify-center text-tg-text active:opacity-70' : 'w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70'}
-                aria-label="Действия"
+                aria-label={tr('Действия')}
               >
                 <EllipsisVertical className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -298,7 +299,7 @@ export function TournamentsPage() {
             {actionsOpen && (
               <>
                 <button
-                  aria-label="Закрыть меню действий"
+                  aria-label={tr('Закрыть меню действий')}
                   className="fixed inset-0 z-[130]"
                   onClick={() => setActionsOpen(false)}
                 />
@@ -312,7 +313,7 @@ export function TournamentsPage() {
                       className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center gap-2"
                     >
                       <Plus className="h-4 w-4 text-tg-muted" strokeWidth={2} />
-                      Создать
+                      {tr('Создать')}
                     </button>
                   )}
                   <button
@@ -323,7 +324,7 @@ export function TournamentsPage() {
                     className="w-full rounded-lg px-3 py-2 text-left text-sm text-tg-text hover:bg-white/5 active:opacity-70 inline-flex items-center gap-2"
                   >
                     <KeyRound className="h-4 w-4 text-tg-muted" strokeWidth={2} />
-                    Войти по коду турнира
+                    {tr('Войти по коду турнира')}
                   </button>
                 </div>
               </>
@@ -348,7 +349,7 @@ export function TournamentsPage() {
                     : 'text-tg-text/75 border-transparent',
                 )}
               >
-                {item.label}
+                {tr(item.label)}
               </button>
             ))}
           </div>
@@ -385,11 +386,11 @@ export function TournamentsPage() {
         </div>
       ) : tab === 'open' ? (
         <div className="pt-1">
-          <EmptyState title="Нет доступных турниров" />
+          <EmptyState title={tr('Нет доступных турниров')} />
         </div>
       ) : (
         <div className="pt-1">
-          <EmptyState title="Нет турниров" />
+          <EmptyState title={tr('Нет турниров')} />
         </div>
       )}
 
@@ -398,7 +399,7 @@ export function TournamentsPage() {
       {showJoin && createPortal(
         <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-4">
           <button
-            aria-label="Закрыть диалог входа по коду"
+            aria-label={tr('Закрыть')}
             className="absolute inset-0 bg-black/60"
             onClick={() => setShowJoin(false)}
           />
@@ -406,13 +407,13 @@ export function TournamentsPage() {
           <div className="relative w-full max-w-md bg-tg-card border border-tg-border rounded-tg p-4">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
-                <p className="text-tg-text text-base font-bold">Войти по коду турнира</p>
-                <p className="ui-text-secondary mt-0.5">Введите 8 символов</p>
+                <p className="text-tg-text text-base font-bold">{tr('Войти по коду турнира')}</p>
+                <p className="ui-text-secondary mt-0.5">{tr('Введите 8 символов')}</p>
               </div>
               <button
                 onClick={() => setShowJoin(false)}
                 className="text-tg-muted active:opacity-70"
-                aria-label="Закрыть"
+                aria-label={tr('Закрыть')}
               >
                 <X className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -423,7 +424,7 @@ export function TournamentsPage() {
                 type="text"
                 value={joinCode}
                 onChange={e => setJoinCode(e.target.value.toUpperCase())}
-                placeholder="Код турнира (8 символов)"
+                placeholder={tr('Код турнира (8 символов)')}
                 maxLength={8}
                 className="flex-1 bg-tg-secondary border border-tg-border rounded-tg-sm px-3 py-2 text-tg-text text-sm placeholder:text-tg-muted outline-none focus:border-tg-accent/50 tracking-widest font-bold"
               />
@@ -432,7 +433,7 @@ export function TournamentsPage() {
                 disabled={joinCode.length !== 8 || isJoining}
                 className="bg-tg-accent text-tg-btn-text text-sm font-bold px-4 py-2 rounded-tg-sm active:opacity-70 disabled:opacity-50"
               >
-                {isJoining ? '...' : 'Войти'}
+                {isJoining ? '...' : tr('Войти')}
               </button>
             </div>
           </div>

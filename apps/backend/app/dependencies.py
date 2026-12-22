@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
+from app.i18n import normalize_lang
 from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
 from app.schemas.user import UserCreate
@@ -110,6 +111,7 @@ async def get_current_user(
             first_name=tg_user.get("first_name", ""),
             last_name=tg_user.get("last_name"),
             photo_url=tg_user.get("photo_url"),
+            language=normalize_lang(tg_user.get("language_code")),
         )
     )
     if user.telegram_id in settings.admin_telegram_ids_set and user.role not in {

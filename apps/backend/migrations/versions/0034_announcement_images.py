@@ -1,15 +1,15 @@
 """Pictures for game announcements.
 
-Revision ID: 0033_announcement_images
-Revises: 0032_assistant
+Revision ID: 0034_announcement_images
+Revises: 0033_user_language
 Create Date: 2026-12-22
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0033_announcement_images"
-down_revision = "0032_assistant"
+revision = "0034_announcement_images"
+down_revision = "0033_user_language"
 branch_labels = None
 depends_on = None
 

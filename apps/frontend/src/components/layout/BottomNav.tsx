@@ -4,6 +4,7 @@ import { clsx } from 'clsx'
 import type { LucideIcon } from 'lucide-react'
 import { ChartNoAxesColumn, House, Trophy, UserRound } from 'lucide-react'
 import { BLOOM, isBloom } from '@/lib/theme'
+import { tr } from '@/i18n'
 
 const navItems = [
   { to: '/home', icon: House, label: 'Главная' },
@@ -78,7 +79,7 @@ export function BottomNav() {
               <span className="w-6 h-6 flex items-center justify-center">
                 <NavIcon Icon={item.icon} active={isActive} />
               </span>
-              {item.label}
+              {tr(item.label)}
             </>
           )}
         </NavLink>

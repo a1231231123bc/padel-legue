@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import require_tournament_creator
+from app.i18n import tr
 from app.models.announcement_image import AnnouncementImage
 from app.models.user import User
 
@@ -32,9 +33,9 @@ async def upload_image(
     async for chunk in request.stream():
         data += chunk
         if len(data) > MAX_BYTES:
-            raise HTTPException(status_code=413, detail="Картинка больше 2 МБ")
+            raise HTTPException(status_code=413, detail=tr("Картинка больше 2 МБ"))
     if not data.startswith(_JPEG_MAGIC):
-        raise HTTPException(status_code=400, detail="Нужна картинка в формате JPEG")
+        raise HTTPException(status_code=400, detail=tr("Нужна картинка в формате JPEG"))
 
     # Pictures uploaded but never saved with a game, or replaced since.
     await db.execute(text("""

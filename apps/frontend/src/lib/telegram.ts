@@ -1,4 +1,5 @@
 import { BRAND_NAME } from './theme'
+import { tr } from '@/i18n'
 // Telegram WebApp SDK helpers
 
 declare global {
@@ -114,7 +115,7 @@ export async function shareTournamentInvite(
   const startAppUrl = appShortName
     ? `https://t.me/${botUsername}/${appShortName}?startapp=${startParam}`
     : `https://t.me/${botUsername}?startapp=${startParam}`
-  const text = `${params.title}\nДата: ${params.date} ${params.startTime.slice(0, 5)}\nКод: ${params.entryCode}\nПрисоединяйся к турниру в ${BRAND_NAME}`
+  const text = `${params.title}\n${tr('Дата')}: ${params.date} ${params.startTime.slice(0, 5)}\n${tr('Код')}: ${params.entryCode}\n${tr('Присоединяйся к турниру в {brand}', { brand: BRAND_NAME })}`
 
   const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(startAppUrl)}&text=${encodeURIComponent(text)}`
   const webapp = tg()
@@ -126,7 +127,7 @@ export async function shareTournamentInvite(
     }
 
     if (navigator.share) {
-      await navigator.share({ title: `Турнир ${BRAND_NAME}`, text, url: startAppUrl })
+      await navigator.share({ title: tr('Турнир {brand}', { brand: BRAND_NAME }), text, url: startAppUrl })
       return true
     }
 

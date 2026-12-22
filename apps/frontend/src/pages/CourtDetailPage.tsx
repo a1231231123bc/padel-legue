@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { AMENITY_LABELS, COURT_TYPE_LABELS } from '@/lib/utils'
+import { tr } from '@/i18n'
 
 export function CourtDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -26,7 +27,7 @@ export function CourtDetailPage() {
   if (!court) {
     return (
       <div className="flex items-center justify-center min-h-[60vh] text-tg-muted text-sm">
-        Корт не найден
+        {tr('Корт не найден')}
       </div>
     )
   }
@@ -65,25 +66,25 @@ export function CourtDetailPage() {
           <div>
             <h1 className="text-tg-text font-extrabold text-xl leading-tight">{court.name}</h1>
             <p className="text-tg-muted text-sm mt-0.5">
-              {court.surface} · до {court.capacity} чел.
+              {court.surface} · {tr('до {n} чел.', { n: court.capacity })}
             </p>
           </div>
           <Badge variant={court.court_type === 'indoor' ? 'purple' : 'accent'}>
-            {COURT_TYPE_LABELS[court.court_type] ?? court.court_type}
+            {tr(COURT_TYPE_LABELS[court.court_type] ?? court.court_type)}
           </Badge>
         </div>
 
         {/* Price + hours */}
         <div className="bg-tg-card rounded-tg p-4 flex items-center justify-between">
           <div>
-            <p className="ui-text-secondary mb-0.5">Стоимость</p>
+            <p className="ui-text-secondary mb-0.5">{tr('Стоимость')}</p>
             <p>
               <span className="text-tg-accent font-extrabold text-2xl">{court.price_per_hour}</span>
-              <span className="text-tg-muted text-sm"> {court.currency}/час</span>
+              <span className="text-tg-muted text-sm"> {court.currency}/{tr('час')}</span>
             </p>
           </div>
           <div className="text-right">
-            <p className="ui-text-secondary mb-0.5">Часы работы</p>
+            <p className="ui-text-secondary mb-0.5">{tr('Часы работы')}</p>
             <p className="text-tg-text font-bold text-sm">
               {court.open_time.slice(0, 5)} – {court.close_time.slice(0, 5)}
             </p>
@@ -93,7 +94,7 @@ export function CourtDetailPage() {
         {/* Description */}
         {court.description && (
           <div>
-            <p className="ui-text-secondary font-semibold mb-1.5 uppercase tracking-wide">О корте</p>
+            <p className="ui-text-secondary font-semibold mb-1.5 uppercase tracking-wide">{tr('О корте')}</p>
             <p className="text-tg-text text-sm leading-relaxed whitespace-pre-line">{court.description}</p>
           </div>
         )}
@@ -101,14 +102,14 @@ export function CourtDetailPage() {
         {/* Amenities */}
         {court.amenities.length > 0 && (
           <div>
-            <p className="ui-text-secondary font-semibold mb-2 uppercase tracking-wide">Удобства</p>
+            <p className="ui-text-secondary font-semibold mb-2 uppercase tracking-wide">{tr('Удобства')}</p>
             <div className="flex flex-wrap gap-2">
               {court.amenities.map((a) => (
                 <span
                   key={a}
                   className="text-sm bg-tg-card border border-tg-border text-tg-text rounded-tg-sm px-3 py-1.5"
                 >
-                  {AMENITY_LABELS[a] ?? a}
+                  {tr(AMENITY_LABELS[a] ?? a)}
                 </span>
               ))}
             </div>
@@ -120,7 +121,7 @@ export function CourtDetailPage() {
           onClick={handleBook}
           className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 mt-2"
         >
-          Выбрать дату и время
+          {tr('Выбрать дату и время')}
         </button>
       </div>
     </div>

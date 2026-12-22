@@ -11,6 +11,7 @@ from html import escape, unescape
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.i18n import Msg, Text, lang_of, render, tr
 from app.models.tournament import Tournament
 from app.models.user import User
 from app.repositories.notification import NotificationRepository
@@ -19,26 +20,28 @@ from app.services.notifications import enqueue_telegram_message
 from app.services.telegram_notifications import tournament_deep_link
 
 
-def joined_line(user: User, *, waitlisted: bool = False) -> str:
+def joined_line(user: User, *, waitlisted: bool = False) -> Msg:
     name = escape(user.full_name)
-    return f"⏳ В листе ожидания: <b>{name}</b>" if waitlisted else f"✅ Новая запись: <b>{name}</b>"
+    if waitlisted:
+        return Msg("⏳ В листе ожидания: <b>{name}</b>", name=name)
+    return Msg("✅ Новая запись: <b>{name}</b>", name=name)
 
 
-def left_line(user: User) -> str:
-    return f"❌ Запись отменена: <b>{escape(user.full_name)}</b>"
+def left_line(user: User) -> Msg:
+    return Msg("❌ Запись отменена: <b>{name}</b>", name=escape(user.full_name))
 
 
-def removed_line(user: User) -> str:
-    return f"⛔ Админ убрал из состава: <b>{escape(user.full_name)}</b>"
+def removed_line(user: User) -> Msg:
+    return Msg("⛔ Админ убрал из состава: <b>{name}</b>", name=escape(user.full_name))
 
 
-def replaced_line(old: User | None, new: User) -> str:
-    old_name = escape(old.full_name) if old else "участник"
-    return f"♻️ Замена: {old_name} → <b>{escape(new.full_name)}</b>"
+def replaced_line(old: User | None, new: User) -> Msg:
+    old_name: Text = escape(old.full_name) if old else Msg("участник")
+    return Msg("♻️ Замена: {old} → <b>{new}</b>", old=old_name, new=escape(new.full_name))
 
 
-def invited_line(user: User) -> str:
-    return f"🎉 Место предложено из листа ожидания: <b>{escape(user.full_name)}</b>"
+def invited_line(user: User) -> Msg:
+    return Msg("🎉 Место предложено из листа ожидания: <b>{name}</b>", name=escape(user.full_name))
 
 
 def _plain(line: str) -> str:
@@ -46,7 +49,7 @@ def _plain(line: str) -> str:
 
 
 async def notify_organizer(
-    db: AsyncSession, tournament: Tournament, *lines: str, actor_id: int | None = None
+    db: AsyncSession, tournament: Tournament, *lines: Text, actor_id: int | None = None
 ) -> None:
     """Send ``lines`` plus the current headcount to the organizer.
 
@@ -60,19 +63,21 @@ async def notify_organizer(
     count = await TournamentRepository(db).count_participants(tournament.id)
     footer = f"🎾 {escape(tournament.title)} · {count}/{tournament.max_participants}"
     link = tournament_deep_link(tournament.entry_code)
+    lang = lang_of(organizer)
+    rendered = [render(line, lang) or "" for line in lines]
     await NotificationRepository(db).create_many(
         user_ids=[organizer.id],
         type="tournament_roster_changed",
-        title=_plain(lines[0])[:200],
-        body="\n".join(_plain(line) for line in [*lines[1:], footer]),
+        title=_plain(rendered[0])[:200],
+        body="\n".join(_plain(line) for line in [*rendered[1:], footer]),
         link_url=link,
     )
     if organizer.telegram_id and organizer.telegram_id > 0:
         await enqueue_telegram_message(
             db,
             chat_id=organizer.telegram_id,
-            text="\n".join([*lines, footer]),
+            text="\n".join([*rendered, footer]),
             parse_mode="HTML",
-            button_text="Открыть турнир",
+            button_text=tr("Открыть турнир", lang),
             button_url=link,
         )

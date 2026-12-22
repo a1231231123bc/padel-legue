@@ -25,6 +25,7 @@ from app.domains.tournaments.level_groups import (
     match_context,
     on_group_match_completed,
 )
+from app.i18n import tr
 from app.models.tournament import (
     MatchStatus,
     ParticipantStatus,
@@ -365,7 +366,7 @@ class TournamentRepository:
             # gender has its own wait list.
             gender = await self._user_gender(user_id)
             if gender not in GENDERS:
-                raise ValueError('Укажите пол в профиле: в этом турнире микс-пары')
+                raise ValueError(tr('Укажите пол в профиле: в этом турнире микс-пары'))
             per_gender = locked.max_participants // 2
             is_full = await self._confirmed_count_by_gender(tournament.id, gender) >= per_gender
         else:
@@ -470,7 +471,7 @@ class TournamentRepository:
             if gender in GENDERS and (
                 await self._confirmed_count_by_gender(tournament.id, gender) >= locked.max_participants // 2
             ):
-                raise ValueError('Места для этого пола заняты (микс-пары)')
+                raise ValueError(tr('Места для этого пола заняты (микс-пары)'))
         if await self._find_participant_fresh(tournament.id, user_id) is not None:
             raise ValueError('Participant is already in tournament')
 
@@ -562,7 +563,7 @@ class TournamentRepository:
             lost = [p for p in participants if p.group_no not in known]
             if lost:
                 names = ', '.join(p.user.first_name for p in lost if p.user)
-                raise ValueError(f'Не распределены по группам: {names}')
+                raise ValueError(tr('Не распределены по группам: {names}', names=names))
             for group in groups:
                 members = [p for p in participants if p.group_no == group['no']]
                 check_group_size(group, len(members))
@@ -612,12 +613,13 @@ class TournamentRepository:
             women = [p for p in participants if p.user is not None and p.user.gender == 'female']
             men = [p for p in participants if p.user is not None and p.user.gender == 'male']
             if len(women) + len(men) != len(participants):
-                raise ValueError(f'{prefix}Микс-пары: не у всех участников указан пол')
+                raise ValueError(prefix + tr('Микс-пары: не у всех участников указан пол'))
             if len(women) != len(men):
-                raise ValueError(
-                    f'{prefix}Микс-пары: нужно поровну девушек и парней (сейчас {len(women)} и {len(men)}). '
-                    'Выключите микс-пары или дождитесь участников'
-                )
+                raise ValueError(prefix + tr(
+                    'Микс-пары: нужно поровну девушек и парней (сейчас {w} и {m}). '
+                    'Выключите микс-пары или дождитесь участников',
+                    w=len(women), m=len(men),
+                ))
 
         if not get_format(fmt).needs_partners:
             for p in participants:
@@ -637,10 +639,10 @@ class TournamentRepository:
             if p.user_id in paired or partner is None or partner.partner_id != p.user_id:
                 continue
             if mixed and p.user.gender == partner.user.gender:
-                raise ValueError(
-                    f'{prefix}Микс-пары: {p.user.first_name} и {partner.user.first_name} '
-                    'не могут играть вместе, нужны девушка и парень'
-                )
+                raise ValueError(prefix + tr(
+                    'Микс-пары: {a} и {b} не могут играть вместе, нужны девушка и парень',
+                    a=p.user.first_name, b=partner.user.first_name,
+                ))
             teams.append((p.user_id, partner.user_id))
             paired |= {p.user_id, partner.user_id}
 
@@ -687,29 +689,29 @@ class TournamentRepository:
         await self._lock_tournament(tournament.id)
         await self._db.refresh(tournament)
         if tournament.status not in {TournamentStatus.draft, TournamentStatus.registration}:
-            raise ValueError('Группы и пары можно менять только до старта турнира')
+            raise ValueError(tr('Группы и пары можно менять только до старта турнира'))
 
         stored: list[dict] = []
         group_of: dict[int, int] = {}
         if groups:
             if not MIN_GROUPS <= len(groups) <= MAX_GROUPS:
-                raise ValueError(f'Групп может быть от {MIN_GROUPS} до {MAX_GROUPS}')
+                raise ValueError(tr('Групп может быть от {a} до {b}', a=MIN_GROUPS, b=MAX_GROUPS))
             for no, g in enumerate(groups, start=1):
                 stored.append(build_group(
                     no, name=g.name, fmt=g.format, court_numbers=g.court_numbers, rounds=g.rounds
                 ))
                 for uid in g.user_ids:
                     if uid in group_of:
-                        raise ValueError('Игрок не может быть в двух группах')
+                        raise ValueError(tr('Игрок не может быть в двух группах'))
                     group_of[uid] = no
             check_courts(stored, tournament.courts_count)
 
         partner_of: dict[int, int] = {}
         for a, b in pairs:
             if a == b or a in partner_of or b in partner_of:
-                raise ValueError('Игрок не может быть в двух парах')
+                raise ValueError(tr('Игрок не может быть в двух парах'))
             if stored and group_of.get(a) != group_of.get(b):
-                raise ValueError('Пара должна быть из одной группы')
+                raise ValueError(tr('Пара должна быть из одной группы'))
             partner_of[a] = b
             partner_of[b] = a
 

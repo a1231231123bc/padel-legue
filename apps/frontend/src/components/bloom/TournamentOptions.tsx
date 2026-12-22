@@ -1,3 +1,5 @@
+import { tr } from '@/i18n'
+
 export type ScoreEntry = 'participants' | 'organizer'
 
 /** Read Bloom-only tournament options from format_settings. */
@@ -45,13 +47,13 @@ export function MixedPairsOption({
   return (
     <div className="rounded-[14px] border border-tg-border bg-tg-card px-4 py-3.5 flex items-center gap-3">
       <div className="flex-1 min-w-0">
-        <p className="text-tg-text font-semibold text-[15px]">Микс-пары</p>
+        <p className="text-tg-text font-semibold text-[15px]">{tr('Микс-пары')}</p>
         <p className="text-tg-muted text-[12px] leading-snug mt-0.5">
-          В каждой паре девушка и парень.
-          {half ? ` ${half} мест для девушек, ${half} для парней.` : ''} Можно выключить до старта
+          {tr('В каждой паре девушка и парень.')}
+          {half ? ` ${tr('{n} мест для девушек, {n} для парней.', { n: half })}` : ''} {tr('Можно выключить до старта')}
         </p>
       </div>
-      <BloomSwitch checked={value} onChange={onChange} label="Микс-пары" />
+      <BloomSwitch checked={value} onChange={onChange} label={tr('Микс-пары')} />
     </div>
   )
 }
@@ -61,15 +63,15 @@ export function ScoreEntryOption({ value, onChange }: { value: ScoreEntry; onCha
   return (
     <div className="rounded-[14px] border border-tg-border bg-tg-card px-4 py-3.5 flex items-center gap-3">
       <div className="flex-1 min-w-0">
-        <p className="text-tg-text font-semibold text-[15px]">Игроки вносят счёт</p>
+        <p className="text-tg-text font-semibold text-[15px]">{tr('Игроки вносят счёт')}</p>
         <p className="text-tg-muted text-[12px] leading-snug mt-0.5">
-          {checked ? 'Каждый вносит счёт своих матчей' : 'Счёт вносят только организатор и админы'}
+          {checked ? tr('Каждый вносит счёт своих матчей') : tr('Счёт вносят только организатор и админы')}
         </p>
       </div>
       <BloomSwitch
         checked={checked}
         onChange={(on) => onChange(on ? 'participants' : 'organizer')}
-        label="Игроки вносят счёт"
+        label={tr('Игроки вносят счёт')}
       />
     </div>
   )

@@ -3,6 +3,7 @@ import { ImagePlus, X } from 'lucide-react'
 import { Spinner } from '@/components/ui/Spinner'
 import { tournamentsApi } from '@/lib/api'
 import { announcementImageUrl } from '@/lib/apiClient'
+import { tr } from '@/i18n'
 
 const MAX_SIDE = 1600
 
@@ -66,7 +67,7 @@ export function AnnouncementImageField({
         type="file"
         accept="image/*"
         className="hidden"
-        aria-label="Картинка для анонса"
+        aria-label={tr('Картинка для анонса')}
         onChange={(e) => {
           void handleFile(e.target.files?.[0])
           e.target.value = '' // let the same file be picked again
@@ -76,12 +77,12 @@ export function AnnouncementImageField({
         <div className="relative mb-2">
           <img
             src={announcementImageUrl(token)}
-            alt="Картинка анонса"
+            alt={tr('Картинка анонса')}
             className="w-full max-h-72 object-contain rounded-tg-sm border border-tg-border bg-tg-secondary"
           />
           <button
             type="button"
-            aria-label="Убрать картинку"
+            aria-label={tr('Убрать картинку')}
             onClick={() => onChange(null)}
             className="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center active:opacity-70"
           >
@@ -96,9 +97,9 @@ export function AnnouncementImageField({
         className="w-full border border-dashed border-tg-border rounded-tg-sm py-3 text-tg-text text-sm font-semibold inline-flex items-center justify-center gap-2 active:opacity-70 disabled:opacity-60"
       >
         {isUploading ? <Spinner className="w-4 h-4" /> : <ImagePlus className="h-4 w-4" strokeWidth={2} />}
-        {token ? 'Заменить картинку' : 'Добавить картинку'}
+        {token ? tr('Заменить картинку') : tr('Добавить картинку')}
       </button>
-      {failed && <p className="text-red-400 text-xs mt-1">Не удалось загрузить картинку. Попробуйте другую.</p>}
+      {failed && <p className="text-red-400 text-xs mt-1">{tr('Не удалось загрузить картинку. Попробуйте другую.')}</p>}
     </div>
   )
 }

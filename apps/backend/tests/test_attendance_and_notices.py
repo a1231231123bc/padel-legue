@@ -222,6 +222,25 @@ async def test_announcement_text_can_be_edited(
     assert r.status_code == 422
 
 
+async def test_english_organizer_gets_english_texts(
+    client, session_factory, make_tournament, make_user, organizer, db
+):
+    organizer.language = "en"
+    await db.commit()
+    client.user = organizer
+    standard = (await client.post("/tournaments/announcement-text", json=_form())).json()["text"]
+    assert "Wednesday, 10 March" in standard and "Открыта" not in standard
+
+    t = await make_tournament()
+    client.user = await make_user(first_name="Anna")
+    await _join(session_factory, t, client.user)
+    assert (await client.post(f"/tournaments/{t.id}/leave")).status_code == 200
+    dm = (await _sent(session_factory, organizer.telegram_id))[-1]
+    assert "Anna" in dm["text"] and "Запись отменена" not in dm["text"]
+    assert dm["button_text"] == "Open tournament"
+    assert not await _sent(session_factory, CHAT)
+
+
 async def test_ask_once_then_report_only_silent_players(
     client, organizer, session_factory, make_tournament, make_user
 ):
@@ -245,7 +264,7 @@ async def test_ask_once_then_report_only_silent_players(
         r = await client.post(
             "/internal/confirm-attendance", json=body, headers={"X-Bot-Secret": "s3cret"}
         )
-        assert r.json() == {"ok": True, "already_confirmed": already}
+        assert r.json() == {"ok": True, "already_confirmed": already, "language": "ru"}
 
     for _ in range(2):  # the second tick must not repeat the list
         await _tick(session_factory, START - timedelta(hours=3))
