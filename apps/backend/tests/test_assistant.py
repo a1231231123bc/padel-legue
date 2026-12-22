@@ -242,6 +242,7 @@ async def test_ten_games_at_once(call, admin, db):
     assert {(g["status"], g["max_players"], g["price_aed"]) for g in data["created"]} == {
         ("draft", 8, 120)
     }
+    assert {g["levels"] for g in data["created"]} == {"D-…C+"}
     t = await db.get(Tournament, data["created"][0]["id"])
     assert (t.organizer_id, t.start_time, t.format_settings["rounds"]) == (admin.id, "19:00:00", 5)
     # Two messages: the assistant was connected, ten games were created

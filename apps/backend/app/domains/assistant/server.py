@@ -174,7 +174,8 @@ def _brief(t: Tournament) -> dict[str, Any]:
         "venue": t.venue_name,
         "courts": t.courts_count,
         "format": t.format.value,
-        "levels": f"{t.min_level}…{t.max_level}",
+        # A game just created still holds the enum members, one read from the database plain strings.
+        "levels": f"{UserLevel(t.min_level).value}…{UserLevel(t.max_level).value}",
         "price_aed": settings.get("participation_price_aed"),
         "status": t.status.value,
         "players": len(statuses) - statuses.count("waitlisted"),
