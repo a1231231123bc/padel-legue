@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.user import UserLevel, UserRole
 
@@ -47,6 +47,10 @@ class AdminUserGrantRequest(BaseModel):
 
 class AdminUserGenderRequest(BaseModel):
     gender: Literal["female", "male"] | None
+
+
+class AdminUserRatingRequest(BaseModel):
+    rating: float = Field(ge=1.0, le=7.0)
 
 
 class UserOut(UserBase):

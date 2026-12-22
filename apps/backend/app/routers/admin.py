@@ -16,8 +16,15 @@ from app.schemas.court import (
     CourtCreate,
     CourtOut,
 )
-from app.schemas.user import AdminUserGenderRequest, AdminUserGrantRequest, UserCreate, UserOut
+from app.schemas.user import (
+    AdminUserGenderRequest,
+    AdminUserGrantRequest,
+    AdminUserRatingRequest,
+    UserCreate,
+    UserOut,
+)
 from app.services.court import CourtService
+from app.services.rating import sync_level_with_rating
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -70,6 +77,28 @@ async def set_user_gender(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     target.gender = payload.gender
     await db.flush()
+    return UserOut.model_validate(target)
+
+
+@router.patch("/users/{user_id}/rating", response_model=UserOut)
+async def set_user_rating(
+    user_id: int,
+    payload: AdminUserRatingRequest,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> UserOut:
+    """Correct a player's global rating by hand; the profile level follows it."""
+    target = await db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    before = target.rating
+    target.rating = round(payload.rating, 2)
+    sync_level_with_rating(target)
+    await db.flush()
+    logger.info(
+        "admin %s set rating of user %s: %.2f -> %.2f (level %s)",
+        admin.id, target.id, before, target.rating, target.level,
+    )
     return UserOut.model_validate(target)
 
 
