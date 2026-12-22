@@ -89,11 +89,19 @@ def check_bot(token):
     return "не забирает сообщения, ждут: %d" % n if n else ""
 
 
+# A player who never pressed Start or blocked the bot: not a fault, and retrying
+# will not help. The same answer for a group (negative chat id) is a fault.
+UNREACHABLE_PLAYER = ("(coalesce(last_error, '') ~* 'chat not found|initiate conversation"
+                      "|blocked by the user|user is deactivated'"
+                      " and coalesce(payload->>'chat_id', '') not like '-%')")
+
+
 def check_queue():
     sql = ("select count(*) filter (where status='pending' and attempts=0"
            " and scheduled_for < now() - interval '5 minutes'),"
            " count(*) filter (where status<>'sent' and attempts>0"
-           " and created_at > now() - interval '30 minutes') from outbox")
+           " and created_at > now() - interval '30 minutes'"
+           " and not " + UNREACHABLE_PLAYER + ") from outbox")
     stuck, failing = map(int, run("docker", "compose", "exec", "-T", "postgres", "psql",
                                   "-U", "bloom", "-d", "bloom", "-Atc", sql).strip().split("|"))
     if stuck:

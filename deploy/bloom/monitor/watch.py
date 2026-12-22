@@ -13,6 +13,7 @@ watch.py --test   one round, then send its result to Telegram
 import json
 import os
 import re
+import shutil
 import socket
 import ssl
 import sys
@@ -34,6 +35,7 @@ NAMES = {
     "api": "Сервер не отвечает",
     "db": "База не отвечает",
     "cert": "Сертификат",
+    "own_disk": "Диск сервера мониторинга",
     "probe": "Внутренние проверки",
     "containers": "Контейнеры",
     "bot": "Бот",
@@ -95,6 +97,13 @@ def check_cert(base):
     return "истекает через %d дн." % days if days < CERT_DAYS else ""
 
 
+def check_own_disk(_base):
+    # A full disk here would silence the monitor itself.
+    d = shutil.disk_usage("/")
+    pct = 100 * d.used / (d.used + d.free)
+    return "занят на %d%%" % pct if pct >= 90 else ""
+
+
 def read_probe(base, key):
     """Inside checks, plus "probe" itself: is that report there and fresh."""
     try:
@@ -111,7 +120,8 @@ def read_probe(base, key):
 def collect(conf):
     base = conf["BASE_URL"].rstrip("/")
     checks = {}
-    for name, fn in (("site", check_site), ("api", check_api), ("db", check_db), ("cert", check_cert)):
+    for name, fn in (("site", check_site), ("api", check_api), ("db", check_db), ("cert", check_cert),
+                     ("own_disk", check_own_disk)):
         try:
             checks[name] = fn(base)
         except RuntimeError as e:
