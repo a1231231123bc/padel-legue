@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     # unused since payments was merged into backend (2026-05).
     payments_url: str = ""
     frontend_url: str = "http://localhost:5173"
+    # IANA timezone the tournament date/start_time strings are written in.
+    tournament_timezone: str = "Asia/Dubai"
+    # Hours before the start: ask players to confirm / list those who have
+    # not. 0 switches the step off.
+    attendance_confirm_hours: int = 10
+    attendance_report_hours: int = 3
 
     # Ziina (payments domain)
     ziina_api_key: str = ""

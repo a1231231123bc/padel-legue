@@ -22,6 +22,7 @@ from app.models.tournament import (
 )
 from app.models.user import User
 from app.schemas.tournament import LeaderboardEntry, UserSnippet
+from app.services.attendance import confirmation_is_due
 
 # Formats that score players by raw games-won per match. Walkovers in
 # these formats record a synthetic 0:target_games score so the
@@ -139,6 +140,13 @@ class TournamentRepository:
             raise ValueError('Cannot reduce courts_count below already registered participants')
 
         normalized_settings = self._normalize_format_settings(TournamentFormat(format), format_settings)
+
+        if (tournament.date, tournament.start_time) != (booking_date, start_time):
+            # Answers were given for the old time: ask again.
+            tournament.attendance_reported_at = None
+            for p in tournament.participants:
+                p.attendance_requested_at = None
+                p.attendance_confirmed_at = None
 
         tournament.title = title
         tournament.description = description
@@ -358,6 +366,9 @@ class TournamentRepository:
                 user_id=user_id,
                 status=ParticipantStatus.confirmed.value,
             )
+            # Signing up when players are already being asked is the answer.
+            if confirmation_is_due(locked):
+                participant.attendance_confirmed_at = datetime.now(UTC)
         self._db.add(participant)
         await self._db.commit()
         return participant
@@ -418,6 +429,9 @@ class TournamentRepository:
         participant.user_id = new_user.id
         participant.partner_id = None
         participant.seed = None
+        # The new player has to answer for themselves.
+        participant.attendance_requested_at = None
+        participant.attendance_confirmed_at = None
         await self._db.commit()
 
     async def add_participant_manual(self, tournament: Tournament, user_id: int) -> TournamentParticipant:
@@ -487,6 +501,8 @@ class TournamentRepository:
             raise ValueError('No pending invitation')
         participant.status = ParticipantStatus.confirmed.value
         participant.waitlisted_at = None
+        if confirmation_is_due(tournament):
+            participant.attendance_confirmed_at = datetime.now(UTC)
         await self._db.commit()
         return participant
 

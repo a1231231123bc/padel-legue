@@ -82,6 +82,10 @@ class Tournament(Base):
     max_participants: Mapped[int] = mapped_column(Integer, nullable=False)
     entry_code: Mapped[str] = mapped_column(String(8), unique=True, nullable=False, default=_gen_entry_code)
     community_announcement_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Set once the unconfirmed players were listed (see app/services/attendance.py).
+    attendance_reported_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # Champion = winning team after a bracket completes. For team formats it's
     # ``[player_id, partner_id]``; for solo formats (king of court) it's
     # ``[player_id]``. Nullable until the tournament finishes.
@@ -118,6 +122,12 @@ class TournamentParticipant(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default=ParticipantStatus.confirmed.value)
     waitlisted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     pay_dm_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    attendance_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    attendance_confirmed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     tournament: Mapped['Tournament'] = relationship('Tournament', back_populates='participants')
     user: Mapped['User'] = relationship(

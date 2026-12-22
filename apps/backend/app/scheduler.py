@@ -7,6 +7,7 @@ workers run safely against the same DB.
 Periodic jobs:
   * outbox: drain pending side-effects (Telegram sends etc.)
   * tournaments: mark overdue active tournaments as completed
+  * attendance: ask players to confirm, list those who have not
   * match-reminders: enqueue Telegram DMs ~15 min before each scheduled match
 """
 
@@ -26,6 +27,7 @@ from app.models.tournament import (
 
 # Importing this module registers Telegram dispatch handlers.
 from app.services import outbox_handlers  # noqa: F401
+from app.services.attendance import process_attendance
 from app.services.notifications import enqueue_telegram_message
 from app.services.outbox import process_pending
 
@@ -36,6 +38,7 @@ _OUTBOX_TICK_SECONDS = 5
 _TOURNAMENTS_TICK_SECONDS = 60
 _TOURNAMENT_GRACE_HOURS = 2
 _REMINDERS_TICK_SECONDS = 60
+_ATTENDANCE_TICK_SECONDS = 60
 
 
 async def _outbox_loop() -> None:
@@ -178,6 +181,21 @@ async def _reminders_loop() -> None:
         await asyncio.sleep(_REMINDERS_TICK_SECONDS)
 
 
+async def _attendance_loop() -> None:
+    while True:
+        try:
+            async with AsyncSessionFactory() as db:
+                asked = await process_attendance(db)
+                await db.commit()
+                if asked:
+                    logger.info("attendance: asked %d player(s) to confirm", asked)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            logger.exception("attendance loop tick failed")
+        await asyncio.sleep(_ATTENDANCE_TICK_SECONDS)
+
+
 _tasks: list[asyncio.Task[None]] = []
 
 
@@ -189,6 +207,7 @@ def start() -> None:
     _tasks.append(loop.create_task(_outbox_loop(), name="outbox-loop"))
     _tasks.append(loop.create_task(_tournaments_loop(), name="tournaments-loop"))
     _tasks.append(loop.create_task(_reminders_loop(), name="reminders-loop"))
+    _tasks.append(loop.create_task(_attendance_loop(), name="attendance-loop"))
     logger.info("scheduler: started %d background loop(s)", len(_tasks))
 
 

@@ -32,7 +32,14 @@ from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.repositories.user import UserRepository
 from app.schemas.user import UserCreate
+from app.services.attendance import confirm_attendance
 from app.services.notifications import enqueue_telegram_broadcast
+from app.services.roster_notices import (
+    invited_line,
+    joined_line,
+    left_line,
+    post_roster_notice,
+)
 from app.services.telegram_notifications import (
     community_announcement_reply_markup,
     edit_pay_dm_to_paid,
@@ -68,6 +75,11 @@ class JoinFromCallbackBody(BaseModel):
 
 
 class LeaveFromCallbackBody(BaseModel):
+    telegram_id: int
+    tournament_code: str
+
+
+class ConfirmAttendanceBody(BaseModel):
     telegram_id: int
     tournament_code: str
 
@@ -183,6 +195,7 @@ async def join_from_callback(
     has_price = isinstance(tournament_price, int | float) and tournament_price > 0
 
     if not already_registered:
+        await post_roster_notice(db, tournament, joined_line(user, waitlisted=is_waitlisted))
         notif_repo = NotificationRepository(db)
         if is_waitlisted:
             await notif_repo.create_many(
@@ -268,15 +281,45 @@ async def leave_from_callback(
         raise HTTPException(status_code=404, detail="Tournament not found")
 
     try:
-        await tournament_repo.leave(tournament, user.id)
+        promoted = await tournament_repo.leave(tournament, user.id)
     except ValueError as exc:
         if "not registered" in str(exc).lower():
             raise HTTPException(status_code=400, detail="You are not in this tournament")
         raise HTTPException(status_code=400, detail=str(exc))
 
+    lines = [left_line(user)]
+    if promoted and promoted.user:
+        lines.append(invited_line(promoted.user))
+        # The freed place was offered to the next in line: tell them.
+        from app.routers.tournaments import _notify_promoted_from_waitlist
+
+        await _notify_promoted_from_waitlist(
+            db=db, promoted_user=promoted.user, tournament=tournament
+        )
+    await post_roster_notice(db, tournament, *lines)
     await db.commit()
     await refresh_community_announcement_for_tournament(db, tournament.id)
     return {"ok": True}
+
+
+@router.post("/confirm-attendance")
+async def confirm_attendance_from_callback(
+    body: ConfirmAttendanceBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+):
+    """Player tapped "Буду" under the confirmation request (DM or group)."""
+    user = await UserRepository(db).get_by_telegram_id(body.telegram_id)
+    tournament = await TournamentRepository(db).get_by_code(body.tournament_code.upper())
+    if not tournament:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    if not user:
+        raise HTTPException(status_code=400, detail="Вы не записаны на этот турнир")
+    try:
+        changed = await confirm_attendance(db, tournament, user.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"ok": True, "already_confirmed": not changed}
 
 
 @router.post("/edit-tournament-pay-dm")
