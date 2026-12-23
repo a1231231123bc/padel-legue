@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CATEGORIES, acc, day, money, parseAmount } from './api'
-import type { Category, Entry } from './api'
+import type { Category, Entry, EntryInput } from './api'
 import { Button, Check, Chips, Dialog, ErrorNote, Field, useSave } from './ui'
 
 /** New or existing expense / income. */
@@ -31,22 +31,26 @@ export function EntryDialog({ kind: initialKind, tournamentId = null, entry, tod
   const finalTitle = title.trim() || (isExpense && category !== 'other' ? CATEGORIES[category] : '')
   const valid = Boolean(fils && finalTitle && date)
 
+  // The same data sent again (the answer was lost) keeps its id, so the server
+  // writes one entry; corrected data is a new request.
+  const sent = useRef({ key: '', id: '' })
   const save = useSave(
-    () =>
-      acc.saveEntry(
-        {
-          kind,
-          tournament_id: tournament,
-          category: isExpense ? category : 'other',
-          title: finalTitle,
-          amount: fils ?? 0,
-          is_paid: paid,
-          occurred_on: date,
-          due_on: !paid && due ? due : null,
-          has_receipt: isExpense && receipt,
-        },
-        entry?.id,
-      ),
+    () => {
+      const body: EntryInput = {
+        kind,
+        tournament_id: tournament,
+        category: isExpense ? category : 'other',
+        title: finalTitle,
+        amount: fils ?? 0,
+        is_paid: paid,
+        occurred_on: date,
+        due_on: !paid && due ? due : null,
+        has_receipt: isExpense && receipt,
+      }
+      const key = JSON.stringify(body)
+      if (sent.current.key !== key) sent.current = { key, id: crypto.randomUUID() }
+      return acc.saveEntry(body, sent.current.id, entry?.id)
+    },
     onClose,
   )
   const remove = useSave(() => acc.remove(entry!.id), onClose)

@@ -1,6 +1,13 @@
 """English for server-side texts. Key = the Russian text used in the code (see app/i18n.py)."""
 
 EN: dict[str, str] = {
+    "В турнире нет свободных мест": "The tournament is full",
+    "Для старта нужно минимум 4 участника.": "At least 4 players are needed to start.",
+    "Для фикс-пар нужно чётное число игроков, сейчас {n}": "Fixed pairs need an even number of players, now {n}",
+    "В этом формате результат нельзя исправить: по нему уже составлены следующие матчи": "This format can't have a result corrected: the next matches were drawn from it",
+    "Счёт команд не сходится. Введите, например, 6-4 и 4-6 или просто 6 и 4": "The two scores don't match. Enter, for example, 6-4 and 4-6, or just 6 and 4",
+    "Не получилось прочитать счёт. Введите, например, 6 и 4 или 6-4 и 4-6": "Couldn't read the score. Enter, for example, 6 and 4, or 6-4 and 4-6",
+    "Победитель не совпадает со счётом": "The winner doesn't match the score",
     "⏰ Через 15 минут — ваш матч в турнире «{title}»\nРаунд {round}, матч {match} · {time}": "⏰ Your match in “{title}” starts in 15 minutes\nRound {round}, match {match} · {time}",
     "Открыть турнир": "Open tournament",
     "✅ Новая запись: <b>{name}</b>": "✅ New sign-up: <b>{name}</b>",
@@ -98,6 +105,7 @@ EN: dict[str, str] = {
     "Нужна картинка в формате JPEG": "The picture must be a JPEG",
     "Учёт этого турнира закрыт, списать взнос нельзя": "The books of this tournament are closed, the fee can't be taken",
     "Взнос этого игрока уже отмечен": "This player's fee is already recorded as paid",
+    "Игра отменена, платить за неё не нужно": "The game is cancelled, there is nothing to pay",
     "На балансе не хватает денег": "Not enough money on the balance",
     "Сначала запишитесь на турнир": "Sign up for the tournament first",
     "С баланса списан взнос за турнир «{title}»: {amount} AED.": "The fee for “{title}” was taken from your balance: {amount} AED.",
@@ -105,6 +113,14 @@ EN: dict[str, str] = {
     "Ваш баланс пополнен на {amount} AED.": "Your balance was topped up by {amount} AED.",
     "С вашего баланса списано {amount} AED.": "{amount} AED was taken off your balance.",
     "У вас есть деньги на балансе. Сначала заберите их у организатора.": "You still have money on your balance. Get it back from the organizer first.",
+    "Взнос {amount} AED зачислен на ваш баланс.": "The {amount} AED fee was returned to your balance.",
+    "Срок бесплатной отмены прошёл, взнос {amount} AED остаётся к оплате.":
+        "The free cancellation period is over, the {amount} AED fee is still due.",
+    "Вы создавали игры, вместе с аккаунтом они бы стёрлись. Сначала удалите их.":
+        "You created games that would be erased with your account. Delete them first.",
+    "Вы записаны на игру. Сначала снимитесь с неё.": "You are signed up for a game. Leave it first.",
+    "За вами остался неоплаченный взнос. Сначала передайте его организатору.":
+        "You still have an unpaid entry fee. Pay the organizer first.",
     "Завершить можно только идущий турнир": "Only a running tournament can be finished",
     "Турнир на выбывание нельзя завершить досрочно": "A knockout tournament cannot be finished early",
     "В турнире ещё нет матчей": "The tournament has no matches yet",

@@ -128,7 +128,7 @@ export function TournamentStartPage() {
     )
   }
 
-  const isModerator = me && (me.id === t.organizer.id || me.role === 'admin' || me.role === 'superadmin')
+  const isModerator = me && me.role !== 'user' && (me.id === t.organizer.id || me.role === 'admin' || me.role === 'superadmin')
   const opts = readBloomOptions(t.format_settings)
   const confirmed = (t.participants ?? []).filter((p) => p.status === 'confirmed').length
   const c = opts.mixedPairs ? mixedCounts(t) : null
@@ -152,6 +152,10 @@ export function TournamentStartPage() {
     }
   }
   if (!warning && confirmed < 4) warning = tr('Для старта нужно минимум 4 участника.')
+
+  // Split games are checked group by group, see ``groupsReady``.
+  const oddPairs = !split && t.format === 'round_robin' && confirmed % 2 === 1
+  if (!warning && oddPairs) warning = tr('Для фикс-пар нужно чётное число игроков, сейчас {n}', { n: confirmed })
 
   return (
     <div className="flex flex-col min-h-full px-4 pb-8">
@@ -262,7 +266,7 @@ export function TournamentStartPage() {
 
       <div className="mt-auto pt-8 flex flex-col gap-3">
         <BloomButton
-          disabled={locked || !groupsReady || t.status !== 'registration'}
+          disabled={locked || !groupsReady || confirmed < 4 || oddPairs || t.status !== 'registration'}
           onClick={() => start.mutate()}
         >
           {start.isPending ? tr('Запускаем…') : tr('Запустить турнир')}

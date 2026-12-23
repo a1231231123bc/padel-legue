@@ -32,6 +32,7 @@ import { GenderPicker, MixedRegistrationCard, mixedCounts, type Gender } from '@
 import { RulesConsent, useRules } from '@/components/bloom/RulesConsent'
 import { BloomActionBar } from '@/components/bloom/BloomActionBar'
 import { BloomTournamentInfoCard } from '@/components/bloom/TournamentInfoCard'
+import { LinkedText } from '@/components/ui/LinkedText'
 import { tr } from '@/i18n'
 
 // Online card payments (Ziina). An instance without a Ziina account builds
@@ -259,14 +260,21 @@ export function TournamentDetailPage() {
   })
 
   const currentTournament = tournament ?? null
-  const isOrganizer = currentTournament ? me?.id === currentTournament.organizer.id : false
+  // A plain player can't run games, even their own (an admin with god mode off).
+  const isOrganizer = currentTournament ? me?.id === currentTournament.organizer.id && me.role !== 'user' : false
   const isAdmin = me?.role === 'admin' || me?.role === 'superadmin'
+  // In Bloom the admins run each other's games.
+  const canManage = isOrganizer || (isBloom && isAdmin)
   const canModerateParticipants = !!currentTournament
     && (isOrganizer || isAdmin)
     && (currentTournament.status === 'draft' || currentTournament.status === 'registration')
   const canModerateMatches = !!currentTournament
     && (isOrganizer || isAdmin)
     && currentTournament.status === 'active'
+  // The last result ends the game, so a mistake in it is found afterwards.
+  const canCorrectScores = !!currentTournament
+    && (isOrganizer || isAdmin)
+    && (currentTournament.status === 'active' || currentTournament.status === 'completed')
   const canAddManualParticipant = canModerateParticipants
     && !!currentTournament
     && currentTournament.participant_count < currentTournament.max_participants
@@ -298,9 +306,9 @@ export function TournamentDetailPage() {
     : false
   const statusLabel = STATUS_LABEL[currentTournament?.status ?? 'draft'] ?? STATUS_LABEL.draft
   const statusTextClass = STATUS_TEXT_CLASS[currentTournament?.status ?? 'draft'] ?? 'text-tg-muted'
-  const canCancel = !!currentTournament && isOrganizer && ['draft', 'registration', 'active'].includes(currentTournament.status)
+  const canCancel = !!currentTournament && canManage && ['draft', 'registration', 'active'].includes(currentTournament.status)
   const canDeleteTournament = !!currentTournament && (isOrganizer || isAdmin)
-  const canEditTournament = !!currentTournament && isOrganizer && ['draft', 'registration'].includes(currentTournament.status)
+  const canEditTournament = !!currentTournament && canManage && ['draft', 'registration'].includes(currentTournament.status)
   const availableTabs: Tab[] = useMemo(() => {
     const base: Tab[] = ['info']
     const hasMatches = (currentTournament?.matches?.length ?? 0) > 0
@@ -336,7 +344,9 @@ export function TournamentDetailPage() {
   const isRefundOver = !!currentTournament?.refund_until
     && Date.now() >= new Date(currentTournament.refund_until).getTime()
   const leaveConfirmText = !myParticipant?.paid
-    ? tr('Точно выйти из турнира?')
+    ? isRefundOver && hasTournamentPrice && myParticipant?.status === 'confirmed'
+      ? tr('Выйти из турнира?\nСрок бесплатной отмены прошёл: взнос не возвращается, а если вы его ещё не сдали, он остаётся к оплате.')
+      : tr('Точно выйти из турнира?')
     : isRefundOver
       ? tr('Выйти из турнира?\nСрок отказа с возвратом прошёл, оплата не вернётся.')
       : tr('Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.')
@@ -350,17 +360,31 @@ export function TournamentDetailPage() {
     if (matches.length === 0) return null
     const playable = (m: (typeof matches)[number]) =>
       m.team1_player1 != null && m.team1_player2 != null && m.team2_player1 != null && m.team2_player2 != null
-    const lastRound = Math.max(...matches.map((m) => m.round))
-    const unfinished = matches.filter((m) => playable(m) && m.status !== 'completed').map((m) => m.round)
-    const currentRound = unfinished.length > 0 ? Math.min(...unfinished) : lastRound
-    const plannedRounds = Number(currentTournament.format_settings?.rounds)
-    const moreRoundsComing = lastRound > currentRound
-      || (Number.isFinite(plannedRounds) && plannedRounds > currentRound && currentTournament.format !== 'americano')
-    if (!moreRoundsComing) return null
+    const settings = currentTournament.format_settings
+    const buildsRounds = (format: string) => format === 'mexicano' || format === 'king_of_court' || format === 'escalera'
+    // Level groups play at their own pace, so each has its own current round.
+    const parts = currentTournament.level_groups?.length
+      ? currentTournament.level_groups.map((g) => ({
+          matches: matches.filter((m) => m.group_no === g.no),
+          planned: buildsRounds(g.format) ? Number(g.rounds ?? NaN) : NaN,
+        }))
+      : [{ matches, planned: buildsRounds(currentTournament.format) ? Number(settings?.rounds) : NaN }]
+    const states = parts.filter((p) => p.matches.length > 0).map((p) => {
+      const last = Math.max(...p.matches.map((m) => m.round))
+      const unfinished = p.matches.filter((m) => playable(m) && m.status !== 'completed').map((m) => m.round)
+      const current = unfinished.length > 0 ? Math.min(...unfinished) : last
+      return { current, more: last > current || p.planned > current }
+    })
+    if (!states.some((s) => s.more)) return null
+    const currentRound = Math.max(...states.map((s) => s.current))
+    const sameRound = states.every((s) => s.current === currentRound)
     return {
-      label: tr('Завершить после раунда {n}', { n: currentRound }),
+      label: sameRound ? tr('Завершить после раунда {n}', { n: currentRound }) : tr('Завершить после текущих раундов'),
       onClick: () => {
-        if (!window.confirm(tr('Раунд {n} станет последним, следующие раунды не будут сыграны. Продолжить?', { n: currentRound }))) return
+        const question = sameRound
+          ? tr('Раунд {n} станет последним, следующие раунды не будут сыграны. Продолжить?', { n: currentRound })
+          : tr('Каждая группа доиграет свой текущий раунд, следующие не будут сыграны. Продолжить?')
+        if (!window.confirm(question)) return
         finishAfterRound()
       },
       disabled: isFinishing,
@@ -370,7 +394,7 @@ export function TournamentDetailPage() {
   const primaryAction = useMemo(() => {
     if (!currentTournament) return null
 
-    if (isOrganizer && currentTournament.status === 'draft') {
+    if (canManage && currentTournament.status === 'draft') {
       return {
         label: tr('Открыть регистрацию'),
         icon: Play,
@@ -494,6 +518,7 @@ export function TournamentDetailPage() {
     id,
     currentTournament,
     isOrganizer,
+    canManage,
     isFull,
     hasTournamentPrice,
     canPayInApp,
@@ -640,10 +665,9 @@ export function TournamentDetailPage() {
     const value = addParticipantInput.trim()
     if (!value) return
 
-    const normalized = value.replace(/^@/, '')
-    const isUsername = /^[a-zA-Z0-9_]{5,32}$/.test(normalized)
-    const payload = isUsername
-      ? { username: normalized, level: addParticipantLevel }
+    // Only «@name» is a username: «Raheel» or «Michael» are plain names.
+    const payload = /^@[a-zA-Z0-9_]{4,32}$/.test(value)
+      ? { username: value.slice(1), level: addParticipantLevel }
       : { name: value, level: addParticipantLevel }
 
     try {
@@ -892,7 +916,7 @@ export function TournamentDetailPage() {
                   !isDescriptionExpanded && hasLongDescription && 'overflow-hidden [display:-webkit-box] [-webkit-line-clamp:4] [-webkit-box-orient:vertical]',
                 )}
               >
-                {currentTournament.description}
+                <LinkedText text={currentTournament.description} />
               </p>
               {hasLongDescription && (
                 <button
@@ -995,6 +1019,7 @@ export function TournamentDetailPage() {
             tournament={shownTournament ?? currentTournament}
             myUserId={me?.id}
             canModerate={canModerateMatches}
+            canCorrectScores={canCorrectScores}
             participantsEnterScores={isBloom ? bloomOptions.scoreEntry === 'participants' : undefined}
             onWalkover={(matchId, winnerTeam) => {
               if (!window.confirm(tr('Объявить walkover? Команда-победитель получит проход дальше без счёта.'))) return

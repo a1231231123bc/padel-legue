@@ -11,6 +11,7 @@ from app.services.rating import (
     level_for_rating,
     margin_multiplier,
     match_rating_update,
+    profile_level_for_rating,
     rating_band,
     rating_for_level,
 )
@@ -95,3 +96,22 @@ def test_clamped_to_scale():
     assert out[1] <= RATING_MAX
     out = _play({1: 1.0, 2: 1.0, 3: 7.0, 4: 7.0}, winner=2, s1="0-6", s2="6-0")
     assert out[1] >= 1.0
+
+
+def test_profile_level_capped_at_c_plus():
+    assert profile_level_for_rating(3.0) == "C-"
+    assert profile_level_for_rating(3.25) == "C-"
+    assert profile_level_for_rating(5.0) == "C+"
+
+
+def test_user_level_and_rating_stay_in_step():
+    from app.models.user import User
+
+    u = User(telegram_id=1, first_name="T", level="C")
+    assert u.rating == 3.75
+    u.rating = 3.0
+    u.level = "C-"  # matches the rating → rating kept
+    assert u.rating == 3.0
+    u.games_count = 20
+    u.level = "D+"  # outside the band → middle of D+
+    assert u.rating == 2.75

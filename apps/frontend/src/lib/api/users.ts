@@ -10,6 +10,10 @@ export interface User {
   level: 'D-' | 'D' | 'D+' | 'C-' | 'C' | 'C+'
   role: 'user' | 'organizer' | 'admin' | 'superadmin'
   organizer_approved: boolean
+  /** Own profile only: an admin may switch between admin and regular player.
+   *  With god mode off `role` comes as 'user'. */
+  can_god_mode?: boolean
+  god_mode?: boolean
   community_chat_id: number | null
   is_active: boolean
   games_count: number
@@ -57,7 +61,7 @@ export const usersApi = {
   me: () => api.get<User>('/users/me').then((r) => r.data),
   updateMe: (
     data: Partial<
-      Pick<User, 'first_name' | 'last_name' | 'username' | 'photo_url' | 'level' | 'community_chat_id' | 'gender' | 'language'>
+      Pick<User, 'first_name' | 'last_name' | 'username' | 'photo_url' | 'level' | 'community_chat_id' | 'gender' | 'language' | 'god_mode'>
     >,
   ) => api.patch<User>('/users/me', data).then((r) => r.data),
   deleteMe: () => api.delete('/users/me'),

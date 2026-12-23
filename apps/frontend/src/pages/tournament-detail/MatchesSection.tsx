@@ -21,6 +21,8 @@ interface Props {
   myUserId: number | undefined
   /** Whether the viewer can declare walkovers (organizer or admin). */
   canModerate: boolean
+  /** Whether the viewer can fix a result that is already in. */
+  canCorrectScores?: boolean
   /** Called when organizer clicks walkover for a side. */
   onWalkover?: (matchId: number, winnerTeam: 1 | 2) => void
   /**
@@ -56,6 +58,7 @@ export function MatchesSection({
   tournament,
   myUserId,
   canModerate,
+  canCorrectScores,
   onWalkover,
   participantsEnterScores,
 }: Props) {
@@ -64,7 +67,8 @@ export function MatchesSection({
   // Score entry is allowed for participants of a scheduled match, and for
   // any moderator (organizer/admin) at any time before completion.
   const canEnterScore = (m: TournamentMatch): boolean => {
-    if (m.status === 'completed') return false
+    // Other formats draw the next round from the results (same rule on the server).
+    if (m.status === 'completed') return !!canCorrectScores && ['round_robin', 'americano'].includes(tournament.format)
     if (canModerate) return true
     if (participantsEnterScores === false) return false
     return isMyMatch(m, myUserId)
@@ -182,6 +186,9 @@ export function MatchesSection({
                 <Pencil className="h-4 w-4" strokeWidth={2} />
                 {tr('Ввести счёт моего матча')}
               </BloomButton>
+            )}
+            {(byRound.get(bloomRound) ?? []).some((m) => m.status === 'completed' && canEnterScore(m)) && (
+              <p className="text-[12px] text-tg-muted text-center">{tr('Чтобы исправить счёт, нажмите на матч')}</p>
             )}
             <p className="text-[12px] text-tg-muted text-center">
               {participantsEnterScores

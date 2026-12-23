@@ -3,11 +3,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_user
+from app.domains.accounting.service import deletion_blocker
 from app.domains.payments.services.wallet import get_balance
 from app.i18n import tr
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
-from app.schemas.user import RatingBoard, UserOut, UserUpdate
+from app.schemas.user import MeOut, RatingBoard, UserUpdate
 from app.services.rating_board import get_rating_board
 from app.services.user import UserService
 
@@ -26,33 +27,43 @@ async def delete_me(
             status_code=status.HTTP_409_CONFLICT,
             detail=tr("У вас есть деньги на балансе. Сначала заберите их у организатора."),
         )
-    session.expunge(current_user)
+    if reason := await deletion_blocker(session, user_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=tr(reason))
+    # The checks loaded the user's sign-ups too; the raw deletes must not meet them.
+    session.expunge_all()
     service = UserService(session)
     await service.delete(user_id)
     await session.commit()
 
 
-@router.get("/me", response_model=UserOut)
-async def get_me(
-    current_user: User = Depends(get_current_user),
-    session: AsyncSession = Depends(get_db),
-) -> UserOut:
-    out = UserOut.model_validate(current_user)
-    if current_user.can_link_community_chat:
+async def _me_out(user: User, session: AsyncSession) -> MeOut:
+    out = MeOut.model_validate(user)
+    out.role = UserRole(user.acting_role)
+    out.god_mode = user.can_god_mode and user.god_mode
+    if user.can_link_community_chat:
         # With one chat for the club, everybody who runs games sees it as linked.
-        chat = await UserRepository(session).community_chat(current_user)
+        chat = await UserRepository(session).community_chat(user)
         out.community_chat_id = chat[0] if chat else None
     return out
 
 
-@router.patch("/me", response_model=UserOut)
+@router.get("/me", response_model=MeOut)
+async def get_me(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> MeOut:
+    return await _me_out(current_user, session)
+
+
+@router.patch("/me", response_model=MeOut)
 async def update_me(
     data: UserUpdate,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
-) -> UserOut:
+) -> MeOut:
     service = UserService(session)
-    return await service.update(current_user.id, data)
+    await service.update(current_user.id, data)
+    return await _me_out(await service.get_by_id(current_user.id), session)
 
 
 @router.get("/rating", response_model=RatingBoard)

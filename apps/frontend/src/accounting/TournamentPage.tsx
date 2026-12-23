@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Check as CheckIcon, ChevronLeft, Clock } from 'lucide-react'
 import clsx from 'clsx'
 import { CATEGORIES, FORMATS, acc, aed, day, httpStatus, money, parseAmount, planCost, players } from './api'
-import type { Category, TournamentDetail } from './api'
+import type { Category, Entry, TournamentDetail } from './api'
 import { EntryDialog } from './EntryDialog'
 import { EntryList } from './EntryList'
 import { PlanTab } from './PlanTab'
@@ -117,9 +117,15 @@ function GameStatus({ t }: { t: TournamentDetail }) {
 
 const REMIND_PAUSE = 12 * 3600_000
 
+const feeText = (fee: Entry) => fee.amount
+  ? `${aed(fee.amount)}, ${day(fee.occurred_on)}${fee.from_balance ? ', с баланса' : ''}`
+  : 'остальное не берём'
+const feesText = (fees: Entry[]) =>
+  fees.length === 1 && !fees[0].amount ? 'взнос не берём' : fees.map(feeText).join('; ')
+
 function FeesTab({ t }: { t: TournamentDetail }) {
   const [filter, setFilter] = useState<'all' | 'paid' | 'wait'>('all')
-  const [custom, setCustom] = useState<{ id: number; name: string } | null>(null)
+  const [custom, setCustom] = useState<TournamentDetail['roster'][number] | null>(null)
   const [asking, setAsking] = useState(false)
   const [sent, setSent] = useState<string | null>(null)
   const record = useSave((playerId: number) => acc.recordFee(t.id, playerId))
@@ -136,12 +142,15 @@ function FeesTab({ t }: { t: TournamentDetail }) {
     },
   )
 
-  const waiting = t.roster.filter((p) => !p.fee)
-  const paid = t.roster.filter((p) => p.fee)
-  const left = t.price * waiting.length
+  const waiting = t.roster.filter((p) => p.due > 0 || !p.fees.length)
+  const paid = t.roster.filter((p) => !waiting.includes(p))
+  const left = waiting.reduce((sum, p) => sum + p.due, 0)
   const rows = filter === 'paid' ? paid : filter === 'wait' ? waiting : [...waiting, ...paid]
   const locked = Boolean(t.closed_at)
   const recently = t.reminded_at !== null && Date.now() - Date.parse(t.reminded_at) < REMIND_PAUSE
+
+  // Paid in parts: the latest part goes first.
+  const undoLast = (p: TournamentDetail['roster'][number]) => undo.mutate(p.fees[p.fees.length - 1].id)
 
   if (!t.roster.length) return <Card><p className="acc-muted">На турнир пока никто не записался.</p></Card>
   return (
@@ -182,18 +191,19 @@ function FeesTab({ t }: { t: TournamentDetail }) {
             <li key={p.id}>
               <span className="acc-list-text">
                 <b>{p.name}</b>
-                <small className={clsx(!p.fee && t.started && 'acc-warn')}>
-                  {p.fee
-                    ? <><CheckIcon size={14} aria-hidden /> {p.fee.amount ? `${aed(p.fee.amount)}, ${day(p.fee.occurred_on)}${p.fee.from_balance ? ', с баланса' : ''}` : 'взнос не берём'}{p.left && ', снялся с турнира'}</>
-                    : <><Clock size={14} aria-hidden /> ждём{t.price > 0 && ` ${aed(t.price)}`}{p.balance > 0 && `, на балансе ${money(p.balance)}`}</>}
+                <small className={clsx(waiting.includes(p) && t.started && 'acc-warn')}>
+                  {!waiting.includes(p)
+                    ? <><CheckIcon size={14} aria-hidden /> {feesText(p.fees)}{p.left && ', снялся с турнира'}</>
+                    : <><Clock size={14} aria-hidden /> {p.fees.length > 0 && `${feesText(p.fees)}; `}ждём{p.fees.length > 0 && ' ещё'}{p.due > 0 && ` ${aed(p.due)}`}{p.balance > 0 && `, на балансе ${money(p.balance)}`}{p.left && ', снялся позже срока'}</>}
                 </small>
               </span>
-              {!locked && (p.fee ? (
-                <Button variant="quiet" disabled={undo.isPending} onClick={() => undo.mutate(p.fee!.id)}>Отменить</Button>
+              {!locked && (!waiting.includes(p) ? (
+                <Button variant="quiet" disabled={undo.isPending} onClick={() => undoLast(p)}>Отменить</Button>
               ) : (
                 <span className="acc-pay">
+                  {p.fees.length > 0 && <Button variant="quiet" disabled={undo.isPending} onClick={() => undoLast(p)}>Отменить</Button>}
                   {t.price > 0 && <Button variant="quiet" onClick={() => setCustom(p)}>Другая сумма</Button>}
-                  {t.price > 0 && p.balance >= t.price && (
+                  {t.price > 0 && p.balance >= p.due && (
                     <Button disabled={fromBalance.isPending || record.isPending} onClick={() => fromBalance.mutate(p.id)}>
                       С баланса
                     </Button>
@@ -203,7 +213,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
                     disabled={record.isPending || fromBalance.isPending}
                     onClick={() => (t.price > 0 ? record.mutate(p.id) : setCustom(p))}
                   >
-                    Сдал взнос
+                    {p.fees.length ? 'Сдал остаток' : 'Сдал взнос'}
                   </Button>
                 </span>
               ))}
@@ -216,7 +226,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
       {asking && (
         <Confirm
           title="Напомнить о взносе?"
-          text={`Бот напишет каждому, кто не сдал (${players(t.debtors)}): «Напоминаем про взнос за турнир ${t.title}: ${aed(t.price)}. Передайте его организатору.» Повторить можно через 12 часов.`}
+          text={`Бот напишет каждому, кто не сдал (${players(t.debtors)}): «Напоминаем про взнос за турнир ${t.title}» и сколько осталось сдать. Повторить можно через 12 часов.`}
           action="Отправить"
           busy={remind.isPending}
           error={remind.error}
@@ -230,13 +240,20 @@ function FeesTab({ t }: { t: TournamentDetail }) {
 
 function CustomFee({ t, player, onClose }: {
   t: TournamentDetail
-  player: { id: number; name: string }
+  player: TournamentDetail['roster'][number]
   onClose: () => void
 }) {
-  const [text, setText] = useState(t.price ? money(t.price) : '')
+  const [text, setText] = useState(player.due ? money(player.due) : '')
   const [free, setFree] = useState(false)
   const amount = free ? 0 : parseAmount(text)
-  const save = useSave(() => acc.recordFee(t.id, player.id, amount ?? 0), onClose)
+  // Sent again after a lost answer, the same sum is recorded once.
+  const sent = useRef({ amount: -1, id: '' })
+  const save = useSave(() => {
+    const value = amount ?? 0
+    if (sent.current.amount !== value) sent.current = { amount: value, id: crypto.randomUUID() }
+    return acc.recordFee(t.id, player.id, value, sent.current.id)
+  }, onClose)
+  const rest = amount !== null && !free ? player.due - amount : 0
   return (
     <Dialog title={player.name} onClose={onClose}>
       <form
@@ -247,9 +264,10 @@ function CustomFee({ t, player, onClose }: {
         }}
       >
         {!free && (
-          <Field label="Сколько сдал, AED" className="acc-amount" inputMode="decimal" autoFocus value={text} onChange={(e) => setText(e.target.value)} />
+          <Field label="Сколько сдал, AED" className="acc-amount" inputMode="decimal" autoFocus value={text} onChange={(e) => setText(e.target.value)}
+            hint={rest > 0 ? `Останется сдать ${aed(rest)}` : undefined} />
         )}
-        <Check label="Взнос с этого игрока не берём" checked={free} onChange={setFree} />
+        <Check label={player.fees.length ? 'Остаток с этого игрока не берём' : 'Взнос с этого игрока не берём'} checked={free} onChange={setFree} />
         <ErrorNote error={save.error} />
         <Button type="submit" variant="primary" disabled={amount === null || save.isPending}>Сохранить</Button>
       </form>

@@ -26,7 +26,12 @@ class UserRepository:
         if not normalized:
             return None
         result = await self._session.execute(
-            select(User).where(func.lower(User.username) == normalized)
+            # A player added by hand and later signed in through Telegram has two
+            # rows; the one with a real Telegram id is theirs.
+            select(User)
+            .where(func.lower(User.username) == normalized)
+            .order_by(User.telegram_id.desc())
+            .limit(1)
         )
         return result.scalar_one_or_none()
 
@@ -58,6 +63,9 @@ class UserRepository:
             if changed:
                 await self._session.flush()
             return user, False
+        user = await self._claim_manual_profile(data)
+        if user:
+            return user, False
         # The Mini App fires several requests at once on first open; each may
         # try to create the same user. Insert inside a savepoint and fall back
         # to the row the concurrent request created.
@@ -70,6 +78,37 @@ class UserRepository:
                 raise
             return user, False
         return user, True
+
+    async def _claim_manual_profile(self, data: UserCreate) -> User | None:
+        """An organizer added this person by @username before they opened the app.
+
+        Take that profile over, with its games and balance, instead of making a
+        second one. Without a username an admin joins the two by hand.
+        """
+        username = (data.username or "").strip().lower()
+        if not username or data.telegram_id <= 0:
+            return None
+        found = (await self._session.scalars(
+            select(User)
+            .where(
+                func.lower(User.username) == username,
+                User.telegram_id < 0,
+                User.role == UserRole.user.value,
+                User.is_active,
+            )
+            .with_for_update()
+        )).all()
+        if len(found) != 1:
+            return None
+        user = found[0]
+        user.telegram_id = data.telegram_id
+        user.username = data.username
+        user.photo_url = data.photo_url
+        user.language = user.language or data.language
+        if user.first_name.startswith("@") and data.first_name:  # no name was given
+            user.first_name, user.last_name = data.first_name, data.last_name
+        await self._session.flush()
+        return user
 
     async def update(self, user: User, data: UserUpdate) -> User:
         dumped = data.model_dump(exclude_unset=True)
@@ -153,9 +192,8 @@ class UserRepository:
         if normalized_username:
             existing = await self.get_by_username(normalized_username)
             if existing:
-                if level and level in ('D-', 'D', 'D+', 'C-', 'C', 'C+'):
-                    existing.level = level
-                    await self._session.flush()
+                # ``level`` describes a new player: changing it here would
+                # also reset the rating this player has earned.
                 return existing, False
 
         display_name = (name or "").strip()

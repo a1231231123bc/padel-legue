@@ -14,7 +14,7 @@ Forge, Delovo and Supabase. Everything lives in `/opt/bloom-padel`.
 | Backend (FastAPI) | compose, `127.0.0.1:8100`, 320 MB limit |
 | Bot (aiogram) | compose, 256 MB limit (uses ~150 MB) |
 | Frontend | static files in `/opt/bloom-padel/frontend`, served by Caddy |
-| Backups | `backup.sh`, daily cron, 14 dumps in `/opt/bloom-padel/backups` |
+| Backups | `backup.sh`, daily cron: the last 14 dumps in `/opt/bloom-padel/backups`, one per day for 30 days in `backups/daily` |
 
 ## First install (once)
 1. `mkdir -p /opt/bloom-padel` and create `/opt/bloom-padel/.env` from
@@ -45,3 +45,5 @@ Check: `curl -i https://<address>/mcp` answers 401 with `WWW-Authenticate`.
 `COMMUNITY_CHAT_SHARED` in `docker-compose.yml` makes one Telegram group serve the
 whole club: an admin adds the bot to the group (or sends `/link` there), and
 everybody's games are announced in it. The group linked last wins.
+Every admin also gets the DMs about sign-ups and drop-outs, not only the organizer
+(an admin with god mode off gets them only for their own games).

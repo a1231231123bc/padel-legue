@@ -67,7 +67,7 @@ export interface TournamentDetail extends TournamentRow {
   reminded_at: string | null
   /** Opens the game in the Mini App, for sharing with players. */
   link: string
-  roster: { id: number; name: string; balance: number; fee: Entry | null; left?: boolean }[]
+  roster: { id: number; name: string; balance: number; fees: Entry[]; due: number; left?: boolean }[]
   entries: Entry[]
   settled: boolean
 }
@@ -97,6 +97,20 @@ export interface PlayerBalance {
   name: string
   username: string | null
   balance: number
+  /** Added by hand and has never opened the app. */
+  manual: boolean
+}
+
+/** A correction of something already written down. */
+export interface Change {
+  id: number
+  action: 'edit' | 'pay' | 'delete' | 'merge'
+  before: Partial<Entry> & { title: string }
+  after: (Partial<Entry> & { title: string }) | null
+  tournament_before: string | null
+  tournament_after: string | null
+  author: string | null
+  created_at: string
 }
 
 export interface BalanceMove {
@@ -152,6 +166,59 @@ export interface GamesInput extends GameSettings {
   open_registration: boolean
 }
 
+export interface StatsDay {
+  date: string
+  new: number
+  joined: number
+  /** Left themselves or were removed. */
+  left: number
+}
+
+export interface StatsGame {
+  id: number
+  title: string
+  date: string
+  status: TournamentRow['status']
+  players: number
+  max_players: number
+  waitlist: number
+  left: number
+  removed: number
+}
+
+export interface Stats {
+  players: {
+    total: number
+    /** Opened the bot or the app themselves. */
+    came: number
+    signed_up: number
+    played: number
+    returned: number
+    can_write: number
+    women: number
+    men: number
+    levels: { level: Level; count: number }[]
+    came_without_game: number
+    /** Whatever period is chosen on the page. */
+    new_today: number
+    new_week: number
+    new_month: number
+    unreachable: {
+      id: number
+      name: string
+      username: string | null
+      reason: 'never_came' | 'bot_closed' | 'no_telegram'
+      /** On the roster or the waiting list of an upcoming game. */
+      waiting_for_game: boolean
+    }[]
+    top: { id: number; name: string; games: number }[]
+  }
+  events: { new: number; joined: number; waitlisted: number; left: number; left_late: number; removed: number }
+  days: StatsDay[]
+  games: StatsGame[]
+  messages: { sent: number; unreachable: number; failed: number; waiting: number }
+}
+
 export interface Me {
   id: number
   name: string
@@ -175,24 +242,28 @@ export const acc = {
   logout: () => api.post(`${A}/auth/logout`),
   me: () => get<Me>('/me'),
   overview: (from: string | null) => get<Overview>('/overview', from ? { from } : undefined),
+  stats: (from: string | null) => get<Stats>('/stats', from ? { from } : undefined),
   tournaments: () => get<Pick<TournamentRow, 'id' | 'title' | 'date' | 'status'>[]>('/tournaments'),
   tournament: (id: number) => get<TournamentDetail>(`/tournaments/${id}`),
   cash: () => get<Cash>('/cash'),
   savePlan: (id: number, plan: Plan) => api.put(`${A}/tournaments/${id}/plan`, plan),
-  recordFee: (id: number, playerId: number, amount?: number) =>
-    api.put(`${A}/tournaments/${id}/fees/${playerId}`, { amount }),
+  recordFee: (id: number, playerId: number, amount?: number, requestId?: string) =>
+    api.put(`${A}/tournaments/${id}/fees/${playerId}`, { amount, request_id: requestId }),
   feeFromBalance: (id: number, playerId: number) =>
     api.post(`${A}/tournaments/${id}/fees/${playerId}/from-balance`),
   balances: () => get<{ total: number; players: PlayerBalance[] }>('/balances'),
   balance: (playerId: number) => get<{ balance: number; moves: BalanceMove[] }>(`/balances/${playerId}`),
   changeBalance: (playerId: number, body: { amount: number; direction: 'in' | 'out'; request_id: string }) =>
     api.post<{ balance: number }>(`${A}/balances/${playerId}`, body),
+  mergePlayer: (manualId: number, intoId: number) =>
+    api.post(`${A}/balances/${manualId}/merge`, { into_id: intoId }),
+  changes: () => get<Change[]>('/changes'),
   remind: (id: number) =>
     api.post<{ sent: number; unreachable: number }>(`${A}/tournaments/${id}/remind`).then((r) => r.data),
   close: (id: number) => api.post(`${A}/tournaments/${id}/close`),
   reopen: (id: number) => api.post(`${A}/tournaments/${id}/reopen`),
-  saveEntry: (body: EntryInput, id?: number) =>
-    id ? api.put(`${A}/entries/${id}`, body) : api.post(`${A}/entries`, body),
+  saveEntry: (body: EntryInput, requestId: string, id?: number) =>
+    id ? api.put(`${A}/entries/${id}`, body) : api.post(`${A}/entries`, { ...body, request_id: requestId }),
   pay: (id: number) => api.post(`${A}/entries/${id}/pay`),
   remove: (id: number) => api.delete(`${A}/entries/${id}`),
   assistant: () => get<{ url: string; connections: AssistantConnection[] }>('/assistant'),

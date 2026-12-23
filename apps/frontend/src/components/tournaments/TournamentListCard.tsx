@@ -40,16 +40,8 @@ function bloomStatus(t: Tournament, spotsLeft: number, isParticipating: boolean)
   if (t.status === 'completed') return tr('Завершён')
   if (t.status === 'draft') return tr('Черновик')
   if (isParticipating) return tr('Участвую')
-  return spotsLabel(spotsLeft)
-}
-
-function placesWord(n: number): string {
-  const m = n % 100
-  const m10 = n % 10
-  if (getLang() === 'en') return n === 1 ? 'spot' : 'spots'
-  if (m10 === 1 && m !== 11) return tr('место')
-  if (m10 >= 2 && m10 <= 4 && (m < 10 || m >= 20)) return tr('места')
-  return tr('мест')
+  if (spotsLeft <= 0) return tr('Лист ожидания')
+  return tr('Свободно {n} из {total}', { n: spotsLeft, total: t.max_participants })
 }
 
 function slotsTone(spotsLeft: number): string {
@@ -186,7 +178,10 @@ export function TournamentListCard(
           {t.status === 'registration' && !isParticipating && spotsLeft > 0 ? (
             <>
               <span className="text-[26px] font-medium text-tg-accent leading-none tabular-nums">{spotsLeft}</span>
-              <span className="text-[11px] text-tg-muted mt-1">{placesWord(spotsLeft)}</span>
+              <span className="text-[12px] text-tg-muted mt-1 tabular-nums whitespace-nowrap">
+                {tr('из {total}', { total: t.max_participants })}
+              </span>
+              <span className="text-[11px] text-tg-muted">{tr('свободно')}</span>
             </>
           ) : (
             <span className="text-[12px] font-semibold text-tg-accent text-center leading-tight">

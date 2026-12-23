@@ -35,6 +35,8 @@ class UserService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=tr("Пол уже указан. Чтобы изменить, напишите администратору."),
             )
+        if "god_mode" in data.model_fields_set and not user.can_god_mode:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
         updated = await self._repo.update(user, data)
         return UserOut.model_validate(updated)
 

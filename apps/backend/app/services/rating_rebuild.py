@@ -4,14 +4,19 @@ Resets ``users.rating`` to the starting value for each player's
 self-assessed level, wipes ``rating_changes`` and replays all completed
 doubles matches in chronological order through the same Elo step that runs
 live (``match_rating_update``). ``games_count`` / ``wins_count`` are left
-untouched.
+untouched; afterwards every profile level is set from the rating.
 """
 
 from __future__ import annotations
 
 import sqlalchemy as sa
 
-from app.services.rating import DEFAULT_RATING, LEVEL_TO_RATING, match_rating_update
+from app.services.rating import (
+    DEFAULT_RATING,
+    LEVEL_TO_RATING,
+    match_rating_update,
+    sync_levels_sql,
+)
 
 
 def rebuild_all_ratings(
@@ -81,4 +86,5 @@ def rebuild_all_ratings(
             sa.text("UPDATE users SET rating = :r WHERE id = :id"),
             {"r": ratings[uid], "id": uid},
         )
+    conn.execute(sa.text(sync_levels_sql()))
     return replayed

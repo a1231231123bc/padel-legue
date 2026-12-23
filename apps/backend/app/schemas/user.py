@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.user import UserLevel, UserRole
 
@@ -28,6 +28,7 @@ class UserUpdate(BaseModel):
     level: UserLevel | None = None
     gender: Literal["female", "male"] | None = None
     language: Literal["ru", "en"] | None = None
+    god_mode: bool = True  # applied only when sent
 
     @field_validator("level", mode="before")
     @classmethod
@@ -47,6 +48,10 @@ class AdminUserGrantRequest(BaseModel):
 
 class AdminUserGenderRequest(BaseModel):
     gender: Literal["female", "male"] | None
+
+
+class AdminUserRatingRequest(BaseModel):
+    rating: float = Field(ge=1.0, le=7.0)
 
 
 class UserOut(UserBase):
@@ -72,8 +77,16 @@ class UserOut(UserBase):
         return self.first_name
 
 
+class MeOut(UserOut):
+    """The caller's own profile. ``role`` is the one in force right now: a
+    player's while an admin keeps god mode off."""
+
+    can_god_mode: bool = False
+    god_mode: bool = False
+
+
 class RatingEntry(BaseModel):
-    rank: int | None  # None until the player has played a rated match
+    rank: int | None  # None when the player is outside the board (inactive / other band)
     user_id: int
     first_name: str
     last_name: str | None = None

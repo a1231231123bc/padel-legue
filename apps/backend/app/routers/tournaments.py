@@ -11,15 +11,17 @@ from app.dependencies import (
     require_organizer_or_admin,
     require_tournament_creator,
 )
-from app.domains.accounting.service import has_entries
+from app.domains.accounting.service import fees_left, has_entries, lock_book
 from app.domains.payments.services.leave_refund import (
+    leave_money_text,
     refund_deadline_hours,
     refund_on_leave,
     refund_until,
 )
 from app.domains.tournaments.level_groups import groups_of
+from app.domains.tournaments.score import normalize_score
 from app.i18n import DEFAULT_LANG, Msg, Text, join_lines, lang_of, normalize_lang, render, tr
-from app.models.tournament import MatchStatus, ParticipantStatus, TournamentStatus
+from app.models.tournament import MatchStatus, ParticipantStatus, Tournament, TournamentStatus
 from app.models.user import User, UserRole
 from app.repositories.court import CourtRepository
 from app.repositories.notification import NotificationRepository
@@ -148,7 +150,7 @@ def _participant_user_ids(tournament) -> list[int]:
 def _can_moderate_tournament(current_user: User, tournament) -> bool:
     if tournament.organizer_id == current_user.id:
         return True
-    return current_user.role in {UserRole.admin.value, UserRole.superadmin.value}
+    return current_user.acting_role in {UserRole.admin.value, UserRole.superadmin.value}
 
 
 def _has_tournament_price(tournament) -> bool:
@@ -289,6 +291,20 @@ async def _notify(
             button_text=render(button_text, lang),
             button_url=link_url,
         )
+
+
+async def _notify_finished(db: AsyncSession, tournament: Tournament) -> None:
+    """The one message players get after the start: the final table is ready."""
+    await _notify(
+        db=db,
+        user_ids=_participant_user_ids(tournament),
+        chat_ids=_participant_telegram_ids(tournament),
+        type="tournament_completed",
+        title=Msg("🏁 Турнир завершен: {title}", title=tournament.title),
+        body=Msg("Проверьте итоговую таблицу"),
+        link_url=tournament_deep_link(tournament.entry_code),
+        button_text=Msg("Открыть турнир"),
+    )
 
 
 # ── List ──────────────────────────────────────────────────────────────────────
@@ -458,33 +474,17 @@ async def get_tournament_by_code(
     await repo.maybe_auto_complete_if_overdue(tournament)
     leaderboard = repo.compute_leaderboard(tournament)
 
-    participants_paid: dict[int, bool] | None = None
-    if _has_tournament_price(tournament):
-        user_ids = [p.user_id for p in tournament.participants if p.user_id]
-        participants_paid = await _fetch_participants_paid(db, tournament.id, user_ids)
-        for uid in user_ids:
-            if uid not in participants_paid:
-                participants_paid[uid] = False
+    participants_paid = await _participants_paid(db, tournament)
 
     return _to_response(tournament, leaderboard=leaderboard, participants_paid=participants_paid)
 
 
-async def _fetch_participants_paid(db: AsyncSession, tournament_id: int, user_ids: list[int]) -> dict[int, bool]:
-    """Return user_id -> True if they have completed payment for this tournament."""
-    if not user_ids:
-        return {}
-    try:
-        rows = (await db.execute(
-            text(
-                "SELECT user_id FROM payments "
-                "WHERE tournament_id = :tid AND user_id = ANY(:uids) AND status = 'completed'"
-            ),
-            {"tid": tournament_id, "uids": user_ids},
-        )).all()
-        return {r[0]: True for r in rows}
-    except Exception:
-        logger.exception("Failed to load paid status for tournament %s", tournament_id)
-        return {}
+async def _participants_paid(db: AsyncSession, tournament: Tournament) -> dict[int, bool] | None:
+    """user_id -> the fee is settled, in the app or in the club's books. None: a free game."""
+    if not _has_tournament_price(tournament):
+        return None
+    left = await fees_left(db, tournament)
+    return {p.user_id: left.get(p.user_id, 1) == 0 for p in tournament.participants if p.user_id}
 
 
 # Declared before '/{tournament_id}' so "champions" is not parsed as an id.
@@ -553,14 +553,7 @@ async def get_tournament(
     await repo.maybe_auto_complete_if_overdue(tournament)
     leaderboard = repo.compute_leaderboard(tournament)
 
-    participants_paid: dict[int, bool] | None = None
-    if _has_tournament_price(tournament):
-        user_ids = [p.user_id for p in tournament.participants if p.user_id]
-        participants_paid = await _fetch_participants_paid(db, tournament.id, user_ids)
-        # All participants not in the map are unpaid
-        for uid in user_ids:
-            if uid not in participants_paid:
-                participants_paid[uid] = False
+    participants_paid = await _participants_paid(db, tournament)
 
     return _to_response(tournament, leaderboard=leaderboard, participants_paid=participants_paid)
 
@@ -723,7 +716,7 @@ async def leave_tournament(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
-        await refund_on_leave(db, tournament, current_user.id)
+        money = await refund_on_leave(db, tournament, current_user.id)
         promoted = await repo.leave(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -738,7 +731,7 @@ async def leave_tournament(
         chat_ids=[current_user.telegram_id],
         type="tournament_left",
         title=Msg("↩️ Вы вышли из турнира: {title}", title=tournament.title),
-        body=None,
+        body=leave_money_text(money),
         link_url=deep_link,
         button_text=Msg("Открыть турнир"),
     )
@@ -881,27 +874,16 @@ async def cancel_tournament(
     if tournament.status in (TournamentStatus.completed, TournamentStatus.cancelled):
         raise HTTPException(status_code=400, detail='Tournament cannot be cancelled')
 
+    # One transaction: if the money can't be returned, the game is not cancelled.
+    from app.routers.internal import refund_tournament_on_cancel_inline
+    credited = await refund_tournament_on_cancel_inline(db, tournament.id, current_user.id)
     tournament = await repo.set_status(tournament, TournamentStatus.cancelled)
+    logger.info("Tournament %s cancelled: returned %s fees", tournament.id, credited)
     deep_link = tournament_deep_link(tournament.entry_code)
-
-    # Refund paid participants to wallet — direct call now that payments
-    # lives in this same service. Same DB transaction, no HTTP roundtrip.
-    if _has_tournament_price(tournament):
-        try:
-            from app.routers.internal import refund_tournament_on_cancel_inline
-            credited = await refund_tournament_on_cancel_inline(db, tournament.id)
-            logger.info(
-                "Tournament %s cancelled: refunded %s participants",
-                tournament.id, credited,
-            )
-        except Exception:
-            logger.exception(
-                "refund-tournament-on-cancel failed for tournament %s", tournament.id
-            )
 
     body_msg = (
         Msg("Если вы оплачивали участие — средства возвращены на баланс в приложении.")
-        if _has_tournament_price(tournament)
+        if credited
         else None
     )
     await _notify(
@@ -930,6 +912,7 @@ async def delete_tournament(
     Everything happens in one transaction: a failed refund keeps the tournament.
     """
     repo = TournamentRepository(db)
+    await lock_book(db, tournament_id)  # before the game itself, as when a player leaves
     tournament = await repo.get_for_update(tournament_id)
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
@@ -1001,17 +984,7 @@ async def complete_tournament(
         raise HTTPException(status_code=400, detail='Not all matches are completed yet')
 
     tournament = await repo.set_status(tournament, TournamentStatus.completed)
-    deep_link = tournament_deep_link(tournament.entry_code)
-    await _notify(
-        db=db,
-        user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
-        type="tournament_completed",
-        title=Msg("🏁 Турнир завершен: {title}", title=tournament.title),
-        body=Msg("Проверьте итоговую таблицу"),
-        link_url=deep_link,
-        button_text=Msg("Открыть турнир"),
-    )
+    await _notify_finished(db, tournament)
     return _to_response(tournament)
 
 
@@ -1034,24 +1007,19 @@ async def finish_after_current_round(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=tr(str(exc)))
 
-    deep_link = tournament_deep_link(tournament.entry_code)
-    completed = tournament.status == TournamentStatus.completed
-    await _notify(
-        db=db,
-        user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
-        type="tournament_completed" if completed else "tournament_last_round",
-        title=(
-            Msg("🏁 Турнир завершен: {title}", title=tournament.title) if completed
-            else Msg("⏱ Последний раунд: {title}", title=tournament.title)
-        ),
-        body=(
-            Msg("Проверьте итоговую таблицу") if completed
-            else Msg("Организатор завершает турнир после раунда {n}", n=last_round)
-        ),
-        link_url=deep_link,
-        button_text=Msg("Открыть турнир"),
-    )
+    if tournament.status == TournamentStatus.completed:
+        await _notify_finished(db, tournament)
+    else:
+        # Mid-game news stays in the app; the bot writes only at start and end.
+        await _notify(
+            db=db,
+            user_ids=_participant_user_ids(tournament),
+            chat_ids=[],
+            type="tournament_last_round",
+            title=Msg("⏱ Последний раунд: {title}", title=tournament.title),
+            body=Msg("Организатор завершает турнир после раунда {n}", n=last_round),
+            link_url=tournament_deep_link(tournament.entry_code),
+        )
     leaderboard = repo.compute_leaderboard(tournament)
     return _to_response(tournament, leaderboard=leaderboard)
 
@@ -1081,7 +1049,7 @@ async def kick_participant(
     removed_user = participant.user
 
     try:
-        await refund_on_leave(db, tournament, user_id, removed_by=current_user.id)
+        money = await refund_on_leave(db, tournament, user_id, removed_by=current_user.id)
         promoted = await repo.kick_participant(tournament, user_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -1097,7 +1065,7 @@ async def kick_participant(
             chat_ids=[removed_user.telegram_id],
             type="tournament_participant_kicked",
             title=Msg("⛔ Вы исключены из турнира: {title}", title=tournament.title),
-            body=None,
+            body=leave_money_text(money),
             link_url=deep_link,
             button_text=Msg("Открыть турнир"),
         )
@@ -1296,7 +1264,7 @@ async def decline_waitlist(
     if not tournament:
         raise HTTPException(status_code=404, detail='Tournament not found')
     try:
-        await refund_on_leave(db, tournament, current_user.id)
+        money = await refund_on_leave(db, tournament, current_user.id)
         promoted = await repo.decline_waitlist(tournament, current_user.id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -1311,7 +1279,7 @@ async def decline_waitlist(
         chat_ids=[current_user.telegram_id],
         type="tournament_left",
         title=Msg("↩️ Вы отклонили приглашение: {title}", title=tournament.title),
-        body=None,
+        body=leave_money_text(money),
         link_url=deep_link,
         button_text=Msg("Открыть турнир"),
     )
@@ -1359,6 +1327,7 @@ async def declare_walkover(
     if not match or match.tournament_id != tournament_id:
         raise HTTPException(status_code=404, detail='Match not found')
 
+    initial_status = tournament.status
     try:
         match = await repo.walkover(
             match, winner_team=body.winner_team, submitter_id=current_user.id
@@ -1367,6 +1336,12 @@ async def declare_walkover(
         raise HTTPException(status_code=400, detail=str(exc))
 
     refreshed_tournament = await repo.get(tournament_id)
+    if (
+        refreshed_tournament
+        and initial_status == TournamentStatus.active
+        and refreshed_tournament.status == TournamentStatus.completed
+    ):
+        await _notify_finished(db, refreshed_tournament)
     return MatchResponse.model_validate(match) if refreshed_tournament else None
 
 
@@ -1401,22 +1376,27 @@ async def submit_score(
 
     initial_status = tournament.status
     try:
+        score_team1, score_team2 = normalize_score(
+            body.score_team1, body.score_team2, body.winner_team
+        )
         match = await repo.submit_score(
             match,
             submitter_id=current_user.id,
-            score_team1=body.score_team1,
-            score_team2=body.score_team2,
+            score_team1=score_team1,
+            score_team2=score_team2,
             winner_team=body.winner_team,
             force_complete=True,
+            allow_correction=is_moderator,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
     deep_link = tournament_deep_link(tournament.entry_code)
+    # Shown in the app only: a bot message per score is ~30 a player an evening.
     await _notify(
         db=db,
         user_ids=_participant_user_ids(tournament),
-        chat_ids=_participant_telegram_ids(tournament),
+        chat_ids=[],
         type="match_completed",
         title=(
             Msg("✅ Организатор внес результат матча в турнире {title}", title=tournament.title)
@@ -1437,16 +1417,7 @@ async def submit_score(
         and initial_status == TournamentStatus.active
         and refreshed_tournament.status == TournamentStatus.completed
     ):
-        await _notify(
-            db=db,
-            user_ids=_participant_user_ids(refreshed_tournament),
-            chat_ids=_participant_telegram_ids(refreshed_tournament),
-            type="tournament_completed",
-            title=Msg("🏁 Турнир завершен: {title}", title=refreshed_tournament.title),
-            body=Msg("Проверьте итоговую таблицу"),
-            link_url=tournament_deep_link(refreshed_tournament.entry_code),
-            button_text=Msg("Открыть турнир"),
-        )
+        await _notify_finished(db, refreshed_tournament)
     return match
 
 

@@ -14,6 +14,7 @@ import { GenderPicker } from '@/components/bloom/MixedRegistration'
 import { WalletCard } from '@/components/WalletCard'
 import { tr } from '@/i18n'
 import { useRules } from '@/components/bloom/RulesConsent'
+import { GodModeSwitch } from '@/components/GodModeSwitch'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 
 type MenuItem = {
@@ -268,6 +269,8 @@ export function ProfilePage() {
       <WalletCard />
 
       <LanguageSwitcher className="mx-4 mb-4" />
+
+      {user?.can_god_mode && <GodModeSwitch on={!!user.god_mode} className="mx-4 mb-4" />}
 
       {/* Menu */}
       <div className={isBloom ? 'mx-4 bg-[#4C2131] border border-[#6E3A4C] rounded-[14px] overflow-hidden mb-4 px-4' : 'mx-4 bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg overflow-hidden mb-4'}>

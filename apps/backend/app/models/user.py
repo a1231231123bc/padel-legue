@@ -1,9 +1,10 @@
 from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, func
+from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
+from app.config import settings
 from app.database import Base
 
 
@@ -34,6 +35,11 @@ class User(Base):
     photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     level: Mapped[str] = mapped_column(String(4), nullable=False, default=UserLevel.c.value)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default=UserRole.user.value)
+    # An admin's own switch (GOD_MODE_TELEGRAM_IDS lists who has it). Off: in the app they are a regular player until they
+    # turn it on again. `role` stays, so nobody has to grant the rights back.
+    god_mode: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=true(), nullable=False
+    )
     # 'female' | 'male' | None (not set). Used by mixed-pairs tournaments.
     gender: Mapped[str | None] = mapped_column(String(8), nullable=True)
     # 'ru' | 'en': language of the bot's messages. Taken from Telegram on first
@@ -74,10 +80,12 @@ class User(Base):
 
     @validates("level")
     def _sync_rating_with_level(self, _key: str, value: str) -> str:
-        # Until the first match, the rating simply mirrors the chosen level.
-        from app.services.rating import rating_for_level
+        # Level and rating are one scale (club table). Picking a level the
+        # rating doesn't fall into moves the rating to the middle of that
+        # level's band; a level that already matches the rating keeps it.
+        from app.services.rating import profile_level_for_rating, rating_for_level
 
-        if not self.games_count:
+        if self.rating is None or profile_level_for_rating(self.rating) != value:
             self.rating = rating_for_level(value)
         return value
 
@@ -95,7 +103,23 @@ class User(Base):
         return self.first_name
 
     @property
+    def can_god_mode(self) -> bool:
+        return (
+            self.role in (UserRole.admin.value, UserRole.superadmin.value)
+            and self.telegram_id in settings.god_mode_telegram_ids_set
+        )
+
+    @property
+    def acting_role(self) -> str:
+        """The role the app works with: an admin with god mode off is a player."""
+        if self.can_god_mode and not self.god_mode:
+            return UserRole.user.value
+        return self.role
+
+    @property
     def can_link_community_chat(self) -> bool:
+        # By role, not acting_role: the club's group must stay linked when the
+        # admin who linked it switches god mode off.
         if self.role == UserRole.organizer.value:
             return self.organizer_approved
         return self.role in (UserRole.admin.value, UserRole.superadmin.value)

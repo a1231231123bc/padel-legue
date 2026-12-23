@@ -5,6 +5,7 @@ import random
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domains.tournaments.formats._rotations import fixed_pair_rounds
 from app.domains.tournaments.formats._scheduler import fmt_clock, parse_start_minutes
 from app.domains.tournaments.formats.base import LeagueFormatMixin, _int, participation_price
 from app.models.tournament import (
@@ -66,12 +67,22 @@ class RoundRobinFormat(LeagueFormatMixin):
         participants: list[TournamentParticipant],
         court_numbers: list[int],
     ) -> None:
+        """Every pair meets every other pair once, in rounds played on all courts."""
         settings = self.normalize_settings(tournament.format_settings or {})
-        await generate_round_robin_matches(
-            db,
-            tournament_id=tournament.id,
-            teams=teams,
-            start_time=tournament.start_time,
-            match_duration_minutes=settings["match_duration_minutes"],
-            match_limit=None,
-        )
+        random.shuffle(teams)
+        start = parse_start_minutes(tournament.start_time)
+        for round_idx, pairings in enumerate(fixed_pair_rounds(len(teams), len(court_numbers))):
+            for number, (a, b) in enumerate(pairings, start=1):
+                db.add(TournamentMatch(
+                    tournament_id=tournament.id,
+                    court_id=None,
+                    court_number=court_numbers[number - 1],
+                    round=round_idx + 1,
+                    match_number=number,
+                    scheduled_time=fmt_clock(start + round_idx * settings["match_duration_minutes"]),
+                    team1_player1_id=teams[a][0],
+                    team1_player2_id=teams[a][1],
+                    team2_player1_id=teams[b][0],
+                    team2_player2_id=teams[b][1],
+                    status=MatchStatus.scheduled,
+                ))

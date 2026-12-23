@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
+from app.domains.payments.services.balance import return_all_fees
 from app.models.tournament import (
     MatchStatus,
     Tournament,
@@ -310,6 +311,7 @@ async def cancel_tournament(
     t = await repo.get(tournament_id)
     if not t:
         raise HTTPException(status_code=404, detail="Tournament not found")
+    await return_all_fees(db, t.id, f"Refund for cancelled tournament #{t.id}")
     await repo.set_status(t, TournamentStatus.cancelled)
     return {"id": t.id, "status": "cancelled"}
 
@@ -324,6 +326,8 @@ async def delete_tournament(
     t = await repo.get(tournament_id)
     if not t:
         raise HTTPException(status_code=404, detail="Tournament not found")
+    if t.status != TournamentStatus.completed:
+        await return_all_fees(db, t.id, f"Refund for cancelled tournament #{t.id}")
     # Manual cascade — the relationships are cascade='all, delete-orphan' so
     # this should clean up.
     await db.delete(t)

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { acc, aed, day, money, parseAmount, plural } from './api'
 import type { BalanceMove, PlayerBalance } from './api'
-import { Button, Card, Chips, Dialog, ErrorNote, Field, Kpi, Loading, useSave } from './ui'
+import { Button, Card, Chips, Confirm, Dialog, ErrorNote, Field, Kpi, Loading, useSave } from './ui'
 
 const PAGE = 50
 
@@ -51,7 +51,9 @@ export function BalancesPage() {
                 <li key={p.id}>
                   <button type="button" className="acc-list-text" onClick={() => setOpenId(p.id)}>
                     <b>{p.name}</b>
-                    {p.username && <small>@{p.username}</small>}
+                    {(p.username || p.manual) && (
+                      <small>{[p.username && `@${p.username}`, p.manual && 'добавлен вручную'].filter(Boolean).join(', ')}</small>
+                    )}
                   </button>
                   <span className="acc-list-sum">
                     <b className={clsx(p.balance > 0 ? 'acc-plus' : 'acc-muted')}>{aed(p.balance)}</b>
@@ -67,7 +69,7 @@ export function BalancesPage() {
           </Card>
         </>
       )}
-      {opened && <BalanceDialog player={opened} onClose={() => setOpenId(null)} />}
+      {opened && <BalanceDialog key={opened.id} player={opened} players={data?.players ?? []} onClose={() => setOpenId(null)} />}
     </>
   )
 }
@@ -84,7 +86,56 @@ const MOVE_TEXT: Record<string, string> = {
 const moveText = (m: BalanceMove) =>
   [MOVE_TEXT[m.type] ?? 'Операция', m.tournament && `«${m.tournament}»`].filter(Boolean).join(' ')
 
-function BalanceDialog({ player, onClose }: { player: PlayerBalance; onClose: () => void }) {
+/** The player has opened the app and got a second profile: join it with this one. */
+function MergeForm({ player, players, onClose }: {
+  player: PlayerBalance
+  players: PlayerBalance[]
+  onClose: () => void
+}) {
+  const [into, setInto] = useState<number | null>(null)
+  const [asking, setAsking] = useState(false)
+  const target = players.find((p) => p.id === into)
+  const merge = useSave(() => acc.mergePlayer(player.id, into ?? 0), onClose)
+  const real = players.filter((p) => !p.manual).sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+  return (
+    <div className="acc-form">
+      <div className="acc-field">
+        <label htmlFor="acc-merge">Игрок уже зашёл в приложение сам?</label>
+        <select
+          id="acc-merge"
+          value={into ?? ''}
+          onChange={(e) => {
+            setInto(e.target.value ? Number(e.target.value) : null)
+            merge.reset()
+          }}
+        >
+          <option value="">Выберите его профиль</option>
+          {real.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}{p.username ? `, @${p.username}` : ''}</option>
+          ))}
+        </select>
+      </div>
+      <Button disabled={!target} onClick={() => setAsking(true)}>Объединить профили</Button>
+      {asking && target && (
+        <Confirm
+          title="Объединить профили?"
+          text={`Игры, взносы и баланс «${player.name}» перейдут к «${target.name}»${target.username ? ` (@${target.username})` : ''}, а профиль, добавленный вручную, исчезнет. Разделить их обратно будет нельзя.`}
+          action="Объединить"
+          busy={merge.isPending}
+          error={merge.error}
+          onConfirm={() => merge.mutate(undefined)}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+function BalanceDialog({ player, players, onClose }: {
+  player: PlayerBalance
+  players: PlayerBalance[]
+  onClose: () => void
+}) {
   const [direction, setDirection] = useState<'in' | 'out'>('in')
   const [text, setText] = useState('')
   const [done, setDone] = useState<string | null>(null)
@@ -156,6 +207,7 @@ function BalanceDialog({ player, onClose }: { player: PlayerBalance; onClose: ()
           {direction === 'in' ? 'Зачислить на баланс' : 'Списать с баланса'}
         </Button>
       </form>
+      {player.manual && <MergeForm player={player} players={players} onClose={onClose} />}
       {history.data && history.data.moves.length > 0 && (
         <ul className="acc-list" aria-label="История баланса">
           {history.data.moves.map((m) => (

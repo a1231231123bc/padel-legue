@@ -72,6 +72,33 @@ def level_for_rating(rating: float | None) -> str:
     return LOWEST_LEVEL
 
 
+# Profile levels the app knows (tournament limits, pickers). B exists only on
+# the rating scale for now, so a B rating keeps C+ as the profile level.
+PROFILE_LEVELS = ("D-", "D", "D+", "C-", "C", "C+")
+
+
+def profile_level_for_rating(rating: float | None) -> str:
+    """Profile level (users.level) that matches a rating, capped at C+."""
+    level = level_for_rating(rating)
+    return level if level in PROFILE_LEVELS else PROFILE_LEVELS[-1]
+
+
+def sync_level_with_rating(user: User) -> None:
+    """Set the profile level from the rating (after the rating changed)."""
+    level = profile_level_for_rating(user.rating)
+    if user.level != level:
+        user.level = level
+
+
+def sync_levels_sql() -> str:
+    """SQL that sets every users.level from users.rating (capped at C+)."""
+    cases = " ".join(
+        f"WHEN rating >= {floor} THEN '{profile_level_for_rating(floor)}'"
+        for floor, _ in RATING_BANDS
+    )
+    return f"UPDATE users SET level = CASE {cases} ELSE '{LOWEST_LEVEL}' END"
+
+
 def rating_band(level: str) -> tuple[float, float]:
     """[low, high) rating range of a level band, for filtering."""
     bounds = [(f, lv) for f, lv in RATING_BANDS] + [(0.0, LOWEST_LEVEL)]
@@ -199,6 +226,7 @@ async def apply_match_rating(db: AsyncSession, match: TournamentMatch) -> list[R
         user = users[uid]
         before = user.rating
         user.rating = after
+        sync_level_with_rating(user)
         change = RatingChange(
             user_id=uid,
             match_id=match.id,
@@ -234,6 +262,7 @@ async def revert_match_rating(db: AsyncSession, match_id: int) -> int:
         user = users.get(r.user_id)
         if user is not None:
             user.rating = round(clamp(user.rating - r.delta), 4)
+            sync_level_with_rating(user)
     await db.execute(delete(RatingChange).where(RatingChange.match_id == match_id))
     await db.flush()
     return len(rows)

@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { createPortal } from 'react-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, TrendingDown, TrendingUp } from 'lucide-react'
-import { usersApi, type RatingEntry, type RatingLevel } from '@/lib/api'
+import { adminApi, usersApi, type RatingEntry, type RatingLevel } from '@/lib/api'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/utils'
 import { isBloom } from '@/lib/theme'
@@ -87,10 +88,12 @@ function RankBadge({ rank, highlight }: { rank: number | null; highlight?: boole
   return <span className="w-7 text-center text-tg-muted text-sm font-bold tabular-nums">{rank}</span>
 }
 
-function PlayerRow({ entry, highlight }: { entry: RatingEntry; highlight?: boolean }) {
+function PlayerRow({ entry, highlight, onEdit }: { entry: RatingEntry; highlight?: boolean; onEdit?: (entry: RatingEntry) => void }) {
   const name = [entry.first_name, entry.last_name].filter(Boolean).join(' ')
   return (
     <div
+      role={onEdit ? 'button' : undefined}
+      onClick={onEdit ? () => onEdit(entry) : undefined}
       className={cn(
         isBloom ? 'flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] border' : 'flex items-center gap-3 px-3 py-2.5 rounded-tg',
         isBloom
@@ -186,7 +189,7 @@ function HowItWorks() {
             ))}
           </div>
           <p>
-            {tr('Стартовый рейтинг — середина диапазона уровня, который вы выбрали в профиле.')}
+            {tr('Уровень в профиле всегда совпадает с рейтингом и меняется сам после матчей. Если выбрать уровень вручную, рейтинг встанет в середину его диапазона.')}
           </p>
           <p>
             {tr('После каждого сыгранного матча рейтинг пересчитывается. Победа над сильной парой даёт больше, чем над слабой, а поражение от слабой пары стоит дороже. Уверенный счёт весит немного больше, чем победа на тай-брейках.')}
@@ -200,6 +203,97 @@ function HowItWorks() {
   )
 }
 
+const LEVEL_FLOORS: Array<[number, RatingLevel]> = [
+  [4.75, 'B'], [4.0, 'C+'], [3.5, 'C'], [3.0, 'C-'], [2.5, 'D+'], [2.0, 'D'],
+]
+
+const LEVEL_MIDDLE: Array<[RatingLevel, number]> = [
+  ['D-', 1.75], ['D', 2.25], ['D+', 2.75], ['C-', 3.25], ['C', 3.75], ['C+', 4.35],
+]
+
+function levelForRating(value: number): RatingLevel {
+  for (const [floor, lvl] of LEVEL_FLOORS) if (value >= floor - 1e-9) return lvl
+  return 'D-'
+}
+
+function EditRatingDialog({ entry, onClose }: { entry: RatingEntry; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const [value, setValue] = useState(entry.rating.toFixed(2))
+  const parsed = Number(value.replace(',', '.'))
+  const valid = Number.isFinite(parsed) && parsed >= 1 && parsed <= 7
+  const { mutate, isPending, isError } = useMutation({
+    mutationFn: () => adminApi.setUserRating(entry.user_id, Math.round(parsed * 100) / 100),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['rating'] })
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+      onClose()
+    },
+  })
+  const name = [entry.first_name, entry.last_name].filter(Boolean).join(' ')
+  return createPortal(
+    <div className="fixed inset-0 z-[220] flex items-end justify-center bg-black/50" onClick={onClose}>
+      <div
+        className="payment-modal-panel w-full max-w-md bg-tg-bg rounded-t-[20px] px-5 pt-6 pb-8"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="w-10 h-1 bg-tg-border rounded-full mx-auto mb-5" />
+        <h3 className="text-tg-text font-extrabold text-lg mb-1">{tr('Рейтинг игрока')}</h3>
+        <p className="text-tg-muted text-sm mb-4">{name}</p>
+        <input
+          type="text"
+          inputMode="decimal"
+          autoFocus
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="w-full bg-tg-card border border-tg-border rounded-tg px-4 py-3 text-tg-text text-lg tabular-nums mb-2 outline-none focus:border-tg-accent/50 transition-colors"
+        />
+        <p className="text-tg-muted text-xs mb-4">
+          {valid
+            ? tr('Уровень станет {level}. Допустимо от 1.00 до 7.00.', { level: levelForRating(parsed) })
+            : tr('Введите число от 1.00 до 7.00.')}
+        </p>
+        <p className="text-tg-muted text-xs mb-2">{tr('Или выберите уровень — рейтинг встанет в его середину:')}</p>
+        <div className="flex flex-wrap gap-2 mb-4">
+          {LEVEL_MIDDLE.map(([lvl, mid]) => (
+            <button
+              key={lvl}
+              type="button"
+              onClick={() => setValue(mid.toFixed(2))}
+              className={cn(
+                'px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors',
+                valid && levelForRating(parsed) === lvl
+                  ? 'bg-tg-accent text-tg-btn-text border-tg-accent'
+                  : 'bg-tg-card text-tg-text border-tg-border',
+              )}
+            >
+              {lvl}
+            </button>
+          ))}
+        </div>
+        {isError && <p className="text-red-500 text-xs mb-3">{tr('Не удалось сохранить')}</p>}
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 bg-tg-card text-tg-text font-bold text-sm py-3 rounded-tg border border-tg-border active:opacity-70"
+          >
+            {tr('Отмена')}
+          </button>
+          <button
+            type="button"
+            onClick={() => mutate()}
+            disabled={!valid || isPending}
+            className="flex-1 bg-tg-accent text-tg-btn-text font-bold text-sm py-3 rounded-tg active:opacity-70 disabled:opacity-50"
+          >
+            {isPending ? tr('Сохранение...') : tr('Сохранить')}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 export function RatingPage() {
   const [level, setLevel] = useState<RatingLevel | undefined>(undefined)
 
@@ -208,6 +302,11 @@ export function RatingPage() {
     queryFn: () => usersApi.rating({ level, limit: 200 }),
     staleTime: 60_000,
   })
+
+  const { data: currentUser } = useQuery({ queryKey: ['me'], queryFn: usersApi.me, staleTime: 5 * 60_000 })
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'superadmin'
+  const [editing, setEditing] = useState<RatingEntry | null>(null)
+  const onEdit = isAdmin ? setEditing : undefined
 
   const me = data?.me ?? null
   const meInList = me != null && data?.players.some((p) => p.user_id === me.user_id)
@@ -222,6 +321,10 @@ export function RatingPage() {
       {me && <MyCard me={me} total={data?.total ?? 0} />}
 
       <HowItWorks />
+
+      {isAdmin && (
+        <p className="px-4 mb-2 text-tg-muted text-xs">{tr('Нажмите на игрока, чтобы изменить его рейтинг.')}</p>
+      )}
 
       <div className="px-4 mb-3 flex gap-2 overflow-x-auto">
         {[undefined, ...LEVELS].map((lvl) => (
@@ -253,22 +356,23 @@ export function RatingPage() {
           <div className="text-center py-12">
             <p className="text-tg-text font-bold mb-1">{tr('Пока пусто')}</p>
             <p className="text-tg-muted text-sm">
-              {level ? tr('Игроки уровня {level} ещё не сыграли ни одного матча.', { level }) : tr('Сыграйте матч в турнире, чтобы попасть в рейтинг.')}
+              {level ? tr('Нет игроков с уровнем {level}.', { level }) : tr('Здесь появятся все игроки клуба.')}
             </p>
           </div>
         )}
 
         {data?.players.map((p) => (
-          <PlayerRow key={p.user_id} entry={p} highlight={p.user_id === me?.user_id} />
+          <PlayerRow key={p.user_id} entry={p} highlight={p.user_id === me?.user_id} onEdit={onEdit} />
         ))}
 
         {me && me.rank != null && !meInList && (
           <>
             <div className="text-center text-tg-muted text-xs py-1">···</div>
-            <PlayerRow entry={me} highlight />
+            <PlayerRow entry={me} highlight onEdit={onEdit} />
           </>
         )}
       </div>
+      {editing && <EditRatingDialog entry={editing} onClose={() => setEditing(null)} />}
     </div>
   )
 }
