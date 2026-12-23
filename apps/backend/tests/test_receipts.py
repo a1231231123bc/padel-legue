@@ -1,6 +1,7 @@
 """Paying by the club's link: receipts sent to the bot and «Я оплатил»."""
 
 from datetime import date, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, select
@@ -10,6 +11,7 @@ from app.domains.accounting.service import today
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.receipt import PaymentReceipt
 from app.domains.payments.receipt_text import read_receipt, same_name
+from app.domains.payments.services.balance import return_all_fees
 from app.domains.payments.services.wallet import get_balance
 from app.models.outbox import Outbox
 from app.models.tournament import Tournament, TournamentParticipant, TournamentStatus
@@ -301,6 +303,63 @@ async def test_leaving_returns_the_fee_to_the_balance(api, world, db, session_fa
     assert cash["total"] == 0 and cash["ziina"][0]["total"] == 25_000
     r = await _bot(api, "/decide", world.maria, receipt_id=receipt.id, action="undo")
     assert r.status_code == 409 and "баланс" in r.json()["detail"]
+
+
+async def _balance(session_factory, user):
+    async with session_factory() as s:
+        return await get_balance(s, user.id)
+
+
+async def test_admin_marks_a_fee_paid_to_ziina(api, world, db, session_factory):  # noqa: F811
+    p, other = world.players[0], world.players[1]
+    assert [a["no"] for a in (await _book(api, world))["pay_accounts"]] == [1, 2]
+    body = {"amount": 10_000, "ziina_account": 2, "request_id": str(uuid4())}
+    first = await api.put(f"{world.url}/fees/{p.id}", json=body)
+    assert first.json()["ziina"] == "Ziina B"
+    assert (await api.put(f"{world.url}/fees/{p.id}", json=body)).json()["id"] == first.json()["id"]
+    # The rest by the link, another player in cash: each sum is counted in its own place.
+    assert "принят" in (await _send(api, p, _page(amount="150.00")))["text"]
+    await api.put(f"{world.url}/fees/{other.id}", json={})
+    cash = (await api.get(f"{A}/cash")).json()
+    assert (cash["total"], [z["total"] for z in cash["ziina"]]) == (25_000, [15_000, 10_000])
+    assert (await _book(api, world))["fees_received"] == 50_000
+    # Marked by mistake: it is gone, nobody gets money on the balance.
+    assert (await api.delete(f"{A}/entries/{first.json()['id']}")).status_code == 200
+    cash = (await api.get(f"{A}/cash")).json()
+    assert (cash["total"], [z["total"] for z in cash["ziina"]]) == (25_000, [15_000, 0])
+    assert await _balance(session_factory, p) == 0
+    r = await api.put(f"{world.url}/fees/{p.id}", json={"ziina_account": 3})
+    assert r.status_code == 400
+
+
+async def test_receipt_fee_undone_in_the_books(api, world, db, session_factory):  # noqa: F811
+    p = world.players[0]
+    await _send(api, p, _page())
+    fee = next(r for r in (await _book(api, world))["roster"] if r["id"] == p.id)["fees"][0]
+    assert (await api.delete(f"{A}/entries/{fee['id']}")).status_code == 200
+    (receipt,) = await _receipts(db)
+    assert receipt.status == "rejected"
+    assert (await _book(api, world))["fees_received"] == 0
+    assert await _balance(session_factory, p) == 0
+    r = await _bot(api, "/decide", world.maria, receipt_id=receipt.id, action="undo")
+    assert r.status_code == 409
+
+
+async def test_cancelled_game_keeps_the_books_straight(api, world, db, session_factory):  # noqa: F811
+    """Every way to pay, then the game is off: money stays where it lies, players own it."""
+    a, b, c = world.players[:3]
+    await _send(api, a, _page())
+    await api.put(f"{world.url}/fees/{b.id}", json={"amount": 10_000, "ziina_account": 1})
+    await api.put(f"{world.url}/fees/{b.id}", json={"amount": 15_000, "ziina_account": 2})
+    await api.put(f"{world.url}/fees/{c.id}", json={})
+    async with session_factory() as s:
+        await return_all_fees(s, world.t.id, "off", world.maria.id)
+        await s.commit()
+    assert [await _balance(session_factory, x) for x in (a, b, c)] == [25_000] * 3
+    cash = (await api.get(f"{A}/cash")).json()
+    assert (cash["total"], [z["total"] for z in cash["ziina"]]) == (25_000, [35_000, 15_000])
+    assert cash["on_balances"] == 75_000  # exactly what lies in the box and on both Ziinas
+    assert (await _book(api, world))["fees_received"] == 0
 
 
 async def test_no_link_no_receipts(api, world, db, monkeypatch):  # noqa: F811

@@ -77,6 +77,8 @@ export interface TournamentDetail extends TournamentRow {
   link: string
   roster: { id: number; name: string; balance: number; fees: Entry[]; due: number; left?: boolean }[]
   entries: Entry[]
+  /** Ziina accounts a fee can come to, the game's own first. */
+  pay_accounts: { no: number; title: string }[]
   settled: boolean
 }
 
@@ -258,8 +260,11 @@ export const acc = {
   tournament: (id: number) => get<TournamentDetail>(`/tournaments/${id}`),
   cash: () => get<Cash>('/cash'),
   savePlan: (id: number, plan: Plan) => api.put(`${A}/tournaments/${id}/plan`, plan),
-  recordFee: (id: number, playerId: number, amount?: number, requestId?: string) =>
-    api.put(`${A}/tournaments/${id}/fees/${playerId}`, { amount, request_id: requestId }),
+  /** ziina: the account the money came to, omitted for cash. */
+  recordFee: (id: number, playerId: number, fee: { amount?: number; ziina?: number; requestId?: string } = {}) =>
+    api.put(`${A}/tournaments/${id}/fees/${playerId}`, {
+      amount: fee.amount, ziina_account: fee.ziina, request_id: fee.requestId,
+    }),
   feeFromBalance: (id: number, playerId: number) =>
     api.post(`${A}/tournaments/${id}/fees/${playerId}/from-balance`),
   balances: () => get<{ total: number; players: PlayerBalance[] }>('/balances'),

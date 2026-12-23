@@ -13,13 +13,14 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, timedelta
 from html import escape
+from uuid import uuid4
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.config import settings
-from app.domains.accounting.models import AccountingBook, LateLeave
+from app.domains.accounting.models import AccountingBook, AccountingEntry, EntryKind, LateLeave
 from app.domains.accounting.service import lock_book, price_fils, today
 from app.domains.payments.accounts import game_account, link_account
 from app.domains.payments.models.payment import Payment, PaymentStatus
@@ -435,6 +436,66 @@ async def decide(db: AsyncSession, admin: User, receipt_id: int, action: str) ->
     if player.telegram_id and player.telegram_id > 0:
         await enqueue_telegram_message(db, chat_id=player.telegram_id, text=reply)
     return Outcome(answer, paid=paid)
+
+
+async def record_by_admin(
+    db: AsyncSession, *, tournament_id: int, player: User, amount: int, account: int,
+    admin_id: int, request_id: str | None,
+) -> AccountingEntry:
+    """An admin saw the money on Ziina and marks the fee in the books, without a receipt.
+
+    The caller holds the tournament's book and has checked that the fee is due.
+    """
+    now = datetime.now(UTC)
+    db.add(Payment(
+        tournament_id=tournament_id,
+        user_id=player.id,
+        ziina_intent_id=f"receipt-by-hand-{uuid4().hex}",
+        ziina_account=account,
+        amount=amount,
+        wallet_amount=0,
+        currency=CURRENCY,
+        status=PaymentStatus.completed,
+        paid_at=now,
+    ))
+    entry = AccountingEntry(
+        kind=EntryKind.fee.value,
+        tournament_id=tournament_id,
+        category="other",
+        title=player.full_name,
+        amount=amount,
+        player_id=player.id,
+        is_paid=True,
+        ziina_account=account,
+        occurred_on=today(),
+        created_by_id=admin_id,
+        request_id=request_id,
+    )
+    db.add(entry)
+    await db.flush()
+    return entry
+
+
+def is_by_link(payment: Payment) -> bool:
+    return payment.ziina_intent_id.startswith("receipt-")
+
+
+async def undo_in_books(db: AsyncSession, payment: Payment, admin_id: int) -> None:
+    """The fee was marked by mistake: nothing goes to the balance, as with cash.
+
+    The caller holds the tournament's book and the payment.
+    """
+    await remove_payment_fees(db, payment, admin_id)
+    payment.status = PaymentStatus.cancelled
+    await db.execute(
+        update(PaymentReceipt)
+        .where(PaymentReceipt.payment_id == payment.id)
+        .values(
+            status=ReceiptStatus.rejected.value,
+            decided_by_id=admin_id,
+            decided_at=datetime.now(UTC),
+        )
+    )
 
 
 async def _undo(db: AsyncSession, receipt: PaymentReceipt, admin: User) -> None:

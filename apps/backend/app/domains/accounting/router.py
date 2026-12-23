@@ -20,7 +20,7 @@ from app.domains.accounting import service as svc
 from app.domains.accounting.auth import accounting_user
 from app.domains.accounting.merge import MergeError, merge_profiles
 from app.domains.accounting.models import AccountingBook, AccountingChange, AccountingEntry
-from app.domains.payments.accounts import pay_link
+from app.domains.payments.accounts import game_account, pay_link
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import WalletTransaction
 from app.domains.payments.services.balance import (
@@ -29,6 +29,7 @@ from app.domains.payments.services.balance import (
     pay_fee_from_balance,
     refund_to_balance,
 )
+from app.domains.payments.services.receipts import is_by_link, record_by_admin, undo_in_books
 from app.domains.payments.services.wallet import get_balance
 from app.i18n import lang_of, tr
 from app.models.tournament import Tournament, TournamentStatus
@@ -249,6 +250,11 @@ async def tournament_detail(
         "reminded_at": book.reminded_at if book else None,
         "roster": roster + left,
         "entries": [_entry(e) for e in entries],
+        # Where a fee can come besides cash, the game's own account first.
+        "pay_accounts": [
+            {"no": a.no, "title": a.title}
+            for a in sorted(settings.pay_accounts, key=lambda a: a.no != game_account(tournament))
+        ],
         "settled": totals.settled,
     }
 
@@ -298,6 +304,8 @@ async def _known(db: AsyncSession, request_id: UUID | None) -> AccountingEntry |
 class FeeBody(BaseModel):
     # Omitted = all that is still due; 0 = the rest is not taken from the player.
     amount: int | None = Field(None, ge=0, le=MAX_AMOUNT)
+    # The Ziina account the money came to; omitted = cash.
+    ziina_account: int | None = None
     request_id: UUID | None = None
 
 
@@ -329,12 +337,21 @@ async def record_fee(
     due = svc.fee_due(price, paid)
     if paid and not due:
         raise HTTPException(status_code=409, detail="Взнос этого игрока уже отмечен")
+    amount = due if body.amount is None else body.amount
+    if body.ziina_account is not None and amount:
+        if body.ziina_account not in {a.no for a in settings.pay_accounts}:
+            raise HTTPException(status_code=400, detail="Такая Ziina не подключена")
+        return _entry(await record_by_admin(
+            db, tournament_id=tournament_id, player=player, amount=amount,
+            account=body.ziina_account, admin_id=user.id,
+            request_id=str(body.request_id) if body.request_id else None,
+        ))
     entry = AccountingEntry(
         kind=svc.FEE,
         tournament_id=tournament_id,
         category="other",
         title=player.full_name,
-        amount=due if body.amount is None else body.amount,
+        amount=amount,
         player_id=player_id,
         is_paid=True,
         occurred_on=svc.today(),
@@ -634,6 +651,9 @@ async def delete_entry(
         )
         if payment is None:  # returned a moment ago, e.g. the player has left
             raise HTTPException(status_code=409, detail="Взнос уже вернули на баланс")
+        if is_by_link(payment):
+            await undo_in_books(db, payment, user.id)
+            return {"ok": True}
         await refund_to_balance(db, payment, "Fee cancelled by an admin", user.id)
         player = await db.get(User, entry.player_id)
         if player:
