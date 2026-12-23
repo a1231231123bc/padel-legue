@@ -377,6 +377,34 @@ class TournamentRepository:
         refreshed = await self.get(tournament.id)
         return refreshed or tournament, current_round
 
+    async def finish_without_unplayed(self, tournament: Tournament) -> Tournament:
+        """End an active game now: matches without a score are dropped.
+
+        For a last round that was started but not played to the end. The table
+        and ratings keep every match that has a result.
+        Raises ``ValueError`` with a user-facing message when not allowed.
+        """
+        await self._lock_tournament(tournament.id)
+        await self._db.refresh(tournament, ['status', 'format_settings', 'matches'])
+        if tournament.status != TournamentStatus.active:
+            raise ValueError('Завершить можно только идущий турнир')
+        if tournament.format == TournamentFormat.single_elimination:
+            raise ValueError('Турнир на выбывание нельзя завершить досрочно')
+        played = [m for m in tournament.matches if m.status == MatchStatus.completed]
+        if not played:
+            raise ValueError('В игре ещё нет ни одного счёта, завершать нечего')
+        if any(m.status == MatchStatus.pending_confirmation for m in tournament.matches):
+            raise ValueError('Есть неподтверждённый счёт, сначала внесите его')
+
+        for m in [m for m in tournament.matches if m.status != MatchStatus.completed]:
+            tournament.matches.remove(m)  # delete-orphan cascade removes the row
+        tournament.status = TournamentStatus.completed
+        tournament.completed_at = datetime.now(UTC)
+        tournament_id = tournament.id
+        await self._db.commit()
+        self._db.expire_all()
+        return await self.get(tournament_id)  # type: ignore[return-value]
+
     async def repeat_round(
         self, tournament: Tournament, *, round_no: int, last_round: int, group_no: int | None = None
     ) -> Tournament:

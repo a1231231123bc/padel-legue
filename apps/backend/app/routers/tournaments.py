@@ -1079,6 +1079,27 @@ async def finish_after_current_round(
     return _to_response(tournament, leaderboard=leaderboard)
 
 
+@router.post('/{tournament_id}/finish-now', response_model=TournamentDetailResponse)
+async def finish_now(
+    tournament_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    """End the game although its last round was not played: those matches are dropped."""
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    try:
+        tournament = await repo.finish_without_unplayed(tournament)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=tr(str(exc)))
+    await _notify_finished(db, tournament)
+    return _to_response(tournament, leaderboard=repo.compute_leaderboard(tournament))
+
+
 @router.post('/{tournament_id}/repeat-round', response_model=TournamentDetailResponse)
 async def repeat_round(
     tournament_id: int,

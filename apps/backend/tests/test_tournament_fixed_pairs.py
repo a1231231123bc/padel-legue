@@ -471,3 +471,39 @@ async def test_a_round_is_not_added(session_factory, make_user, fmt, ago, round_
     with pytest.raises(ValueError):
         await _call(session_factory, tid, "repeat_round", round_no=round_no, last_round=last)
     assert len((await _get(session_factory, tid)).matches) == len(t.matches)
+
+
+@pytest.mark.parametrize("scored", [0, 1])
+async def test_a_game_ends_when_its_last_round_was_not_played(session_factory, make_user, scored):
+    users = [await make_user() for _ in range(8)]
+    tid = await _game(session_factory, users, courts=2, start=datetime.now())
+    t = await _call(session_factory, tid, "start")
+    for m in t.matches:
+        await _score(session_factory, m.id, 6, 1)
+    t = await _call(session_factory, tid, "repeat_round", round_no=2, last_round=3)
+    added = sorted((m for m in t.matches if m.round == 4), key=lambda m: m.match_number)
+    for m in added[:scored]:
+        await _score(session_factory, m.id, 6, 1)
+    players = await _players(session_factory)
+
+    async with session_factory() as s:
+        me = await s.get(User, users[0].id)
+        me.role = "admin"
+        before = len(list(await s.scalars(select(Outbox))))
+        await routes.finish_now(tid, db=s, current_user=me)
+        await s.commit()
+    t = await _get(session_factory, tid)
+    assert (t.status, len(t.matches)) == (TournamentStatus.completed, 6 + scored)
+    assert t.completed_at is not None
+    assert all(m.status == MatchStatus.completed for m in t.matches)
+    assert await _players(session_factory) == players  # ratings stay as they were
+    assert len(await _bot_messages(session_factory)) == before + 8
+
+
+async def test_a_game_without_scores_is_not_finished(session_factory, make_user):
+    users = [await make_user() for _ in range(8)]
+    tid = await _game(session_factory, users, courts=2, start=datetime.now())
+    await _call(session_factory, tid, "start")
+    with pytest.raises(ValueError):
+        await _call(session_factory, tid, "finish_without_unplayed")
+    assert len((await _get(session_factory, tid)).matches) == 6

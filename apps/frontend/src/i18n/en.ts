@@ -670,6 +670,8 @@ export const EN: Record<string, string> = {
   "Можно завершить турнир раньше, прямо во время игры": "You can end the tournament early, right during play",
   "Меньше раундов": "Fewer rounds",
   "Больше раундов": "More rounds",
+  "Завершить игру": "Finish the game",
+  "Матчей без счёта: {n}. Они удалятся, и игра завершится с тем счётом, что уже внесён. Продолжить?": "Matches without a score: {n}. They will be deleted and the game will finish with the scores already entered. Continue?",
   "Добавить раунд": "Add a round",
   "Раунд {n}: кто с кем играет?": "Round {n}: who plays whom?",
   "Игра снова станет идущей, таблица продолжится.": "The game will be running again and the table will continue.",

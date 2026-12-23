@@ -153,6 +153,8 @@ EN: dict[str, str] = {
     "За вами остался неоплаченный взнос. Сначала передайте его организатору.":
         "You still have an unpaid entry fee. Pay the organizer first.",
     "Завершить можно только идущий турнир": "Only a running tournament can be finished",
+    "В игре ещё нет ни одного счёта, завершать нечего": "The game has no scores yet, there is nothing to finish",
+    "Есть неподтверждённый счёт, сначала внесите его": "There is an unconfirmed score, enter it first",
     "Добавить раунд можно только в начатую игру": "A round can be added only to a started game",
     "Добавить раунд можно только в круговой игре": "A round can be added only to a round robin game",
     "Игра закончилась слишком давно, раунд уже не добавить": "The game ended too long ago to add a round",

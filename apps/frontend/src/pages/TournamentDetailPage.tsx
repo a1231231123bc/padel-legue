@@ -281,6 +281,17 @@ export function TournamentDetailPage() {
       window.alert(typeof detail === 'string' ? detail : tr('Не получилось завершить турнир'))
     },
   })
+  const { mutate: finishNow, isPending: isFinishingNow } = useMutation({
+    mutationFn: () => tournamentsApi.finishNow(Number(id)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+    },
+    onError: (err: unknown) => {
+      const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+      window.alert(typeof detail === 'string' ? detail : tr('Не получилось завершить турнир'))
+    },
+  })
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const { mutate: kickParticipant, isPending: isKickingParticipant } = useMutation({
     mutationFn: (userId: number) => tournamentsApi.kickParticipant(Number(id), userId),
@@ -439,7 +450,21 @@ export function TournamentDetailPage() {
       const current = unfinished.length > 0 ? Math.min(...unfinished) : last
       return { current, more: last > current || p.planned > current }
     })
-    if (!states.some((s) => s.more)) return null
+    if (!states.some((s) => s.more)) {
+      // The last round is on. If it isn't played to the end, the game would
+      // stay open: finish it with the scores that are in.
+      const missing = matches.filter((m) => playable(m) && m.status !== 'completed')
+      if (missing.length === 0 || !matches.some((m) => m.status === 'completed')) return null
+      return {
+        label: tr('Завершить игру'),
+        onClick: () => {
+          const question = tr('Матчей без счёта: {n}. Они удалятся, и игра завершится с тем счётом, что уже внесён. Продолжить?', { n: missing.length })
+          if (!window.confirm(question)) return
+          finishNow()
+        },
+        disabled: isFinishingNow,
+      }
+    }
     const currentRound = Math.max(...states.map((s) => s.current))
     const sameRound = states.every((s) => s.current === currentRound)
     return {
@@ -453,7 +478,7 @@ export function TournamentDetailPage() {
       },
       disabled: isFinishing,
     }
-  }, [isOrganizer, isAdmin, currentTournament, finishAfterRound, isFinishing])
+  }, [isOrganizer, isAdmin, currentTournament, finishAfterRound, isFinishing, finishNow, isFinishingNow])
 
   const primaryAction = useMemo(() => {
     if (!currentTournament) return null
