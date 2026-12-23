@@ -10,6 +10,8 @@ class ZiinaAccount:
     title: str
     api_key: str = field(repr=False)
     webhook_secret: str = field(repr=False)
+    link: str = ""  # a payment link, for paying without the API
+    payee: str = ""  # who a receipt says was paid
 
 
 class Settings(BaseSettings):
@@ -66,10 +68,17 @@ class Settings(BaseSettings):
     ziina_api_key: str = ""
     ziina_webhook_secret: str = ""
     ziina_title: str = "Ziina"
+    # The account's payment link. Without the API key players pay by the link and
+    # send the bot a receipt.
+    ziina_link: str = ""
+    # The name after "Paid to" on the Ziina page. Empty: receipts are not checked for it.
+    ziina_payee: str = ""
     # A second account: the admin picks one of the two for each game.
     ziina_2_api_key: str = ""
     ziina_2_webhook_secret: str = ""
     ziina_2_title: str = "Ziina 2"
+    ziina_2_link: str = ""
+    ziina_2_payee: str = ""
     # Must be switched off explicitly on a live server, see card_payments_ready.
     ziina_test_mode: bool = True
     ziina_base_url: str = "https://api-v2.ziina.com/api"
@@ -98,27 +107,41 @@ class Settings(BaseSettings):
 
     @property
     def ziina_accounts(self) -> list[ZiinaAccount]:
-        """Accounts with a key, whether they may take money or not."""
+        """Accounts with a key or a link, whether they may take money or not."""
         accounts = (
             ZiinaAccount(
                 1, self.ziina_title.strip() or "Ziina",
                 self.ziina_api_key.strip(), self.ziina_webhook_secret.strip(),
+                self._https(self.ziina_link), self.ziina_payee.strip(),
             ),
             ZiinaAccount(
                 2, self.ziina_2_title.strip() or "Ziina 2",
                 self.ziina_2_api_key.strip(), self.ziina_2_webhook_secret.strip(),
+                self._https(self.ziina_2_link), self.ziina_2_payee.strip(),
             ),
         )
-        return [a for a in accounts if a.api_key]
+        return [a for a in accounts if a.api_key or a.link]
+
+    @staticmethod
+    def _https(link: str) -> str:
+        link = link.strip()
+        return link if link.startswith("https://") else ""
 
     @property
     def ziina_ready(self) -> list[ZiinaAccount]:
         """Accounts that may take cards. On a live server a key alone is not enough:
         without the webhook secret or in test mode payments would be lost or free.
         """
+        with_key = [a for a in self.ziina_accounts if a.api_key]
         if self.environment.strip().lower() != "production":
-            return self.ziina_accounts
-        return [a for a in self.ziina_accounts if a.webhook_secret and not self.ziina_test_mode]
+            return with_key
+        return [a for a in with_key if a.webhook_secret and not self.ziina_test_mode]
+
+    @property
+    def pay_accounts(self) -> list[ZiinaAccount]:
+        """Accounts players can pay to now: by card in the app or by the link."""
+        ready = self.ziina_ready
+        return [a for a in self.ziina_accounts if a in ready or a.link]
 
     @property
     def card_payments_ready(self) -> bool:

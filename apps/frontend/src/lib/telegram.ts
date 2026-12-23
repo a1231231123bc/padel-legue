@@ -163,3 +163,16 @@ export function cloudSet(key: string, value: string) {
     /* ignore */
   }
 }
+
+/** Telegram ignores plain links in some clients, so hand them to its own API. */
+export function openLink(e: Pick<Event, 'preventDefault'>, url: string) {
+  const webapp = tg()
+  if (!webapp?.openLink) return // the browser follows the href
+  try {
+    if (/^https?:\/\/t\.me\//.test(url) && webapp.openTelegramLink) webapp.openTelegramLink(url)
+    else webapp.openLink(url)
+    e.preventDefault()
+  } catch {
+    // the browser follows the href
+  }
+}

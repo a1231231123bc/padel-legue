@@ -114,6 +114,6 @@ class ZiinaClient:
 def client_for(account_no: int) -> ZiinaClient:
     """The Ziina account a payment belongs to. Never falls back to another one."""
     for account in settings.ziina_accounts:
-        if account.no == account_no:
+        if account.no == account_no and account.api_key:
             return ZiinaClient(account.api_key)
     raise ZiinaError(f"Ziina account {account_no} is not set up")

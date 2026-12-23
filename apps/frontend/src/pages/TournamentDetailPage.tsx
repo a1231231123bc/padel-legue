@@ -33,6 +33,7 @@ import { RulesConsent, useRules } from '@/components/bloom/RulesConsent'
 import { BloomActionBar } from '@/components/bloom/BloomActionBar'
 import { BloomTournamentInfoCard } from '@/components/bloom/TournamentInfoCard'
 import { LinkedText } from '@/components/ui/LinkedText'
+import { LinkPayment } from '@/components/tournaments/LinkPayment'
 import { tr } from '@/i18n'
 
 // Online card payments (Ziina). An instance without a Ziina account builds
@@ -125,7 +126,8 @@ export function TournamentDetailPage() {
 
   const amountFils = Number(tournamentPrice ?? 0) * 100
   const canPayFromWallet = !!(wallet && wallet.balance >= amountFils)
-  const canPayInApp = hasTournamentPrice && (CARD_PAYMENTS_ENABLED || canPayFromWallet)
+  const canPayInApp = hasTournamentPrice
+    && ((CARD_PAYMENTS_ENABLED && !tournament?.payment_link) || canPayFromWallet)
   const rulesText = useRules()
   const walletApplyFils = wallet && wallet.balance > 0 ? Math.min(wallet.balance, amountFils) : 0
   const cardAmountFils = amountFils - walletApplyFils
@@ -497,7 +499,7 @@ export function TournamentDetailPage() {
       // stays the main action.
       if (canPayInApp && myParticipant?.paid === false) {
         return {
-          label: CARD_PAYMENTS_ENABLED ? tr('Оплатить') : tr('Оплатить с баланса'),
+          label: CARD_PAYMENTS_ENABLED && !canPayFromWallet ? tr('Оплатить') : tr('Оплатить с баланса'),
           icon: CreditCard,
           onClick: () => {
             try { tg()?.MainButton?.hide?.() } catch { /* ignore */ }
@@ -930,6 +932,18 @@ export function TournamentDetailPage() {
 
         </div>
 
+        {currentTournament.payment_link && tournamentPrice
+          && myParticipant?.status === 'confirmed' && myParticipant.paid === false
+          && currentTournament.status !== 'cancelled' && (
+          <div className="px-4 mt-5">
+            <LinkPayment
+              tournamentId={currentTournament.id}
+              price={Number(tournamentPrice)}
+              link={currentTournament.payment_link}
+              inReview={!!myParticipant.payment_review}
+            />
+          </div>
+        )}
         {availableTabs.length > 1 ? (
           <div className={cn('px-4 mt-4 mb-3 flex items-center justify-between gap-3', isBloom && 'mx-4 px-0 mt-5 border-b border-[#6E3A4C]')}>
             <div className={cn('flex items-center min-w-0', isBloom ? 'gap-[26px]' : 'gap-5')}>
@@ -1275,9 +1289,11 @@ export function TournamentDetailPage() {
               <p className="text-tg-accent text-sm font-semibold text-center mb-5">
                 {tr('Оплата будет списана с вашего баланса')}
               </p>
-            ) : !CARD_PAYMENTS_ENABLED ? (
+            ) : !canPayInApp ? (
               <p className="text-tg-muted text-xs text-center mb-5">
-                {tr('Оплата наличными на месте, у организатора турнира')}
+                {currentTournament.payment_link
+                  ? tr('Место закрепится за вами. Оплатить можно по ссылке, она появится после записи, или наличными на месте.')
+                  : tr('Оплата наличными на месте, у организатора турнира')}
               </p>
             ) : (
               <p className="text-tg-muted text-xs text-center mb-5">

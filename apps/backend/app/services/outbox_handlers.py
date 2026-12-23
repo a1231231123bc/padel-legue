@@ -81,6 +81,19 @@ async def _telegram_send_message(payload: dict[str, Any]) -> None:
     await _telegram_call("sendMessage", _build_send_payload(payload))
 
 
+@register_handler("telegram.sendFile")
+async def _telegram_send_file(payload: dict[str, Any]) -> None:
+    """A photo or a document the bot has already received, by its file_id."""
+    kind = "document" if payload["file_kind"] == "document" else "photo"
+    body = {key: payload[key] for key in ("caption", "parse_mode", "reply_markup") if payload.get(key)}
+    body |= {
+        "chat_id": int(payload["chat_id"]),
+        kind: payload["file_id"],
+        "disable_notification": bool(payload.get("silent")),
+    }
+    await _telegram_call("sendDocument" if kind == "document" else "sendPhoto", body)
+
+
 @register_handler("telegram.editMessage")
 async def _telegram_edit_message(payload: dict[str, Any]) -> None:
     body: dict[str, Any] = {

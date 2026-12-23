@@ -30,6 +30,7 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user, require_admin, require_organizer_or_admin
 from app.domains.accounting.service import lock_book, price_fils
+from app.domains.payments.accounts import game_account
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
 from app.domains.payments.schemas.payment import (
@@ -39,6 +40,7 @@ from app.domains.payments.schemas.payment import (
     RefundRequest,
     RefundResponse,
 )
+from app.domains.payments.services import receipts
 from app.domains.payments.services.balance import (
     BalanceError,
     fee_left,
@@ -49,7 +51,6 @@ from app.domains.payments.services.card_payment import (
     CURRENCY,
     OPEN_STATUSES,
     card_part,
-    game_account,
     intent_expiry,
     is_fresh,
     keep_on_balance,
@@ -115,7 +116,28 @@ def _build_redirect_urls(payment_id: int) -> tuple[str, str, str]:
 @router.get("/accounts")
 async def ziina_accounts(_: User = Depends(require_organizer_or_admin)) -> list[dict]:
     """Ziina accounts to choose from for a game: numbers and names, no keys."""
-    return [{"no": a.no, "title": a.title} for a in settings.ziina_ready]
+    return [{"no": a.no, "title": a.title} for a in settings.pay_accounts]
+
+
+class PaidClaim(BaseModel):
+    tournament_id: int
+
+
+@router.post("/paid-by-link")
+async def paid_by_link(
+    body: PaidClaim,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """«Я оплатил» in the app: an admin is asked to confirm."""
+    tournament = await db.get(Tournament, body.tournament_id)
+    if tournament is None:
+        raise HTTPException(status_code=404, detail=tr("Турнир не найден"))
+    try:
+        outcome = await receipts.claim(db, current_user, tournament)
+    except receipts.ReceiptError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    return {"text": outcome.text}
 
 
 # ── Create payment ─────────────────────────────────────────────
@@ -274,7 +296,7 @@ async def ziina_webhook(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Every Ziina account has its own address here and its own secret."""
-    account = next((a for a in settings.ziina_accounts if a.no == account_no), None)
+    account = next((a for a in settings.ziina_accounts if a.no == account_no and a.api_key), None)
     if account is None:
         raise HTTPException(status_code=404, detail="Not found")
     body = await request.body()
@@ -464,6 +486,11 @@ async def refund_to_card(
         raise HTTPException(
             status_code=400,
             detail="Wallet payments cannot be refunded to card. Use /cancel instead.",
+        )
+    if payment.ziina_intent_id.startswith("receipt-"):
+        raise HTTPException(
+            status_code=400,
+            detail="Paid by the link: return it in the Ziina app or to the balance",
         )
 
     by_card = card_part(payment)

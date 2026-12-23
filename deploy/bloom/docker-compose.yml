@@ -100,7 +100,7 @@ services:
     depends_on:
       - backend
       - redis
-    mem_limit: 256m
+    mem_limit: 384m  # reading a receipt takes up to about 280 MB
     restart: unless-stopped
     logging: *logging
 

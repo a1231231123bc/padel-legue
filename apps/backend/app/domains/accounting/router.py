@@ -20,6 +20,7 @@ from app.domains.accounting import service as svc
 from app.domains.accounting.auth import accounting_user
 from app.domains.accounting.merge import MergeError, merge_profiles
 from app.domains.accounting.models import AccountingBook, AccountingChange, AccountingEntry
+from app.domains.payments.accounts import pay_link
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import WalletTransaction
 from app.domains.payments.services.balance import (
@@ -693,6 +694,11 @@ async def remind_debtors(
     totals = svc.summarize(await svc.load_entries(db, tournament_id), tournament, late)
     debtors = totals.debtors
     playing = {u.id for u in svc.confirmed(tournament)}
+    link = pay_link(tournament)
+    how = (
+        f'Оплатите <a href="{escape(link)}">по ссылке</a> и пришлите сюда фото или PDF чека.'
+        if link else "Передайте его организатору."
+    )
     # Players added by hand and test bots have no Telegram chat.
     reachable = [u for u in debtors if u.telegram_id and u.telegram_id > 0]
     for u in reachable:
@@ -701,7 +707,7 @@ async def remind_debtors(
             chat_id=u.telegram_id,
             text=(
                 f"Напоминаем про взнос за турнир <b>{escape(tournament.title)}</b>: "
-                f"{totals.owed[u.id] / 100:.10g} AED. Передайте его организатору."
+                f"{totals.owed[u.id] / 100:.10g} AED. {how}"
                 + (
                     "" if u.id in playing
                     else "\nВы снялись позже срока бесплатной отмены, поэтому взнос остаётся."
@@ -717,7 +723,7 @@ async def remind_debtors(
 @router.get("/ziina")
 async def ziina_accounts(_: User = Depends(accounting_user)) -> list[dict[str, Any]]:
     """Ziina accounts to choose from for a new game."""
-    return [{"no": a.no, "title": a.title} for a in settings.ziina_ready]
+    return [{"no": a.no, "title": a.title} for a in settings.pay_accounts]
 
 
 @router.get("/cash")

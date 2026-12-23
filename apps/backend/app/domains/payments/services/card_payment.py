@@ -159,7 +159,7 @@ async def sync_payment(db: AsyncSession, payment_id: int) -> Payment:
         await db.flush()
         return payment
 
-    if tournament and not closed and await _cover_fee(db, payment, tournament):
+    if tournament and not closed and await cover_fee(db, payment, tournament):
         payment.status = PaymentStatus.completed
         user_id, tournament_id = payment.user_id, tournament.id
         logger.info("Payment %s covered tournament %s", payment.id, tournament_id)
@@ -176,7 +176,7 @@ async def sync_payment(db: AsyncSession, payment_id: int) -> Payment:
     return payment
 
 
-async def _cover_fee(db: AsyncSession, payment: Payment, tournament: Tournament) -> bool:
+async def cover_fee(db: AsyncSession, payment: Payment, tournament: Tournament) -> bool:
     """Pay the fee with this payment, if there still is one to pay."""
     assert payment.user_id is not None
     if tournament.status == TournamentStatus.cancelled:
@@ -287,8 +287,3 @@ async def keep_on_balance(
             amount=f"{amount / 100:.10g}",
         ),
     )
-
-
-def game_account(tournament: Tournament) -> int:
-    """The Ziina account the admin has chosen for the game; the first one by default."""
-    return int((tournament.format_settings or {}).get("ziina_account") or 1)

@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 async def edit_tournament_pay_dm_to_paid(
-    db: AsyncSession, *, user_id: int, tournament_id: int
+    db: AsyncSession, *, user_id: int, tournament_id: int, or_send: bool = True
 ) -> None:
     """Edit the pay-or-decline DM to "paid" state, or fall back to a fresh DM.
 
@@ -65,6 +65,8 @@ async def edit_tournament_pay_dm_to_paid(
             )
             return
 
+        if not or_send:
+            return
         # Fallback: joined via app, no DM to edit — send a fresh paid DM.
         await send_paid_dm(
             chat_id=user.telegram_id,
