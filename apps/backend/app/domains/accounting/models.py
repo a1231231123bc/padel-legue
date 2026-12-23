@@ -44,6 +44,8 @@ class AccountingEntry(Base):
     )
     # The money came to this Ziina account, not to the cash box.
     ziina_account: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # A fee of 0 covered by one of the free games of this grant.
+    free_grant_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     # Makes a repeated tap on "save" or "top up" harmless.
     request_id: Mapped[str | None] = mapped_column(String(36), unique=True, nullable=True)
     occurred_on: Mapped[date] = mapped_column(Date, nullable=False)
@@ -114,6 +116,27 @@ class LateLeave(Base):
     left_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class FreeGameGrant(Base):
+    """Free games an admin gave to a player. How many are used is counted by the fees."""
+
+    __tablename__ = "free_game_grants"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    games: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The last day of a game they can be used for; NULL = no term.
+    valid_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    granted_by_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Makes a repeated tap harmless.
+    request_id: Mapped[str | None] = mapped_column(String(36), unique=True, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    # Taken back: the unused games are gone, those already used stay used.
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_by_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class WebSession(Base):

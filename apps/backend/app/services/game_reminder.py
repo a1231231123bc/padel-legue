@@ -16,8 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.config import settings
-from app.domains.accounting.service import fees_left, price_fils
+from app.domains.accounting.service import fees_left, price_fils, tournament_day
 from app.domains.payments.accounts import pay_link
+from app.domains.payments.services.free_games import free_games_for
 from app.domains.payments.services.receipts import under_review
 from app.domains.tournaments.timeutil import tournament_start_utc
 from app.i18n import lang_of, tr
@@ -45,7 +46,7 @@ def remind_at(start: datetime) -> datetime | None:
 
 def _text(
     t: Tournament, lang: str | None, *, maps_url: str | None, due: int, link: str | None,
-    checking: bool,
+    checking: bool, free_game: bool = False,
 ) -> str:
     lines = [
         tr("⏰ Скоро игра: <b>{title}</b>", lang, title=escape(t.title)),
@@ -59,6 +60,11 @@ def _text(
         lines += ["", tr("💳 Взнос {amount} AED ещё не оплачен.", lang, amount=amount)]
         if checking:
             lines[-1] = tr("💳 Организатор проверяет вашу оплату.", lang)
+        elif free_game:
+            lines.append(tr(
+                "🎁 У вас есть бесплатная игра. Откройте турнир и нажмите «Использовать бесплатную игру».",
+                lang,
+            ))
         elif link:
             lines.append(tr(
                 "Оплатите по кнопке и пришлите сюда скриншот чека. Можно и наличными на месте.", lang
@@ -79,6 +85,7 @@ def _keyboard(t: Tournament, lang: str | None, link: str | None) -> dict:
 async def _remind(db: AsyncSession, t: Tournament) -> int:
     price = price_fils(t)
     left = await fees_left(db, t) if price else {}
+    free = await free_games_for(db, tournament_day(t)) if price else {}
     reviewing = await under_review(db, t.id)
     link = pay_link(t)
     court = await CourtRepository(db).get_by_name(t.venue_name or "")
@@ -94,7 +101,9 @@ async def _remind(db: AsyncSession, t: Tournament) -> int:
         await enqueue_telegram_message(
             db,
             chat_id=p.user.telegram_id,
-            text=_text(t, lang, maps_url=maps_url, due=due, link=link, checking=checking),
+            text=_text(t, lang, maps_url=maps_url, due=due, link=link, checking=checking,
+                       # Covers only a whole fee, not the rest of one paid in parts.
+                       free_game=p.user_id not in left and free.get(p.user_id, 0) > 0),
             parse_mode="HTML",
             reply_markup=_keyboard(t, lang, link if due and not checking else None),
         )

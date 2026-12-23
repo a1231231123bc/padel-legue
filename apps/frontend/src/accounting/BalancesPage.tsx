@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { acc, aed, day, money, parseAmount, plural } from './api'
 import type { BalanceMove, PlayerBalance } from './api'
-import { Button, Card, Chips, Confirm, Dialog, ErrorNote, Field, Kpi, Loading, useSave } from './ui'
+import { Button, Card, Check, Chips, Confirm, Dialog, ErrorNote, Field, Kpi, Loading, useSave } from './ui'
 
 const PAGE = 50
 
@@ -56,6 +56,7 @@ export function BalancesPage() {
                     )}
                   </button>
                   <span className="acc-list-sum">
+                    {p.free_games > 0 && <small>{freeGamesText(p.free_games)}</small>}
                     <b className={clsx(p.balance > 0 ? 'acc-plus' : 'acc-muted')}>{aed(p.balance)}</b>
                   </span>
                   <Button onClick={() => setOpenId(p.id)}>Открыть</Button>
@@ -128,6 +129,104 @@ function MergeForm({ player, players, onClose }: {
         />
       )}
     </div>
+  )
+}
+
+const freeGamesText = (n: number) => plural(n, 'бесплатная игра', 'бесплатные игры', 'бесплатных игр')
+
+/** "2026-12-23" → "2026-12-31" */
+function monthEnd(today: string): string {
+  const [year, month] = today.split('-').map(Number)
+  return `${today.slice(0, 8)}${new Date(year, month, 0).getDate()}`
+}
+
+/** An admin gives free games; each covers one entry fee. */
+function FreeGames({ player }: { player: PlayerBalance }) {
+  const today = useQuery({ queryKey: ['acc', 'me'], queryFn: acc.me }).data?.today
+  const [text, setText] = useState('')
+  const [until, setUntil] = useState<string | null>(null) // null: not touched, the end of the month
+  const [endless, setEndless] = useState(false)
+  const [done, setDone] = useState<string | null>(null)
+  const requestId = useRef(crypto.randomUUID())
+  const grants = useQuery({ queryKey: ['acc', 'free-games', player.id], queryFn: () => acc.freeGames(player.id) })
+  const last = until ?? (today ? monthEnd(today) : '')
+  const games = /^\d{1,3}$/.test(text.trim()) ? Number(text) : 0
+  const valid = games > 0 && games <= 100 && (endless || (Boolean(last) && (!today || last >= today)))
+  const give = useSave(
+    () => acc.giveFreeGames(player.id, { games, valid_until: endless ? null : last, request_id: requestId.current }),
+    () => {
+      requestId.current = crypto.randomUUID()
+      setDone(`Начислили ${freeGamesText(games)}`)
+      setText('')
+    },
+  )
+  const takeBack = useSave((id: number) => acc.takeBackFreeGames(id))
+  const change = (apply: () => void) => {
+    apply()
+    requestId.current = crypto.randomUUID()
+    setDone(null)
+    give.reset()
+  }
+  return (
+    <section className="acc-stack" aria-label="Бесплатные игры">
+      <form
+        className="acc-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (valid && !give.isPending) give.mutate(undefined)
+        }}
+      >
+        <h3>Бесплатные игры</h3>
+        <Field
+          label="Сколько игр начислить"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="0"
+          disabled={give.isPending}
+          value={text}
+          onChange={(e) => change(() => setText(e.target.value))}
+          hint={text && (games < 1 || games > 100) ? 'Введите число от 1 до 100' : undefined}
+        />
+        {!endless && (
+          <Field
+            label="Действуют для игр до этой даты включительно"
+            type="date"
+            min={today}
+            disabled={give.isPending}
+            value={last}
+            onChange={(e) => change(() => setUntil(e.target.value))}
+          />
+        )}
+        <Check label="Без срока" checked={endless} onChange={(v) => change(() => setEndless(v))} />
+        <p className="acc-muted">
+          Одна игра закрывает один взнос. В доходы и в кассу за неё ничего не попадёт, долга у игрока не будет. Бот пришлёт ему сообщение.
+        </p>
+        <ErrorNote error={give.error ?? takeBack.error} />
+        {done && <p className="acc-note" role="status">{done}</p>}
+        <Button type="submit" variant="primary" disabled={!valid || give.isPending}>Начислить игры</Button>
+      </form>
+      {(grants.data?.length ?? 0) > 0 && (
+        <ul className="acc-list" aria-label="Начисленные бесплатные игры">
+          {grants.data?.map((g) => (
+            <li key={g.id}>
+              <span className="acc-list-text">
+                <b>{freeGamesText(g.games)}, использовано {g.used}</b>
+                <small>
+                  {[
+                    g.revoked ? 'остаток отозван' : g.valid_until ? `${g.expired ? 'срок истёк' : 'до'} ${day(g.valid_until, true)}` : 'без срока',
+                    `начислено ${day(g.created_at, true)}`,
+                    g.author,
+                  ].filter(Boolean).join(', ')}
+                </small>
+              </span>
+              {g.left > 0 && !g.expired && (
+                <Button variant="quiet" disabled={takeBack.isPending} onClick={() => takeBack.mutate(g.id)}>Отозвать</Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -207,6 +306,7 @@ function BalanceDialog({ player, players, onClose }: {
           {direction === 'in' ? 'Зачислить на баланс' : 'Списать с баланса'}
         </Button>
       </form>
+      <FreeGames player={player} />
       {player.manual && <MergeForm player={player} players={players} onClose={onClose} />}
       {history.data && history.data.moves.length > 0 && (
         <ul className="acc-list" aria-label="История баланса">

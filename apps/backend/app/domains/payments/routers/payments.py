@@ -29,7 +29,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user, require_admin, require_organizer_or_admin
-from app.domains.accounting.service import lock_book, price_fils
+from app.domains.accounting.models import AccountingEntry
+from app.domains.accounting.service import lock_book, price_fils, today
 from app.domains.payments.accounts import game_account, recent_links
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
@@ -57,6 +58,7 @@ from app.domains.payments.services.card_payment import (
     one_checkout_at_a_time,
     sync_payment,
 )
+from app.domains.payments.services.free_games import FreeGameError, grants_left, use_free_game
 from app.domains.payments.services.leave_refund import refund_on_leave
 from app.domains.payments.services.post_payment import (
     edit_tournament_pay_dm_to_paid,
@@ -146,6 +148,66 @@ async def paid_by_link(
     except receipts.ReceiptError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     return {"text": outcome.text}
+
+
+# ── Free games ─────────────────────────────────────────────────
+
+
+@router.get("/free-games")
+async def my_free_games(
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> dict:
+    """The player's unused free games by term, and the games already covered by one."""
+    used = await db.scalars(
+        select(AccountingEntry.tournament_id).where(
+            AccountingEntry.player_id == current_user.id,
+            AccountingEntry.free_grant_id.is_not(None),
+            AccountingEntry.deleted_at.is_(None),
+        )
+    )
+    return {
+        "grants": [
+            {"left": left, "valid_until": g.valid_until}
+            for g, left in await grants_left(db, [current_user.id])
+            if left and (g.valid_until is None or g.valid_until >= today())
+        ],
+        "used_for": list(used),
+    }
+
+
+class FreeGameBody(BaseModel):
+    tournament_id: int
+
+
+@router.post("/free-game")
+async def pay_with_free_game(
+    body: FreeGameBody,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """The player covers their own fee with a free game."""
+    tournament = await db.get(Tournament, body.tournament_id)
+    if tournament is None:
+        raise HTTPException(status_code=404, detail=tr("Турнир не найден"))
+    await lock_book(db, tournament.id)  # leaving takes the same lock
+    place = await db.scalar(
+        select(TournamentParticipant.status).where(
+            TournamentParticipant.tournament_id == tournament.id,
+            TournamentParticipant.user_id == current_user.id,
+        )
+    )
+    if place != ParticipantStatus.confirmed.value:
+        raise HTTPException(status_code=409, detail=tr("Сначала запишитесь на турнир"))
+    try:
+        await use_free_game(
+            db, tournament=tournament, player=current_user, actor_id=current_user.id
+        )
+    except FreeGameError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    await edit_tournament_pay_dm_to_paid(
+        db, user_id=current_user.id, tournament_id=tournament.id
+    )
+    return {"ok": True}
 
 
 # ── Create payment ─────────────────────────────────────────────

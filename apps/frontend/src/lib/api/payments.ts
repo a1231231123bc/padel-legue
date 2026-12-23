@@ -22,6 +22,13 @@ export interface WalletTransactions {
   transactions: { id: number; amount: number; type: string; created_at: string }[]
 }
 
+export interface FreeGames {
+  /** Unused free games by term; valid_until is the last day of a game, null = no term. */
+  grants: { left: number; valid_until: string | null }[]
+  /** Ids of games already covered by a free one. */
+  used_for: number[]
+}
+
 export interface TournamentCheckoutResponse {
   status: string
   payment_id: number
@@ -96,5 +103,8 @@ export const paymentsApiClient = {
       .then((r) => r.data),
   getWalletTransactions: () =>
     paymentsApi.get<WalletTransactions>('/wallet/transactions').then((r) => r.data),
+  freeGames: () => paymentsApi.get<FreeGames>('/payments/free-games').then((r) => r.data),
+  spendFreeGame: (tournamentId: number) =>
+    paymentsApi.post('/payments/free-game', { tournament_id: tournamentId }),
   getWallet: () => paymentsApi.get<WalletInfo>('/wallet').then((r) => r.data),
 }

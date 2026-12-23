@@ -175,6 +175,7 @@ def snapshot(e: AccountingEntry) -> dict[str, Any]:
         "is_paid": e.is_paid,
         "from_balance": e.from_balance,
         "ziina_account": e.ziina_account,
+        "free_game": e.free_grant_id is not None,
         "occurred_on": e.occurred_on.isoformat(),
         "due_on": e.due_on.isoformat() if e.due_on else None,
         "has_receipt": e.has_receipt,
@@ -237,14 +238,15 @@ async def has_entries(
 ) -> bool:
     """Money is recorded for the game, so it must not be deleted.
 
-    Fees paid in the app can be left out where deleting returns them.
+    Fees paid in the app and free games can be left out where deleting returns them.
     """
     query = select(AccountingEntry.id).where(
         AccountingEntry.tournament_id == tournament_id, AccountingEntry.deleted_at.is_(None)
     )
     if besides_balance_fees:
         query = query.where(
-            AccountingEntry.from_balance.is_(False), AccountingEntry.ziina_account.is_(None)
+            AccountingEntry.from_balance.is_(False), AccountingEntry.ziina_account.is_(None),
+            AccountingEntry.free_grant_id.is_(None),
         )
     return await db.scalar(query.limit(1)) is not None
 
