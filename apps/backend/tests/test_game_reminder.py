@@ -104,7 +104,7 @@ async def test_everybody_gets_the_time_and_place_the_unpaid_the_link(
     assert "Пары &lt;A&gt;" in m["text"] and "10.03 в 18:45" in m["text"]
     assert f'<a href="{MAP}">Padel Park</a>' in m["text"]
     assert "Взнос 150 AED ещё не оплачен" in m["text"]
-    assert _labels(m) == ["Оплатить", "Я оплатил(а)", "Открыть турнир"]
+    assert _labels(m) == ["Оплатить", "Я оплатил(а)", "Наличными на месте", "Открыть турнир"]
     assert m["reply_markup"]["inline_keyboard"][0][0]["url"] == LINK
     assert "Взнос" not in sent[paid.telegram_id]["text"]
     assert _labels(sent[paid.telegram_id]) == ["Открыть турнир"]
@@ -113,6 +113,17 @@ async def test_everybody_gets_the_time_and_place_the_unpaid_the_link(
     assert _labels(sent[checked.telegram_id]) == ["Открыть турнир"]
     assert "not paid yet" in sent[english.telegram_id]["text"]
     assert _labels(sent[english.telegram_id])[0] == "Pay"
+
+
+async def test_who_pays_in_cash_is_not_sent_to_the_link(db, session_factory, make_user, game):
+    p = await make_user(first_name="P")
+    t = await game(p, payment_link=LINK)
+    row = await db.scalar(select(TournamentParticipant).where(TournamentParticipant.tournament_id == t.id))
+    row.pays_cash = True
+    await db.commit()
+    await _tick(session_factory, DUE)
+    m = (await _sent(session_factory))[p.telegram_id]
+    assert "150 AED: вы выбрали наличные" in m["text"] and _labels(m) == ["Открыть турнир"]
 
 
 async def test_without_a_link_the_fee_is_paid_on_site(session_factory, make_user, game):

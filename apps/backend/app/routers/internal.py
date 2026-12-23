@@ -8,6 +8,7 @@ a tournament is cancelled in the same DB transaction.
 """
 
 import logging
+from collections.abc import Callable
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
@@ -539,12 +540,26 @@ async def claim_paid(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """«Я оплатил» under the message about the sign-up."""
+    return await _about_the_fee(db, body, receipts.claim)
+
+
+@router.post("/receipts/cash")
+async def choose_cash(
+    body: PaidClaimBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """«Наличными на месте» under the message about the sign-up."""
+    return await _about_the_fee(db, body, receipts.pay_in_cash)
+
+
+async def _about_the_fee(db: AsyncSession, body: PaidClaimBody, action: Callable) -> dict:
     user = await _bot_user(db, body.telegram_id)
     tournament = await TournamentRepository(db).get_by_code(body.tournament_code.upper())
     if tournament is None:
         raise HTTPException(status_code=404, detail=tr("Турнир не найден"))
     try:
-        outcome = await receipts.claim(db, user, tournament)
+        outcome = await action(db, user, tournament)
     except receipts.ReceiptError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     return await _receipt_answer(db, user, outcome)

@@ -36,6 +36,8 @@ export interface TournamentParticipant {
   paid?: boolean // true/false when tournament has price; undefined when free
   /** Paid by the link, an admin has yet to confirm. */
   payment_review?: boolean
+  /** Chose cash on site in a game with a payment link. */
+  pays_cash?: boolean
 }
 
 export interface LevelGroup {

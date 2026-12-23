@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
@@ -140,11 +141,25 @@ async def paid_by_link(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """«Я оплатил» in the app: an admin is asked to confirm."""
+    return await _about_the_fee(db, body, current_user, receipts.claim)
+
+
+@router.post("/pay-in-cash")
+async def pay_in_cash(
+    body: PaidClaim,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """«Наличными на месте» in the app, for a game that has a payment link."""
+    return await _about_the_fee(db, body, current_user, receipts.pay_in_cash)
+
+
+async def _about_the_fee(db: AsyncSession, body: PaidClaim, player: User, action: Callable) -> dict:
     tournament = await db.get(Tournament, body.tournament_id)
     if tournament is None:
         raise HTTPException(status_code=404, detail=tr("Турнир не найден"))
     try:
-        outcome = await receipts.claim(db, current_user, tournament)
+        outcome = await action(db, player, tournament)
     except receipts.ReceiptError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     return {"text": outcome.text}

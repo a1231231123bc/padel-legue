@@ -113,8 +113,8 @@ async def receive_receipt(message: Message, bot: Bot) -> None:
 async def receipt_button(callback: CallbackQuery) -> None:
     _, action, *ids = (callback.data or "").split(":")
     user, lang = callback.from_user, lang_of(callback.from_user)
-    if action == "paid":
-        resp = await _call("/paid", user, {"tournament_code": ":".join(ids)})
+    if action in ("paid", "cash"):
+        resp = await _call(f"/{action}", user, {"tournament_code": ":".join(ids)})
         if resp is None or resp.status_code != 200:
             await callback.answer(_error(resp, lang)[:200], show_alert=True)
             return

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Clock, EllipsisVertical, Flag, LogOut, Megaphone, Play, Share2, Trash2, Trophy, UserCheck, UserPlus } from 'lucide-react'
-import { CreditCard, Gift, Wallet } from 'lucide-react'
+import { Banknote, CreditCard, Gift, Wallet } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentCheckoutResponse } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -141,6 +141,7 @@ export function TournamentDetailPage() {
 
   const amountFils = Number(tournamentPrice ?? 0) * 100
   const canPayFromWallet = !!(wallet && wallet.balance >= amountFils)
+  const offersLink = hasTournamentPrice && !!tournament?.payment_link
   const canPayInApp = hasTournamentPrice
     && ((CARD_PAYMENTS_ENABLED && !tournament?.payment_link) || canPayFromWallet)
   const freeGames = useFreeGames(hasTournamentPrice)
@@ -157,7 +158,12 @@ export function TournamentDetailPage() {
       : tournamentPrice
 
   const { mutate: join, isPending: isJoining } = useMutation({
-    mutationFn: () => tournamentsApi.join(tournament!.entry_code),
+    mutationFn: async (cash: boolean | void) => {
+      const joined = await tournamentsApi.join(tournament!.entry_code)
+      // The place is taken either way; the choice can be made again on the page.
+      if (cash) await paymentsApiClient.payInCash(tournament!.id).catch(() => undefined)
+      return joined
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
@@ -1020,6 +1026,7 @@ export function TournamentDetailPage() {
               price={Number(tournamentPrice)}
               link={currentTournament.payment_link}
               inReview={!!myParticipant.payment_review}
+              paysCash={!!myParticipant.pays_cash}
             />
           </div>
         )}
@@ -1387,7 +1394,7 @@ export function TournamentDetailPage() {
             ) : !canPayInApp ? (
               <p className="text-tg-muted text-xs text-center mb-5">
                 {currentTournament.payment_link
-                  ? tr('Место закрепится за вами. Оплатить можно по ссылке, она появится после записи, или наличными на месте.')
+                  ? tr('Место закрепится за вами. Ссылка на оплату появится сразу после записи.')
                   : tr('Оплата наличными на месте, у организатора турнира')}
               </p>
             ) : (
@@ -1439,10 +1446,11 @@ export function TournamentDetailPage() {
                 {tr('Вы уже записаны. Оплатить можно наличными на месте.')}
               </p>
             ) : (
+              <>
               <button
                 onClick={() => {
                   setShowPaymentModal(false)
-                  join()
+                  join(canPayInApp && offersLink)
                 }}
                 disabled={isJoining || isUsingFreeGame}
                 className={cn(
@@ -1451,8 +1459,26 @@ export function TournamentDetailPage() {
                 )}
               >
                 <UserPlus className="h-5 w-5" />
-                {canPayInApp || canUseFreeGame ? tr('Записаться, оплачу на месте') : tr('Записаться')}
+                {canPayInApp
+                  ? tr('Записаться, оплачу на месте')
+                  : offersLink
+                    ? tr('Записаться, оплачу по ссылке')
+                    : canUseFreeGame ? tr('Записаться, оплачу на месте') : tr('Записаться')}
               </button>
+              {offersLink && !canPayInApp && (
+                <button
+                  onClick={() => {
+                    setShowPaymentModal(false)
+                    join(true)
+                  }}
+                  disabled={isJoining || isUsingFreeGame}
+                  className="w-full font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2 bg-tg-card border border-tg-accent text-tg-accent"
+                >
+                  <Banknote className="h-5 w-5" />
+                  {tr('Записаться, оплачу наличными')}
+                </button>
+              )}
+              </>
             )}
 
             <button

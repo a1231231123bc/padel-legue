@@ -290,6 +290,28 @@ async def test_i_have_paid_waits_for_an_admin(api, world, db):  # noqa: F811
     assert (await _book(api, world))["fees_received"] == 25_000
 
 
+async def test_cash_on_site_is_a_choice_and_not_a_payment(api, world, db):  # noqa: F811
+    p, t = world.players[0], world.t
+    _as(p)
+    r = await api.post("/payments/pay-in-cash", json={"tournament_id": t.id})
+    assert r.status_code == 200 and "250 AED наличными" in r.json()["text"]
+    game = (await api.get(f"/tournaments/{t.id}")).json()
+    assert {x["user"]["id"]: (x["paid"], x["pays_cash"]) for x in game["participants"]}[p.id] == (False, True)
+    assert not await _receipts(db) and not await _to(db, world.maria)
+    # Another player chooses in the bot; the books know who, and no money has come.
+    other = world.players[1]
+    assert (await _bot(api, "/cash", other, tournament_code=t.entry_code)).status_code == 200
+    _as(world.maria)
+    book = await _book(api, world)
+    assert {r["id"] for r in book["roster"] if r["pays_cash"]} == {p.id, other.id}
+    assert book["fees_received"] == 0 and all(r["due"] == 25_000 for r in book["roster"])
+    # They may still pay by the link.
+    await _send(api, p, _page())
+    assert (await _book(api, world))["fees_received"] == 25_000
+    r = await _bot(api, "/cash", p, tournament_code=t.entry_code)
+    assert r.status_code == 409
+
+
 async def test_leaving_returns_the_fee_to_the_balance(api, world, db, session_factory):  # noqa: F811
     p, t = world.players[0], await db.get(Tournament, world.t.id)
     t.status, t.date = TournamentStatus.registration, str(date.today() + timedelta(days=5))

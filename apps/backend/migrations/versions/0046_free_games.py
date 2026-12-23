@@ -1,15 +1,15 @@
 """Free games an admin gives to a player.
 
-Revision ID: 0045_free_games
-Revises: 0044_game_reminder
+Revision ID: 0046_free_games
+Revises: 0045_pays_cash
 Create Date: 2026-12-23
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0045_free_games"
-down_revision = "0044_game_reminder"
+revision = "0046_free_games"
+down_revision = "0045_pays_cash"
 branch_labels = None
 depends_on = None
 

@@ -90,6 +90,7 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
                 'status': p.status,
                 'paid': participants_paid.get(p.user_id, False),
                 'payment_review': p.user_id in (reviewing or ()),
+                'pays_cash': p.pays_cash,
             }
             for p in participants_sorted
         ]

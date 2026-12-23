@@ -78,7 +78,7 @@ export interface TournamentDetail extends TournamentRow {
   reminded_at: string | null
   /** Opens the game in the Mini App, for sharing with players. */
   link: string
-  roster: { id: number; name: string; balance: number; free_games: number; fees: Entry[]; due: number; left?: boolean }[]
+  roster: { id: number; name: string; balance: number; free_games: number; fees: Entry[]; due: number; left?: boolean; pays_cash?: boolean }[]
   entries: Entry[]
   /** Ziina accounts a fee can come to, the game's own first. */
   pay_accounts: { no: number; title: string }[]

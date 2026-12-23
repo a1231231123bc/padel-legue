@@ -546,6 +546,7 @@ class TournamentRepository:
         participant.group_no = None
         participant.seed = None
         # The new player has to answer for themselves.
+        participant.pays_cash = False
         participant.attendance_requested_at = None
         participant.attendance_confirmed_at = None
         await self._db.commit()

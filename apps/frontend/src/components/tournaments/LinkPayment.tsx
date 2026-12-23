@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CreditCard, Receipt } from 'lucide-react'
+import { Banknote, CreditCard, Receipt } from 'lucide-react'
 import { paymentsApiClient } from '@/lib/api/payments'
 import { openLink, TELEGRAM_BOT_USERNAME } from '@/lib/telegram'
 import { tr } from '@/i18n'
@@ -8,15 +8,17 @@ import { tr } from '@/i18n'
 const BOT_RECEIPT_URL = `https://t.me/${TELEGRAM_BOT_USERNAME}?start=receipt`
 
 /** For a player who has not paid: pay by the club's link, then send the bot a receipt. */
-export function LinkPayment({ tournamentId, price, link, inReview }: {
+export function LinkPayment({ tournamentId, price, link, inReview, paysCash }: {
   tournamentId: number
   price: number
   link: string
   inReview: boolean
+  paysCash: boolean
 }) {
   const queryClient = useQueryClient()
-  const { mutate: claim, isPending } = useMutation({
-    mutationFn: () => paymentsApiClient.paidByLink(tournamentId),
+  const { mutate: tell, isPending } = useMutation({
+    mutationFn: (how: 'paid' | 'cash') =>
+      how === 'paid' ? paymentsApiClient.paidByLink(tournamentId) : paymentsApiClient.payInCash(tournamentId),
     onSuccess: ({ text }) => window.alert(text),
     onError: (err: unknown) => {
       const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
@@ -40,7 +42,9 @@ export function LinkPayment({ tournamentId, price, link, inReview }: {
       <p className="text-tg-muted text-sm mb-4">
         {inReview
           ? tr('Организатор проверяет вашу оплату. Ответ придёт в бота.')
-          : tr('Оплатите по ссылке и пришлите боту скриншот чека. Можно и наличными на месте.')}
+          : paysCash
+            ? tr('Вы выбрали наличные на месте. Передумаете, оплатите по ссылке.')
+            : tr('Оплатите по ссылке и пришлите боту скриншот чека или заплатите наличными на месте.')}
       </p>
       <div className="flex flex-col gap-2">
         {!inReview && (
@@ -49,8 +53,19 @@ export function LinkPayment({ tournamentId, price, link, inReview }: {
             className="min-h-11 bg-tg-accent text-tg-btn-text font-bold text-sm py-3 rounded-tg flex items-center justify-center gap-2 active:opacity-70"
           >
             <CreditCard className="h-5 w-5" />
-            {tr('Оплатить')}
+            {tr('Оплатить по ссылке')}
           </a>
+        )}
+        {!inReview && !paysCash && (
+          <button
+            type="button"
+            onClick={() => tell('cash')}
+            disabled={isPending}
+            className="min-h-11 border border-tg-accent text-tg-accent font-bold text-sm py-3 rounded-tg flex items-center justify-center gap-2 active:opacity-70 disabled:opacity-50"
+          >
+            <Banknote className="h-5 w-5" />
+            {tr('Наличными на месте')}
+          </button>
         )}
         <a
           {...external(BOT_RECEIPT_URL)}
@@ -62,7 +77,7 @@ export function LinkPayment({ tournamentId, price, link, inReview }: {
         {!inReview && (
           <button
             type="button"
-            onClick={() => claim()}
+            onClick={() => tell('paid')}
             disabled={isPending}
             className="min-h-11 text-tg-text font-semibold text-sm py-3 active:opacity-70 disabled:opacity-50"
           >
