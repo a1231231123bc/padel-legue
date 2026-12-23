@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     log_level: str = "info"
     cors_origins: str = "http://localhost:5173"
     admin_telegram_ids: str = ""
+    # Admins who get the "God mode" switch. The others are always admins.
+    god_mode_telegram_ids: str = ""
     bot_secret: str = ""
     # NOTE: payments_url retained for backward-compat with old envs but
     # unused since payments was merged into backend (2026-05).
@@ -89,14 +91,15 @@ class Settings(BaseSettings):
 
     @property
     def admin_telegram_ids_set(self) -> set[int]:
-        raw = self.admin_telegram_ids.strip()
-        if not raw:
-            return set()
-        return {
-            int(item.strip())
-            for item in raw.split(",")
-            if item.strip()
-        }
+        return self._telegram_ids(self.admin_telegram_ids)
+
+    @property
+    def god_mode_telegram_ids_set(self) -> set[int]:
+        return self._telegram_ids(self.god_mode_telegram_ids)
+
+    @staticmethod
+    def _telegram_ids(raw: str) -> set[int]:
+        return {int(item.strip()) for item in raw.split(",") if item.strip()}
 
 
 settings = Settings()  # type: ignore[call-arg]
