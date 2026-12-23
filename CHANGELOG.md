@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## Unreleased
+
+### Added
+- Bloom: tests, a pull request check and a stop in `deploy/bloom/deploy.sh` that keep both ways to pay (cash on site and the payment link) in every paid game. `docs/bloom-etalon.md` describes the reference version of 23 Dec 2026.
+
 ## 1.33.17 - 2026-03-12
 
 ### Removed
