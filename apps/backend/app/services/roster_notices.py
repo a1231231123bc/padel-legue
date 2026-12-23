@@ -20,7 +20,7 @@ from app.models.user import User, UserRole
 from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.services.notifications import enqueue_telegram_message
-from app.services.telegram_notifications import tournament_deep_link
+from app.services.telegram_notifications import human_date, tournament_deep_link
 
 
 def joined_line(user: User, *, waitlisted: bool = False) -> Msg:
@@ -63,10 +63,25 @@ async def _recipients(db: AsyncSession, organizer: User | None) -> list[User]:
     return people
 
 
+def _game_lines(tournament: Tournament, count: int, lang: str | None) -> list[str]:
+    """Which game it is: titles repeat from week to week, so date and place are needed."""
+    when = human_date(tournament.date, lang)
+    if time := (tournament.start_time or "")[:5]:
+        when = tr("{day} в {time}", lang, day=when, time=time)
+    lines = [
+        f"🎾 {escape(tournament.title)} · {count}/{tournament.max_participants}",
+        f"🗓 {escape(when)}",
+    ]
+    if venue := (tournament.venue_name or "").strip():
+        lines.append(f"📍 {escape(venue)}")
+    return lines
+
+
 async def notify_organizer(
     db: AsyncSession, tournament: Tournament, *lines: Text, actor_id: int | None = None
 ) -> None:
-    """Send ``lines`` plus the current headcount to the organizer (see the module doc).
+    """Send ``lines``, the game's date and place and the headcount to the organizer
+    (and the other admins, see the module doc).
 
     ``actor_id`` is whoever made the change: nobody is told about their own
     actions.
@@ -78,23 +93,23 @@ async def notify_organizer(
         return
     # Fresh count: ``tournament.participants`` may still hold a removed row.
     count = await TournamentRepository(db).count_participants(tournament.id)
-    footer = f"🎾 {escape(tournament.title)} · {count}/{tournament.max_participants}"
     link = tournament_deep_link(tournament.entry_code)
     for user in recipients:
         lang = lang_of(user)
         rendered = [render(line, lang) or "" for line in lines]
+        game = _game_lines(tournament, count, lang)
         await NotificationRepository(db).create_many(
             user_ids=[user.id],
             type="tournament_roster_changed",
             title=_plain(rendered[0])[:200],
-            body="\n".join(_plain(line) for line in [*rendered[1:], footer]),
+            body="\n".join(_plain(line) for line in [*rendered[1:], *game]),
             link_url=link,
         )
         if user.telegram_id and user.telegram_id > 0:
             await enqueue_telegram_message(
                 db,
                 chat_id=user.telegram_id,
-                text="\n".join([*rendered, footer]),
+                text="\n".join([*rendered, *game]),
                 parse_mode="HTML",
                 button_text=tr("Открыть турнир", lang),
                 button_url=link,
