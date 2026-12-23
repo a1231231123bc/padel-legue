@@ -74,7 +74,7 @@ def pay_instruction(lang: str | None = None, *, by_link: bool = False) -> str:
     if by_link:
         return tr(
             "Место за вами. Оплатите по кнопке и пришлите сюда скриншот чека "
-            "или нажмите «Я оплатил(а)». Можно и наличными на месте.",
+            "или нажмите «Я оплатил(а)». Если заплатите наличными, нажмите «Наличными на месте».",
             lang,
         )
     if card_payments_enabled():
@@ -487,6 +487,7 @@ def _pay_or_decline_reply_markup(
             {"text": tr("Оплатить", lang), "url": pay_link},
         ], [
             {"text": tr("Я оплатил(а)", lang), "callback_data": f"rcpt:paid:{entry_code}"[:64]},
+            {"text": tr("Наличными на месте", lang), "callback_data": f"rcpt:cash:{entry_code}"[:64]},
         ]]}
     has_webapp = bool(settings.webapp_url and settings.webapp_url.strip())
     if not card_payments_enabled():

@@ -26,6 +26,10 @@ EN: dict[str, str] = {
     "💳 Организатор проверяет вашу оплату.": "💳 The organizer is checking your payment.",
     "Оплатите по кнопке и пришлите сюда скриншот чека. Можно и наличными на месте.":
         "Pay with the button and send a screenshot of the receipt here. Cash on site works too.",
+    "💵 Взнос {amount} AED: вы выбрали наличные на месте.": "💵 {amount} AED fee: you chose cash on site.",
+    "Наличными на месте": "Cash on site",
+    "Хорошо, {amount} AED наличными на месте. Передумаете, оплатите по ссылке.":
+        "OK, {amount} AED in cash on site. If you change your mind, pay by the link.",
     "Оплатить можно на месте.": "You can pay on site.",
     "Подтвердите, что придёте.": "Please confirm you're coming.",
     "Подтверждение уже закрыто": "Confirmation is closed",
@@ -139,8 +143,8 @@ EN: dict[str, str] = {
     "В следующих раундах уже есть результаты, завершить после этого раунда нельзя": "Later rounds already have results, so the tournament cannot end after this round",
     "⏱ Последний раунд: {title}": "⏱ Last round: {title}",
     "Организатор завершает турнир после раунда {n}": "The organizer is ending the tournament after round {n}",
-    "Место за вами. Оплатите по кнопке и пришлите сюда скриншот чека или нажмите «Я оплатил(а)». Можно и наличными на месте.":
-        "Your spot is booked. Pay with the button, then send a screenshot of the receipt here or tap “I've paid”. Cash on site works too.",
+    "Место за вами. Оплатите по кнопке и пришлите сюда скриншот чека или нажмите «Я оплатил(а)». Если заплатите наличными, нажмите «Наличными на месте».":
+        "Your spot is booked. Pay with the button, then send a screenshot of the receipt here or tap “I've paid”. If you will pay in cash, tap “Cash on site”.",
     "У вас нет игр, за которые нужно прислать чек. Если вы уже заплатили, напишите организатору.":
         "You have no games that need a receipt. If you have already paid, message the organizer.",
     "За какую игру этот чек?":

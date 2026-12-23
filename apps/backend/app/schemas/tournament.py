@@ -212,6 +212,7 @@ class ParticipantResponse(BaseModel):
     group_no: int | None = None
     status: str = 'confirmed'
     paid: bool | None = None  # True/False when tournament has price; None otherwise
+    pays_cash: bool = False  # chose cash on site in a game with a payment link
     payment_review: bool = False  # paid by the link, an admin has yet to confirm
 
     model_config = {'from_attributes': True}

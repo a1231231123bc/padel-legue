@@ -166,6 +166,29 @@ async def claim(db: AsyncSession, player: User, tournament: Tournament) -> Outco
     ))
 
 
+async def pay_in_cash(db: AsyncSession, player: User, tournament: Tournament) -> Outcome:
+    """«Наличными на месте»: remembered for the admins, the fee stays due."""
+    await one_checkout_at_a_time(db, f"receipt:{player.id}")
+    lang = lang_of(player)
+    if tournament.id not in {t.id for t in await _unpaid_games(db, player.id)}:
+        raise ReceiptError(tr("За эту игру платить уже не нужно"))
+    if await under_review(db, tournament.id, player.id):
+        return Outcome(tr("Организатор уже проверяет вашу оплату.", lang))
+    await db.execute(
+        update(TournamentParticipant)
+        .where(
+            TournamentParticipant.tournament_id == tournament.id,
+            TournamentParticipant.user_id == player.id,
+        )
+        .values(pays_cash=True)
+    )
+    due = await fee_left(db, tournament, player.id, price_fils(tournament))
+    return Outcome(tr(
+        "Хорошо, {amount} AED наличными на месте. Передумаете, оплатите по ссылке.",
+        lang, amount=_aed(due),
+    ))
+
+
 async def under_review(
     db: AsyncSession, tournament_id: int, user_id: int | None = None
 ) -> set[int]:

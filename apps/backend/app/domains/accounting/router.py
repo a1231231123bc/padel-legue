@@ -232,6 +232,9 @@ async def tournament_detail(
         }
 
     roster = [row(u.id, u.full_name) for u in players]
+    cash = {p.user_id for p in tournament.participants if p.pays_cash}
+    for r in roster:
+        r["pays_cash"] = r["id"] in cash
     listed = {u.id for u in players}
     left = []
     if price and tournament.status != TournamentStatus.cancelled:

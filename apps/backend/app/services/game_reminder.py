@@ -45,7 +45,7 @@ def remind_at(start: datetime) -> datetime | None:
 
 def _text(
     t: Tournament, lang: str | None, *, maps_url: str | None, due: int, link: str | None,
-    checking: bool,
+    checking: bool, cash: bool,
 ) -> str:
     lines = [
         tr("⏰ Скоро игра: <b>{title}</b>", lang, title=escape(t.title)),
@@ -59,6 +59,8 @@ def _text(
         lines += ["", tr("💳 Взнос {amount} AED ещё не оплачен.", lang, amount=amount)]
         if checking:
             lines[-1] = tr("💳 Организатор проверяет вашу оплату.", lang)
+        elif cash and link:
+            lines[-1] = tr("💵 Взнос {amount} AED: вы выбрали наличные на месте.", lang, amount=amount)
         elif link:
             lines.append(tr(
                 "Оплатите по кнопке и пришлите сюда скриншот чека. Можно и наличными на месте.", lang
@@ -73,7 +75,8 @@ def _keyboard(t: Tournament, lang: str | None, link: str | None) -> dict:
     if not link:
         return {"inline_keyboard": [[game]]}
     paid = {"text": tr("Я оплатил(а)", lang), "callback_data": f"rcpt:paid:{t.entry_code}"[:64]}
-    return {"inline_keyboard": [[{"text": tr("Оплатить", lang), "url": link}, paid], [game]]}
+    cash = {"text": tr("Наличными на месте", lang), "callback_data": f"rcpt:cash:{t.entry_code}"[:64]}
+    return {"inline_keyboard": [[{"text": tr("Оплатить", lang), "url": link}, paid], [cash], [game]]}
 
 
 async def _remind(db: AsyncSession, t: Tournament) -> int:
@@ -94,9 +97,9 @@ async def _remind(db: AsyncSession, t: Tournament) -> int:
         await enqueue_telegram_message(
             db,
             chat_id=p.user.telegram_id,
-            text=_text(t, lang, maps_url=maps_url, due=due, link=link, checking=checking),
+            text=_text(t, lang, maps_url=maps_url, due=due, link=link, checking=checking, cash=p.pays_cash),
             parse_mode="HTML",
-            reply_markup=_keyboard(t, lang, link if due and not checking else None),
+            reply_markup=_keyboard(t, lang, link if due and not checking and not p.pays_cash else None),
         )
         sent += 1
     return sent
