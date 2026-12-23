@@ -41,6 +41,7 @@ class GamesCreate(BaseModel):
     price_aed: int = Field(ge=1, le=100_000)
     mixed_pairs: bool = False
     score_entry: Literal["participants", "organizer"] = "participants"
+    ziina_account: Literal[1, 2] | None = None
     open_registration: bool = False
 
     @field_validator("title", "venue_name", mode="before")
@@ -67,6 +68,7 @@ async def last_game(
         "price_aed": svc.price_fils(t) // 100,
         "mixed_pairs": bool((t.format_settings or {}).get("mixed_pairs")),
         "score_entry": (t.format_settings or {}).get("score_entry") or "organizer",
+        "ziina_account": (t.format_settings or {}).get("ziina_account"),
     }
 
 
@@ -99,6 +101,7 @@ async def create_games(
                     "participation_price_aed": body.price_aed,
                     "mixed_pairs": body.mixed_pairs,
                     "score_entry": body.score_entry,
+                    "ziina_account": body.ziina_account,
                 },
             )
             for day in dates

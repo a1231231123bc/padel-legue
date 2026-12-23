@@ -118,7 +118,7 @@ function GameStatus({ t }: { t: TournamentDetail }) {
 const REMIND_PAUSE = 12 * 3600_000
 
 const feeText = (fee: Entry) => fee.amount
-  ? `${aed(fee.amount)}, ${day(fee.occurred_on)}${fee.from_balance ? ', с баланса' : ''}`
+  ? `${aed(fee.amount)}, ${day(fee.occurred_on)}${fee.from_balance ? ', с баланса' : fee.ziina ? `, ${fee.ziina}` : ''}`
   : 'остальное не берём'
 const feesText = (fees: Entry[]) =>
   fees.length === 1 && !fees[0].amount ? 'взнос не берём' : fees.map(feeText).join('; ')

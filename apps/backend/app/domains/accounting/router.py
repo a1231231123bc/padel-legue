@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.database import get_db
 from app.domains.accounting import service as svc
 from app.domains.accounting.auth import accounting_user
@@ -52,10 +53,20 @@ def _entry(e: AccountingEntry) -> dict[str, Any]:
         "player_id": e.player_id,
         "is_paid": e.is_paid,
         "from_balance": e.from_balance,
+        "ziina": settings.ziina_name(e.ziina_account) if e.ziina_account else None,
         "occurred_on": e.occurred_on,
         "due_on": e.due_on,
         "has_receipt": e.has_receipt,
     }
+
+
+def _ziina(t: svc.Totals) -> list[dict[str, Any]]:
+    """Money on the club's Ziina accounts: those in use and those with anything on them."""
+    numbers = {a.no for a in settings.ziina_accounts} | set(t.ziina)
+    return [
+        {"no": no, "title": settings.ziina_name(no), "total": t.ziina.get(no, 0)}
+        for no in sorted(numbers)
+    ]
 
 
 def _totals(t: svc.Totals) -> dict[str, Any]:
@@ -70,6 +81,7 @@ def _totals(t: svc.Totals) -> dict[str, Any]:
         "unpaid": t.unpaid,
         "profit": t.profit,
         "cash": t.cash,
+        "ziina": _ziina(t),
         "by_category": dict(t.by_category),
     }
 
@@ -603,14 +615,18 @@ async def delete_entry(
     entry = await _editable_entry(db, entry_id)
     if entry.kind in (svc.DEPOSIT, svc.PAYOUT):
         raise HTTPException(status_code=409, detail="Балансы игроков меняются в разделе «Балансы»")
-    if entry.from_balance:
+    if entry.from_balance or entry.ziina_account:
+        part = (
+            Payment.wallet_amount if entry.from_balance
+            else Payment.amount - Payment.wallet_amount
+        )
         payment = await db.scalar(
             select(Payment)
             .where(
                 Payment.tournament_id == entry.tournament_id,
                 Payment.user_id == entry.player_id,
                 Payment.status == PaymentStatus.completed,
-                Payment.amount == entry.amount,
+                part == entry.amount,
             )
             .limit(1)
             .with_for_update()
@@ -698,6 +714,12 @@ async def remind_debtors(
     return {"sent": len(reachable), "unreachable": len(debtors) - len(reachable)}
 
 
+@router.get("/ziina")
+async def ziina_accounts(_: User = Depends(accounting_user)) -> list[dict[str, Any]]:
+    """Ziina accounts to choose from for a new game."""
+    return [{"no": a.no, "title": a.title} for a in settings.ziina_ready]
+
+
 @router.get("/cash")
 async def cash(
     _: User = Depends(accounting_user), db: AsyncSession = Depends(get_db)
@@ -715,7 +737,7 @@ async def cash(
     balance = totals.cash
     moves = []
     for e in entries:
-        if not e.is_paid or not e.amount or e.from_balance:
+        if not e.is_paid or not e.amount or e.from_balance or e.ziina_account:
             continue
         moves.append({
             **_entry(e),
@@ -726,6 +748,7 @@ async def cash(
         balance += e.amount if e.kind in (svc.EXPENSE, svc.PAYOUT) else -e.amount
     return {
         "total": totals.cash,
+        "ziina": _ziina(totals),
         # Part of the box that still belongs to the players.
         "on_balances": sum((await _balances(db)).values()),
         "to_receive": totals.income_pending
@@ -800,7 +823,9 @@ async def export_csv(
         writer.writerow([
             e.occurred_on.strftime("%d.%m.%Y"),
             _cell(titles.get(e.tournament_id or 0, "")),
-            "Взнос с баланса" if e.from_balance else _KIND_RU[e.kind],
+            "Взнос с баланса" if e.from_balance
+            else f"{_KIND_RU[e.kind]}, {settings.ziina_name(e.ziina_account)}" if e.ziina_account
+            else _KIND_RU[e.kind],
             _CATEGORY_RU.get(e.category, "") if e.kind == svc.EXPENSE else "",
             _cell(e.title),
             f"{e.amount / 100:.2f}".replace(".", ","),

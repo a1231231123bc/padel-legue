@@ -40,6 +40,7 @@ const DEFAULTS: GameSettings = {
   price_aed: 0,
   mixed_pairs: false,
   score_entry: 'participants',
+  ziina_account: null,
 }
 
 export function NewGameDialog(props: {
@@ -77,6 +78,10 @@ function Form({ initial, today, onCreated }: {
   const [max, setMax] = useState<Level>(initial.max_level)
   const [mixed, setMixed] = useState(initial.mixed_pairs)
   const [score, setScore] = useState(initial.score_entry)
+  const accounts = useQuery({ queryKey: ['acc', 'ziina'], queryFn: acc.ziinaAccounts })
+  const [chosenZiina, setZiina] = useState(String(initial.ziina_account ?? 1))
+  const several = (accounts.data?.length ?? 0) > 1
+  const ziina = accounts.data?.find((a) => String(a.no) === chosenZiina) ?? accounts.data?.[0]
   const [open, setOpen] = useState(false)
 
   const whole = (text: string, limit: number) =>
@@ -107,6 +112,7 @@ function Form({ initial, today, onCreated }: {
         max_level: max,
         mixed_pairs: mixed,
         score_entry: score,
+        ziina_account: several && ziina ? ziina.no : null,
         open_registration: open,
       }),
     onCreated,
@@ -180,6 +186,14 @@ function Form({ initial, today, onCreated }: {
           hint={price && !priceAed ? 'Целое число больше нуля' : undefined}
         />
       </div>
+      {several && ziina && (
+        <Chips
+          label="Куда приходит оплата картой"
+          value={String(ziina.no)}
+          options={(accounts.data ?? []).map((a): [string, string] => [String(a.no), a.title])}
+          onChange={setZiina}
+        />
+      )}
       <div className="acc-fields">
         {level('Уровень от', 'acc-min', min, setMin)}
         {level('Уровень до', 'acc-max', max, setMax)}

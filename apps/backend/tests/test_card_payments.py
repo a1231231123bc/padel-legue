@@ -22,7 +22,7 @@ from app.models.tournament import (
     TournamentStatus,
 )
 
-from .test_accounting import _fee, api, world  # noqa: F401 — fixtures
+from .test_accounting import A, _fee, api, world  # noqa: F401 — fixtures
 from .test_fee_leaks import _as, _leave, _starts_in
 from .test_player_balance import _move, _upcoming
 
@@ -30,12 +30,13 @@ PRICE = 25_000
 
 
 class FakeZiina:
-    def __init__(self):
+    def __init__(self, prefix="int"):
+        self.prefix = prefix
         self.intents, self.refunds, self.refund_status = {}, {}, "completed"
 
     async def create_payment_intent(self, *, amount, currency, **_):
         await asyncio.sleep(0.02)
-        i = f"int-{len(self.intents)}"
+        i = f"{self.prefix}-{len(self.intents)}"
         self.intents[i] = {
             "id": i, "amount": amount, "currency_code": currency,
             "status": "requires_payment_instrument", "redirect_url": f"https://pay.ziina.com/{i}",
@@ -59,23 +60,28 @@ class FakeZiina:
 @pytest.fixture(autouse=True)
 def z(monkeypatch):
     fake = FakeZiina()
+    fake.second = FakeZiina("two")
 
     async def _none(*_a, **_k):
         return None
 
     for module in ("routers.payments", "services.card_payment"):
-        monkeypatch.setattr(f"app.domains.payments.{module}.ziina_client", fake)
+        monkeypatch.setattr(f"app.domains.payments.{module}.client_for", {1: fake, 2: fake.second}.get)
         monkeypatch.setattr(f"app.domains.payments.{module}.edit_tournament_pay_dm_to_paid", _none)
     monkeypatch.setattr(settings, "ziina_webhook_secret", "s")
     monkeypatch.setattr(settings, "ziina_api_key", "k")
+    monkeypatch.setattr(settings, "ziina_title", "Ziina A")
+    monkeypatch.setattr(settings, "ziina_2_api_key", "k2")
+    monkeypatch.setattr(settings, "ziina_2_webhook_secret", "s2")
+    monkeypatch.setattr(settings, "ziina_2_title", "Ziina B")
     return fake
 
 
-async def _hook(api, data, event="payment_intent.status.updated", secret=b"s", **headers):  # noqa: F811
+async def _hook(api, data, event="payment_intent.status.updated", secret=b"s", to="", **headers):  # noqa: F811
     body = json.dumps({"event": event, "data": data}).encode()
     sign = hmac.new(secret, body, hashlib.sha256).hexdigest()
     return await api.post(
-        "/payments/webhook", content=body, headers={"X-Hmac-Signature": sign, **headers}
+        f"/payments/webhook{to}", content=body, headers={"X-Hmac-Signature": sign, **headers}
     )
 
 
@@ -94,6 +100,15 @@ async def _checkout(api, t, player, amount=PRICE, **extra):  # noqa: F811
 async def _balance(session_factory, player):
     async with session_factory() as s:
         return await get_balance(s, player.id)
+
+
+async def _cash(api):  # noqa: F811
+    return (await api.get(f"{A}/cash")).json()
+
+
+async def _choose(db, t, account):
+    t.format_settings = {**t.format_settings, "ziina_account": account}
+    await db.commit()
 
 
 async def _status(session_factory, payment_id):
@@ -278,6 +293,9 @@ async def test_refund_returns_what_the_card_paid(api, db, world, z, session_fact
     await _hook(api, refund, event="refund.status.updated")
     async with session_factory() as s:
         assert (await s.get(Payment, payment_id)).ziina_raw_status == "refund_failed"
+    # Declined: the 50 are still on the club's Ziina, now as the player's money.
+    assert await _balance(session_factory, p) == 25_000
+    assert (await _cash(api))["ziina"][0]["total"] == 5_000
 
 
 async def test_webhook_senders(api, db, world, z, monkeypatch):  # noqa: F811
@@ -341,9 +359,106 @@ async def test_client_sends_what_ziina_requires(monkeypatch):
         ziina.httpx, "AsyncClient",
         lambda **_: real(transport=httpx.MockTransport(answer)),
     )
-    client = ziina.ZiinaClient()
+    client = ziina.ZiinaClient("k")
     client.test_mode = False
     await client.create_refund("uuid", "int", 5, "AED")
     assert sent == [
         {"id": "uuid", "payment_intent_id": "int", "amount": 5, "currency_code": "AED"}
     ]
+
+
+async def test_game_is_paid_to_the_chosen_account(api, db, world, z, session_factory):  # noqa: F811
+    await _upcoming(db, world)
+    await _choose(db, world.t, 2)
+    p = world.players[0]
+    payment_id = (await _checkout(api, world.t, p)).json()["payment_id"]
+    assert not z.intents and len(z.second.intents) == 1
+    # The admin changes their mind: the invoice already given out still counts.
+    await _choose(db, world.t, 1)
+    paid = z.second.intents["two-0"]
+    paid["status"] = "completed"
+    # An event of one account can't touch the payments of the other.
+    assert (await _hook(api, paid)).status_code == 404
+    assert (await _hook(api, paid, to="/2")).status_code == 401  # signed with the first secret
+    assert (await _hook(api, paid, to="/2", secret=b"s2")).status_code == 200
+    assert (await _hook(api, paid, to="/3")).status_code == 404
+    assert await _status(session_factory, payment_id) == PaymentStatus.completed
+
+
+async def test_new_account_makes_a_new_invoice(api, db, world, z):  # noqa: F811
+    await _upcoming(db, world)
+    first = (await _checkout(api, world.t, world.players[0])).json()["payment_id"]
+    await _choose(db, world.t, 2)
+    assert (await _checkout(api, world.t, world.players[0])).json()["payment_id"] != first
+    assert (len(z.intents), len(z.second.intents)) == (1, 1)
+
+
+async def test_missing_account_is_not_replaced(api, db, world, z, monkeypatch):  # noqa: F811
+    await _upcoming(db, world)
+    await _choose(db, world.t, 2)
+    monkeypatch.setattr(settings, "ziina_2_api_key", "")
+    assert (await _checkout(api, world.t, world.players[0])).status_code == 503
+    assert not z.intents
+
+
+async def test_admin_sees_accounts_without_keys(api, world, make_user):  # noqa: F811
+    _as(world.maria)
+    r = await api.get("/payments/accounts")
+    assert r.json() == [{"no": 1, "title": "Ziina A"}, {"no": 2, "title": "Ziina B"}]
+    _as(world.players[0])
+    assert (await api.get("/payments/accounts")).status_code == 403
+
+
+async def test_books_tell_cash_from_each_ziina(api, db, world, z, session_factory):  # noqa: F811
+    """200 in cash on the balance, the last 50 of the fee by card to the second account."""
+    await _upcoming(db, world)
+    await _choose(db, world.t, 2)
+    p = world.players[0]
+    await _move(api, p, 20_000)
+    await _checkout(api, world.t, p)
+    z.second.intents["two-0"]["status"] = "completed"
+    await _hook(api, z.second.intents["two-0"], to="/2", secret=b"s2")
+
+    def on_ziina(d):
+        return {a["title"]: a["total"] for a in d["ziina"]}
+
+    cash = await _cash(api)
+    assert (cash["total"], cash["on_balances"]) == (20_000, 0)
+    assert on_ziina(cash) == {"Ziina A": 0, "Ziina B": 5_000}
+    game = (await api.get(world.url)).json()
+    fees = next(row for row in game["roster"] if row["id"] == p.id)["fees"]
+    assert sorted((f["amount"], f["ziina"]) for f in fees) == [
+        (5_000, "Ziina B"), (20_000, None)
+    ]
+    assert game["fees_received"] == PRICE
+    assert "Взнос, Ziina B" in (await api.get(f"{A}/export.csv")).text
+
+    # Taking the fee back returns the whole payment; the 50 stay on Ziina as the player's own.
+    card_fee = next(f["id"] for f in fees if f["ziina"])
+    assert (await api.delete(f"{A}/entries/{card_fee}")).status_code == 200
+    cash = await _cash(api)
+    assert (cash["total"], cash["on_balances"]) == (20_000, PRICE)
+    assert on_ziina(cash)["Ziina B"] == 5_000
+    assert await _balance(session_factory, p) == PRICE
+    assert not next(
+        row for row in (await api.get(world.url)).json()["roster"] if row["id"] == p.id
+    )["fees"]
+
+
+async def test_raised_price_leaves_the_difference(api, db, world, z):  # noqa: F811
+    await _upcoming(db, world)
+    p = world.players[0]
+    await _checkout(api, world.t, p)
+    await _paid(api, z)
+    world.t.format_settings = {**world.t.format_settings, "participation_price_aed": 300}
+    await db.commit()
+    assert (await _checkout(api, world.t, p, 30_000)).json()["status"] == "ok"
+    assert z.intents["int-1"]["amount"] == 5_000
+
+
+def test_choice_is_saved_with_the_game():
+    from app.repositories.tournament import TournamentRepository
+    keep = TournamentRepository(None)._normalize_format_settings
+    raw = {"participation_price_aed": 100, "ziina_account": 2}
+    for fmt in (TournamentFormat.americano, TournamentFormat.round_robin):
+        assert keep(fmt, raw)["ziina_account"] == 2

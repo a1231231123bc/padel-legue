@@ -80,9 +80,9 @@ async def pay_fee_from_balance(
     paid = await _completed_payment(db, tournament_id, player.id)
     fees = await _fee_entries(db, tournament_id, player.id)
     amount = fee_due(amount, (f.amount for f in fees))
-    # The price may have been raised after a payment from the balance; a card
-    # payment has no entry in the books and always covers the fee.
-    if paid and not (amount and any(f.from_balance for f in fees)):
+    # The price may have been raised after a payment in the app; one without an
+    # entry in the books always covers the fee.
+    if paid and not (amount and any(f.from_balance or f.ziina_account for f in fees)):
         return paid, False
     if book.closed_at:
         raise BalanceError(tr("Учёт этого турнира закрыт, списать взнос нельзя"))
@@ -131,7 +131,10 @@ async def pay_fee_from_balance(
 async def refund_to_balance(
     db: AsyncSession, payment: Payment, description: str, actor_id: int | None = None
 ) -> None:
-    """Return a completed tournament payment (locked by the caller) to the balance."""
+    """Return a completed tournament payment (locked by the caller) to the balance.
+
+    What was paid by card stays on the club's Ziina, now as the player's own money.
+    """
     assert payment.user_id is not None and payment.tournament_id is not None
     await credit_wallet(
         db, payment.user_id, payment.amount,
@@ -142,11 +145,42 @@ async def refund_to_balance(
     )
     payment.status = PaymentStatus.refunded
     payment.refunded_at = datetime.now(UTC)
-    for entry in await _fee_entries(db, payment.tournament_id, payment.user_id):
-        if entry.from_balance and entry.amount == payment.amount:
-            remove_entry(db, entry, actor_id or payment.user_id)
-            break
+    for entry in await remove_payment_fees(db, payment, actor_id or payment.user_id):
+        if entry.ziina_account:
+            db.add(card_deposit(payment, entry.title, entry.amount, payment.user_id))
     await db.flush()
+
+
+async def remove_payment_fees(
+    db: AsyncSession, payment: Payment, actor_id: int
+) -> list[AccountingEntry]:
+    """Take the fee paid with this payment out of the books: its balance and card parts."""
+    assert payment.user_id is not None and payment.tournament_id is not None
+    by_card = payment.amount - payment.wallet_amount
+    parts = {(True, None, payment.wallet_amount), (False, payment.ziina_account, by_card)}
+    removed = []
+    for entry in await _fee_entries(db, payment.tournament_id, payment.user_id):
+        part = (entry.from_balance, entry.ziina_account, entry.amount)
+        if part in parts:
+            parts.remove(part)
+            remove_entry(db, entry, actor_id)
+            removed.append(entry)
+    return removed
+
+
+def card_deposit(payment: Payment, name: str, amount: int, player_id: int) -> AccountingEntry:
+    """Card money kept on the player's balance: it lies on Ziina, not in the cash box."""
+    return AccountingEntry(
+        kind=EntryKind.deposit.value,
+        category="other",
+        title=name,
+        amount=amount,
+        player_id=player_id,
+        is_paid=True,
+        ziina_account=payment.ziina_account,
+        occurred_on=today(),
+        created_by_id=player_id,
+    )
 
 
 async def cash_fee_to_balance(
@@ -157,7 +191,7 @@ async def cash_fee_to_balance(
     """
     total = 0
     for fee in await _fee_entries(db, tournament_id, player.id):
-        if fee.from_balance or not fee.amount:
+        if fee.from_balance or fee.ziina_account or not fee.amount:
             continue
         remove_entry(db, fee, actor_id)
         db.add(AccountingEntry(
@@ -209,6 +243,7 @@ async def return_all_fees(
                 AccountingEntry.tournament_id == tournament_id,
                 AccountingEntry.kind == EntryKind.fee.value,
                 AccountingEntry.from_balance.is_(False),
+                AccountingEntry.ziina_account.is_(None),
                 AccountingEntry.amount > 0,
                 AccountingEntry.deleted_at.is_(None),
             )

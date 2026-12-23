@@ -16,9 +16,17 @@ export interface Entry {
   is_paid: boolean
   /** A fee taken from the player's balance, not handed over in cash. */
   from_balance: boolean
+  /** Paid by card: the name of the Ziina account that got the money. */
+  ziina: string | null
   occurred_on: string
   due_on: string | null
   has_receipt: boolean
+}
+
+export interface ZiinaTotal {
+  no: number
+  title: string
+  total: number
 }
 
 export interface TournamentRow {
@@ -124,6 +132,8 @@ export interface BalanceMove {
 
 export interface Cash {
   total: number
+  /** Card payments, apart from the cash box. Empty while no account is set up. */
+  ziina: ZiinaTotal[]
   /** Part of the box that still belongs to the players. */
   on_balances: number
   to_receive: number
@@ -157,6 +167,7 @@ export interface GameSettings {
   price_aed: number
   mixed_pairs: boolean
   score_entry: 'participants' | 'organizer'
+  ziina_account: number | null
 }
 
 export interface GamesInput extends GameSettings {
@@ -272,6 +283,7 @@ export const acc = {
     api.post<{ name: string; site: string }>(`${A}/assistant/request`, { request }).then((r) => r.data),
   answerConnect: (request: string, allow: boolean) =>
     api.post<{ redirect: string }>(`${A}/assistant/answer`, { request, allow }).then((r) => r.data),
+  ziinaAccounts: () => get<{ no: number; title: string }[]>('/ziina'),
   lastGame: () => get<GameSettings | null>('/games/last'),
   createGames: (body: GamesInput) =>
     api.post<{ ids: number[] }>(`${A}/games`, body).then((r) => r.data.ids),

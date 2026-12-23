@@ -54,10 +54,10 @@ mcp_app = _build_mcp()
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    if settings.ziina_api_key.strip() and not settings.card_payments_ready:
+    if off := [a.title for a in settings.ziina_accounts if a not in settings.ziina_ready]:
         logger.error(
-            "Card payments are OFF: ZIINA_API_KEY is set, but on a live server "
-            "ZIINA_WEBHOOK_SECRET and ZIINA_TEST_MODE=false are needed too"
+            "Card payments are OFF for %s: the key is set, but on a live server "
+            "its webhook secret and ZIINA_TEST_MODE=false are needed too", ", ".join(off),
         )
     scheduler.start()
     try:

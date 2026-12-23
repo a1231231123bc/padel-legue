@@ -1,5 +1,15 @@
+from dataclasses import dataclass, field
+
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+@dataclass(frozen=True)
+class ZiinaAccount:
+    no: int
+    title: str
+    api_key: str = field(repr=False)
+    webhook_secret: str = field(repr=False)
 
 
 class Settings(BaseSettings):
@@ -55,6 +65,11 @@ class Settings(BaseSettings):
     # Ziina (payments domain)
     ziina_api_key: str = ""
     ziina_webhook_secret: str = ""
+    ziina_title: str = "Ziina"
+    # A second account: the admin picks one of the two for each game.
+    ziina_2_api_key: str = ""
+    ziina_2_webhook_secret: str = ""
+    ziina_2_title: str = "Ziina 2"
     # Must be switched off explicitly on a live server, see card_payments_ready.
     ziina_test_mode: bool = True
     ziina_base_url: str = "https://api-v2.ziina.com/api"
@@ -82,15 +97,35 @@ class Settings(BaseSettings):
         return [s.strip() for s in self.cors_origins.split(",")]
 
     @property
-    def card_payments_ready(self) -> bool:
-        """Cards may be taken. On a live server a key alone is not enough: without
-        the webhook secret or in test mode payments would be lost or free.
+    def ziina_accounts(self) -> list[ZiinaAccount]:
+        """Accounts with a key, whether they may take money or not."""
+        accounts = (
+            ZiinaAccount(
+                1, self.ziina_title.strip() or "Ziina",
+                self.ziina_api_key.strip(), self.ziina_webhook_secret.strip(),
+            ),
+            ZiinaAccount(
+                2, self.ziina_2_title.strip() or "Ziina 2",
+                self.ziina_2_api_key.strip(), self.ziina_2_webhook_secret.strip(),
+            ),
+        )
+        return [a for a in accounts if a.api_key]
+
+    @property
+    def ziina_ready(self) -> list[ZiinaAccount]:
+        """Accounts that may take cards. On a live server a key alone is not enough:
+        without the webhook secret or in test mode payments would be lost or free.
         """
-        if not self.ziina_api_key.strip():
-            return False
         if self.environment.strip().lower() != "production":
-            return True
-        return bool(self.ziina_webhook_secret.strip()) and not self.ziina_test_mode
+            return self.ziina_accounts
+        return [a for a in self.ziina_accounts if a.webhook_secret and not self.ziina_test_mode]
+
+    @property
+    def card_payments_ready(self) -> bool:
+        return bool(self.ziina_ready)
+
+    def ziina_name(self, no: int) -> str:
+        return next((a.title for a in self.ziina_accounts if a.no == no), f"Ziina {no}")
 
     @property
     def mcp_ready(self) -> bool:

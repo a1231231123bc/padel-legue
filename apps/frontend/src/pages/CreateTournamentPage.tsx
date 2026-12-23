@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Trophy } from 'lucide-react'
 import { courtsApi, tournamentsApi, type TournamentCreate, type TournamentFormat } from '@/lib/api'
+import { paymentsApiClient } from '@/lib/api/payments'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/lib/utils'
@@ -49,6 +50,7 @@ const LEVEL_RANK: Record<PlayerLevel, number> = {
 
 // Same limit as on the server
 const ANNOUNCEMENT_MAX_LENGTH = 1500
+const LAST_ZIINA = 'last_ziina_account'
 
 // Steps: info → venue → confirm
 type Step = 'info' | 'venue' | 'confirm'
@@ -69,6 +71,14 @@ export function CreateTournamentPage() {
   const [participationPriceAed, setParticipationPriceAed] = useState('')
   // Bloom-only options (stored in format_settings)
   const [mixedPairs, setMixedPairs] = useState(false)
+  // Asked only when the club has more than one Ziina account.
+  const { data: ziinaAccounts = [] } = useQuery({
+    queryKey: ['ziina-accounts'],
+    queryFn: paymentsApiClient.ziinaAccounts,
+    staleTime: 5 * 60_000,
+  })
+  const [chosenZiina, setChosenZiina] = useState<number | null>(() => Number(localStorage.getItem(LAST_ZIINA)) || null)
+  const ziina = ziinaAccounts.find((a) => a.no === chosenZiina) ?? ziinaAccounts[0]
   const [scoreEntry, setScoreEntry] = useState<ScoreEntry>('participants')
   const [refundHours, setRefundHours] = useState<number | null>(null)
 
@@ -141,6 +151,7 @@ export function CreateTournamentPage() {
     setMaxLevel(editingTournament.max_level as PlayerLevel)
     const price = editingTournament.format_settings?.participation_price_aed
     setParticipationPriceAed(typeof price === 'number' ? String(price) : '')
+    setChosenZiina(Number(editingTournament.format_settings?.ziina_account) || 1)
     const savedAnnouncement = editingTournament.format_settings?.announcement_text
     setCustomAnnouncement(typeof savedAnnouncement === 'string' && savedAnnouncement ? savedAnnouncement : null)
     const savedImage = editingTournament.format_settings?.announcement_image
@@ -175,10 +186,14 @@ export function CreateTournamentPage() {
 
   function buildFormatSettings(): Record<string, number | string | boolean> {
     const announcement_text = customAnnouncement?.trim() ?? ''
-    if (!isBloom) return { participation_price_aed: normalizedPriceAed, announcement_text, announcement_image: announcementImage ?? '' }
+    // With one account nothing changes: an earlier choice stays with the game.
+    const ziinaNo = ziinaAccounts.length > 1 ? ziina?.no : editingTournament?.format_settings?.ziina_account
+    const ziina_account: Record<string, number | string | boolean> = ziinaNo ? { ziina_account: ziinaNo } : {}
+    if (!isBloom) return { ...ziina_account, participation_price_aed: normalizedPriceAed, announcement_text, announcement_image: announcementImage ?? '' }
     // Keep the tournament's other settings (rounds etc.) when editing.
     return {
       ...(isEditMode ? editingTournament?.format_settings ?? {} : {}),
+      ...ziina_account,
       participation_price_aed: normalizedPriceAed,
       mixed_pairs: mixedPairs,
       score_entry: scoreEntry,
@@ -434,6 +449,34 @@ export function CreateTournamentPage() {
                 )}
               </div>
 
+              {ziinaAccounts.length > 1 && (
+                <div role="radiogroup" aria-label={tr('Куда приходит оплата картой')}>
+                  <p className="ui-label block mb-1.5">{tr('Куда приходит оплата картой')}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ziinaAccounts.map((a) => (
+                      <button
+                        key={a.no}
+                        type="button"
+                        role="radio"
+                        aria-checked={a.no === ziina?.no}
+                        onClick={() => {
+                          setChosenZiina(a.no)
+                          localStorage.setItem(LAST_ZIINA, String(a.no))
+                        }}
+                        className={cn(
+                          'min-h-11 rounded-tg-sm border px-3 py-2.5 text-sm font-semibold break-words',
+                          a.no === ziina?.no
+                            ? 'border-tg-accent bg-tg-accent text-tg-btn-text'
+                            : 'border-tg-border bg-tg-secondary text-tg-text',
+                        )}
+                      >
+                        {a.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {isBloom && (
                 <>
                   {rounds != null && <RoundsOption format={format} value={rounds} onChange={setRounds} />}
@@ -610,6 +653,7 @@ export function CreateTournamentPage() {
               <Row label={tr('Формат')} value={tr(selectedFormatOption?.label ?? format)} />
               <Row label={tr('Уровни')} value={`${minLevel} - ${maxLevel}`} />
               <Row label={tr('Цена участия')} value={`${normalizedPriceAed} AED`} />
+              {ziinaAccounts.length > 1 && ziina && <Row label={tr('Оплата картой')} value={ziina.title} />}
               {isBloom && rounds != null && <Row label={tr('Раунды')} value={String(rounds)} />}
               {isBloom && <Row label={tr('Микс-пары')} value={mixedPairs ? tr('Да') : tr('Нет')} />}
               {isBloom && (

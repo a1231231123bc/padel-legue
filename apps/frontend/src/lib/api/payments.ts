@@ -54,7 +54,14 @@ export interface PaymentStatusResponse {
   created_at: string
 }
 
+/** A Ziina account of the club; the admin picks one for each game. */
+export interface ZiinaAccount {
+  no: number
+  title: string
+}
+
 export const paymentsApiClient = {
+  ziinaAccounts: () => paymentsApi.get<ZiinaAccount[]>('/payments/accounts').then((r) => r.data),
   createPayment: (bookingId: number) =>
     paymentsApi
       .post<PaymentCreateResponse>('/payments/create', { booking_id: bookingId })

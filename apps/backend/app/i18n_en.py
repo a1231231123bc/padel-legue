@@ -108,7 +108,7 @@ EN: dict[str, str] = {
     "Игра отменена, платить за неё не нужно": "The game is cancelled, there is nothing to pay",
     "На балансе не хватает денег": "Not enough money on the balance",
     "Оплата картой зачислена на ваш баланс": "Your card payment is on your balance",
-    "{amount} AED на балансе: этим платежом взнос оплатить уже было нельзя.": "{amount} AED is on your balance: this payment could no longer cover the entry fee.",
+    "{amount} AED на балансе: их можно потратить на следующие игры.": "{amount} AED is on your balance: use it for your next games.",
     "Оплата картой сейчас недоступна": "Card payments are not available right now",
     "За эту игру платить не нужно": "This game is free of charge",
     "Сначала запишитесь на турнир": "Sign up for the tournament first",

@@ -279,6 +279,8 @@ export const EN: Record<string, string> = {
   "Деньги на вашем балансе": "The money is on your balance",
   "Этим платежом взнос оплатить уже было нельзя, поэтому сумма зачислена на баланс в приложении.": "This payment could no longer cover the entry fee, so it was added to your balance in the app.",
   "На балансе": "On your balance",
+  "Куда приходит оплата картой": "Where card payments go",
+  "Оплата картой": "Card payments",
   "Оплата и запись...": "Paying and registering...",
   "Списать с баланса": "Pay from balance",
   "Вы уже записаны. Оплатить можно наличными на месте.": "You are registered. You can pay in cash on site.",

@@ -42,6 +42,8 @@ class AccountingEntry(Base):
     from_balance: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # The money came to this Ziina account, not to the cash box.
+    ziina_account: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Makes a repeated tap on "save" or "top up" harmless.
     request_id: Mapped[str | None] = mapped_column(String(36), unique=True, nullable=True)
     occurred_on: Mapped[date] = mapped_column(Date, nullable=False)

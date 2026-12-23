@@ -94,6 +94,8 @@ class TournamentCreate(BaseModel):
             raise ValueError('announcement_image must be the token of an uploaded picture')
 
         _require_required_int('participation_price_aed', 1, 100_000)
+        if settings.get('ziina_account') is not None:
+            _require_required_int('ziina_account', 1, 2)
         if settings.get('refund_deadline_hours') is not None:
             _require_required_int('refund_deadline_hours', 0, 168)
 

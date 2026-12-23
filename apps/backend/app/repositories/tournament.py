@@ -1355,6 +1355,8 @@ class TournamentRepository:
             settings['score_entry'] = raw['score_entry']
         if raw.get('refund_deadline_hours') is not None:
             settings['refund_deadline_hours'] = int(raw['refund_deadline_hours'])
+        if raw.get('ziina_account'):
+            settings['ziina_account'] = int(raw['ziina_account'])
         for key in ('announcement_text', 'announcement_image'):
             if raw.get(key):
                 settings[key] = raw[key]

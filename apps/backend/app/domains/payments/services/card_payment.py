@@ -19,11 +19,11 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domains.accounting.models import LateLeave
-from app.domains.accounting.service import lock_book, price_fils
+from app.domains.accounting.models import AccountingEntry, EntryKind, LateLeave
+from app.domains.accounting.service import lock_book, price_fils, today
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
-from app.domains.payments.services.balance import fee_left
+from app.domains.payments.services.balance import card_deposit, fee_left
 from app.domains.payments.services.post_payment import edit_tournament_pay_dm_to_paid
 from app.domains.payments.services.wallet import (
     credit_wallet,
@@ -31,7 +31,7 @@ from app.domains.payments.services.wallet import (
     get_balance,
     get_or_create_wallet,
 )
-from app.domains.payments.services.ziina import ziina_client
+from app.domains.payments.services.ziina import client_for
 from app.i18n import Msg
 from app.models.tournament import (
     ParticipantStatus,
@@ -39,6 +39,7 @@ from app.models.tournament import (
     TournamentParticipant,
     TournamentStatus,
 )
+from app.models.user import User
 from app.repositories.notification import NotificationRepository
 from app.services.attendance import confirmation_is_due
 
@@ -96,18 +97,19 @@ async def sync_payment(db: AsyncSession, payment_id: int) -> Payment:
     if payment.ziina_intent_id.startswith("pending"):  # never reached Ziina
         return payment
 
-    intent = await ziina_client.get_payment_intent(payment.ziina_intent_id)
+    intent = await client_for(payment.ziina_account).get_payment_intent(payment.ziina_intent_id)
     raw = intent.get("status", "")
     status = ZIINA_STATUS_MAP.get(raw)
     if status is None:
         logger.warning("Payment %s: unknown Ziina status %r", payment.id, raw)
         return payment
 
-    tournament = None
+    tournament, closed = None, False
     if status == PaymentStatus.completed and payment.tournament_id is not None:
         tournament = await db.get(Tournament, payment.tournament_id)
         if tournament:
-            await lock_book(db, tournament.id)
+            book = await lock_book(db, tournament.id)
+            closed = book.closed_at is not None
             await db.refresh(tournament)
     # Somebody else may have handled it while we were asking Ziina.
     payment = (await db.execute(
@@ -157,7 +159,7 @@ async def sync_payment(db: AsyncSession, payment_id: int) -> Payment:
         await db.flush()
         return payment
 
-    if tournament and await _cover_fee(db, payment, tournament):
+    if tournament and not closed and await _cover_fee(db, payment, tournament):
         payment.status = PaymentStatus.completed
         user_id, tournament_id = payment.user_id, tournament.id
         logger.info("Payment %s covered tournament %s", payment.id, tournament_id)
@@ -166,7 +168,7 @@ async def sync_payment(db: AsyncSession, payment_id: int) -> Payment:
         await edit_tournament_pay_dm_to_paid(db, user_id=user_id, tournament_id=tournament_id)
         return payment
 
-    await _to_balance(
+    await keep_on_balance(
         db, payment, payment.user_id, TransactionType.tournament_refund_credit,
         "tournament", payment.tournament_id,
     )
@@ -208,6 +210,22 @@ async def _cover_fee(db: AsyncSession, payment: Payment, tournament: Tournament)
             description=f"Partial payment for tournament #{tournament.id}",
         )
         payment.wallet_debited_at = datetime.now(UTC)
+    player = await db.get(User, payment.user_id)
+    for amount, from_balance in ((payment.wallet_amount, True), (card_part(payment), False)):
+        if amount:
+            db.add(AccountingEntry(
+                kind=EntryKind.fee.value,
+                tournament_id=tournament.id,
+                category="other",
+                title=player.full_name if player else str(payment.user_id),
+                amount=amount,
+                player_id=payment.user_id,
+                is_paid=True,
+                from_balance=from_balance,
+                ziina_account=None if from_balance else payment.ziina_account,
+                occurred_on=today(),
+                created_by_id=payment.user_id,
+            ))
     if place is not None and place.status == ParticipantStatus.invited.value:
         # Paying is the answer to «a place is free, pay to take it».
         place.status = ParticipantStatus.confirmed.value
@@ -233,35 +251,44 @@ async def _complete_booking(db: AsyncSession, payment: Payment) -> None:
     payer = payment.user_id or await db.scalar(
         text("SELECT organizer_id FROM bookings WHERE id = :bid"), {"bid": payment.booking_id}
     )
-    await _to_balance(
+    await keep_on_balance(
         db, payment, payer, TransactionType.cancellation_credit, "booking", payment.booking_id
     )
 
 
-async def _to_balance(
+async def keep_on_balance(
     db: AsyncSession, payment: Payment, user_id: int | None,
     tx_type: TransactionType, reference_type: str, reference_id: int | None,
+    amount: int | None = None,
 ) -> None:
+    """Card money that pays for nothing (all of it, or ``amount``) becomes the player's balance."""
     if user_id is None:
         logger.error("Payment %s is paid, but nobody is known to return it to", payment.id)
         payment.status = PaymentStatus.completed
         return
-    amount = card_part(payment)
+    amount = amount or card_part(payment)
     await credit_wallet(
         db, user_id, amount, tx_type,
         reference_type=reference_type,
         reference_id=reference_id,
         description=f"Card payment #{payment.id} was not needed, kept on the balance",
     )
+    player = await db.get(User, user_id)
+    db.add(card_deposit(payment, player.full_name if player else str(user_id), amount, user_id))
     payment.status = PaymentStatus.refunded
-    payment.refunded_at = datetime.now(UTC)
+    payment.refunded_at = payment.refunded_at or datetime.now(UTC)
     logger.info("Payment %s: %s fils to the balance of user %s", payment.id, amount, user_id)
     await NotificationRepository(db).create_many(
         user_ids=[user_id],
         type="payment_to_balance",
         title=Msg("Оплата картой зачислена на ваш баланс"),
         body=Msg(
-            "{amount} AED на балансе: этим платежом взнос оплатить уже было нельзя.",
+            "{amount} AED на балансе: их можно потратить на следующие игры.",
             amount=f"{amount / 100:.10g}",
         ),
     )
+
+
+def game_account(tournament: Tournament) -> int:
+    """The Ziina account the admin has chosen for the game; the first one by default."""
+    return int((tournament.format_settings or {}).get("ziina_account") or 1)

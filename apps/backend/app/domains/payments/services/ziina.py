@@ -23,9 +23,9 @@ class ZiinaError(Exception):
 
 
 class ZiinaClient:
-    def __init__(self) -> None:
+    def __init__(self, api_key: str) -> None:
         self.base_url = settings.ziina_base_url.rstrip("/")
-        self.api_key = settings.ziina_api_key
+        self.api_key = api_key
         self.test_mode = settings.ziina_test_mode
 
     def _headers(self) -> dict[str, str]:
@@ -111,4 +111,9 @@ class ZiinaClient:
         return await self._request("GET", f"/refund/{refund_id}")
 
 
-ziina_client = ZiinaClient()
+def client_for(account_no: int) -> ZiinaClient:
+    """The Ziina account a payment belongs to. Never falls back to another one."""
+    for account in settings.ziina_accounts:
+        if account.no == account_no:
+            return ZiinaClient(account.api_key)
+    raise ZiinaError(f"Ziina account {account_no} is not set up")

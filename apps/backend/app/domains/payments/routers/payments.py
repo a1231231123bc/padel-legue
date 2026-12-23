@@ -28,8 +28,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies import get_current_user, require_admin
-from app.domains.accounting.service import price_fils
+from app.dependencies import get_current_user, require_admin, require_organizer_or_admin
+from app.domains.accounting.service import lock_book, price_fils
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
 from app.domains.payments.schemas.payment import (
@@ -39,13 +39,20 @@ from app.domains.payments.schemas.payment import (
     RefundRequest,
     RefundResponse,
 )
-from app.domains.payments.services.balance import BalanceError, fee_left, pay_fee_from_balance
+from app.domains.payments.services.balance import (
+    BalanceError,
+    fee_left,
+    pay_fee_from_balance,
+    remove_payment_fees,
+)
 from app.domains.payments.services.card_payment import (
     CURRENCY,
     OPEN_STATUSES,
     card_part,
+    game_account,
     intent_expiry,
     is_fresh,
+    keep_on_balance,
     one_checkout_at_a_time,
     sync_payment,
 )
@@ -59,7 +66,7 @@ from app.domains.payments.services.wallet import (
     get_balance,
     get_or_create_wallet,
 )
-from app.domains.payments.services.ziina import ZiinaError, ziina_client
+from app.domains.payments.services.ziina import ZiinaError, client_for
 from app.i18n import tr
 from app.models.tournament import (
     ParticipantStatus,
@@ -81,15 +88,15 @@ ZIINA_WEBHOOK_IPS = {"3.29.184.186", "3.29.190.95", "20.233.47.127", "13.202.161
 REFUND_PENDING = "refund_pending"
 
 
-def _verify_webhook_signature(body: bytes, signature: str) -> bool:
-    if not settings.ziina_webhook_secret:
+def _verify_webhook_signature(body: bytes, signature: str, secret: str) -> bool:
+    if not secret:
         if settings.environment == "production":
             logger.error("ZIINA_WEBHOOK_SECRET not set in production — rejecting webhook")
             return False
         logger.warning("ZIINA_WEBHOOK_SECRET not set — skipping HMAC verification (dev only)")
         return True
     expected = hmac.new(
-        settings.ziina_webhook_secret.encode(),
+        secret.encode(),
         body,
         hashlib.sha256,
     ).hexdigest()
@@ -103,6 +110,12 @@ def _build_redirect_urls(payment_id: int) -> tuple[str, str, str]:
         f"{base}/payments/{payment_id}/cancel?intent={{PAYMENT_INTENT_ID}}",
         f"{base}/payments/{payment_id}/failure?intent={{PAYMENT_INTENT_ID}}",
     )
+
+
+@router.get("/accounts")
+async def ziina_accounts(_: User = Depends(require_organizer_or_admin)) -> list[dict]:
+    """Ziina accounts to choose from for a game: numbers and names, no keys."""
+    return [{"no": a.no, "title": a.title} for a in settings.ziina_ready]
 
 
 # ── Create payment ─────────────────────────────────────────────
@@ -208,10 +221,12 @@ async def create_payment(
     # Not enough balance → Ziina
     if not settings.card_payments_ready:
         raise HTTPException(status_code=503, detail=tr("Оплата картой сейчас недоступна"))
+    account_no = settings.ziina_ready[0].no
     payment = Payment(
         booking_id=body.booking_id,
         user_id=user_id,
         ziina_intent_id=f"pending-{uuid4()}",
+        ziina_account=account_no,
         amount=amount_fils,
         currency=CURRENCY,
         status=PaymentStatus.created,
@@ -221,7 +236,7 @@ async def create_payment(
 
     success_url, cancel_url, failure_url = _build_redirect_urls(payment.id)
     try:
-        intent = await ziina_client.create_payment_intent(
+        intent = await client_for(account_no).create_payment_intent(
             amount=amount_fils,
             currency=CURRENCY,
             message=f"PadelBook booking #{body.booking_id}",
@@ -252,14 +267,20 @@ async def create_payment(
 # ── Webhook ────────────────────────────────────────────────────
 
 @router.post("/webhook")
+@router.post("/webhook/{account_no}")
 async def ziina_webhook(
     request: Request,
+    account_no: int = 1,
     db: AsyncSession = Depends(get_db),
 ) -> dict:
+    """Every Ziina account has its own address here and its own secret."""
+    account = next((a for a in settings.ziina_accounts if a.no == account_no), None)
+    if account is None:
+        raise HTTPException(status_code=404, detail="Not found")
     body = await request.body()
     signature = request.headers.get("X-Hmac-Signature", "")
 
-    if not _verify_webhook_signature(body, signature):
+    if not _verify_webhook_signature(body, signature, account.webhook_secret):
         logger.warning("Webhook HMAC verification failed")
         raise HTTPException(status_code=401, detail="Invalid signature")
 
@@ -281,7 +302,7 @@ async def ziina_webhook(
     )
 
     if event == "refund.status.updated":
-        return await _refund_updated(db, data)
+        return await _refund_updated(db, data, account_no)
     if event != "payment_intent.status.updated":
         return {"status": "ignored", "event": event}
 
@@ -290,7 +311,9 @@ async def ziina_webhook(
         raise HTTPException(status_code=400, detail="Missing payment intent id")
 
     payment = (await db.execute(
-        select(Payment).where(Payment.ziina_intent_id == intent_id)
+        select(Payment).where(
+            Payment.ziina_intent_id == intent_id, Payment.ziina_account == account_no
+        )
     )).scalar_one_or_none()
 
     if not payment:
@@ -306,6 +329,12 @@ async def ziina_webhook(
     return {"status": "processed", "payment_status": payment.status.value}
 
 
+async def _booking_owner(db: AsyncSession, payment: Payment) -> int | None:
+    return await db.scalar(
+        text("SELECT organizer_id FROM bookings WHERE id = :bid"), {"bid": payment.booking_id}
+    )
+
+
 # ── Status poll ────────────────────────────────────────────────
 
 @router.get("/{payment_id}/status", response_model=PaymentStatusResponse)
@@ -319,9 +348,7 @@ async def get_payment_status(
     )).scalar_one_or_none()
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
-    owner_id = payment.user_id or await db.scalar(
-        text("SELECT organizer_id FROM bookings WHERE id = :bid"), {"bid": payment.booking_id}
-    )
+    owner_id = payment.user_id or await _booking_owner(db, payment)
     if current_user.id != owner_id:
         raise HTTPException(status_code=403, detail="Access denied")
 
@@ -415,11 +442,11 @@ async def cancel_and_credit_wallet(
 @router.post("/refund", response_model=RefundResponse)
 async def refund_to_card(
     body: RefundRequest,
-    _: User = Depends(require_admin),
+    admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> RefundResponse:
     payment = (await db.execute(
-        select(Payment).where(Payment.id == body.payment_id).with_for_update()
+        select(Payment).where(Payment.id == body.payment_id)
     )).scalar_one_or_none()
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
@@ -428,6 +455,11 @@ async def refund_to_card(
             status_code=400,
             detail=f"Cannot refund payment in status '{payment.status.value}'",
         )
+    if payment.tournament_id is not None:  # books first, then the payment
+        await lock_book(db, payment.tournament_id)
+    await db.refresh(payment, with_for_update=True)
+    if payment.status != PaymentStatus.completed:
+        raise HTTPException(status_code=409, detail="The payment has just been returned")
     if payment.ziina_intent_id.startswith("wallet-"):
         raise HTTPException(
             status_code=400,
@@ -439,10 +471,13 @@ async def refund_to_card(
     if refund_amount <= 0:
         raise HTTPException(status_code=400, detail="Invalid refund amount")
 
+    if payment.tournament_id is not None and refund_amount != by_card:
+        raise HTTPException(status_code=400, detail="An entry fee is refunded in full")
+
     # The same refund asked again (a double tap, a lost answer) gets the same id.
     refund_id = str(uuid5(NAMESPACE_URL, f"ziina-refund:{payment.ziina_intent_id}:{refund_amount}"))
     try:
-        result = await ziina_client.create_refund(
+        result = await client_for(payment.ziina_account).create_refund(
             refund_id, payment.ziina_intent_id, refund_amount, payment.currency
         )
     except ZiinaError as e:
@@ -454,7 +489,9 @@ async def refund_to_card(
     payment.refunded_at = datetime.now(UTC)
     if result["status"] == "pending":
         payment.ziina_raw_status = REFUND_PENDING
-    if payment.wallet_amount and refund_amount == by_card:
+    if payment.tournament_id is not None and payment.user_id is not None:
+        await remove_payment_fees(db, payment, admin.id)
+    if payment.wallet_amount:
         await credit_wallet(
             db, payment.user_id, payment.wallet_amount,
             tx_type=TransactionType.tournament_refund_credit,
@@ -479,18 +516,21 @@ async def refund_to_card(
     )
 
 
-async def _refund_updated(db: AsyncSession, data: dict) -> dict:
+async def _refund_updated(db: AsyncSession, data: dict, account_no: int) -> dict:
     """A refund we reported as on its way has ended."""
     refund_id = data.get("id")
     if not refund_id:
         raise HTTPException(status_code=400, detail="Missing refund id")
     try:
-        refund = await ziina_client.get_refund(refund_id)
+        refund = await client_for(account_no).get_refund(refund_id)
     except ZiinaError as e:
         raise HTTPException(status_code=502, detail="Payment provider is not available") from e
     payment = await db.scalar(
         select(Payment)
-        .where(Payment.ziina_intent_id == refund.get("payment_intent_id"))
+        .where(
+            Payment.ziina_intent_id == refund.get("payment_intent_id"),
+            Payment.ziina_account == account_no,
+        )
         .with_for_update()
     )
     if not payment or payment.ziina_raw_status != REFUND_PENDING:
@@ -499,8 +539,18 @@ async def _refund_updated(db: AsyncSession, data: dict) -> dict:
         payment.ziina_raw_status = "refund_completed"
     elif refund.get("status") == "failed":
         payment.ziina_raw_status = "refund_failed"
-        payment.error_message = "Ziina declined the refund: the money is still with the club"
-        logger.error("Refund of payment %s was declined by Ziina, return it by hand", payment.id)
+        payment.error_message = "Ziina declined the refund, the money went to the balance"
+        logger.error("Refund of payment %s was declined by Ziina", payment.id)
+        owner_id = payment.user_id or await _booking_owner(db, payment)
+        booking = payment.booking_id is not None
+        await keep_on_balance(
+            db, payment, owner_id,
+            TransactionType.cancellation_credit if booking
+            else TransactionType.tournament_refund_credit,
+            "booking" if booking else "tournament",
+            payment.booking_id if booking else payment.tournament_id,
+            int(refund.get("amount") or 0),
+        )
     return {"status": "processed"}
 
 
@@ -545,6 +595,7 @@ async def _tournament_checkout_impl(
         raise HTTPException(status_code=404, detail="Tournament not found")
 
     expected_fils = price_fils(tournament)
+    account_no = game_account(tournament)
     if not expected_fils:
         raise HTTPException(status_code=409, detail=tr("За эту игру платить не нужно"))
     if body.amount != expected_fils:
@@ -594,7 +645,8 @@ async def _tournament_checkout_impl(
             amount_fils
             and existing.redirect_url
             and is_fresh(existing)
-            and (existing.amount, existing.wallet_amount) == (amount_fils, from_balance)
+            and (existing.amount, existing.wallet_amount, existing.ziina_account)
+            == (amount_fils, from_balance, account_no)
         ):
             return {
                 "status": "ok",
@@ -648,13 +700,14 @@ async def _tournament_checkout_impl(
         body.tournament_id, wallet_apply, card_amount, user_id,
     )
 
-    if not settings.card_payments_ready:
+    if account_no not in {a.no for a in settings.ziina_ready}:
         raise HTTPException(status_code=503, detail=tr("Оплата картой сейчас недоступна"))
     temp_intent_id = f"pending-{uuid4()}"
     payment = Payment(
         tournament_id=body.tournament_id,
         user_id=user_id,
         ziina_intent_id=temp_intent_id,
+        ziina_account=account_no,
         amount=amount_fils,
         wallet_amount=wallet_apply,
         currency=CURRENCY,
@@ -670,7 +723,7 @@ async def _tournament_checkout_impl(
     qs = "&".join(qs_parts)
 
     try:
-        intent = await ziina_client.create_payment_intent(
+        intent = await client_for(account_no).create_payment_intent(
             amount=card_amount,
             currency=CURRENCY,
             message=f"PadelBook tournament #{body.tournament_id}",
@@ -760,7 +813,7 @@ async def test_checkout(
     qs_extra = f"&tournament={body.tournament_code}" if body.tournament_code else ""
 
     try:
-        result = await ziina_client.create_payment_intent(
+        result = await client_for(1).create_payment_intent(
             amount=500,
             currency="AED",
             message="PadelBook test payment (5 AED)",
