@@ -11,7 +11,7 @@ import { PaymentLinkField } from '@/components/tournaments/PaymentLinkField'
 import { isPaymentLink } from '@/lib/paymentLink'
 import { AnnouncementImageField } from '@/components/tournaments/AnnouncementImageField'
 import { isBloom } from '@/lib/theme'
-import { defaultRefundHours, MixedPairsOption, RefundDeadlineOption, ScoreEntryOption, readBloomOptions, readRounds, RoundsOption, type ScoreEntry } from '@/components/bloom/TournamentOptions'
+import { defaultRefundHours, MixedPairsOption, RefundDeadlineOption, ScoreEntryOption, readBloomOptions, readRounds, RoundsOption, settingsForFormat, type ScoreEntry } from '@/components/bloom/TournamentOptions'
 import { tr } from '@/i18n'
 
 // Bloom Padel offers only the formats its players know (+ «Король корта»).
@@ -121,7 +121,8 @@ export function CreateTournamentPage() {
     queryKey: ['tournament', editTournamentId, 'edit-form'],
     queryFn: () => tournamentsApi.get(editTournamentId),
     enabled: isEditMode,
-    staleTime: 30_000,
+    // The form is filled once, so it must never start from an old copy.
+    gcTime: 0,
   })
 
   const selectedCourt = availableCourts?.find((c) => String(c.id) === selectedCourtId)
@@ -133,13 +134,16 @@ export function CreateTournamentPage() {
   const normalizedPriceAed = Number(participationPriceAed)
   const isPriceValid = Number.isInteger(normalizedPriceAed) && normalizedPriceAed > 0
   const isLinkValid = !paymentLink || isPaymentLink(paymentLink)
+  // In a split game each group has its own format, set on «Запуск турнира».
+  const isFormatLocked = (editingTournament?.level_groups?.length ?? 0) > 0
   const isEscalera = format === 'escalera'
   const effectiveCourtsCount = isEscalera ? ESCALERA_COURTS : courtsCount
 
   function handleFormatChange(nextFormat: TournamentFormat) {
-    if (isEditMode) return
+    if (isFormatLocked) return
     setFormat(nextFormat)
-    setRounds(readRounds(nextFormat, null))
+    // Back to the saved format: its saved rounds come back too.
+    setRounds(readRounds(nextFormat, nextFormat === editingTournament?.format ? editingTournament.format_settings : null))
     if (nextFormat === 'escalera' && courtsCount < ESCALERA_COURTS) {
       setCourtsCount(ESCALERA_COURTS)
     }
@@ -196,9 +200,10 @@ export function CreateTournamentPage() {
     const ziinaNo = ziinaAccounts.length > 1 ? ziina?.no : editingTournament?.format_settings?.ziina_account
     const ziina_account: Record<string, number | string | boolean> = ziinaNo ? { ziina_account: ziinaNo } : {}
     if (!isBloom) return { ...ziina_account, payment_link: paymentLink, participation_price_aed: normalizedPriceAed, announcement_text, announcement_image: announcementImage ?? '' }
-    // Keep the tournament's other settings (rounds etc.) when editing.
+    // Keep the tournament's other settings when editing.
+    const saved = editingTournament?.format_settings ?? {}
     return {
-      ...(isEditMode ? editingTournament?.format_settings ?? {} : {}),
+      ...(format === editingTournament?.format ? saved : settingsForFormat(format, saved)),
       ...ziina_account,
       payment_link: paymentLink,
       participation_price_aed: normalizedPriceAed,
@@ -243,6 +248,8 @@ export function CreateTournamentPage() {
     onSuccess: (t) => {
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
       queryClient.invalidateQueries({ queryKey: ['tournament', t.id] })
+      // The game's own pages keep it under the id from the address, a string.
+      queryClient.invalidateQueries({ queryKey: ['tournament', String(t.id)] })
       navigate(`/tournaments/${t.id}`)
     },
   })
@@ -348,13 +355,13 @@ export function CreateTournamentPage() {
                       key={opt.value}
                       type="button"
                       onClick={() => handleFormatChange(opt.value)}
-                      disabled={isEditMode}
+                      disabled={isFormatLocked}
                       className={cn(
                         'text-left rounded-tg-sm border px-3 py-2.5 transition-colors',
                         isSelected
                           ? 'bg-tg-accent/10 border-tg-accent'
                           : 'bg-tg-secondary border-tg-border active:bg-tg-card',
-                        isEditMode && !isSelected && 'opacity-40 cursor-not-allowed',
+                        isFormatLocked && !isSelected && 'opacity-40 cursor-not-allowed',
                       )}
                     >
                       <p
@@ -370,8 +377,8 @@ export function CreateTournamentPage() {
                   )
                 })}
               </div>
-              {isEditMode && (
-                <p className="text-tg-muted text-[11px] mt-1.5">{tr('Формат нельзя сменить после создания турнира')}</p>
+              {isFormatLocked && (
+                <p className="text-tg-muted text-[11px] mt-1.5">{tr('Игроки разбиты на группы. Формат каждой группы меняется на экране «Запуск турнира»')}</p>
               )}
             </div>
 
