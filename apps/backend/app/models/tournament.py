@@ -86,6 +86,8 @@ class Tournament(Base):
     attendance_reported_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Set once the players got the reminder (see app/services/game_reminder.py).
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Champion = winning team after a bracket completes. For team formats it's
     # ``[player_id, partner_id]``; for solo formats (king of court) it's
     # ``[player_id]``. Nullable until the tournament finishes.

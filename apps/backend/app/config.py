@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     # Above 0: this many hours before the start silent players become
     # confirmed, and nobody is listed at report_hours.
     attendance_auto_confirm_hours: int = 0
+    # Remind every player of the time, the place and an unpaid fee. 0: off.
+    game_reminder_hours: int = 2
 
     # Paid games without their own setting: leaving later than this many hours
     # before the start is not refunded. 0: refunds until the start.

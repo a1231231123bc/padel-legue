@@ -181,6 +181,7 @@ class TournamentRepository:
         if (tournament.date, tournament.start_time) != (booking_date, start_time):
             # Answers were given for the old time: ask again.
             tournament.attendance_reported_at = None
+            tournament.reminded_at = None
             for p in tournament.participants:
                 p.attendance_requested_at = None
                 p.attendance_confirmed_at = None

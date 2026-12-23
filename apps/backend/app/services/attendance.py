@@ -61,7 +61,11 @@ def report_at(start: datetime) -> datetime | None:
     """When to list unconfirmed players; not before 08:00 unless the start is that early."""
     if settings.attendance_confirm_hours <= 0 or settings.attendance_report_hours <= 0:
         return None
-    moment = start - timedelta(hours=settings.attendance_report_hours)
+    return not_at_night(start - timedelta(hours=settings.attendance_report_hours), start)
+
+
+def not_at_night(moment: datetime, start: datetime) -> datetime:
+    """Move a moment before 08:00 to 08:00, or to an hour before an earlier start."""
     local = moment.astimezone(tournament_tz())
     if local.hour < _NIGHT_ENDS:
         morning = local.replace(hour=_NIGHT_ENDS, minute=0, second=0, microsecond=0).astimezone(UTC)
@@ -85,7 +89,7 @@ def attendance_keyboard(entry_code: str, lang: str | None = None) -> dict:
     }
 
 
-def _has_chat(user: User | None) -> bool:
+def has_chat(user: User | None) -> bool:
     # Players added by hand and test bots have a non-positive telegram_id.
     return bool(user and user.telegram_id and user.telegram_id > 0)
 
@@ -94,7 +98,7 @@ def _mention(user: User) -> str:
     return f'<a href="tg://user?id={user.telegram_id}">{escape(user.full_name)}</a>'
 
 
-def _when(tournament: Tournament, lang: str | None) -> str:
+def when_text(tournament: Tournament, lang: str | None) -> str:
     try:
         day = datetime.strptime(tournament.date, "%Y-%m-%d").strftime("%d.%m")
     except ValueError:
@@ -105,7 +109,7 @@ def _when(tournament: Tournament, lang: str | None) -> str:
 def _ask_text(tournament: Tournament, lang: str | None) -> str:
     lines = [
         tr("⏰ Скоро игра: <b>{title}</b>", lang, title=escape(tournament.title)),
-        f"📅 {_when(tournament, lang)}",
+        f"📅 {when_text(tournament, lang)}",
     ]
     if (tournament.venue_name or "").strip():
         lines.append(f"📍 {escape(tournament.venue_name.strip())}")
@@ -120,7 +124,7 @@ async def _ask(db: AsyncSession, tournament: Tournament, now: datetime) -> int:
             p.status != ParticipantStatus.confirmed.value
             or p.attendance_confirmed_at
             or p.attendance_requested_at
-            or not _has_chat(p.user)
+            or not has_chat(p.user)
         ):
             continue
         await enqueue_telegram_message(
@@ -143,7 +147,7 @@ async def _report(db: AsyncSession, tournament: Tournament, start: datetime, now
         if p.status in (ParticipantStatus.confirmed.value, ParticipantStatus.invited.value)
         and not p.attendance_confirmed_at
     ]
-    reachable = [p for p in pending if _has_chat(p.user)]
+    reachable = [p for p in pending if has_chat(p.user)]
     just_asked = any(
         p.attendance_requested_at and now - p.attendance_requested_at < _MIN_TIME_TO_ANSWER
         for p in reachable
@@ -154,10 +158,10 @@ async def _report(db: AsyncSession, tournament: Tournament, start: datetime, now
     tournament.attendance_reported_at = now
     organizer = tournament.organizer
     lang = lang_of(organizer)
-    header = f"⚠️ <b>{escape(tournament.title)}</b>, {_when(tournament, lang)}"
+    header = f"⚠️ <b>{escape(tournament.title)}</b>, {when_text(tournament, lang)}"
 
-    by_hand = [p for p in pending if p.user and not _has_chat(p.user)]
-    if (reachable or by_hand) and _has_chat(organizer):
+    by_hand = [p for p in pending if p.user and not has_chat(p.user)]
+    if (reachable or by_hand) and has_chat(organizer):
         lines = [header]
         if reachable:
             lines += [tr("Не подтвердили участие:", lang), *(f"• {_mention(p.user)}" for p in reachable)]

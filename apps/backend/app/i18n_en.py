@@ -22,6 +22,11 @@ EN: dict[str, str] = {
     "участник": "a player",
     "{day} в {time}": "{day} at {time}",
     "⏰ Скоро игра: <b>{title}</b>": "⏰ Game coming up: <b>{title}</b>",
+    "💳 Взнос {amount} AED ещё не оплачен.": "💳 Your {amount} AED fee is not paid yet.",
+    "💳 Организатор проверяет вашу оплату.": "💳 The organizer is checking your payment.",
+    "Оплатите по кнопке и пришлите сюда скриншот чека. Можно и наличными на месте.":
+        "Pay with the button and send a screenshot of the receipt here. Cash on site works too.",
+    "Оплатить можно на месте.": "You can pay on site.",
     "Подтвердите, что придёте.": "Please confirm you're coming.",
     "Подтверждение уже закрыто": "Confirmation is closed",
     "Вы не записаны на этот турнир": "You're not signed up for this tournament",
