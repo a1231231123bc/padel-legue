@@ -42,7 +42,7 @@ export function CashPage({ today }: { today: string }) {
             <Kpi label="Нужно заплатить" value={aed(data.to_pay)} note="Записанные, но не оплаченные расходы" />
           </div>
           {data.ziina.length > 0 && (
-            <Card title="Оплата картой">
+            <Card title="Оплата через Ziina">
               <ul className="acc-list">
                 {data.ziina.map((a) => (
                   <li key={a.no}>

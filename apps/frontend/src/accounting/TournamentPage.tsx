@@ -147,7 +147,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
   const left = waiting.reduce((sum, p) => sum + p.due, 0)
   const rows = filter === 'paid' ? paid : filter === 'wait' ? waiting : [...waiting, ...paid]
   const locked = Boolean(t.closed_at)
-  const ziina = t.pay_accounts.at(0)
+  const ziina: { no: number; title: string } | undefined = t.pay_accounts[0]
   const recently = t.reminded_at !== null && Date.now() - Date.parse(t.reminded_at) < REMIND_PAUSE
 
   // Paid in parts: the latest part goes first.
