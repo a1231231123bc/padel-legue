@@ -44,6 +44,7 @@ const PaymentFailurePage = lazy(() => import('@/pages/PaymentFailurePage').then(
 const PaymentZiinaRedirectPage = lazy(() => import('@/pages/PaymentZiinaRedirectPage').then((m) => ({ default: m.PaymentZiinaRedirectPage })))
 import { cloudGet, cloudSet, getTgStartParam, initTelegram } from '@/lib/telegram'
 import { tournamentsApi, usersApi } from '@/lib/api'
+import { useAppSkin } from '@/lib/skin'
 import { BRAND_NAME, isBloom } from '@/lib/theme'
 import { tr, useLang } from '@/i18n'
 
@@ -74,6 +75,7 @@ export default function App() {
     staleTime: 5 * 60_000,
     enabled: !isBootstrapping,
   })
+  useAppSkin(me)
 
   useEffect(() => {
     initTelegram()

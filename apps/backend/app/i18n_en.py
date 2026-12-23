@@ -61,6 +61,7 @@ EN: dict[str, str] = {
     "Записаться": "Sign up",
     "Посмотреть детали": "View details",
     "Отказаться": "Decline",
+    "Тему переключает только владелец приложения.": "Only the app's owner can switch the theme.",
     "Пол уже указан. Чтобы изменить, напишите администратору.": "Your gender is already set. To change it, message an admin.",
     "⏳ Вы в листе ожидания: {title}": "⏳ You're on the waitlist: {title}",
     "📅 {date} {time}\nМесто освободится — пришлём уведомление.": "📅 {date} {time}\nWe'll let you know when a spot opens.",

@@ -222,6 +222,10 @@ body {
   --bloom-fill-border: #C4587F;
   --bloom-on-accent: #FFF3EE;
   --bloom-ornament: #C67C95;
+  --bloom-accent-soft: #F98BB1;
+  /* Behind the button at the bottom of a game's screen. */
+  --bloom-bar: #421826;
+  --bloom-bar-clear: rgba(66, 24, 38, 0);
 
   --brand-accent-primary: var(--bloom-accent);
   --brand-accent-secondary: var(--bloom-accent);
@@ -247,6 +251,32 @@ body {
   --font-display: 'Playfair Display', Georgia, serif;
   color-scheme: dark;
 }
+
+/* «Рождество в Дубае»: the same screens in other colours. On when the server
+ * says so for this player (src/lib/skin.ts); the art is in XmasScene.tsx. */
+:root.theme-bloom.theme-xmas {
+  --bloom-bg: #1D1A38;
+  --bloom-deep: #2B1226;
+  --bloom-card: #33234A;
+  --bloom-border: #5D4468;
+  --bloom-selected: #4B3160;
+  --bloom-muted: #D3C4D6;
+  --bloom-faint: #B7A3BE;
+  --bloom-accent: #F3C577;
+  --bloom-ornament: #F3C577;
+  --bloom-accent-soft: #F7D79A;
+  --bloom-bar: #3D1730;
+  --bloom-bar-clear: rgba(61, 23, 48, 0);
+
+  --list-row-bg: transparent;
+  --status-draft-rgb: 183 163 190;
+  --status-registration-rgb: 243 197 119;
+  --status-completed-rgb: 211 196 214;
+}
+.xmas-sky { background: linear-gradient(180deg, #1D1A38 0%, #2C1C43 45%, #4A1D3C 80%, #6A2742 100%); }
+.xmas-night { background: linear-gradient(180deg, #2A2148 0%, #57294F 100%); }
+/* The sky shows through the page itself; sheets and dialogs stay solid. */
+.theme-xmas .page-head { background: transparent; }
 
 .theme-bloom body {
   background: var(--bloom-bg);
@@ -402,9 +432,9 @@ body {
 .theme-bloom .btn-primary,
 .theme-bloom button.bg-tg-accent,
 .theme-bloom a.bg-tg-accent {
-  background-color: #8F2752 !important;
-  color: #FFF3EE !important;
-  border: 1.5px solid #C4587F !important;
+  background-color: var(--bloom-fill) !important;
+  color: var(--bloom-on-accent) !important;
+  border: 1.5px solid var(--bloom-fill-border) !important;
   box-shadow: none !important;
 }
 .bloom-btn-secondary,
@@ -414,14 +444,14 @@ body {
 .theme-bloom button.rounded-3xl.border-tg-accent:not(.bg-tg-accent),
 .theme-bloom button.rounded-full.border-tg-accent.text-tg-accent:not(.bg-tg-accent) {
   background-color: transparent !important;
-  color: #F0DFD8 !important;
-  border: 1px solid #D2BCBC !important;
+  color: var(--bloom-text) !important;
+  border: 1px solid var(--bloom-muted) !important;
   box-shadow: none !important;
 }
 /* Disabled primary pills of the shared code (grey card look) → primary at half opacity. */
 .theme-bloom button.rounded-3xl.bg-tg-card.cursor-not-allowed {
-  background-color: #8F2752 !important;
-  color: #FFF3EE !important;
-  border: 1.5px solid #C4587F !important;
+  background-color: var(--bloom-fill) !important;
+  color: var(--bloom-on-accent) !important;
+  border: 1.5px solid var(--bloom-fill-border) !important;
   opacity: 0.5;
 }

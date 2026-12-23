@@ -7,11 +7,11 @@ import {
 } from 'lucide-react'
 import { adminApi, type AdminPaymentItem } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { BLOOM, isBloom } from '@/lib/theme'
+import { BLOOM_HEX, isBloom } from '@/lib/theme'
 import { tr, locale } from '@/i18n'
 
 // Success / positive colour: PadelBook green, Bloom accent.
-const OK_COLOR = isBloom ? BLOOM.accent : '#14b875'
+const OK_COLOR = isBloom ? BLOOM_HEX.accent : '#14b875'
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.ElementType }> = {
   completed: { label: 'Оплачено', color: OK_COLOR, icon: CheckCircle2 },

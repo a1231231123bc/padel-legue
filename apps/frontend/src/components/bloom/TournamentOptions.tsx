@@ -103,12 +103,12 @@ export function BloomSwitch({ checked, onChange, label }: { checked: boolean; on
       onClick={() => onChange(!checked)}
       className="w-12 h-7 flex-shrink-0 rounded-full p-[3px] flex transition-colors"
       style={{
-        background: checked ? 'var(--bloom-fill, #8F2752)' : '#5E2A3C',
-        boxShadow: checked ? 'inset 0 0 0 1.5px var(--bloom-fill-border, #C4587F)' : 'inset 0 0 0 1px #6E3A4C',
+        background: checked ? 'var(--bloom-fill)' : 'var(--bloom-selected)',
+        boxShadow: checked ? 'inset 0 0 0 1.5px var(--bloom-fill-border)' : 'inset 0 0 0 1px var(--bloom-border)',
         justifyContent: checked ? 'flex-end' : 'flex-start',
       }}
     >
-      <span className="w-[22px] h-[22px] rounded-full" style={{ background: checked ? '#FFF3EE' : '#BC9EA4' }} />
+      <span className="w-[22px] h-[22px] rounded-full" style={{ background: checked ? 'var(--bloom-on-accent)' : 'var(--bloom-faint)' }} />
     </button>
   )
 }

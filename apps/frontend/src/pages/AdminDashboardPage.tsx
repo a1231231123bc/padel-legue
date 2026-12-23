@@ -11,11 +11,11 @@ import {
 } from 'recharts'
 import { adminApi, type AdminDashboardData } from '@/lib/api'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { BLOOM, BRAND_NAME, isBloom } from '@/lib/theme'
+import { BLOOM_HEX, BRAND_NAME, isBloom } from '@/lib/theme'
 import { tr, locale } from '@/i18n'
 
 // Success / positive colour: PadelBook green, Bloom accent.
-const OK_COLOR = isBloom ? BLOOM.accent : '#14b875'
+const OK_COLOR = isBloom ? BLOOM_HEX.accent : '#14b875'
 
 const ACCENT_COLORS = [
   OK_COLOR, '#0e98ba', '#f59e0b', '#ef4444', '#8b5cf6',

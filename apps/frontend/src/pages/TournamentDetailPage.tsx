@@ -27,7 +27,7 @@ import { DeleteTournamentDialog } from '@/components/tournaments/DeleteTournamen
 import { AddRound } from '@/components/bloom/AddRound'
 import { GroupTabs } from '@/components/bloom/LevelGroups'
 import { groupTournament } from '@/lib/levelGroups'
-import { BLOOM, isBloom } from '@/lib/theme'
+import { BLOOM_HEX, isBloom } from '@/lib/theme'
 import { ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
 import { GenderPicker, MixedRegistrationCard, mixedCounts, type Gender } from '@/components/bloom/MixedRegistration'
 import { RulesConsent, useRules } from '@/components/bloom/RulesConsent'
@@ -646,14 +646,14 @@ export function TournamentDetailPage() {
 
       const styles = getComputedStyle(document.documentElement)
       // Telegram's MainButton is native, CSS variables don't reach it.
-      const accentLight = isBloom ? BLOOM.accent : '#14B875'
-      const accentDark = isBloom ? BLOOM.accent : '#8EEFA4'
+      const accentLight = isBloom ? BLOOM_HEX.accent : '#14B875'
+      const accentDark = isBloom ? BLOOM_HEX.accent : '#8EEFA4'
       const fallbackDark = '#121438'
       const colorScheme = webapp?.colorScheme ?? 'dark'
-      const primaryColor = isBloom ? BLOOM.fill : colorScheme === 'dark' ? accentDark : accentLight
+      const primaryColor = isBloom ? BLOOM_HEX.fill : colorScheme === 'dark' ? accentDark : accentLight
       const secondaryColor = styles.getPropertyValue('--tg-secondary').trim() || '#1a1d24'
       const accentTextColor = isBloom
-        ? BLOOM.onAccent
+        ? BLOOM_HEX.onAccent
         : styles.getPropertyValue('--brand-dark').trim()
         || styles.getPropertyValue('--tg-btn-text').trim()
         || fallbackDark
@@ -861,7 +861,7 @@ export function TournamentDetailPage() {
         />
       )}
 
-      <div className="bg-tg-bg">
+      <div className="page-head bg-tg-bg">
         <PageHeader title="" backTo="/tournaments" className="pt-0 pb-0" />
 
         <div className="px-4 pb-2">
@@ -878,7 +878,7 @@ export function TournamentDetailPage() {
                 {currentTournament.status !== 'cancelled' && (
                   <button
                     onClick={handleShareTournament}
-                    className={isBloom ? 'w-11 h-11 rounded-full border-[1.5px] border-[#6E3A4C] inline-flex items-center justify-center text-tg-text active:opacity-70' : 'w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70'}
+                    className={isBloom ? 'w-11 h-11 rounded-full border-[1.5px] border-[color:var(--bloom-border)] inline-flex items-center justify-center text-tg-text active:opacity-70' : 'w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70'}
                     aria-label={tr('Поделиться турниром')}
                   >
                     <Share2 className="h-4 w-4" strokeWidth={2} />
@@ -886,7 +886,7 @@ export function TournamentDetailPage() {
                 )}
                 <button
                   onClick={() => setActionsOpen((prev) => !prev)}
-                  className={isBloom ? 'w-11 h-11 rounded-full border-[1.5px] border-[#6E3A4C] inline-flex items-center justify-center text-tg-text active:opacity-70' : 'w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70'}
+                  className={isBloom ? 'w-11 h-11 rounded-full border-[1.5px] border-[color:var(--bloom-border)] inline-flex items-center justify-center text-tg-text active:opacity-70' : 'w-9 h-9 rounded-full bg-white/7 border border-tg-border inline-flex items-center justify-center text-tg-muted active:opacity-70'}
                   aria-label={tr('Действия турнира')}
                 >
                   <EllipsisVertical className="h-4 w-4" strokeWidth={2} />
@@ -896,7 +896,7 @@ export function TournamentDetailPage() {
 
             {isBloom ? (
               <div className="mt-2.5 flex items-center gap-3 flex-wrap">
-                <span className="inline-flex px-3.5 py-1 rounded-full bg-[#5E2A3C] text-tg-text text-[14px] font-semibold">
+                <span className="inline-flex px-3.5 py-1 rounded-full bg-[color:var(--bloom-selected)] text-tg-text text-[14px] font-semibold">
                   {tr(statusLabel)}
                 </span>
                 <span className="text-[14px] text-tg-muted">
@@ -1041,7 +1041,7 @@ export function TournamentDetailPage() {
           </div>
         )}
         {availableTabs.length > 1 ? (
-          <div className={cn('px-4 mt-4 mb-3 flex items-center justify-between gap-3', isBloom && 'mx-4 px-0 mt-5 border-b border-[#6E3A4C]')}>
+          <div className={cn('px-4 mt-4 mb-3 flex items-center justify-between gap-3', isBloom && 'mx-4 px-0 mt-5 border-b border-[color:var(--bloom-border)]')}>
             <div className={cn('flex items-center min-w-0', isBloom ? 'gap-[26px]' : 'gap-5')}>
               {availableTabs.map(t => (
                 <button

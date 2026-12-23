@@ -162,8 +162,8 @@ export function MatchesSection({
               className={cn(
                 'h-9 px-4 rounded-full border-[1.5px] text-sm font-semibold whitespace-nowrap',
                 r === bloomRound
-                  ? 'bg-[#8F2752] text-[#FFF3EE] border-[#C4587F]'
-                  : 'border-[#6E3A4C] text-tg-text',
+                  ? 'bg-[color:var(--bloom-fill)] text-[color:var(--bloom-on-accent)] border-[color:var(--bloom-fill-border)]'
+                  : 'border-[color:var(--bloom-border)] text-tg-text',
               )}
             >
               {tr('Раунд')} {r}
@@ -219,8 +219,8 @@ export function MatchesSection({
                 tabIndex={clickable ? 0 : undefined}
                 onClick={clickable ? () => goToScore(m.id) : undefined}
                 className={cn(
-                  'relative rounded-[14px] border bg-[#4C2131] px-2 pt-5 pb-3',
-                  isMine ? 'border-[#D2BCBC]' : 'border-[#6E3A4C]',
+                  'relative rounded-[14px] border bg-[color:var(--bloom-card)] px-2 pt-5 pb-3',
+                  isMine ? 'border-[color:var(--bloom-muted)]' : 'border-[color:var(--bloom-border)]',
                   clickable && 'active:opacity-70 cursor-pointer',
                 )}
               >
@@ -233,14 +233,14 @@ export function MatchesSection({
                   {team(m.team1_player1, m.team1_player2, m.winner_team === 1)}
                   {hasScore ? (
                     <div className="flex items-center px-1.5">
-                      <span className="px-2 py-0.5 rounded-full bg-[#8F2752] border border-[#C4587F] text-[#FFF3EE] text-[13px] font-bold whitespace-nowrap tabular-nums">
+                      <span className="px-2 py-0.5 rounded-full bg-[color:var(--bloom-fill)] border border-[color:var(--bloom-fill-border)] text-[color:var(--bloom-on-accent)] text-[13px] font-bold whitespace-nowrap tabular-nums">
                         {m.score_team1} : {m.score_team2}
                       </span>
                     </div>
                   ) : m.is_walkover ? (
                     <div className="flex items-center px-1.5 text-[12px] text-[#EBC2A6]">W/O</div>
                   ) : (
-                    <div className="w-px bg-[#6E3A4C] mx-2" />
+                    <div className="w-px bg-[color:var(--bloom-border)] mx-2" />
                   )}
                   {team(m.team2_player1, m.team2_player2, m.winner_team === 2)}
                 </div>

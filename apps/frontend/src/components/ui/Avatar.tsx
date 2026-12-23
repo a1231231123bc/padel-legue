@@ -52,7 +52,7 @@ export function Avatar({
     ? String(registrationNumber).padStart(2, '0')
     : init
   const bgClass = isBloom
-    ? 'bg-[#5E2A3C] border border-[#6E3A4C] !text-[#F0DFD8] !font-bold'
+    ? 'bg-[color:var(--bloom-selected)] border border-[color:var(--bloom-border)] !text-[color:var(--bloom-text)] !font-bold'
     : textOnly
     ? TEXT_AVATAR_COLORS[
         registrationNumber != null

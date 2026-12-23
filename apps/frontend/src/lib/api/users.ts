@@ -14,6 +14,10 @@ export interface User {
    *  With god mode off `role` comes as 'user'. */
   can_god_mode?: boolean
   god_mode?: boolean
+  /** Own profile only: draw the app in the holiday theme. */
+  holiday_theme?: boolean
+  /** Own profile only: set for those who may switch the theme, null for the rest. */
+  theme_scope?: ThemeScope | null
   community_chat_id: number | null
   is_active: boolean
   games_count: number
@@ -25,6 +29,9 @@ export interface User {
   gender?: 'female' | 'male' | null
   language?: 'ru' | 'en' | null
 }
+
+/** Who sees the holiday theme. */
+export type ThemeScope = 'off' | 'me' | 'all'
 
 export type UserLevel = User['level']
 
@@ -64,5 +71,6 @@ export const usersApi = {
       Pick<User, 'first_name' | 'last_name' | 'username' | 'photo_url' | 'level' | 'community_chat_id' | 'gender' | 'language' | 'god_mode'>
     >,
   ) => api.patch<User>('/users/me', data).then((r) => r.data),
+  switchTheme: (scope: ThemeScope) => api.put<User>('/users/me/theme', { scope }).then((r) => r.data),
   deleteMe: () => api.delete('/users/me'),
 }

@@ -426,6 +426,13 @@ def _export(e: JournalEvent, before: Data, after: Data, _: Names) -> Line:
     return Line("Выгружен журнал")
 
 
+def _site_text(e: JournalEvent, before: Data, after: Data, _: Names) -> Line:
+    if (after or before).get("key") == "holiday_theme":
+        who = {"me": "видит только владелец", "all": "видят все"}.get(after.get("body"), "выключена")
+        return Line("Праздничная тема", who)
+    return Line(f"Правила клуба: {_ACTIONS.get(e.action, e.action)}", _pairs(before, after))
+
+
 def _hidden(title: str) -> Callable[[JournalEvent, Data, Data, Names], Line]:
     return lambda e, before, after, _: Line(title, _pairs(before, after), service=True)
 
@@ -448,6 +455,7 @@ _DESCRIBE: dict[str, Callable[[JournalEvent, Data, Data, Names], Line]] = {
     "rating_changes": _rating,
     "announcement_images": _hidden("Картинка анонса"),
     "users": _users,
+    "site_texts": _site_text,
     "notifications": _hidden("Уведомление в приложении"),
     "outbox": _outbox,
     "bot_in": _bot_in,
@@ -456,7 +464,7 @@ _DESCRIBE: dict[str, Callable[[JournalEvent, Data, Data, Names], Line]] = {
     "export": _export,
 }
 _OTHER = {
-    "site_texts": "Правила клуба", "courts": "Корт", "bookings": "Бронь корта",
+    "courts": "Корт", "bookings": "Бронь корта",
     "booking_players": "Игрок в брони", "assistant_connections": "Доступ ИИ-ассистента",
 }
 _ACTIONS = {"insert": "добавлено", "update": "изменено", "delete": "удалено"}

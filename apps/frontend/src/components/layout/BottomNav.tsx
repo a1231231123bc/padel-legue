@@ -70,7 +70,7 @@ export function BottomNav() {
           className={({ isActive }) =>
             clsx(
               'relative flex-1 flex flex-col items-center gap-1 py-2.5 pb-4 text-[11px] font-medium tracking-wide transition-colors',
-              isActive ? 'text-tg-accent' : isBloom ? 'text-[#BC9EA4] font-semibold' : 'text-slate-400',
+              isActive ? 'text-tg-accent' : isBloom ? 'text-[color:var(--bloom-faint)] font-semibold' : 'text-slate-400',
             )
           }
         >

@@ -127,14 +127,14 @@ export function NotificationsPage() {
         <PageHeader title={tr('Уведомления')} backTo="/profile" />
         <div className="px-5 pb-6 flex flex-col">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] tracking-[0.18em] uppercase font-semibold text-[#F5689B]">
+            <span className="text-[11px] tracking-[0.18em] uppercase font-semibold text-[color:var(--bloom-accent)]">
               {unreadCount > 0 ? `${tr('Новые')} · ${unreadCount}` : tr('Все прочитаны')}
             </span>
             {unreadCount > 0 && (
               <button
                 onClick={() => markAllRead()}
                 disabled={isMarkingAll}
-                className="text-[#F5689B] text-[14px] font-semibold py-2.5 active:opacity-70 disabled:opacity-60"
+                className="text-[color:var(--bloom-accent)] text-[14px] font-semibold py-2.5 active:opacity-70 disabled:opacity-60"
               >
                 {isMarkingAll ? '...' : tr('Прочитать все')}
               </button>
@@ -147,20 +147,20 @@ export function NotificationsPage() {
               <button
                 key={item.id}
                 onClick={() => handleOpen(item)}
-                className={`w-full text-left flex gap-3.5 py-3.5 active:opacity-70 ${idx > 0 ? 'border-t border-[#6E3A4C]' : ''}`}
+                className={`w-full text-left flex gap-3.5 py-3.5 active:opacity-70 ${idx > 0 ? 'border-t border-[color:var(--bloom-border)]' : ''}`}
               >
-                <span className="w-[42px] h-[42px] shrink-0 rounded-full border border-[#6E3A4C] text-[#F5689B] flex items-center justify-center">
+                <span className="w-[42px] h-[42px] shrink-0 rounded-full border border-[color:var(--bloom-border)] text-[color:var(--bloom-accent)] flex items-center justify-center">
                   {notificationIcon(item.type)}
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="flex justify-between gap-2">
                     <span className={`text-[15px] ${item.is_read ? 'font-semibold' : 'font-bold'} text-tg-text`}>{item.title}</span>
-                    <span className="text-[12px] text-[#BC9EA4] whitespace-nowrap">{relativeTime(item.created_at)}</span>
+                    <span className="text-[12px] text-[color:var(--bloom-faint)] whitespace-nowrap">{relativeTime(item.created_at)}</span>
                   </span>
                   {item.body && <span className="block text-[14px] text-tg-muted mt-1 whitespace-pre-line">{item.body}</span>}
                 </span>
                 <span className="w-2 shrink-0 pt-1.5">
-                  {!item.is_read && <span className="block w-2 h-2 rounded-full bg-[#F5689B]" />}
+                  {!item.is_read && <span className="block w-2 h-2 rounded-full bg-[color:var(--bloom-accent)]" />}
                 </span>
               </button>
             ))

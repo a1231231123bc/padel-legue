@@ -68,7 +68,7 @@ export function TournamentListCardSkeleton({ chatList = false }: { chatList?: bo
         chatList ? 'px-0 py-3 min-h-0' : 'rounded-tg p-4 border min-h-[148px]',
       )}
       style={{
-        backgroundColor: chatList ? 'var(--tg-bg)' : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
+        backgroundColor: chatList ? 'var(--list-row-bg, var(--tg-bg))' : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
         borderColor: chatList ? 'transparent' : 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
       }}
     >
@@ -223,7 +223,7 @@ export function TournamentListCard(
         )}
         style={{
           transform: `translateX(${canDelete ? translateX : 0}px)`,
-          backgroundColor: chatList ? 'var(--tg-bg)' : isBloom ? BLOOM.card : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
+          backgroundColor: chatList ? 'var(--list-row-bg, var(--tg-bg))' : isBloom ? BLOOM.card : 'var(--tg-theme-secondary-bg-color, var(--tg-bg))',
           borderColor: chatList ? 'transparent' : isBloom ? BLOOM.border : 'var(--tg-theme-section-separator-color, rgba(142,142,147,0.3))',
         }}
         onClick={handleCardClick}

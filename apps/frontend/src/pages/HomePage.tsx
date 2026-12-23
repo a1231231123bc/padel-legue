@@ -4,11 +4,14 @@ import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, CircleDot, MapPin, Trophy } from 'lucide-react'
 import { isBloom } from '@/lib/theme'
 import { BloomCard } from '@/components/bloom/Ornaments'
+import { XmasArt } from '@/components/bloom/XmasScene'
+import { useIsXmas } from '@/lib/skin'
 import { tournamentsApi, usersApi } from '@/lib/api'
 import { getTgUser } from '@/lib/telegram'
 import { TournamentListCard, TournamentListCardSkeleton } from '@/components/tournaments/TournamentListCard'
 import { Avatar } from '@/components/ui/Avatar'
 import { formatLabel } from '@/pages/tournament-detail/utils'
+import { cn } from '@/lib/utils'
 import { tr } from '@/i18n'
 
 function formatCountdown(ms: number): string {
@@ -32,6 +35,7 @@ function tournamentTimestamp(date: string, startTime: string): number {
 
 export function HomePage() {
   const navigate = useNavigate()
+  const isXmas = useIsXmas()
   const tgUser = getTgUser()
   const [nowMs, setNowMs] = useState(Date.now())
 
@@ -116,14 +120,15 @@ export function HomePage() {
           className="mx-4 mt-4 mb-6 text-left active:opacity-80"
         >
           <BloomCard label={tr('Мой следующий турнир')}>
-            <p className="text-tg-text font-semibold text-[19px] leading-tight">{myNextTournament.title}</p>
+            {isXmas && <XmasArt name="tower" style={{ right: 4, bottom: 57, height: 126 }} />}
+            <p className={cn('text-tg-text font-semibold text-[19px] leading-tight', isXmas && 'pr-[72px]')}>{myNextTournament.title}</p>
             {myNextTournament.venue_name && (
-              <p className="mt-2 flex items-center gap-2 text-[14px] text-tg-muted">
+              <p className={cn('mt-2 flex items-center gap-2 text-[14px] text-tg-muted', isXmas && 'pr-[72px]')}>
                 <MapPin className="h-4 w-4 flex-shrink-0" strokeWidth={1.7} />
                 <span className="truncate">{myNextTournament.venue_name}</span>
               </p>
             )}
-            <p className="mt-1.5 flex items-center gap-2 text-[14px] text-tg-muted">
+            <p className={cn('mt-1.5 flex items-center gap-2 text-[14px] text-tg-muted', isXmas && 'pr-[72px]')}>
               <CalendarDays className="h-4 w-4 flex-shrink-0" strokeWidth={1.7} />
               <span>
                 {myNextTournament.date.split('-').reverse().join('.')} · {myNextTournament.start_time.slice(0, 5)} · {formatLabel(myNextTournament)}
@@ -169,10 +174,17 @@ export function HomePage() {
           </div>
         </button>
       ) : (
-        <div className="mx-4 mt-8 mb-8 rounded-tg bg-tg-card border border-tg-border p-4 relative overflow-hidden">
-          <Trophy className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 opacity-20 text-tg-text" strokeWidth={1.75} />
-          <p className="ui-text-secondary font-semibold mb-1">{tr('Турнирная платформа')}</p>
-          <p className="text-tg-text font-extrabold text-lg leading-tight max-w-[80%]">
+        <div className={cn('mx-4 mt-8 mb-8 rounded-tg bg-tg-card border border-tg-border p-4 relative', isXmas ? 'xmas-night mt-14' : 'overflow-hidden')}>
+          {isXmas ? (
+            <>
+              <XmasArt name="skyline" className="left-0 bottom-0 w-full rounded-b-[15px]" />
+              <XmasArt name="tower" style={{ right: 4, bottom: 0, height: 148 }} />
+            </>
+          ) : (
+            <Trophy className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 opacity-20 text-tg-text" strokeWidth={1.75} />
+          )}
+          <p className="relative ui-text-secondary font-semibold mb-1">{tr('Турнирная платформа')}</p>
+          <p className={cn('relative text-tg-text font-extrabold text-lg leading-tight', isXmas ? 'max-w-[72%]' : 'max-w-[80%]')}>
             {tr('Играй турниры — создавай и присоединяйся')}
           </p>
         </div>

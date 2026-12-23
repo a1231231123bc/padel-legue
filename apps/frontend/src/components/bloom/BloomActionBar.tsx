@@ -50,7 +50,7 @@ export function BloomActionBar({
     <>
       <div className={secondary ? 'h-44' : 'h-28'} aria-hidden />
       <div
-        className="fixed left-0 right-0 bottom-0 z-[60] max-w-md mx-auto px-5 pt-3 bg-[linear-gradient(to_top,#421826_70%,rgba(66,24,38,0))]"
+        className="fixed left-0 right-0 bottom-0 z-[60] max-w-md mx-auto px-5 pt-3 bg-[linear-gradient(to_top,var(--bloom-bar)_70%,var(--bloom-bar-clear))]"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 14px)' }}
       >
         <BloomButton tone={tone} onClick={onClick} disabled={disabled}>
@@ -61,7 +61,7 @@ export function BloomActionBar({
             {secondary.disabled ? '...' : secondary.label}
           </BloomButton>
         ) : null}
-        {note ? <p className="mt-2 text-center text-[13px] text-[#D2BCBC]">{note}</p> : null}
+        {note ? <p className="mt-2 text-center text-[13px] text-[color:var(--bloom-muted)]">{note}</p> : null}
       </div>
     </>
   )

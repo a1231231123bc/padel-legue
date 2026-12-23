@@ -51,7 +51,7 @@ function Row({ label, taken, half, waiting, color }: { label: string; taken: num
         <span className="text-tg-text font-bold text-[15px]">{label}</span>
         <span className="text-tg-text font-bold text-[14px] tabular-nums">{tr('{a} из {b}', { a: taken, b: half })}</span>
       </div>
-      <div className="mt-1.5 h-1.5 rounded-full bg-[#6E3A4C] overflow-hidden">
+      <div className="mt-1.5 h-1.5 rounded-full bg-[color:var(--bloom-border)] overflow-hidden">
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
       </div>
       <p className="mt-1.5 text-[13px] text-tg-muted">
@@ -67,8 +67,8 @@ export function MixedRegistrationCard({ tournament }: { tournament: Tournament }
   return (
     <BloomCard label={tr('Микс-пары')} className="mt-9">
       <div className="flex flex-col gap-3.5">
-        <Row label={tr('Девушки')} taken={c.women} half={c.half} waiting={c.womenWaiting} color="#F5689B" />
-        <Row label={tr('Парни')} taken={c.men} half={c.half} waiting={c.menWaiting} color="#BC9EA4" />
+        <Row label={tr('Девушки')} taken={c.women} half={c.half} waiting={c.womenWaiting} color="var(--bloom-accent)" />
+        <Row label={tr('Парни')} taken={c.men} half={c.half} waiting={c.menWaiting} color="var(--bloom-faint)" />
       </div>
     </BloomCard>
   )

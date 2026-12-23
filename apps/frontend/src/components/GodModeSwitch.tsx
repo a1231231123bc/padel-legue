@@ -19,12 +19,12 @@ export function GodModeSwitch({ on, className }: { on: boolean; className?: stri
       className={cn(
         'flex items-center gap-3 px-4 py-2.5',
         isBloom
-          ? 'bg-[#4C2131] border border-[#6E3A4C] rounded-[14px]'
+          ? 'bg-[color:var(--bloom-card)] border border-[color:var(--bloom-border)] rounded-[14px]'
           : 'bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg',
         className,
       )}
     >
-      <span className={cn('w-6 h-6 flex items-center justify-center', isBloom ? 'text-[#F5689B]' : 'text-tg-muted')}>
+      <span className={cn('w-6 h-6 flex items-center justify-center', isBloom ? 'text-[color:var(--bloom-accent)]' : 'text-tg-muted')}>
         <Zap className="w-4 h-4" strokeWidth={2} />
       </span>
       <div className="flex-1 min-w-0">

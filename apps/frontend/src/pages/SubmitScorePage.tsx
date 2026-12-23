@@ -133,15 +133,15 @@ export function SubmitScorePage() {
                     aria-pressed={on}
                     className={cn(
                       'relative flex-1 rounded-[14px] border px-2 pt-6 pb-4 flex flex-col items-center gap-2 text-[14px] font-semibold leading-tight active:opacity-80',
-                      on ? 'bg-[#5E2A3C] border-[#C4587F] text-tg-text' : 'bg-[#4C2131] border-[#6E3A4C] text-tg-text',
+                      on ? 'bg-[color:var(--bloom-selected)] border-[color:var(--bloom-fill-border)] text-tg-text' : 'bg-[color:var(--bloom-card)] border-[color:var(--bloom-border)] text-tg-text',
                     )}
                   >
                     {on && (
-                      <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#8F2752] border border-[#C4587F] flex items-center justify-center">
-                        <Check className="h-3 w-3 text-[#FFF3EE]" strokeWidth={3} />
+                      <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[color:var(--bloom-fill)] border border-[color:var(--bloom-fill-border)] flex items-center justify-center">
+                        <Check className="h-3 w-3 text-[color:var(--bloom-on-accent)]" strokeWidth={3} />
                       </span>
                     )}
-                    <Trophy className="h-[18px] w-[18px] text-[#F5689B]" strokeWidth={1.8} />
+                    <Trophy className="h-[18px] w-[18px] text-[color:var(--bloom-accent)]" strokeWidth={1.8} />
                     <span className="text-center">{lines(team === 1 ? team1Label : team2Label)}</span>
                   </button>
                 )
@@ -163,7 +163,7 @@ export function SubmitScorePage() {
                       value={value}
                       onChange={(e) => set(e.target.value)}
                       placeholder={ph}
-                      className="w-full h-[52px] bg-[#4C2131] border border-[#6E3A4C] rounded-[14px] px-3 text-tg-text text-[20px] font-semibold text-center outline-none placeholder:text-[#BC9EA4]/60 focus:border-[#C4587F]"
+                      className="w-full h-[52px] bg-[color:var(--bloom-card)] border border-[color:var(--bloom-border)] rounded-[14px] px-3 text-tg-text text-[20px] font-semibold text-center outline-none placeholder:text-[color:var(--bloom-faint)]/60 focus:border-[color:var(--bloom-fill-border)]"
                     />
                   </div>
                 </div>

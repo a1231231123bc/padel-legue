@@ -14,7 +14,7 @@ export function LanguageSwitcher({ compact = false, className }: { compact?: boo
       aria-label="Language"
       className={cn(
         'inline-flex p-0.5 rounded-full border',
-        isBloom ? 'border-[#6E3A4C] bg-[#3A1420]' : 'border-tg-border bg-tg-secondary',
+        isBloom ? 'border-[color:var(--bloom-border)] bg-[color:var(--bloom-deep)]' : 'border-tg-border bg-tg-secondary',
         compact ? '' : 'shrink-0',
       )}
     >
@@ -38,7 +38,7 @@ export function LanguageSwitcher({ compact = false, className }: { compact?: boo
               compact ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs',
               active
                 ? isBloom
-                  ? 'bg-[#8F2752] text-[#FFF3EE]'
+                  ? 'bg-[color:var(--bloom-fill)] text-[color:var(--bloom-on-accent)]'
                   : 'bg-tg-accent text-tg-btn-text'
                 : 'text-tg-muted',
             )}
@@ -56,7 +56,7 @@ export function LanguageSwitcher({ compact = false, className }: { compact?: boo
     <div
       className={cn(
         'flex items-center gap-3',
-        isBloom ? 'bg-[#4C2131] border border-[#6E3A4C] rounded-[14px] px-4 h-[54px]' : 'bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg px-4 py-2.5',
+        isBloom ? 'bg-[color:var(--bloom-card)] border border-[color:var(--bloom-border)] rounded-[14px] px-4 h-[54px]' : 'bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg px-4 py-2.5',
         className,
       )}
     >

@@ -22,20 +22,48 @@ function resolveTheme(): string {
 export const THEME = resolveTheme()
 export const isBloom = THEME === 'bloom'
 
+/** Bloom's own look, or the holiday one («Рождество в Дубае») drawn over it. */
+export type Skin = 'bloom' | 'xmas'
+
+type Palette = Record<
+  'bg' | 'deep' | 'card' | 'border' | 'text' | 'muted' | 'accent' | 'fill' | 'onAccent',
+  string
+>
+
+// Plain colours, for Telegram's own interface and for `${color}15`. Everything
+// drawn in the app takes the same values from the --bloom-* variables of
+// index.css: keep the two in step.
+const PALETTES: Record<Skin, Palette> = {
+  bloom: {
+    bg: '#421826',
+    deep: '#3A1420',
+    card: '#4C2131',
+    border: '#6E3A4C',
+    text: '#F0DFD8',
+    muted: '#D2BCBC',
+    accent: '#F5689B',
+    fill: '#8F2752',
+    onAccent: '#FFF3EE',
+  },
+  xmas: {
+    bg: '#1D1A38',
+    deep: '#2B1226',
+    card: '#33234A',
+    border: '#5D4468',
+    text: '#F0DFD8',
+    muted: '#D3C4D6',
+    accent: '#F3C577',
+    fill: '#8F2752',
+    onAccent: '#FFF3EE',
+  },
+}
+export const BLOOM_HEX = PALETTES.bloom
+
 export const BLOOM = {
-  bg: '#421826',
-  deep: '#3A1420',
-  card: '#4C2131',
-  border: '#6E3A4C',
-  selected: '#5E2A3C',
-  text: '#F0DFD8',
-  muted: '#D2BCBC',
-  faint: '#BC9EA4',
-  accent: '#F5689B',
-  fill: '#8F2752',
-  fillBorder: '#C4587F',
-  onAccent: '#FFF3EE',
-  ornament: '#C67C95',
+  deep: 'var(--bloom-deep)',
+  card: 'var(--bloom-card)',
+  border: 'var(--bloom-border)',
+  ornament: 'var(--bloom-ornament)',
 } as const
 
 /** Brand name shown in UI copy for this instance. */
@@ -43,38 +71,61 @@ export const BRAND_NAME = isBloom ? 'Bloom Padel' : 'PadelBook'
 
 // Telegram writes its own palette into these variables (inline on <html>) and
 // many components read them directly, so the Bloom palette is written there too.
-const TG_THEME_VARS: Record<string, string> = {
-  '--tg-theme-bg-color': BLOOM.bg,
-  '--tg-theme-secondary-bg-color': BLOOM.card,
-  '--tg-theme-section-bg-color': BLOOM.card,
-  '--tg-theme-header-bg-color': BLOOM.bg,
-  '--tg-theme-bottom-bar-bg-color': BLOOM.deep,
-  '--tg-theme-text-color': BLOOM.text,
-  '--tg-theme-hint-color': BLOOM.muted,
-  '--tg-theme-subtitle-text-color': BLOOM.muted,
-  '--tg-theme-section-header-text-color': BLOOM.muted,
-  '--tg-theme-section-separator-color': BLOOM.border,
-  '--tg-theme-link-color': BLOOM.accent,
-  '--tg-theme-accent-text-color': BLOOM.accent,
-  '--tg-theme-button-color': BLOOM.fill,
-  '--tg-theme-button-text-color': BLOOM.onAccent,
+const tgThemeVars = (p: Palette): Record<string, string> => ({
+  '--tg-theme-bg-color': p.bg,
+  '--tg-theme-secondary-bg-color': p.card,
+  '--tg-theme-section-bg-color': p.card,
+  '--tg-theme-header-bg-color': p.bg,
+  '--tg-theme-bottom-bar-bg-color': p.deep,
+  '--tg-theme-text-color': p.text,
+  '--tg-theme-hint-color': p.muted,
+  '--tg-theme-subtitle-text-color': p.muted,
+  '--tg-theme-section-header-text-color': p.muted,
+  '--tg-theme-section-separator-color': p.border,
+  '--tg-theme-link-color': p.accent,
+  '--tg-theme-accent-text-color': p.accent,
+  '--tg-theme-button-color': p.fill,
+  '--tg-theme-button-text-color': p.onAccent,
   '--tg-theme-destructive-text-color': '#F2A08F',
-}
+})
+
+let currentSkin: Skin = 'bloom'
 
 function writeTelegramVars() {
   const style = document.documentElement.style
-  for (const [name, value] of Object.entries(TG_THEME_VARS)) style.setProperty(name, value)
+  for (const [name, value] of Object.entries(tgThemeVars(PALETTES[currentSkin]))) style.setProperty(name, value)
 }
 
 let themeListenerAttached = false
 
+/** Paints the app and Telegram's bars around it. Bloom only. */
+export function applySkin(skin: Skin) {
+  if (!isBloom) return
+  currentSkin = skin
+  const palette = PALETTES[skin]
+  document.documentElement.classList.toggle('theme-xmas', skin === 'xmas')
+  writeTelegramVars()
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palette.bg)
+  const webapp = window.Telegram?.WebApp as
+    | (NonNullable<Window['Telegram']>['WebApp'] & {
+        setHeaderColor?: (c: string) => void
+        setBackgroundColor?: (c: string) => void
+      })
+    | undefined
+  try {
+    webapp?.setHeaderColor?.(palette.bg)
+    webapp?.setBackgroundColor?.(palette.bg)
+    webapp?.setBottomBarColor?.(palette.deep)
+  } catch {
+    // older Telegram clients
+  }
+}
+
 export function applyTheme() {
   if (!isBloom) return
-  const root = document.documentElement
-  root.classList.add('theme-bloom')
-  writeTelegramVars()
+  document.documentElement.classList.add('theme-bloom')
+  applySkin('bloom')
   document.title = 'Bloom Padel'
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BLOOM.bg)
 
   if (!document.getElementById('bloom-fonts')) {
     const link = document.createElement('link')
@@ -84,20 +135,7 @@ export function applyTheme() {
     document.head.appendChild(link)
   }
 
-  const webapp = window.Telegram?.WebApp as
-    | (NonNullable<Window['Telegram']>['WebApp'] & {
-        setHeaderColor?: (c: string) => void
-        setBackgroundColor?: (c: string) => void
-      })
-    | undefined
-  try {
-    webapp?.setHeaderColor?.(BLOOM.bg)
-    webapp?.setBackgroundColor?.(BLOOM.bg)
-    webapp?.setBottomBarColor?.(BLOOM.deep)
-  } catch {
-    // older Telegram clients
-  }
-
+  const webapp = window.Telegram?.WebApp
   const onEvent = (webapp as unknown as { onEvent?: (e: string, cb: () => void) => void } | undefined)?.onEvent
   if (onEvent && !themeListenerAttached) {
     themeListenerAttached = true

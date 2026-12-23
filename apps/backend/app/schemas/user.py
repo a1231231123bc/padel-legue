@@ -5,6 +5,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.user import UserLevel, UserRole
 
+ThemeScope = Literal["off", "me", "all"]
+
 
 class UserBase(BaseModel):
     telegram_id: int
@@ -83,6 +85,12 @@ class MeOut(UserOut):
 
     can_god_mode: bool = False
     god_mode: bool = False
+    holiday_theme: bool = False  # the app is drawn in the holiday theme for the caller
+    theme_scope: ThemeScope | None = None  # only for those who may switch it
+
+
+class ThemeUpdate(BaseModel):
+    scope: ThemeScope
 
 
 class RatingEntry(BaseModel):

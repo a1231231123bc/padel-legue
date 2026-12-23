@@ -58,7 +58,7 @@ export function ParticipantsSection({
             <div key={p.id}>
               <div className="flex items-center gap-4 py-2.5 min-h-[44px]">
                 {isBloom ? (
-                  <span className="w-11 shrink-0 text-[30px] leading-none font-semibold text-[#F5689B] opacity-75 tabular-nums">
+                  <span className="w-11 shrink-0 text-[30px] leading-none font-semibold text-[color:var(--bloom-accent)] opacity-75 tabular-nums">
                     {String(regNum).padStart(2, '0')}
                   </span>
                 ) : (
@@ -85,7 +85,7 @@ export function ParticipantsSection({
                   </p>
                   {p.user.id === tournament.organizer.id && (
                     <p
-                      className={isBloom ? 'text-[#F5689B] text-[13px] mt-0.5 inline-flex items-center gap-1' : 'text-tg-muted text-[11px] mt-px inline-flex items-center gap-0.5'}
+                      className={isBloom ? 'text-[color:var(--bloom-accent)] text-[13px] mt-0.5 inline-flex items-center gap-1' : 'text-tg-muted text-[11px] mt-px inline-flex items-center gap-0.5'}
                       title={tr('Организатор')}
                     >
                       <Crown className={isBloom ? 'h-3.5 w-3.5' : 'h-3 w-3'} strokeWidth={2} />
@@ -124,7 +124,7 @@ export function ParticipantsSection({
                 )}
               </div>
               {idx < arr.length - 1 && (
-                <div className={isBloom ? 'border-t border-[#6E3A4C]' : 'ml-[56px] border-t border-[rgba(142,142,147,0.25)]'} />
+                <div className={isBloom ? 'border-t border-[color:var(--bloom-border)]' : 'ml-[56px] border-t border-[rgba(142,142,147,0.25)]'} />
               )}
             </div>
           ))

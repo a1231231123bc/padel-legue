@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     admin_telegram_ids: str = ""
     # Admins who get the "God mode" switch. The others are always admins.
     god_mode_telegram_ids: str = ""
+    # Who sees the theme switch in the profile and picks who gets the holiday
+    # theme. Empty: nobody, and the theme stays off for everyone.
+    theme_telegram_ids: str = ""
     bot_secret: str = ""
     # NOTE: payments_url retained for backward-compat with old envs but
     # unused since payments was merged into backend (2026-05).
@@ -170,6 +173,10 @@ class Settings(BaseSettings):
     @property
     def god_mode_telegram_ids_set(self) -> set[int]:
         return self._telegram_ids(self.god_mode_telegram_ids)
+
+    @property
+    def theme_telegram_ids_set(self) -> set[int]:
+        return self._telegram_ids(self.theme_telegram_ids)
 
     @staticmethod
     def _telegram_ids(raw: str) -> set[int]:

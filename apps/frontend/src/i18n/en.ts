@@ -688,5 +688,12 @@ export const EN: Record<string, string> = {
   "Новый счёт заменит прежний, таблица и рейтинг пересчитаются.": "The new score replaces the old one; the table and ratings are recalculated.",
   "Результат сразу попадёт в таблицу турнира. Несколько сетов вводите через запятую: 6, 7 и 4, 5.": "The result goes straight to the table. Separate several sets with commas: 6, 7 and 4, 5.",
   "Пара": "Pair",
+  "Тема «Рождество в Дубае»": "“Christmas in Dubai” theme",
+  "Выключена": "Off",
+  "Только мне": "Only me",
+  "Всем": "Everyone",
+  "Сейчас у всех обычный вид": "Everyone sees the usual look",
+  "Сейчас её видите только вы": "Only you see it now",
+  "Сейчас её видят все игроки": "All players see it now",
   "Победа = 3 очка. При равенстве выше тот, у кого лучше разница геймов": "A win = 3 points. Ties go to the better game difference",
 }

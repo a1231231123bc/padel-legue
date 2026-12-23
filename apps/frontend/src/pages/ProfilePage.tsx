@@ -16,6 +16,7 @@ import { WalletCard } from '@/components/WalletCard'
 import { tr } from '@/i18n'
 import { useRules } from '@/components/bloom/RulesConsent'
 import { GodModeSwitch } from '@/components/GodModeSwitch'
+import { HolidayThemeSwitch } from '@/components/HolidayThemeSwitch'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 
 type MenuItem = {
@@ -192,7 +193,7 @@ export function ProfilePage() {
               {statItems.map((item, index) => (
                 <div key={item.key} className="contents">
                   <div className="flex-1">{item.node}</div>
-                  {index < statItems.length - 1 && <div className="w-px h-8 bg-[#6E3A4C]" />}
+                  {index < statItems.length - 1 && <div className="w-px h-8 bg-[color:var(--bloom-border)]" />}
                 </div>
               ))}
             </div>
@@ -275,17 +276,19 @@ export function ProfilePage() {
 
       {user?.can_god_mode && <GodModeSwitch on={!!user.god_mode} className="mx-4 mb-4" />}
 
+      {isBloom && user?.theme_scope && <HolidayThemeSwitch scope={user.theme_scope} className="mx-4 mb-4" />}
+
       {/* Menu */}
-      <div className={isBloom ? 'mx-4 bg-[#4C2131] border border-[#6E3A4C] rounded-[14px] overflow-hidden mb-4 px-4' : 'mx-4 bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg overflow-hidden mb-4'}>
+      <div className={isBloom ? 'mx-4 bg-[color:var(--bloom-card)] border border-[color:var(--bloom-border)] rounded-[14px] overflow-hidden mb-4 px-4' : 'mx-4 bg-[rgba(255,255,255,0.01)] border border-[rgba(142,142,147,0.3)] rounded-tg overflow-hidden mb-4'}>
         {menuItems.map((item, i) => {
           const isLast = i === menuItems.length - 1
           const isDestructive = !!item.action
           const inner = (
             <div className={isBloom ? 'flex items-center gap-3.5 h-[54px]' : 'flex items-center gap-3 px-4 py-3.5'}>
-              <span className={`w-6 h-6 flex items-center justify-center ${isBloom ? 'text-[#F5689B]' : isDestructive ? 'text-red-500' : 'text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]'}`}>
+              <span className={`w-6 h-6 flex items-center justify-center ${isBloom ? 'text-[color:var(--bloom-accent)]' : isDestructive ? 'text-red-500' : 'text-[color:var(--tg-theme-hint-color,rgba(255,255,255,0.6))]'}`}>
                 <MenuIcon type={item.icon} />
               </span>
-              <span className={`flex-1 ${isBloom ? 'text-[15px] font-semibold' : 'text-sm font-semibold'} ${isBloom ? (isDestructive ? 'text-[#F5689B]' : 'text-tg-text') : isDestructive ? 'text-red-500' : 'text-tg-text'}`}>
+              <span className={`flex-1 ${isBloom ? 'text-[15px] font-semibold' : 'text-sm font-semibold'} ${isBloom ? (isDestructive ? 'text-[color:var(--bloom-accent)]' : 'text-tg-text') : isDestructive ? 'text-red-500' : 'text-tg-text'}`}>
                 {tr(item.label)}
               </span>
               {item.to === '/notifications' && (unread?.count ?? 0) > 0 && (
@@ -307,7 +310,7 @@ export function ProfilePage() {
                 <button onClick={item.action} className="w-full text-left active:opacity-70">
                   {inner}
                 </button>
-                {!isLast && <div className={isBloom ? 'border-t border-[#6E3A4C]' : 'ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]'} />}
+                {!isLast && <div className={isBloom ? 'border-t border-[color:var(--bloom-border)]' : 'ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]'} />}
               </div>
             )
           }
@@ -317,7 +320,7 @@ export function ProfilePage() {
                 <button onClick={() => navigate(item.to!)} className="w-full text-left active:opacity-70">
                   {inner}
                 </button>
-                {!isLast && <div className={isBloom ? 'border-t border-[#6E3A4C]' : 'ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]'} />}
+                {!isLast && <div className={isBloom ? 'border-t border-[color:var(--bloom-border)]' : 'ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]'} />}
               </div>
             )
           }
@@ -326,7 +329,7 @@ export function ProfilePage() {
               <a href={item.href} target="_blank" rel="noreferrer" className="block active:opacity-70">
                 {inner}
               </a>
-              {!isLast && <div className={isBloom ? 'border-t border-[#6E3A4C]' : 'ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]'} />}
+              {!isLast && <div className={isBloom ? 'border-t border-[color:var(--bloom-border)]' : 'ml-[52px] mr-4 border-t border-[rgba(142,142,147,0.3)]'} />}
             </div>
           )
         })}

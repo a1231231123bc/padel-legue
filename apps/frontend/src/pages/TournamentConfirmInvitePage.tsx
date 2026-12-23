@@ -178,7 +178,7 @@ export function TournamentConfirmInvitePage() {
 
   return (
     <div className="flex flex-col min-h-full">
-      <div className="bg-tg-bg">
+      <div className="page-head bg-tg-bg">
         <PageHeader title="" backTo={`/tournaments/${id}`} className="pt-0 pb-0" />
 
         <div className="px-4 pb-2">

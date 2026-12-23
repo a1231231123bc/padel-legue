@@ -8,7 +8,8 @@ from app.domains.payments.services.wallet import get_balance
 from app.i18n import tr
 from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
-from app.schemas.user import MeOut, RatingBoard, UserUpdate
+from app.schemas.user import MeOut, RatingBoard, ThemeUpdate, UserUpdate
+from app.services.holiday_theme import can_switch_theme, get_theme_scope, set_theme_scope
 from app.services.rating_board import get_rating_board
 from app.services.user import UserService
 
@@ -40,6 +41,10 @@ async def _me_out(user: User, session: AsyncSession) -> MeOut:
     out = MeOut.model_validate(user)
     out.role = UserRole(user.acting_role)
     out.god_mode = user.can_god_mode and user.god_mode
+    scope = await get_theme_scope(session)
+    switches_theme = can_switch_theme(user)
+    out.holiday_theme = scope == "all" or (scope == "me" and switches_theme)
+    out.theme_scope = scope if switches_theme else None
     if user.can_link_community_chat:
         # With one chat for the club, everybody who runs games sees it as linked.
         chat = await UserRepository(session).community_chat(user)
@@ -64,6 +69,20 @@ async def update_me(
     service = UserService(session)
     await service.update(current_user.id, data)
     return await _me_out(await service.get_by_id(current_user.id), session)
+
+
+@router.put("/me/theme", response_model=MeOut)
+async def switch_theme(
+    data: ThemeUpdate,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> MeOut:
+    """Who sees the holiday theme: nobody, only the caller, or all players."""
+    if not can_switch_theme(current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=tr("Тему переключает только владелец приложения."))
+    await set_theme_scope(session, data.scope)
+    await session.commit()
+    return await _me_out(current_user, session)
 
 
 @router.get("/rating", response_model=RatingBoard)
