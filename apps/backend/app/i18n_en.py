@@ -8,6 +8,8 @@ EN: dict[str, str] = {
     "Для старта нужно минимум 4 участника.": "At least 4 players are needed to start.",
     "Для фикс-пар нужно чётное число игроков, сейчас {n}": "Fixed pairs need an even number of players, now {n}",
     "В этом формате результат нельзя исправить: по нему уже составлены следующие матчи": "This format can't have a result corrected: the next matches were drawn from it",
+    "Раунд нельзя составить заново": "This round can't be drawn again",
+    "В раунде {n} уже внесён счёт, составить его заново нельзя": "Round {n} already has a score, so it can't be drawn again",
     "Счёт команд не сходится. Введите, например, 6-4 и 4-6 или просто 6 и 4": "The two scores don't match. Enter, for example, 6-4 and 4-6, or just 6 and 4",
     "Не получилось прочитать счёт. Введите, например, 6 и 4 или 6-4 и 4-6": "Couldn't read the score. Enter, for example, 6 and 4, or 6-4 and 4-6",
     "Победитель не совпадает со счётом": "The winner doesn't match the score",

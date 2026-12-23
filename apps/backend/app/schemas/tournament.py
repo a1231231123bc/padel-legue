@@ -249,6 +249,8 @@ class SubmitScoreRequest(BaseModel):
     score_team1: str = Field(..., max_length=100)
     score_team2: str = Field(..., max_length=100)
     winner_team: int    # 1 or 2
+    #: With a corrected result: draw the newest round again (nothing played in it yet).
+    redraw_next: bool = False
 
     @field_validator('winner_team')
     @classmethod
