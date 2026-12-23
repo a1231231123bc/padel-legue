@@ -52,8 +52,10 @@ function open(over: { status?: string; link?: string | null; balance?: number; m
       : url.startsWith('/tournaments/14') ? game
         : url === '/users/me' ? ME
           : url.includes('wallet') ? { balance, balance_display: `${balance / 100} AED`, transactions: [] }
-            : url.includes('rules') ? { ru: '', en: '' }
-              : []
+            : null
+    // The rest (courts, rules, whatever comes later) just fails to load:
+    // paying must not depend on it.
+    if (!data) throw new Error(`not in this test: ${url}`)
     return { data, status: 200, statusText: 'OK', headers: {}, config }
   }
   render(
