@@ -11,6 +11,7 @@ import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
 import { BracketView } from './BracketView'
 import { LadderView } from './LadderView'
+import { CORRECTABLE_FORMATS } from './utils'
 import { isBloom } from '@/lib/theme'
 import { BloomButton } from '@/components/bloom/BloomActionBar'
 import { tr } from '@/i18n'
@@ -67,8 +68,7 @@ export function MatchesSection({
   // Score entry is allowed for participants of a scheduled match, and for
   // any moderator (organizer/admin) at any time before completion.
   const canEnterScore = (m: TournamentMatch): boolean => {
-    // Other formats draw the next round from the results (same rule on the server).
-    if (m.status === 'completed') return !!canCorrectScores && ['round_robin', 'americano'].includes(tournament.format)
+    if (m.status === 'completed') return !!canCorrectScores && CORRECTABLE_FORMATS.includes(tournament.format)
     if (canModerate) return true
     if (participantsEnterScores === false) return false
     return isMyMatch(m, myUserId)
@@ -141,6 +141,7 @@ export function MatchesSection({
         tournament={tournament}
         myUserId={myUserId}
         canModerate={canModerate}
+        canCorrectScores={canCorrectScores}
         onWalkover={onWalkover}
       />
     )

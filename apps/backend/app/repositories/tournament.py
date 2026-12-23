@@ -51,18 +51,19 @@ _SOLO_PER_GAME_FORMATS = {
     TournamentFormat.king_of_court,
 }
 
-# Every match is drawn at the start, so a result can be corrected later.
-_CORRECTABLE_FORMATS = {
-    TournamentFormat.round_robin,
-    TournamentFormat.americano,
-    TournamentFormat.doubles_matches,
-}
-
 # Formats that build the next round when the current one ends.
 _LADDER_FORMATS = {
     TournamentFormat.mexicano,
     TournamentFormat.king_of_court,
     TournamentFormat.escalera,
+}
+
+# Results a moderator can correct in any round. A bracket is not here: its next
+# match already has the players the old result put there.
+_CORRECTABLE_FORMATS = _LADDER_FORMATS | {
+    TournamentFormat.round_robin,
+    TournamentFormat.americano,
+    TournamentFormat.doubles_matches,
 }
 
 
@@ -889,9 +890,15 @@ class TournamentRepository:
         winner_team: int,
         force_complete: bool = False,
         allow_correction: bool = False,
+        redraw_next: bool = False,
     ) -> TournamentMatch:
         """Record a result. ``allow_correction`` lets a moderator overwrite a
-        wrong one in formats where later matches don't depend on it."""
+        wrong one, whatever round it is from.
+
+        Rounds that are already drawn keep their pairs, even in formats that
+        draw them from results. ``redraw_next`` draws the newest round again;
+        that works until the first result of that round is in.
+        """
         player_ids = {
             match.team1_player1_id,
             match.team1_player2_id,
@@ -900,12 +907,18 @@ class TournamentRepository:
         }
         if not force_complete and submitter_id not in player_ids:
             raise ValueError('You are not a participant of this match')
-        if match.status == MatchStatus.completed:
+        correction = match.status == MatchStatus.completed
+        drawn_from = match
+        still_active = True
+        if correction:
             if not (force_complete and allow_correction):
                 raise ValueError('Match already completed')
             tournament = await self.get(match.tournament_id)
             if tournament is None or match_context(tournament, match).format not in _CORRECTABLE_FORMATS:
                 raise ValueError(tr('В этом формате результат нельзя исправить: по нему уже составлены следующие матчи'))
+            still_active = tournament.status == TournamentStatus.active
+            if redraw_next:
+                drawn_from = await self._drop_newest_round(tournament, match)
             await self._revert_match_stats([match])
             match.is_walkover = False
 
@@ -916,7 +929,8 @@ class TournamentRepository:
             match.submitted_by_id = submitter_id
             match.status = MatchStatus.completed
             await self._update_leaderboard_stats(match)
-            await self._after_match_completed(match)
+            if still_active:  # a finished game must not grow a new round
+                await self._after_match_completed(drawn_from)
         elif match.status == MatchStatus.scheduled:
             # first submission — wait for confirmation
             match.score_team1 = score_team1
@@ -941,6 +955,31 @@ class TournamentRepository:
         await self._db.commit()
         await self._db.refresh(match)
         return match
+
+    async def _drop_newest_round(
+        self, tournament: Tournament, match: TournamentMatch
+    ) -> TournamentMatch:
+        """Remove the group's newest round so that it can be drawn again.
+
+        Returns a match of the round before it: the one the draw follows.
+        """
+        if (
+            tournament.status != TournamentStatus.active
+            or match_context(tournament, match).format not in _LADDER_FORMATS
+        ):
+            raise ValueError(tr('Раунд нельзя составить заново'))
+        group = [m for m in tournament.matches if m.group_no == match.group_no]
+        newest = max(m.round for m in group)
+        dropped = [m for m in group if m.round == newest]
+        if newest <= match.round:
+            raise ValueError(tr('Раунд нельзя составить заново'))
+        if any(m.status != MatchStatus.scheduled for m in dropped):
+            raise ValueError(tr('В раунде {n} уже внесён счёт, составить его заново нельзя', n=newest))
+        for m in dropped:
+            tournament.matches.remove(m)
+            await self._db.delete(m)
+        await self._db.flush()
+        return next(m for m in group if m.round == newest - 1)
 
     async def _after_match_completed(self, match: TournamentMatch) -> None:
         """Advance the bracket / mark the tournament finished.

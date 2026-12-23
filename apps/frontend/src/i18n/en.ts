@@ -675,6 +675,8 @@ export const EN: Record<string, string> = {
   "Завершить после текущих раундов": "Finish after the current rounds",
   "Каждая группа доиграет свой текущий раунд, следующие не будут сыграны. Продолжить?": "Each group will finish its current round; later rounds will not be played. Continue?",
   "Чтобы исправить счёт, нажмите на матч": "Tap a match to correct its score",
+  "Уже составленные раунды останутся с прежними парами.": "Rounds already drawn keep their pairs.",
+  "Составить раунд {n} заново по новому счёту": "Draw round {n} again from the new score",
   "Счёт: геймы каждой пары": "Score: each pair's games",
   "Новый счёт заменит прежний, таблица и рейтинг пересчитаются.": "The new score replaces the old one; the table and ratings are recalculated.",
   "Результат сразу попадёт в таблицу турнира. Несколько сетов вводите через запятую: 6, 7 и 4, 5.": "The result goes straight to the table. Separate several sets with commas: 6, 7 and 4, 5.",
