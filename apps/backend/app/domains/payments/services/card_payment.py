@@ -20,7 +20,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.accounting.models import AccountingEntry, EntryKind, LateLeave
-from app.domains.accounting.service import lock_book, price_fils, today
+from app.domains.accounting.service import lock_book, today
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
 from app.domains.payments.services.balance import card_deposit, fee_left
@@ -195,7 +195,7 @@ async def cover_fee(db: AsyncSession, payment: Payment, tournament: Tournament) 
     # Who left too late still owes the fee.
     if not has_place and not await db.get(LateLeave, (tournament.id, payment.user_id)):
         return False
-    due = await fee_left(db, tournament, payment.user_id, price_fils(tournament))
+    due = await fee_left(db, tournament, payment.user_id)
     if due < payment.amount:  # paid another way meanwhile, in full or in part
         return False
     if payment.wallet_amount:

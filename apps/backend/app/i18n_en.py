@@ -28,6 +28,9 @@ EN: dict[str, str] = {
     "💳 Организатор проверяет вашу оплату.": "💳 The organizer is checking your payment.",
     "Оплатите по кнопке и пришлите сюда скриншот чека. Можно и наличными на месте.":
         "Pay with the button and send a screenshot of the receipt here. Cash on site works too.",
+    "У вас скидка. Если на странице оплаты стоит другая сумма, заплатите {amount} AED "
+    "наличными на месте.":
+        "You have a discount. If the payment page shows another amount, pay {amount} AED in cash on site.",
     "💵 Взнос {amount} AED: вы выбрали наличные на месте.": "💵 {amount} AED fee: you chose cash on site.",
     "Наличными на месте": "Cash on site",
     "Хорошо, {amount} AED наличными на месте. Передумаете, оплатите по ссылке.":

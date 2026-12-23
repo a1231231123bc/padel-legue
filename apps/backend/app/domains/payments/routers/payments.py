@@ -31,7 +31,7 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user, require_admin, require_organizer_or_admin
 from app.domains.accounting.models import AccountingEntry
-from app.domains.accounting.service import lock_book, price_fils, today
+from app.domains.accounting.service import lock_book, player_price_fils, today
 from app.domains.payments.accounts import game_account, recent_links
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
@@ -706,7 +706,7 @@ async def _tournament_checkout_impl(
     if not tournament:
         raise HTTPException(status_code=404, detail="Tournament not found")
 
-    expected_fils = price_fils(tournament)
+    expected_fils = player_price_fils(tournament, user_id)
     account_no = game_account(tournament)
     if not expected_fils:
         raise HTTPException(status_code=409, detail=tr("За эту игру платить не нужно"))
@@ -722,7 +722,7 @@ async def _tournament_checkout_impl(
     await one_checkout_at_a_time(db, f"tournament-payment:{tournament.id}:{user_id}")
 
     # The organizer may have already got a part of the fee, or all of it, in cash.
-    amount_fils = await fee_left(db, tournament, user_id, body.amount)
+    amount_fils = await fee_left(db, tournament, user_id)
 
     await get_or_create_wallet(db, user_id)
     payments = (await db.scalars(

@@ -78,7 +78,9 @@ export interface TournamentDetail extends TournamentRow {
   reminded_at: string | null
   /** Opens the game in the Mini App, for sharing with players. */
   link: string
-  roster: { id: number; name: string; balance: number; free_games: number; fees: Entry[]; due: number; left?: boolean; pays_cash?: boolean }[]
+  roster: { id: number; name: string; balance: number; free_games: number; fees: Entry[]; due: number;
+    /** What this player pays: less than the game's price with a discount. */
+    price: number; left?: boolean; pays_cash?: boolean }[]
   entries: Entry[]
   /** Ziina accounts a fee can come to, the game's own first. */
   pay_accounts: { no: number; title: string }[]
@@ -308,6 +310,9 @@ export const acc = {
     api.put(`${A}/tournaments/${id}/fees/${playerId}`, {
       amount: fee.amount, ziina_account: fee.ziina, request_id: fee.requestId,
     }),
+  /** null: the usual price again. */
+  setPrice: (id: number, playerId: number, amount: number | null) =>
+    api.put(`${A}/tournaments/${id}/players/${playerId}/price`, { amount }),
   feeFromBalance: (id: number, playerId: number) =>
     api.post(`${A}/tournaments/${id}/fees/${playerId}/from-balance`),
   feeFreeGame: (id: number, playerId: number) =>

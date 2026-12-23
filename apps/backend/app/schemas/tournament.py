@@ -349,6 +349,8 @@ class LeaderboardEntry(BaseModel):
 
 
 class TournamentDetailResponse(TournamentResponse):
+    # What the reader pays: less than the game's price if they have a discount.
+    my_price_aed: int | None = None
     participants: list[ParticipantResponse] = []
     matches: list[MatchResponse] = []
     leaderboard: list[LeaderboardEntry] = []

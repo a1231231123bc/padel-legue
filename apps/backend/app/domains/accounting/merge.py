@@ -34,6 +34,7 @@ _REFERENCES = (
     ("accounting_entries", "player_id"),
     ("late_leaves", "user_id"),
     ("free_game_grants", "user_id"),
+    ("player_prices", "user_id"),
 )
 
 
@@ -95,6 +96,11 @@ async def merge_profiles(
         DELETE FROM late_leaves l WHERE l.user_id = :old AND EXISTS (
             SELECT 1 FROM late_leaves n
             WHERE n.user_id = :new AND n.tournament_id = l.tournament_id)
+    """), ids)
+    await db.execute(text("""
+        DELETE FROM player_prices p WHERE p.user_id = :old AND EXISTS (
+            SELECT 1 FROM player_prices n
+            WHERE n.user_id = :new AND n.tournament_id = p.tournament_id)
     """), ids)
     await db.execute(text("""
         DELETE FROM booking_players b WHERE b.user_id = :old AND EXISTS (

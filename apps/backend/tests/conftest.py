@@ -71,7 +71,8 @@ def _drop_journal_functions(conn) -> None:
 
 
 def _create_journal_triggers(conn) -> None:
-    for statement in _journal_migration().trigger_sql():
+    later = importlib.import_module("migrations.versions.0048_player_prices")
+    for statement in (*_journal_migration().trigger_sql(), later.TRIGGER):
         conn.execute(text(statement))
 
 

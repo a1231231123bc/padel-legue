@@ -97,14 +97,13 @@ async def refund_on_leave(
         return LeaveMoney()
     until = refund_until(tournament)
     if not removed_by and not has_no_place and until and (now or datetime.now(UTC)) >= until:
-        price = price_fils(tournament)
-        if not (leaving and price and status == ParticipantStatus.confirmed.value):
+        if not (leaving and price_fils(tournament) and status == ParticipantStatus.confirmed.value):
             return LeaveMoney()
         # The caller refuses to let players leave a running game and rolls back.
         if not left_late:
             db.add(LateLeave(tournament_id=tournament.id, user_id=user_id))
         await db.flush()
-        return LeaveMoney(owed=await fee_left(db, tournament, user_id, price))
+        return LeaveMoney(owed=await fee_left(db, tournament, user_id))
 
     payments = (await db.scalars(
         select(Payment)

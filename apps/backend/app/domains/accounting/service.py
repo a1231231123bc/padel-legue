@@ -1,7 +1,8 @@
 """Accounting calculations. Pure functions plus the queries that feed them.
 
 Rules:
-- a past or started tournament owes price × confirmed players; a player may pay
+- a past or started tournament owes the price of every confirmed player: the
+  game's price or the player's own, if an admin gave a discount; a player may pay
   in parts and owes the rest; a fee of 0 means the rest is not taken from them;
 - who left after the refund deadline owes the fee like those who played;
 - a future tournament has no debts yet, only the money already received;
@@ -52,6 +53,18 @@ def price_fils(tournament: Tournament) -> int:
         return max(0, int(round(float(raw) * 100)))
     except (TypeError, ValueError):
         return 0
+
+
+def discounted_fils(tournament: Tournament, user_id: int) -> int | None:
+    """The player's own price for this game, while it is lower than the usual one."""
+    own = next((p.amount for p in tournament.player_prices if p.user_id == user_id), None)
+    return own if own is not None and own < price_fils(tournament) else None
+
+
+def player_price_fils(tournament: Tournament, user_id: int) -> int:
+    """What this player pays for the game. Use it, not ``price_fils``, for anybody's fee."""
+    own = discounted_fils(tournament, user_id)
+    return price_fils(tournament) if own is None else own
 
 
 def fee_due(price: int, paid: Iterable[int]) -> int:
@@ -153,9 +166,8 @@ def summarize(
         else:
             t.income_pending += e.amount
     if tournament is not None and fees_are_due(tournament):
-        price = price_fils(tournament)
         for u in owing(tournament, late):
-            if due := fee_due(price, paid.get(u.id, ())):
+            if due := fee_due(player_price_fils(tournament, u.id), paid.get(u.id, ())):
                 t.debtors.append(u)
                 t.owed[u.id] = due
         t.debt = sum(t.owed.values())
@@ -210,7 +222,6 @@ async def fees_left(db: AsyncSession, tournament: Tournament) -> dict[int, int]:
 
     Counts both the books and payments made in the app.
     """
-    price = price_fils(tournament)
     paid: dict[int, list[int]] = defaultdict(list)
     booked: set[int] = set()
     for e in await load_entries(db, tournament.id):
@@ -218,7 +229,10 @@ async def fees_left(db: AsyncSession, tournament: Tournament) -> dict[int, int]:
             paid[e.player_id].append(e.amount)
             if e.from_balance or e.ziina_account:
                 booked.add(e.player_id)
-    left = {player_id: fee_due(price, amounts) for player_id, amounts in paid.items()}
+    left = {
+        player_id: fee_due(player_price_fils(tournament, player_id), amounts)
+        for player_id, amounts in paid.items()
+    }
     in_app = await db.scalars(
         select(Payment.user_id).where(
             Payment.tournament_id == tournament.id,

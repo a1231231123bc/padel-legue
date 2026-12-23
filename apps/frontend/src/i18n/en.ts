@@ -288,6 +288,7 @@ export const EN: Record<string, string> = {
   "Вставьте ссылку Ziina, и у игроков появится кнопка «Оплатить».": "Paste a Ziina link and players will get a Pay button.",
   "Организатор проверяет вашу оплату. Ответ придёт в бота.": "The organizer is checking your payment. The bot will let you know.",
   "Оплатите по ссылке и пришлите боту скриншот чека или заплатите наличными на месте.": "Pay by the link and send the bot a screenshot of the receipt, or pay in cash on site.",
+  "У вас скидка. Если на странице оплаты стоит другая сумма, заплатите {price} AED наличными на месте.": "You have a discount. If the payment page shows another amount, pay {price} AED in cash on site.",
   "Вы выбрали наличные на месте. Передумаете, оплатите по ссылке.": "You chose cash on site. If you change your mind, pay by the link.",
   "Наличными на месте": "Cash on site",
   "Оплатить по ссылке": "Pay by the link",

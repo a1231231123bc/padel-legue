@@ -16,7 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.config import settings
-from app.domains.accounting.service import fees_left, price_fils, tournament_day
+from app.domains.accounting.service import (
+    discounted_fils,
+    fees_left,
+    player_price_fils,
+    price_fils,
+    tournament_day,
+)
 from app.domains.payments.accounts import pay_link
 from app.domains.payments.services.free_games import free_games_for
 from app.domains.payments.services.receipts import under_review
@@ -38,6 +44,13 @@ _TOO_LATE = timedelta(minutes=20)
 _MAPS = re.compile(r"https://(?:maps\.app\.goo\.gl|goo\.gl/maps|(?:www\.)?google\.com/maps|maps\.google\.com)\S+")
 
 
+# The club's page has the usual price typed in; the app can't change it.
+OTHER_SUM_ON_PAGE = (
+    "У вас скидка. Если на странице оплаты стоит другая сумма, заплатите {amount} AED "
+    "наличными на месте."
+)
+
+
 def remind_at(start: datetime) -> datetime | None:
     if settings.game_reminder_hours <= 0:
         return None
@@ -46,7 +59,7 @@ def remind_at(start: datetime) -> datetime | None:
 
 def _text(
     t: Tournament, lang: str | None, *, maps_url: str | None, due: int, link: str | None,
-    checking: bool, cash: bool, free_game: bool = False,
+    checking: bool, cash: bool, free_game: bool = False, discount: bool = False,
 ) -> str:
     lines = [
         tr("⏰ Скоро игра: <b>{title}</b>", lang, title=escape(t.title)),
@@ -71,6 +84,8 @@ def _text(
             lines.append(tr(
                 "Оплатите по кнопке и пришлите сюда скриншот чека. Можно и наличными на месте.", lang
             ))
+            if discount:
+                lines.append(tr(OTHER_SUM_ON_PAGE, lang, amount=amount))
         else:
             lines.append(tr("Оплатить можно на месте.", lang))
     return "\n".join(lines)
@@ -99,13 +114,13 @@ async def _remind(db: AsyncSession, t: Tournament) -> int:
         if p.status != ParticipantStatus.confirmed.value or not has_chat(p.user):
             continue
         lang = lang_of(p.user)
-        due = left.get(p.user_id, price)
+        due = left.get(p.user_id, player_price_fils(t, p.user_id))
         checking = p.user_id in reviewing
         await enqueue_telegram_message(
             db,
             chat_id=p.user.telegram_id,
             text=_text(t, lang, maps_url=maps_url, due=due, link=link, checking=checking,
-                       cash=p.pays_cash,
+                       cash=p.pays_cash, discount=discounted_fils(t, p.user_id) is not None,
                        # Covers only a whole fee, not the rest of one paid in parts.
                        free_game=p.user_id not in left and free.get(p.user_id, 0) > 0),
             parse_mode="HTML",

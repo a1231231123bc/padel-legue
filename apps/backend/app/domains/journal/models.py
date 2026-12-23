@@ -40,6 +40,7 @@ TRACKED: dict[str, tuple[str, ...]] = {
     "accounting_books": (),
     "late_leaves": (),
     "free_game_grants": (),
+    "player_prices": (),
     "payments": ("updated_at",),
     "payment_receipts": (),
     "user_wallets": ("updated_at",),

@@ -10,7 +10,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,8 +45,9 @@ from app.domains.payments.services.free_games import (
 from app.domains.payments.services.receipts import is_by_link, record_by_admin, undo_in_books
 from app.domains.payments.services.wallet import get_balance
 from app.i18n import lang_of, tr
-from app.models.tournament import Tournament, TournamentStatus
+from app.models.tournament import PlayerPrice, Tournament, TournamentStatus
 from app.models.user import User
+from app.services.game_reminder import OTHER_SUM_ON_PAGE
 from app.services.notifications import enqueue_telegram_message
 from app.services.telegram_notifications import human_date, tournament_deep_link
 
@@ -243,7 +245,10 @@ async def tournament_detail(
             "balance": balances.get(player_id or 0, 0),
             "free_games": free_games.get(player_id or 0, 0),
             "fees": [_entry(e) for e in paid],
-            "due": svc.fee_due(price, (e.amount for e in paid)) if owes else 0,
+            "price": svc.player_price_fils(tournament, player_id or 0),
+            "due": svc.fee_due(
+                svc.player_price_fils(tournament, player_id or 0), (e.amount for e in paid)
+            ) if owes else 0,
         }
 
     roster = [row(u.id, u.full_name) for u in players]
@@ -341,7 +346,7 @@ async def record_fee(
         raise HTTPException(status_code=404, detail="Игрок не записан на турнир")
     if known := await _known(db, body.request_id):
         return _entry(known)
-    price = svc.price_fils(tournament)
+    price = svc.player_price_fils(tournament, player_id)
     if body.amount is None and not price:
         raise HTTPException(status_code=400, detail="У турнира нет цены, укажите сумму")
     if body.amount != 0 and tournament.status == TournamentStatus.cancelled:
@@ -393,7 +398,7 @@ async def take_fee_from_balance(
     player = await _payer(db, tournament, player_id)
     if player is None:
         raise HTTPException(status_code=404, detail="Игрок не записан на турнир")
-    price = svc.price_fils(tournament)
+    price = svc.player_price_fils(tournament, player_id)
     if not price:
         raise HTTPException(status_code=400, detail="У турнира нет цены")
     try:
@@ -428,6 +433,49 @@ async def cover_fee_with_free_game(
     except FreeGameError as e:
         raise HTTPException(status_code=409, detail=str(e))
     return _entry(entry)
+
+
+class PriceBody(BaseModel):
+    # What this player pays for this game; omitted = the usual price again.
+    amount: int | None = Field(None, gt=0, le=MAX_AMOUNT, multiple_of=100)
+
+
+@router.put("/tournaments/{tournament_id}/players/{player_id}/price")
+async def set_player_price(
+    tournament_id: int,
+    player_id: int,
+    body: PriceBody,
+    user: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    """A discount for one player in one game."""
+    await _open_book(db, tournament_id)
+    tournament = await _get_tournament(db, tournament_id)
+    if await _payer(db, tournament, player_id) is None:
+        raise HTTPException(status_code=404, detail="Игрок не записан на турнир")
+    if body.amount is None:
+        await db.execute(delete(PlayerPrice).where(
+            PlayerPrice.tournament_id == tournament_id, PlayerPrice.user_id == player_id
+        ))
+        return {"ok": True}
+    if body.amount >= svc.price_fils(tournament):
+        raise HTTPException(status_code=400, detail="Цена со скидкой должна быть меньше обычной")
+    paid = [
+        e.amount for e in await svc.load_entries(db, tournament_id)
+        if e.kind == svc.FEE and e.player_id == player_id
+    ]
+    if 0 in paid or sum(paid) > body.amount:
+        raise HTTPException(
+            status_code=409,
+            detail="Взнос этого игрока уже отмечен. Сначала отмените его, потом дайте скидку",
+        )
+    values = {"amount": body.amount, "set_by_id": user.id}
+    await db.execute(
+        insert(PlayerPrice)
+        .values(tournament_id=tournament_id, user_id=player_id, **values)
+        .on_conflict_do_update(index_elements=["tournament_id", "user_id"], set_=values)
+    )
+    return {"ok": True}
 
 
 # ── Players' balances ────────────────────────────────────────────────────────
@@ -859,6 +907,10 @@ async def remind_debtors(
             text=(
                 f"Напоминаем про взнос за турнир <b>{escape(tournament.title)}</b>: "
                 f"{totals.owed[u.id] / 100:.10g} AED. {how}"
+                + (
+                    " " + OTHER_SUM_ON_PAGE.format(amount=f"{totals.owed[u.id] / 100:.10g}")
+                    if link and svc.discounted_fils(tournament, u.id) is not None else ""
+                )
                 + (
                     "" if u.id in playing
                     else "\nВы снялись позже срока бесплатной отмены, поэтому взнос остаётся."

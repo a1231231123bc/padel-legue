@@ -17,7 +17,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.accounting.models import AccountingEntry, EntryKind
-from app.domains.accounting.service import fee_due, fees_left, lock_book, remove_entry, today
+from app.domains.accounting.service import (
+    fee_due,
+    fees_left,
+    lock_book,
+    player_price_fils,
+    remove_entry,
+    today,
+)
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
 from app.domains.payments.services.free_games import return_free_games
@@ -63,9 +70,10 @@ async def _fee_entries(
     )).all())
 
 
-async def fee_left(db: AsyncSession, tournament: Tournament, user_id: int, price: int) -> int:
+async def fee_left(db: AsyncSession, tournament: Tournament, user_id: int) -> int:
     """What the player still has to pay for the game."""
-    return (await fees_left(db, tournament)).get(user_id, price)
+    left = (await fees_left(db, tournament)).get(user_id)
+    return player_price_fils(tournament, user_id) if left is None else left
 
 
 async def pay_fee_from_balance(
