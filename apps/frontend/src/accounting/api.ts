@@ -128,6 +128,30 @@ export interface Change {
   created_at: string
 }
 
+export type JournalArea = 'all' | 'money' | 'signups' | 'games' | 'bot' | 'refusals'
+
+export interface JournalFilters {
+  area: JournalArea
+  tournament_id?: number
+  user_id?: number
+  date_from?: string
+  date_to?: string
+}
+
+export interface JournalRow {
+  id: number
+  at: string
+  title: string
+  details: string
+  who: string
+  /** Where it was done: the app, the bot, the accounting… */
+  source: string
+  /** Whom it concerns, when that is not who did it. */
+  player: string | null
+  tournament: string | null
+  refused: boolean
+}
+
 export interface FreeGameGrant {
   id: number
   games: number
@@ -320,6 +344,13 @@ export const acc = {
     api.post<{ ids: number[] }>(`${A}/games`, body).then((r) => r.data.ids),
   openGame: (id: number) => api.post(`${A}/games/${id}/open`),
   deleteGame: (id: number) => api.delete(`${A}/games/${id}`),
+  journal: (filters: JournalFilters, service: boolean, beforeId: number | null) =>
+    get<{ rows: JournalRow[]; next: number | null }>('/journal', {
+      ...filters, service, before_id: beforeId ?? undefined,
+    }),
+  exportJournal: (filters: JournalFilters) =>
+    api.get<Blob>(`${A}/journal/export.csv`, { params: filters, responseType: 'blob', timeout: 120_000 })
+      .then((r) => r.data),
   exportCsv: () => api.get<Blob>(`${A}/export.csv`, { responseType: 'blob' }).then((r) => r.data),
 }
 

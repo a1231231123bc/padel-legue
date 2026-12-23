@@ -23,6 +23,7 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.domains.accounting.models import WebSession
+from app.domains.journal.origin import current_origin, set_actor
 from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
 from app.routers.internal import _verify_bot_secret
@@ -73,6 +74,7 @@ async def accounting_user(
             raise HTTPException(status_code=401, detail="Войдите через Telegram")
     if not is_admin(user):
         raise HTTPException(status_code=403, detail="Бухгалтерия доступна только администраторам")
+    await set_actor(db, user)
     return user
 
 
@@ -165,6 +167,11 @@ class LoginAnswer(LoginLink):
     username: str | None = None
 
 
+def _journal_refusal(reason: str) -> None:
+    if origin := current_origin.get():
+        origin.refusal = reason
+
+
 async def _pending(db: AsyncSession, token: str) -> WebSession:
     row = await db.scalar(
         select(WebSession).where(WebSession.link_hash == _hash(token)).with_for_update()
@@ -193,6 +200,7 @@ async def login_answer(
     row = await _pending(db, body.token)
     if body.code != row.code:  # one try only: "not me" or a wrong number
         row.status = "denied"
+        _journal_refusal("Нажали не то число или «Это не я»")
         return {"status": "denied"}
     repo = UserRepository(db)
     user = await repo.get_by_telegram_id(body.telegram_id)
@@ -207,6 +215,7 @@ async def login_answer(
         )
     if user is None or not is_admin(user):
         row.status = "denied"
+        _journal_refusal("Не администратор")
         return {"status": "forbidden"}
     if user.role not in _ADMIN_ROLES:
         user.role = UserRole.admin.value

@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.applications import Starlette
 from starlette.routing import Route
@@ -13,6 +13,8 @@ from app.domains.accounting import games as accounting_games
 from app.domains.accounting import router as accounting
 from app.domains.accounting import stats as accounting_stats
 from app.domains.assistant import router as assistant
+from app.domains.journal import router as journal
+from app.domains.journal.http import bot_origin, keep_refusals
 from app.domains.payments.routers import payments as payments_router
 from app.domains.payments.routers import wallet as wallet_router
 from app.logging_setup import configure_logging, get_logger
@@ -78,6 +80,8 @@ app = FastAPI(
     lifespan=_lifespan,
 )
 
+keep_refusals(app)
+
 # Middleware order matters: outermost runs first on the request, last on the
 # response. RequestContextMiddleware wraps everything so logs from CORS or
 # other middleware also carry request_id.
@@ -141,7 +145,13 @@ app.include_router(
 app.include_router(rules.router, prefix="/api/v1/rules", tags=["rules"])
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["notifications"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["admin"])
-app.include_router(internal.router, prefix="/api/v1/internal", tags=["internal"])
+app.include_router(
+    internal.router, prefix="/api/v1/internal", tags=["internal"],
+    dependencies=[Depends(bot_origin)],
+)
+app.include_router(
+    journal.bot_router, prefix="/api/v1/internal/journal", tags=["internal"]
+)
 app.include_router(admin_tools.router, prefix="/api/v1/admin-tools", tags=["admin-tools"])
 # Payments domain (merged from former apps/payments service in 2026-05)
 app.include_router(payments_router.router, prefix="/api/v1/payments", tags=["payments"])
@@ -149,9 +159,13 @@ app.include_router(wallet_router.router, prefix="/api/v1/wallet", tags=["wallet"
 
 # Browser accounting for admins (session cookie or Telegram initData)
 app.include_router(accounting_auth.router, prefix="/api/v1/accounting/auth", tags=["accounting"])
-app.include_router(accounting_auth.bot_router, prefix="/api/v1/internal", tags=["internal"])
+app.include_router(
+    accounting_auth.bot_router, prefix="/api/v1/internal", tags=["internal"],
+    dependencies=[Depends(bot_origin)],
+)
 app.include_router(accounting_games.router, prefix="/api/v1/accounting/games", tags=["accounting"])
 app.include_router(accounting.router, prefix="/api/v1/accounting", tags=["accounting"])
+app.include_router(journal.router, prefix="/api/v1/accounting/journal", tags=["accounting"])
 app.include_router(accounting_stats.router, prefix="/api/v1/accounting", tags=["accounting"])
 app.include_router(
     assistant.router, prefix="/api/v1/accounting/assistant", tags=["assistant"]

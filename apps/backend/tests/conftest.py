@@ -13,6 +13,7 @@ support. CI uses a Postgres service container; locally:
 
 from __future__ import annotations
 
+import importlib
 import os
 from collections.abc import AsyncIterator
 
@@ -23,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 # Importing app.models is enough to register all tables on Base.metadata.
 import app.models  # noqa: F401  — registers ORM models
+from app import database
 from app.database import Base
 
 
@@ -63,15 +65,32 @@ def _drop_named_enums(conn) -> None:
         conn.execute(text(f'DROP TYPE IF EXISTS "{enum.name}" CASCADE'))
 
 
+def _drop_journal_functions(conn) -> None:
+    for name in _journal_migration().FUNCTION_NAMES:
+        conn.execute(text(f"DROP FUNCTION IF EXISTS {name} CASCADE"))
+
+
+def _create_journal_triggers(conn) -> None:
+    for statement in _journal_migration().trigger_sql():
+        conn.execute(text(statement))
+
+
+def _journal_migration():
+    """The journal is written by triggers, and only the migration has their SQL."""
+    return importlib.import_module("migrations.versions.0047_journal")
+
+
 @pytest_asyncio.fixture(scope="function")
 async def engine() -> AsyncIterator:
     """Function-scoped engine: drop_all + create_all per test for full isolation."""
     eng = create_async_engine(_test_db_url(), pool_pre_ping=True)
     async with eng.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(_drop_journal_functions)
         await conn.run_sync(_drop_named_enums)
         await conn.run_sync(_create_named_enums)
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_create_journal_triggers)
     try:
         yield eng
     finally:
@@ -82,9 +101,12 @@ async def engine() -> AsyncIterator:
 
 
 @pytest_asyncio.fixture
-async def session_factory(engine):
+async def session_factory(engine, monkeypatch):
     """Session maker tied to the test engine."""
-    return async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    # The journal writes some events in a session of its own.
+    monkeypatch.setattr(database, "AsyncSessionFactory", factory)
+    return factory
 
 
 @pytest_asyncio.fixture

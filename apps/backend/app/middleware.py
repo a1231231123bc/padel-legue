@@ -11,6 +11,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.domains.journal.http import journal_request, new_origin, read_body
+from app.domains.journal.origin import current_origin
 from app.i18n import DEFAULT_LANG, current_lang, normalize_lang
 from app.logging_setup import request_id_var
 
@@ -36,6 +38,10 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         token = request_id_var.set(rid)
         # Language of error texts: the app and the bot send X-Lang.
         current_lang.set(normalize_lang(request.headers.get("x-lang")) or DEFAULT_LANG)
+        # Who and what for the journal; filled in while the request is handled.
+        origin = new_origin(request, rid)
+        current_origin.set(origin)
+        body = await read_body(request)
         start = time.perf_counter()
         status = 500
         try:
@@ -53,4 +59,5 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                 duration_ms=elapsed_ms,
                 client=request.client.host if request.client else None,
             )
+            await journal_request(request, origin, status, body)
             request_id_var.reset(token)

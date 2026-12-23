@@ -7,6 +7,7 @@ from app.domains.accounting.models import (
     WebSession,
 )
 from app.domains.assistant.models import AssistantClient, AssistantConnection, AssistantToken
+from app.domains.journal.models import JournalEvent
 from app.domains.payments.models import (
     Payment,
     PaymentReceipt,
@@ -41,7 +42,7 @@ __all__ = [
     "TournamentMatch", "TournamentFormat", "TournamentStatus", "MatchStatus",
     "Payment", "PaymentStatus", "PaymentReceipt", "ReceiptStatus",
     "TransactionType", "UserWallet", "WalletTransaction",
-    "RatingChange", "SiteText",
+    "RatingChange", "SiteText", "JournalEvent",
     "AccountingBook", "AccountingChange", "AccountingEntry", "FreeGameGrant", "LateLeave", "WebSession",
     "AssistantClient", "AssistantConnection", "AssistantToken",
 ]

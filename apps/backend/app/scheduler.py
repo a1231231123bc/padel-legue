@@ -9,6 +9,7 @@ Periodic jobs:
   * tournaments: mark overdue active tournaments as completed
   * attendance: ask players to confirm, list those who have not
   * game-reminders: remind players of the game a couple of hours before it
+  * unpaid: write down in the journal who had not paid when a game began and ended
   * match-reminders: enqueue Telegram DMs ~15 min before each scheduled match
 """
 
@@ -21,6 +22,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select, text
 
 from app.database import AsyncSessionFactory
+from app.domains.journal.unpaid import record_unpaid
 from app.domains.tournaments.timeutil import tournament_tz
 from app.i18n import tr
 from app.models.tournament import (
@@ -224,6 +226,19 @@ async def _game_reminders_loop() -> None:
         await asyncio.sleep(_REMINDERS_TICK_SECONDS)
 
 
+async def _unpaid_loop() -> None:
+    while True:
+        try:
+            async with AsyncSessionFactory() as db:
+                await record_unpaid(db)
+                await db.commit()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            logger.exception("unpaid loop tick failed")
+        await asyncio.sleep(_TOURNAMENTS_TICK_SECONDS)
+
+
 _tasks: list[asyncio.Task[None]] = []
 
 
@@ -237,6 +252,7 @@ def start() -> None:
     _tasks.append(loop.create_task(_reminders_loop(), name="reminders-loop"))
     _tasks.append(loop.create_task(_attendance_loop(), name="attendance-loop"))
     _tasks.append(loop.create_task(_game_reminders_loop(), name="game-reminders-loop"))
+    _tasks.append(loop.create_task(_unpaid_loop(), name="unpaid-loop"))
     logger.info("scheduler: started %d background loop(s)", len(_tasks))
 
 
