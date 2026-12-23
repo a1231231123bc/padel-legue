@@ -524,7 +524,7 @@ async def submit_score(
         Literal[1, 2] | None, Field(description="Нужен только при ничьей по счёту")
     ] = None,
 ) -> dict[str, Any]:
-    """Внести счёт матча. Исправить его потом нельзя, поэтому сначала повтори счёт человеку."""
+    """Внести счёт матча или исправить уже внесённый, в любом раунде. Сначала повтори счёт человеку."""
     lead = sum((s.team1 > s.team2) - (s.team1 < s.team2) for s in sets)
     by_score = 1 if lead > 0 else 2 if lead < 0 else None
     if by_score and winner_team and by_score != winner_team:

@@ -10,6 +10,7 @@ import { isBloom } from '@/lib/theme'
 import { BloomCard } from '@/components/bloom/Ornaments'
 import { BloomButton } from '@/components/bloom/BloomActionBar'
 import { tr } from '@/i18n'
+import { LADDER_FORMATS } from './tournament-detail/utils'
 
 export function SubmitScorePage() {
   const { tournamentId, matchId } = useParams<{ tournamentId: string; matchId: string }>()
@@ -19,6 +20,7 @@ export function SubmitScorePage() {
   const [scoreTeam1, setScoreTeam1] = useState('')
   const [scoreTeam2, setScoreTeam2] = useState('')
   const [winnerTeam, setWinnerTeam] = useState<1 | 2 | null>(null)
+  const [redrawNext, setRedrawNext] = useState(false)
 
   const { data: tournament } = useQuery({
     queryKey: ['tournament', tournamentId],
@@ -30,6 +32,38 @@ export function SubmitScorePage() {
 
   const isCorrection = match?.status === 'completed'
   const matchKey = match?.id
+  // Mexicano and the court ladders draw a round from the results before it. A
+  // corrected result can redraw the newest round until a score is entered there.
+  const format = tournament?.level_groups?.find((g) => g.no === match?.group_no)?.format ?? tournament?.format
+  const laterRounds = isCorrection && format && LADDER_FORMATS.includes(format)
+    ? (tournament?.matches ?? []).filter((m) => m.group_no === match.group_no && m.round > match.round)
+    : []
+  const newestRound = laterRounds.reduce((max, m) => Math.max(max, m.round), 0)
+  const canRedraw = tournament?.status === 'active'
+    && newestRound > 0
+    // On a court ladder only the round right before decides who plays where.
+    && (format === 'mexicano' || newestRound === (match?.round ?? 0) + 1)
+    && laterRounds.every((m) => m.round !== newestRound || m.status === 'scheduled')
+  const laterRoundsNote = laterRounds.length === 0 ? null : (
+    <div className="flex flex-col gap-2">
+      {!(canRedraw && redrawNext) && (
+        <p className="text-[13px] text-tg-muted leading-snug">
+          {tr('Уже составленные раунды останутся с прежними парами.')}
+        </p>
+      )}
+      {canRedraw && (
+        <label className="flex items-start gap-3 rounded-[14px] border border-tg-border bg-tg-card px-3.5 py-3 text-[14px] text-tg-text leading-snug">
+          <input
+            type="checkbox"
+            checked={redrawNext}
+            onChange={(e) => setRedrawNext(e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand-accent-primary,#14B875)]"
+          />
+          {tr('Составить раунд {n} заново по новому счёту', { n: newestRound })}
+        </label>
+      )}
+    </div>
+  )
   useEffect(() => {
     if (!isCorrection || !match) return
     setScoreTeam1(match.score_team1 ?? '')
@@ -45,6 +79,7 @@ export function SubmitScorePage() {
         score_team1: scoreTeam1,
         score_team2: scoreTeam2,
         winner_team: winnerTeam!,
+        ...(canRedraw && redrawNext ? { redraw_next: true } : {}),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
@@ -142,6 +177,8 @@ export function SubmitScorePage() {
               ? tr('Новый счёт заменит прежний, таблица и рейтинг пересчитаются.')
               : tr('Результат сразу попадёт в таблицу турнира. Несколько сетов вводите через запятую: 6, 7 и 4, 5.')}
           </p>
+
+          {laterRoundsNote}
 
           {isError && (
             <p className="text-[#F2A08F] text-sm text-center">{typeof detail === 'string' ? detail : tr('Не удалось сохранить. Попробуйте ещё раз.')}</p>

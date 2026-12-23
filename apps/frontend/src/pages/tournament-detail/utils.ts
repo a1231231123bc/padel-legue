@@ -110,3 +110,8 @@ export function formatParticipationPrice(
   }
   return tr('Цена не указана')
 }
+
+/** Formats that draw each round from the results so far. */
+export const LADDER_FORMATS = ['mexicano', 'king_of_court', 'escalera']
+/** A result can be corrected in any round of these (same rule on the server). */
+export const CORRECTABLE_FORMATS = ['round_robin', 'americano', ...LADDER_FORMATS]

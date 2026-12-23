@@ -148,12 +148,139 @@ async def test_a_wrong_result_is_corrected_with_the_ratings(session_factory, mak
         assert after[uid][1:] == (1, 0)
 
 
-async def test_ladder_results_stay_final(session_factory, make_user):
+def _round(t, no, group=None):
+    return sorted((m for m in t.matches if m.round == no and m.group_no == group), key=lambda m: m.court_number)
+
+
+def _lineup(matches):
+    return [_pairs(m) for m in matches]
+
+
+LADDERS = [(F.mexicano, 8, 2), (F.king_of_court, 8, 2), (F.escalera, 16, 4)]
+
+
+@pytest.mark.parametrize("fmt, players, courts", LADDERS)
+async def test_ladder_result_of_a_past_round_is_corrected(session_factory, make_user, fmt, players, courts):
+    users = [await make_user() for _ in range(players)]
+    tid = await _game(session_factory, users, fmt=fmt, courts=courts)
+    t = await _call(session_factory, tid, "start")
+    for no in (1, 2):
+        for m in _round(await _get(session_factory, tid), no):
+            await _score(session_factory, m.id, 11, 5)
+    t = await _get(session_factory, tid)
+    drawn = [_lineup(_round(t, no)) for no in (1, 2, 3)]
+    wrong = _round(t, 1)[0]
+    before = {e.user.id: e.points for e in TournamentRepository(None).compute_leaderboard(t)}
+
+    await _score(session_factory, wrong.id, 3, 11, fix=True)
+
+    t = await _get(session_factory, tid)
+    assert [_lineup(_round(t, no)) for no in (1, 2, 3)] == drawn  # nobody is moved
+    assert max(m.round for m in t.matches) == 3
+    after = {e.user.id: e.points for e in TournamentRepository(None).compute_leaderboard(t)}
+    assert after[wrong.team2_player1_id] > before[wrong.team2_player1_id]
+    assert after[wrong.team1_player1_id] < before[wrong.team1_player1_id]
+    games = await _players(session_factory)
+    assert all(games[u.id][1] == 2 for u in users)
+    assert sum(g[2] for g in games.values()) == players  # still one win per match and winner
+
+
+@pytest.mark.parametrize("fmt, players, courts", LADDERS)
+async def test_a_corrected_result_can_redraw_the_untouched_round(session_factory, make_user, fmt, players, courts):
+    async def play(first):
+        """Play round 1; ``first`` is the score of its first match."""
+        tid = await _game(session_factory, users, fmt=fmt, courts=courts)
+        ms = _round(await _call(session_factory, tid, "start"), 1)
+        await _score(session_factory, ms[0].id, *first)
+        for m in ms[1:]:
+            await _score(session_factory, m.id, 11, 5)
+        return tid, ms[0].id
+
+    async def by_court(tid):
+        return [
+            {m.team1_player1_id, m.team1_player2_id, m.team2_player1_id, m.team2_player2_id}
+            for m in _round(await _get(session_factory, tid), 2)
+        ]
+
+    users = [await make_user() for _ in range(players)]
+    tid, first_id = await play((11, 2))
+    old = await by_court(tid)
+    await _redraw(session_factory, first_id, 2, 11)
+    new = await by_court(tid)
+    t = await _get(session_factory, tid)
+    assert new != old and len(new) == courts
+    assert {m.status for m in _round(t, 2)} == {MatchStatus.scheduled}
+    if fmt != F.mexicano:  # the real winners of court 1 stay on court 1
+        first = _round(t, 1)[0]
+        assert {first.team2_player1_id, first.team2_player2_id} <= new[0]
+
+    # A score in round 2 fixes its pairs.
+    await _score(session_factory, _round(t, 2)[0].id, 11, 5)
+    with pytest.raises(ValueError, match="уже внесён счёт"):
+        await _redraw(session_factory, first_id, 11, 2)
+    [kept] = [m for m in (await _get(session_factory, tid)).matches if m.id == first_id]
+    assert kept.winner_team == 2
+    assert await by_court(tid) == new
+
+
+async def _redraw(session_factory, match_id, one, two):
+    async with session_factory() as s:
+        repo = TournamentRepository(s)
+        await repo.submit_score(
+            await repo.get_match(match_id), submitter_id=1,
+            score_team1=f"{one}-{two}", score_team2=f"{two}-{one}", winner_team=1 if one > two else 2,
+            force_complete=True, allow_correction=True, redraw_next=True,
+        )
+
+
+async def test_redraw_stays_inside_the_level_group(session_factory, make_user):
+    users = [await make_user() for _ in range(16)]
+    tid = await _game(session_factory, users)
+    await _call(session_factory, tid, "set_setup", pairs=[], groups=[
+        LevelGroupInput(name="A", format=F.king_of_court, court_numbers=[3, 4], rounds=4,
+                        user_ids=[u.id for u in users[:8]]),
+        LevelGroupInput(name="B", format=F.mexicano, court_numbers=[1, 2], rounds=4,
+                        user_ids=[u.id for u in users[8:]]),
+    ])
+    t = await _call(session_factory, tid, "start")
+    for m in t.matches:
+        await _score(session_factory, m.id, 11, 5)
+    t = await _get(session_factory, tid)
+    other = {m.id for m in t.matches if m.group_no == 2}
+    first = _round(t, 1, 1)[0]
+    await _redraw(session_factory, first.id, 5, 11)
+    t = await _get(session_factory, tid)
+    assert {m.id for m in t.matches if m.group_no == 2} == other
+    assert [m.court_number for m in _round(t, 2, 1)] == [3, 4]
+    top = _round(t, 2, 1)[0]
+    assert {first.team2_player1_id, first.team2_player2_id} <= {
+        top.team1_player1_id, top.team1_player2_id, top.team2_player1_id, top.team2_player2_id}
+
+
+async def test_a_finished_ladder_is_corrected_without_new_rounds(session_factory, make_user):
     users = [await make_user() for _ in range(8)]
-    t = await _call(session_factory, await _game(session_factory, users, fmt=F.mexicano, courts=2), "start")
-    await _score(session_factory, t.matches[0].id, 21, 10)
+    tid = await _game(session_factory, users, fmt=F.mexicano, courts=2)
+    for m in _round(await _call(session_factory, tid, "start"), 1):
+        await _score(session_factory, m.id, 21, 10)
+    await _call(session_factory, tid, "finish_after_current_round")
+    for m in _round(await _get(session_factory, tid), 2):
+        await _score(session_factory, m.id, 21, 10)
+    t = await _get(session_factory, tid)
+    assert t.status == TournamentStatus.completed
+    await _score(session_factory, _round(t, 2)[0].id, 10, 21, fix=True)
+    with pytest.raises(ValueError, match="заново"):
+        await _redraw(session_factory, _round(t, 1)[0].id, 10, 21)
+    t = await _get(session_factory, tid)
+    assert (t.status, max(m.round for m in t.matches)) == (TournamentStatus.completed, 2)
+
+
+async def test_bracket_results_stay_final(session_factory, make_user):
+    users = [await make_user() for _ in range(8)]
+    t = await _call(session_factory, await _game(session_factory, users, fmt=F.single_elimination, courts=2), "start")
+    first = t.matches[0]
+    await _score(session_factory, first.id, 6, 4)
     with pytest.raises(ValueError, match="нельзя исправить"):
-        await _score(session_factory, t.matches[0].id, 10, 21, fix=True)
+        await _score(session_factory, first.id, 4, 6, fix=True)
 
 
 async def test_walkover_gives_the_winners_their_points(session_factory, make_user):

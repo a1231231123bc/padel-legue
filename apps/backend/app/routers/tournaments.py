@@ -1434,6 +1434,7 @@ async def submit_score(
             winner_team=body.winner_team,
             force_complete=True,
             allow_correction=is_moderator,
+            redraw_next=body.redraw_next and is_moderator,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

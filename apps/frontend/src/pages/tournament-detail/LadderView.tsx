@@ -17,6 +17,8 @@ interface Props {
   tournament: Tournament
   myUserId: number | undefined
   canModerate: boolean
+  /** Whether the viewer can fix a result that is already in. */
+  canCorrectScores?: boolean
   onWalkover?: (matchId: number, winnerTeam: 1 | 2) => void
 }
 
@@ -44,6 +46,7 @@ export function LadderView({
   tournament,
   myUserId,
   canModerate,
+  canCorrectScores,
   onWalkover,
 }: Props) {
   const navigate = useNavigate()
@@ -91,7 +94,7 @@ export function LadderView({
   const activeMatches = byRound.get(activeRound) ?? []
 
   const canEnterScore = (m: TournamentMatch): boolean => {
-    if (m.status === 'completed') return false
+    if (m.status === 'completed') return !!canCorrectScores
     if (canModerate) return true
     return isMyMatch(m, myUserId)
   }
@@ -269,6 +272,10 @@ export function LadderView({
           )
         })}
       </div>
+
+      {canCorrectScores && activeMatches.some((m) => m.status === 'completed') && (
+        <p className="text-xs text-tg-muted text-center">{tr('Чтобы исправить счёт, нажмите на матч')}</p>
+      )}
 
       {/* Previous-round history collapsibles (older rounds when not selected) */}
       {rounds.filter((r) => r !== activeRound).length > 0 && (
