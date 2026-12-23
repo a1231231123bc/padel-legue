@@ -22,6 +22,8 @@ export function PaymentSuccessPage() {
   const tournamentCodeFromUrl = params.get('tournament')?.trim().toUpperCase() || null
   const joinedRef = useRef(false)
   const [tournamentId, setTournamentId] = useState<number | null>(null)
+  // The payment came too late to cover the fee and was kept on the balance.
+  const [toBalance, setToBalance] = useState(false)
 
   useEffect(() => {
     try { tg()?.MainButton?.hide?.() } catch { /* MainButton only on tournament detail */ }
@@ -49,6 +51,11 @@ export function PaymentSuccessPage() {
     const tryJoin = async (): Promise<number | null> => {
       try {
         const status = await paymentsApiClient.getPaymentStatus(paymentId)
+        if (status.status === 'refunded') {
+          setToBalance(true)
+          queryClient.invalidateQueries({ queryKey: ['wallet'] })
+          return status.tournament_id ?? null
+        }
         if (status.status === 'completed') {
           const tid = status.tournament_id ?? null
           const code = tournamentCodeFromUrl
@@ -125,9 +132,11 @@ export function PaymentSuccessPage() {
         <CheckCircle2 className="h-10 w-10 text-tg-accent" strokeWidth={2} />
       </div>
 
-      <h1 className="text-tg-text font-extrabold text-2xl mb-2">{tr('Оплата прошла!')}</h1>
+      <h1 className="text-tg-text font-extrabold text-2xl mb-2">{toBalance ? tr('Деньги на вашем балансе') : tr('Оплата прошла!')}</h1>
       <p className="text-tg-muted text-sm mb-8 text-center max-w-[280px]">
-        {tr('Платёж успешно обработан. Спасибо за оплату!')}
+        {toBalance
+          ? tr('Этим платежом взнос оплатить уже было нельзя, поэтому сумма зачислена на баланс в приложении.')
+          : tr('Платёж успешно обработан. Спасибо за оплату!')}
       </p>
 
       <div className="w-full bg-tg-card rounded-tg p-5 mb-6 relative overflow-hidden">
@@ -138,7 +147,7 @@ export function PaymentSuccessPage() {
           <p className="ui-label mb-1">{tr('Статус')}</p>
           <div className="flex items-center justify-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-tg-accent" />
-            <span className="text-tg-accent font-extrabold text-lg">{tr('Оплачено')}</span>
+            <span className="text-tg-accent font-extrabold text-lg">{toBalance ? tr('На балансе') : tr('Оплачено')}</span>
           </div>
         </div>
 

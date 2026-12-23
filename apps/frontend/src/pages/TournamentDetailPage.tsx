@@ -147,9 +147,8 @@ export function TournamentDetailPage() {
     if (!tournament) return
     setIsRedirectingToPayment(true)
     try {
-      // From the balance: take the place first, so that nothing is charged
-      // when there is none left.
-      if (canPayFromWallet && !isParticipant) {
+      // Take the place first, so that nothing is charged when there is none left.
+      if (!isParticipant) {
         await tournamentsApi.join(tournament.entry_code)
         const joined = await tournamentsApi.get(tournament.id)
         if (joined.participants?.find((p) => p.user.id === me?.id)?.status !== 'confirmed') {
@@ -165,7 +164,6 @@ export function TournamentDetailPage() {
         result = await paymentsApiClient.tournamentCheckout({
           tournament_id: tournament.id,
           amount: amountFils,
-          currency: 'AED',
           tournament_code: tournament.entry_code,
         })
       } catch (payErr: unknown) {
@@ -1285,7 +1283,7 @@ export function TournamentDetailPage() {
               <p className="text-tg-muted text-xs text-center mb-5">
                 {wallet && wallet.balance > 0
                   ? tr('Доплатите картой оставшуюся сумму')
-                  : tr('Оплатите участие картой, после чего вы будете записаны в турнир')}
+                  : tr('Место закрепится за вами, затем откроется оплата картой')}
               </p>
             )}
 

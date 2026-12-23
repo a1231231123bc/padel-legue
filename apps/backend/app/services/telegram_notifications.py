@@ -62,12 +62,12 @@ def community_announcement_reply_markup(entry_code: str, lang: str | None = None
 
 
 def card_payments_enabled() -> bool:
-    """Online card payments work only when a Ziina key is configured.
+    """Online card payments work only when Ziina is fully configured.
 
     Without it (e.g. the Bloom instance, cash only) messages must not ask the
     player to pay in the app or show an «Оплатить» button that would fail.
     """
-    return bool(settings.ziina_api_key.strip())
+    return settings.card_payments_ready
 
 
 def pay_instruction(lang: str | None = None) -> str:

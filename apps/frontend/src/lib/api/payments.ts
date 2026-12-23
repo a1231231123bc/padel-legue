@@ -62,7 +62,6 @@ export const paymentsApiClient = {
   tournamentCheckout: (params: {
     tournament_id: number
     amount: number
-    currency?: string
     tournament_code?: string
   }) =>
     paymentsApi

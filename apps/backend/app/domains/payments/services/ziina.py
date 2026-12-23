@@ -4,6 +4,7 @@ Migrated from ``apps/payments/app/services/ziina.py`` 2026-05.
 """
 
 import logging
+from datetime import datetime
 
 import httpx
 
@@ -33,15 +34,38 @@ class ZiinaClient:
             "Content-Type": "application/json",
         }
 
+    async def _request(self, method: str, path: str, payload: dict | None = None) -> dict:
+        try:
+            async with httpx.AsyncClient(timeout=ZIINA_TIMEOUT) as client:
+                resp = await client.request(
+                    method, f"{self.base_url}{path}", json=payload, headers=self._headers()
+                )
+        except httpx.HTTPError as e:
+            raise ZiinaError(f"Ziina is not reachable: {type(e).__name__}") from e
+        try:
+            body = resp.json()
+        except ValueError:
+            body = {}
+        if resp.status_code >= 400 or not isinstance(body, dict) or not body:
+            body = body if isinstance(body, dict) else {}
+            logger.error("Ziina %s %s failed: %s %s", method, path, resp.status_code, body)
+            raise ZiinaError(
+                message=body.get("message", f"Ziina API error {resp.status_code}"),
+                status_code=resp.status_code,
+                raw=body,
+            )
+        return body
+
     async def create_payment_intent(
         self,
         *,
         amount: int,
-        currency: str = "AED",
+        currency: str,
         message: str = "",
         success_url: str,
         cancel_url: str,
         failure_url: str,
+        expires_at: datetime,
     ) -> dict:
         payload: dict = {
             "amount": amount,
@@ -50,6 +74,7 @@ class ZiinaClient:
             "success_url": success_url,
             "cancel_url": cancel_url,
             "failure_url": failure_url,
+            "expiry": str(int(expires_at.timestamp() * 1000)),
         }
         if self.test_mode:
             payload["test"] = True
@@ -58,76 +83,32 @@ class ZiinaClient:
             "Creating Ziina payment intent: amount=%s %s test=%s",
             amount, currency, self.test_mode,
         )
-
-        async with httpx.AsyncClient(timeout=ZIINA_TIMEOUT) as client:
-            resp = await client.post(
-                f"{self.base_url}/payment_intent",
-                json=payload,
-                headers=self._headers(),
-            )
-
-        if resp.status_code >= 400:
-            body = (
-                resp.json()
-                if resp.headers.get("content-type", "").startswith("application/json")
-                else {}
-            )
-            logger.error("Ziina create intent failed: %s %s", resp.status_code, body)
-            raise ZiinaError(
-                message=body.get("message", f"Ziina API error {resp.status_code}"),
-                status_code=resp.status_code,
-                raw=body,
-            )
-
-        data = resp.json()
+        data = await self._request("POST", "/payment_intent", payload)
         logger.info("Ziina intent created: id=%s status=%s", data.get("id"), data.get("status"))
         return data
 
     async def get_payment_intent(self, intent_id: str) -> dict:
-        async with httpx.AsyncClient(timeout=ZIINA_TIMEOUT) as client:
-            resp = await client.get(
-                f"{self.base_url}/payment_intent/{intent_id}",
-                headers=self._headers(),
-            )
-        if resp.status_code >= 400:
-            body = (
-                resp.json()
-                if resp.headers.get("content-type", "").startswith("application/json")
-                else {}
-            )
-            raise ZiinaError(
-                message=body.get("message", f"Ziina API error {resp.status_code}"),
-                status_code=resp.status_code,
-                raw=body,
-            )
-        return resp.json()
+        return await self._request("GET", f"/payment_intent/{intent_id}")
 
-    async def create_refund(self, payment_intent_id: str, amount: int) -> dict:
-        payload = {"payment_intent_id": payment_intent_id, "amount": amount}
+    async def create_refund(
+        self, refund_id: str, payment_intent_id: str, amount: int, currency: str
+    ) -> dict:
+        """``refund_id`` is our UUID: the same one sent again does not refund twice."""
+        payload: dict = {
+            "id": refund_id,
+            "payment_intent_id": payment_intent_id,
+            "amount": amount,
+            "currency_code": currency,
+        }
+        if self.test_mode:
+            payload["test"] = True
         logger.info("Creating Ziina refund: intent=%s amount=%s", payment_intent_id, amount)
-
-        async with httpx.AsyncClient(timeout=ZIINA_TIMEOUT) as client:
-            resp = await client.post(
-                f"{self.base_url}/refund",
-                json=payload,
-                headers=self._headers(),
-            )
-        if resp.status_code >= 400:
-            body = (
-                resp.json()
-                if resp.headers.get("content-type", "").startswith("application/json")
-                else {}
-            )
-            logger.error("Ziina refund failed: %s %s", resp.status_code, body)
-            raise ZiinaError(
-                message=body.get("message", f"Ziina refund error {resp.status_code}"),
-                status_code=resp.status_code,
-                raw=body,
-            )
-
-        data = resp.json()
-        logger.info("Ziina refund created: id=%s", data.get("id"))
+        data = await self._request("POST", "/refund", payload)
+        logger.info("Ziina refund: id=%s status=%s", data.get("id"), data.get("status"))
         return data
+
+    async def get_refund(self, refund_id: str) -> dict:
+        return await self._request("GET", f"/refund/{refund_id}")
 
 
 ziina_client = ZiinaClient()

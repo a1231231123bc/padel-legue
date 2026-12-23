@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     # Ziina (payments domain)
     ziina_api_key: str = ""
     ziina_webhook_secret: str = ""
+    # Must be switched off explicitly on a live server, see card_payments_ready.
     ziina_test_mode: bool = True
     ziina_base_url: str = "https://api-v2.ziina.com/api"
 
@@ -77,6 +78,17 @@ class Settings(BaseSettings):
         if isinstance(self.cors_origins, list):
             return self.cors_origins  # type: ignore[return-value]
         return [s.strip() for s in self.cors_origins.split(",")]
+
+    @property
+    def card_payments_ready(self) -> bool:
+        """Cards may be taken. On a live server a key alone is not enough: without
+        the webhook secret or in test mode payments would be lost or free.
+        """
+        if not self.ziina_api_key.strip():
+            return False
+        if self.environment.strip().lower() != "production":
+            return True
+        return bool(self.ziina_webhook_secret.strip()) and not self.ziina_test_mode
 
     @property
     def mcp_ready(self) -> bool:
