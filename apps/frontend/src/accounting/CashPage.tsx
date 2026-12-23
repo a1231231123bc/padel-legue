@@ -41,6 +41,18 @@ export function CashPage({ today }: { today: string }) {
             <Kpi label="Ещё придёт" value={aed(data.to_receive)} note="Долги по взносам и обещанные деньги" />
             <Kpi label="Нужно заплатить" value={aed(data.to_pay)} note="Записанные, но не оплаченные расходы" />
           </div>
+          {data.ziina.length > 0 && (
+            <Card title="Оплата через Ziina">
+              <ul className="acc-list">
+                {data.ziina.map((a) => (
+                  <li key={a.no}>
+                    <span className="acc-list-text"><b>{a.title}</b><small>Оплатили игроки, комиссия Ziina не вычтена. В кассу не входит</small></span>
+                    <span className="acc-list-sum"><b>{aed(a.total)}</b></span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {data.pending.length > 0 && (
             <Card title="Ждут оплаты">
               <EntryList rows={data.pending} today={today} showTournament />

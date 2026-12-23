@@ -16,8 +16,13 @@ REMOTE=/opt/bloom-padel
 BOT=$(ssh "$TARGET" "sed -n 's/^TELEGRAM_BOT_USERNAME=\\([A-Za-z0-9_]*\\).*/\\1/p' $REMOTE/.env" | tr -d '@ ')
 [ -n "$BOT" ] || { echo "TELEGRAM_BOT_USERNAME is empty in $REMOTE/.env"; exit 1; }
 echo "→ bot: @$BOT"
-# Card payments only when a Ziina key is configured; otherwise cash on site.
-if ssh "$TARGET" "grep -Eq '^ZIINA_API_KEY=[^[:space:]#]+' $REMOTE/.env"; then CARD=on; else CARD=off; fi
+# Card payments only when a Ziina account is fully configured (key, webhook secret,
+# test mode off), the same rule as card_payments_ready in the backend; otherwise cash on site.
+if ssh "$TARGET" "{ { grep -Eq '^ZIINA_API_KEY=[^[:space:]#]+' $REMOTE/.env \
+      && grep -Eq '^ZIINA_WEBHOOK_SECRET=[^[:space:]#]+' $REMOTE/.env; } \
+    || { grep -Eq '^ZIINA_2_API_KEY=[^[:space:]#]+' $REMOTE/.env \
+      && grep -Eq '^ZIINA_2_WEBHOOK_SECRET=[^[:space:]#]+' $REMOTE/.env; }; } \
+  && grep -Eiq '^ZIINA_TEST_MODE=(false|0|no|off)([[:space:]]|\$)' $REMOTE/.env"; then CARD=on; else CARD=off; fi
 echo "→ card payments: $CARD"
 
 # Bloom look (VITE_THEME=bloom), same-origin API (Caddy proxies /api), SPA at "/", this instance's bot.

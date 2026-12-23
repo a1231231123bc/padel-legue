@@ -12,12 +12,14 @@ from app.dependencies import (
     require_tournament_creator,
 )
 from app.domains.accounting.service import fees_left, has_entries, lock_book
+from app.domains.payments.accounts import pay_link
 from app.domains.payments.services.leave_refund import (
     leave_money_text,
     refund_deadline_hours,
     refund_on_leave,
     refund_until,
 )
+from app.domains.payments.services.receipts import under_review
 from app.domains.tournaments.level_groups import groups_of
 from app.domains.tournaments.score import normalize_score
 from app.i18n import DEFAULT_LANG, Msg, Text, join_lines, lang_of, normalize_lang, render, tr
@@ -65,7 +67,8 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None = None) -> dict:
+def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None = None,
+                 reviewing: set[int] | None = None) -> dict:
     """Convert ORM Tournament → dict for serialisation."""
     participants_sorted = sorted(t.participants, key=lambda participant: participant.id)
     confirmed_count = sum(
@@ -86,6 +89,8 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
                 'group_no': p.group_no,
                 'status': p.status,
                 'paid': participants_paid.get(p.user_id, False),
+                'payment_review': p.user_id in (reviewing or ()),
+                'pays_cash': p.pays_cash,
             }
             for p in participants_sorted
         ]
@@ -105,6 +110,7 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
         'min_level': t.min_level,
         'max_level': t.max_level,
         'format_settings': t.format_settings or {},
+        'payment_link': pay_link(t),
         'refund_deadline_hours': refund_deadline_hours(t),
         'refund_until': refund_until(t),
         'level_groups': groups_of(t),
@@ -478,7 +484,10 @@ async def get_tournament_by_code(
 
     participants_paid = await _participants_paid(db, tournament)
 
-    return _to_response(tournament, leaderboard=leaderboard, participants_paid=participants_paid)
+    reviewing = await under_review(db, tournament.id)
+    return _to_response(
+        tournament, leaderboard=leaderboard, participants_paid=participants_paid, reviewing=reviewing
+    )
 
 
 async def _participants_paid(db: AsyncSession, tournament: Tournament) -> dict[int, bool] | None:
@@ -557,7 +566,10 @@ async def get_tournament(
 
     participants_paid = await _participants_paid(db, tournament)
 
-    return _to_response(tournament, leaderboard=leaderboard, participants_paid=participants_paid)
+    reviewing = await under_review(db, tournament.id)
+    return _to_response(
+        tournament, leaderboard=leaderboard, participants_paid=participants_paid, reviewing=reviewing
+    )
 
 
 # ── Open registration ─────────────────────────────────────────────────────────
@@ -704,6 +716,7 @@ async def join_tournament(
                 price_aed=price,
                 venue_name=tournament.venue_name,
                 venue_maps_url=venue_maps_url,
+                by_link=pay_link(tournament) is not None,
                 lang=lang_of(current_user),
             )
             await notif_repo.create_many(
@@ -717,6 +730,7 @@ async def join_tournament(
                 chat_id=current_user.telegram_id,
                 text=dm_text,
                 entry_code=tournament.entry_code,
+                pay_link=pay_link(tournament),
                 lang=lang_of(current_user),
             )
             if msg_id:

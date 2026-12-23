@@ -51,7 +51,8 @@ def _plain(line: str) -> str:
     return unescape(re.sub(r"<[^>]+>", "", line))
 
 
-async def _recipients(db: AsyncSession, organizer: User | None) -> list[User]:
+async def game_admins(db: AsyncSession, organizer: User | None) -> list[User]:
+    """The organizer and, in a club with one group, the other admins."""
     people = [organizer] if organizer else []
     if settings.community_chat_shared:
         roles = (UserRole.admin.value, UserRole.superadmin.value)
@@ -88,7 +89,7 @@ async def notify_organizer(
     """
     if not lines:
         return
-    recipients = [u for u in await _recipients(db, tournament.organizer) if u.id != actor_id]
+    recipients = [u for u in await game_admins(db, tournament.organizer) if u.id != actor_id]
     if not recipients:
         return
     # Fresh count: ``tournament.participants`` may still hold a removed row.

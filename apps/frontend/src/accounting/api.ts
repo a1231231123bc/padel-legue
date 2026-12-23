@@ -1,3 +1,4 @@
+import type { RecentLink } from '@/lib/paymentLink'
 import { isAxiosError } from 'axios'
 import { api } from '@/lib/apiClient'
 
@@ -16,9 +17,17 @@ export interface Entry {
   is_paid: boolean
   /** A fee taken from the player's balance, not handed over in cash. */
   from_balance: boolean
+  /** Paid by card: the name of the Ziina account that got the money. */
+  ziina: string | null
   occurred_on: string
   due_on: string | null
   has_receipt: boolean
+}
+
+export interface ZiinaTotal {
+  no: number
+  title: string
+  total: number
 }
 
 export interface TournamentRow {
@@ -67,8 +76,10 @@ export interface TournamentDetail extends TournamentRow {
   reminded_at: string | null
   /** Opens the game in the Mini App, for sharing with players. */
   link: string
-  roster: { id: number; name: string; balance: number; fees: Entry[]; due: number; left?: boolean }[]
+  roster: { id: number; name: string; balance: number; fees: Entry[]; due: number; left?: boolean; pays_cash?: boolean }[]
   entries: Entry[]
+  /** Ziina accounts a fee can come to, the game's own first. */
+  pay_accounts: { no: number; title: string }[]
   settled: boolean
 }
 
@@ -124,6 +135,8 @@ export interface BalanceMove {
 
 export interface Cash {
   total: number
+  /** Card payments, apart from the cash box. Empty while no account is set up. */
+  ziina: ZiinaTotal[]
   /** Part of the box that still belongs to the players. */
   on_balances: number
   to_receive: number
@@ -157,9 +170,11 @@ export interface GameSettings {
   price_aed: number
   mixed_pairs: boolean
   score_entry: 'participants' | 'organizer'
+  ziina_account: number | null
 }
 
 export interface GamesInput extends GameSettings {
+  payment_link: string
   title: string
   description: string | null
   dates: string[]
@@ -247,8 +262,11 @@ export const acc = {
   tournament: (id: number) => get<TournamentDetail>(`/tournaments/${id}`),
   cash: () => get<Cash>('/cash'),
   savePlan: (id: number, plan: Plan) => api.put(`${A}/tournaments/${id}/plan`, plan),
-  recordFee: (id: number, playerId: number, amount?: number, requestId?: string) =>
-    api.put(`${A}/tournaments/${id}/fees/${playerId}`, { amount, request_id: requestId }),
+  /** ziina: the account the money came to, omitted for cash. */
+  recordFee: (id: number, playerId: number, fee: { amount?: number; ziina?: number; requestId?: string } = {}) =>
+    api.put(`${A}/tournaments/${id}/fees/${playerId}`, {
+      amount: fee.amount, ziina_account: fee.ziina, request_id: fee.requestId,
+    }),
   feeFromBalance: (id: number, playerId: number) =>
     api.post(`${A}/tournaments/${id}/fees/${playerId}/from-balance`),
   balances: () => get<{ total: number; players: PlayerBalance[] }>('/balances'),
@@ -272,6 +290,8 @@ export const acc = {
     api.post<{ name: string; site: string }>(`${A}/assistant/request`, { request }).then((r) => r.data),
   answerConnect: (request: string, allow: boolean) =>
     api.post<{ redirect: string }>(`${A}/assistant/answer`, { request, allow }).then((r) => r.data),
+  ziinaAccounts: () => get<{ no: number; title: string }[]>('/ziina'),
+  paymentLinks: () => get<RecentLink[]>('/games/payment-links'),
   lastGame: () => get<GameSettings | null>('/games/last'),
   createGames: (body: GamesInput) =>
     api.post<{ ids: number[] }>(`${A}/games`, body).then((r) => r.data.ids),

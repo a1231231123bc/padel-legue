@@ -91,6 +91,7 @@ class Game(BaseModel):
     score_entry: Literal["participants", "organizer"] = Field(
         "participants", description="Кто вносит счёт"
     )
+    payment_link: str | None = Field(None, description="Ссылка на оплату этой игры в Ziina")
     description: str | None = Field(None, max_length=2000)
 
 
@@ -110,6 +111,9 @@ class GameChanges(BaseModel):
     rounds: int | None = None
     mixed_pairs: bool | None = None
     score_entry: Literal["participants", "organizer"] | None = None
+    payment_link: str | None = Field(
+        None, description="Ссылка на оплату этой игры в Ziina; пустая строка убирает её"
+    )
     description: str | None = Field(None, max_length=2000)
 
 
@@ -177,6 +181,7 @@ def _brief(t: Tournament) -> dict[str, Any]:
         # A game just created still holds the enum members, one read from the database plain strings.
         "levels": f"{UserLevel(t.min_level).value}…{UserLevel(t.max_level).value}",
         "price_aed": settings.get("participation_price_aed"),
+        "payment_link": settings.get("payment_link"),
         "status": t.status.value,
         "players": len(statuses) - statuses.count("waitlisted"),
         "max_players": t.max_participants,
@@ -196,6 +201,7 @@ def _format_settings(game: Game | GameChanges, fmt: str, base: dict[str, Any]) -
         "rounds": game.rounds,
         "mixed_pairs": game.mixed_pairs,
         "score_entry": game.score_entry,
+        "payment_link": game.payment_link,
     }
     return {**base, **{k: v for k, v in changes.items() if v is not None}}
 

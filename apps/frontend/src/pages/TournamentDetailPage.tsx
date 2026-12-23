@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Clock, EllipsisVertical, Flag, LogOut, Megaphone, Play, Share2, Trash2, Trophy, UserCheck, UserPlus } from 'lucide-react'
-import { CreditCard, Wallet } from 'lucide-react'
+import { Banknote, CreditCard, Wallet } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentCheckoutResponse } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -33,6 +33,7 @@ import { RulesConsent, useRules } from '@/components/bloom/RulesConsent'
 import { BloomActionBar, bloomButtonClass } from '@/components/bloom/BloomActionBar'
 import { BloomTournamentInfoCard } from '@/components/bloom/TournamentInfoCard'
 import { LinkedText } from '@/components/ui/LinkedText'
+import { LinkPayment } from '@/components/tournaments/LinkPayment'
 import { tr } from '@/i18n'
 
 // Online card payments (Ziina). An instance without a Ziina account builds
@@ -139,7 +140,9 @@ export function TournamentDetailPage() {
 
   const amountFils = Number(tournamentPrice ?? 0) * 100
   const canPayFromWallet = !!(wallet && wallet.balance >= amountFils)
-  const canPayInApp = hasTournamentPrice && (CARD_PAYMENTS_ENABLED || canPayFromWallet)
+  const offersLink = hasTournamentPrice && !!tournament?.payment_link
+  const canPayInApp = hasTournamentPrice
+    && ((CARD_PAYMENTS_ENABLED && !tournament?.payment_link) || canPayFromWallet)
   const rulesText = useRules()
   const walletApplyFils = wallet && wallet.balance > 0 ? Math.min(wallet.balance, amountFils) : 0
   const cardAmountFils = amountFils - walletApplyFils
@@ -150,7 +153,12 @@ export function TournamentDetailPage() {
       : tournamentPrice
 
   const { mutate: join, isPending: isJoining } = useMutation({
-    mutationFn: () => tournamentsApi.join(tournament!.entry_code),
+    mutationFn: async (cash: boolean | void) => {
+      const joined = await tournamentsApi.join(tournament!.entry_code)
+      // The place is taken either way; the choice can be made again on the page.
+      if (cash) await paymentsApiClient.payInCash(tournament!.id).catch(() => undefined)
+      return joined
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
@@ -161,9 +169,8 @@ export function TournamentDetailPage() {
     if (!tournament) return
     setIsRedirectingToPayment(true)
     try {
-      // From the balance: take the place first, so that nothing is charged
-      // when there is none left.
-      if (canPayFromWallet && !isParticipant) {
+      // Take the place first, so that nothing is charged when there is none left.
+      if (!isParticipant) {
         await tournamentsApi.join(tournament.entry_code)
         const joined = await tournamentsApi.get(tournament.id)
         if (joined.participants?.find((p) => p.user.id === me?.id)?.status !== 'confirmed') {
@@ -179,7 +186,6 @@ export function TournamentDetailPage() {
         result = await paymentsApiClient.tournamentCheckout({
           tournament_id: tournament.id,
           amount: amountFils,
-          currency: 'AED',
           tournament_code: tournament.entry_code,
         })
       } catch (payErr: unknown) {
@@ -513,7 +519,7 @@ export function TournamentDetailPage() {
       // stays the main action.
       if (canPayInApp && myParticipant?.paid === false) {
         return {
-          label: CARD_PAYMENTS_ENABLED ? tr('Оплатить') : tr('Оплатить с баланса'),
+          label: CARD_PAYMENTS_ENABLED && !canPayFromWallet ? tr('Оплатить') : tr('Оплатить с баланса'),
           icon: CreditCard,
           onClick: () => {
             try { tg()?.MainButton?.hide?.() } catch { /* ignore */ }
@@ -972,6 +978,19 @@ export function TournamentDetailPage() {
 
         </div>
 
+        {currentTournament.payment_link && tournamentPrice
+          && myParticipant?.status === 'confirmed' && myParticipant.paid === false
+          && currentTournament.status !== 'cancelled' && (
+          <div className="px-4 mt-5">
+            <LinkPayment
+              tournamentId={currentTournament.id}
+              price={Number(tournamentPrice)}
+              link={currentTournament.payment_link}
+              inReview={!!myParticipant.payment_review}
+              paysCash={!!myParticipant.pays_cash}
+            />
+          </div>
+        )}
         {availableTabs.length > 1 ? (
           <div className={cn('px-4 mt-4 mb-3 flex items-center justify-between gap-3', isBloom && 'mx-4 px-0 mt-5 border-b border-[#6E3A4C]')}>
             <div className={cn('flex items-center min-w-0', isBloom ? 'gap-[26px]' : 'gap-5')}>
@@ -1317,15 +1336,17 @@ export function TournamentDetailPage() {
               <p className="text-tg-accent text-sm font-semibold text-center mb-5">
                 {tr('Оплата будет списана с вашего баланса')}
               </p>
-            ) : !CARD_PAYMENTS_ENABLED ? (
+            ) : !canPayInApp ? (
               <p className="text-tg-muted text-xs text-center mb-5">
-                {tr('Оплата наличными на месте, у организатора турнира')}
+                {currentTournament.payment_link
+                  ? tr('Место закрепится за вами. Ссылка на оплату появится сразу после записи.')
+                  : tr('Оплата наличными на месте, у организатора турнира')}
               </p>
             ) : (
               <p className="text-tg-muted text-xs text-center mb-5">
                 {wallet && wallet.balance > 0
                   ? tr('Доплатите картой оставшуюся сумму')
-                  : tr('Оплатите участие картой, после чего вы будете записаны в турнир')}
+                  : tr('Место закрепится за вами, затем откроется оплата картой')}
               </p>
             )}
 
@@ -1367,10 +1388,11 @@ export function TournamentDetailPage() {
                 {tr('Вы уже записаны. Оплатить можно наличными на месте.')}
               </p>
             ) : (
+              <>
               <button
                 onClick={() => {
                   setShowPaymentModal(false)
-                  join()
+                  join(canPayInApp && offersLink)
                 }}
                 disabled={isJoining}
                 className={cn(
@@ -1379,8 +1401,24 @@ export function TournamentDetailPage() {
                 )}
               >
                 <UserPlus className="h-5 w-5" />
-                {canPayInApp ? tr('Записаться, оплачу на месте') : tr('Записаться')}
+                {canPayInApp
+                  ? tr('Записаться, оплачу на месте')
+                  : offersLink ? tr('Записаться, оплачу по ссылке') : tr('Записаться')}
               </button>
+              {offersLink && !canPayInApp && (
+                <button
+                  onClick={() => {
+                    setShowPaymentModal(false)
+                    join(true)
+                  }}
+                  disabled={isJoining}
+                  className="w-full font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2 bg-tg-card border border-tg-accent text-tg-accent"
+                >
+                  <Banknote className="h-5 w-5" />
+                  {tr('Записаться, оплачу наличными')}
+                </button>
+              )}
+              </>
             )}
 
             <button

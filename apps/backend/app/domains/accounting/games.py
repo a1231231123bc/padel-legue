@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.domains.accounting import service as svc
 from app.domains.accounting.auth import accounting_user
+from app.domains.payments.accounts import MAX_LINK_LENGTH, is_payment_link, recent_links
 from app.models.tournament import Tournament, TournamentFormat, TournamentStatus
 from app.models.user import User, UserLevel
 from app.repositories.tournament import TournamentRepository
@@ -41,9 +42,12 @@ class GamesCreate(BaseModel):
     price_aed: int = Field(ge=1, le=100_000)
     mixed_pairs: bool = False
     score_entry: Literal["participants", "organizer"] = "participants"
+    ziina_account: Literal[1, 2] | None = None
+    # The game's own Ziina link; empty = the club's link or cash.
+    payment_link: str = Field("", max_length=MAX_LINK_LENGTH)
     open_registration: bool = False
 
-    @field_validator("title", "venue_name", mode="before")
+    @field_validator("title", "venue_name", "payment_link", mode="before")
     @classmethod
     def _strip(cls, value: Any) -> Any:
         return value.strip() if isinstance(value, str) else value
@@ -67,7 +71,16 @@ async def last_game(
         "price_aed": svc.price_fils(t) // 100,
         "mixed_pairs": bool((t.format_settings or {}).get("mixed_pairs")),
         "score_entry": (t.format_settings or {}).get("score_entry") or "organizer",
+        "ziina_account": (t.format_settings or {}).get("ziina_account"),
     }
+
+
+@router.get("/payment-links")
+async def payment_links(
+    _: User = Depends(accounting_user), db: AsyncSession = Depends(get_db)
+) -> list[dict[str, Any]]:
+    """Links used before, to pick one instead of pasting it again."""
+    return await recent_links(db)
 
 
 @router.post("", status_code=201)
@@ -77,6 +90,8 @@ async def create_games(
     user: User = Depends(accounting_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, list[int]]:
+    if body.payment_link and not is_payment_link(body.payment_link):
+        raise HTTPException(status_code=400, detail="Нужна ссылка на оплату вида https://pay.ziina.com/…")
     dates = sorted(set(body.dates))
     today = svc.today()
     if dates[0] < today:
@@ -99,6 +114,8 @@ async def create_games(
                     "participation_price_aed": body.price_aed,
                     "mixed_pairs": body.mixed_pairs,
                     "score_entry": body.score_entry,
+                    "ziina_account": body.ziina_account,
+                    "payment_link": body.payment_link,
                 },
             )
             for day in dates

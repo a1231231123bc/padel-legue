@@ -62,15 +62,21 @@ def community_announcement_reply_markup(entry_code: str, lang: str | None = None
 
 
 def card_payments_enabled() -> bool:
-    """Online card payments work only when a Ziina key is configured.
+    """Online card payments work only when Ziina is fully configured.
 
     Without it (e.g. the Bloom instance, cash only) messages must not ask the
     player to pay in the app or show an «Оплатить» button that would fail.
     """
-    return bool(settings.ziina_api_key.strip())
+    return settings.card_payments_ready
 
 
-def pay_instruction(lang: str | None = None) -> str:
+def pay_instruction(lang: str | None = None, *, by_link: bool = False) -> str:
+    if by_link:
+        return tr(
+            "Место за вами. Оплатите по кнопке и пришлите сюда скриншот чека "
+            "или нажмите «Я оплатил(а)». Если заплатите наличными, нажмите «Наличными на месте».",
+            lang,
+        )
     if card_payments_enabled():
         return tr("Оплатите в приложении, чтобы занять место.", lang)
     return tr("Место за вами, оплата наличными на месте.", lang)
@@ -442,6 +448,7 @@ def format_pay_or_decline_dm(
     price_aed: int | float,
     venue_name: str | None = None,
     venue_maps_url: str | None = None,
+    by_link: bool = False,
     lang: str | None = None,
 ) -> str:
     """User-friendly message when participant joined via callback and needs to pay."""
@@ -460,17 +467,28 @@ def format_pay_or_decline_dm(
     lines.extend([
         tr("💰 Участие: {price} AED", lang, price=int(price_aed)),
         "",
-        pay_instruction(lang),
+        pay_instruction(lang, by_link=by_link),
         tr("Если передумали — нажмите «Отказаться».", lang),
     ])
     return "\n".join(lines)
 
 
-def _pay_or_decline_reply_markup(entry_code: str, lang: str | None = None) -> dict:
+def _pay_or_decline_reply_markup(
+    entry_code: str, lang: str | None = None, pay_link: str | None = None
+) -> dict:
     """Two buttons: Отказаться (callback) and Оплатить (web_app preferred for initData, else url).
 
-    Cash-only instances get «Открыть турнир» instead of «Оплатить».
+    Cash-only instances get «Открыть турнир» instead of «Оплатить», games paid
+    by a link get the link.
     """
+    if pay_link:
+        return {"inline_keyboard": [[
+            {"text": tr("Отказаться", lang), "callback_data": f"decline:{entry_code}"[:64]},
+            {"text": tr("Оплатить", lang), "url": pay_link},
+        ], [
+            {"text": tr("Я оплатил(а)", lang), "callback_data": f"rcpt:paid:{entry_code}"[:64]},
+            {"text": tr("Наличными на месте", lang), "callback_data": f"rcpt:cash:{entry_code}"[:64]},
+        ]]}
     has_webapp = bool(settings.webapp_url and settings.webapp_url.strip())
     if not card_payments_enabled():
         open_btn = (
@@ -503,6 +521,7 @@ async def send_pay_or_decline_message(
     chat_id: int,
     text: str,
     entry_code: str,
+    pay_link: str | None = None,
     lang: str | None = None,
 ) -> int | None:
     """Send message with two buttons: Отказаться and Оплатить. Returns message_id if successful."""
@@ -512,7 +531,7 @@ async def send_pay_or_decline_message(
         "text": text,
         "disable_web_page_preview": True,
         "parse_mode": "HTML",
-        "reply_markup": _pay_or_decline_reply_markup(entry_code, lang),
+        "reply_markup": _pay_or_decline_reply_markup(entry_code, lang, pay_link),
     }
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:

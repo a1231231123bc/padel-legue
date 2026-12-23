@@ -6,6 +6,7 @@ Rules:
 - who left after the refund deadline owes the fee like those who played;
 - a future tournament has no debts yet, only the money already received;
 - there is one common cash box: everything received minus everything paid;
+- card payments lie on the club's Ziina accounts, counted apart from the box;
 - cash put on a player's balance is in the box but is not income until a fee is
   taken from the balance.
 """
@@ -95,6 +96,7 @@ class Totals:
     unpaid: int = 0
     by_category: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     cash: int = 0  # received minus paid
+    ziina: dict[int, int] = field(default_factory=lambda: defaultdict(int))  # by account
 
     @property
     def income(self) -> int:
@@ -124,7 +126,11 @@ def summarize(
     t = Totals()
     paid: dict[int | None, list[int]] = defaultdict(list)
     for e in entries:
+        if e.ziina_account:
+            t.ziina[e.ziina_account] += e.amount
         if e.kind in (DEPOSIT, PAYOUT):
+            if e.ziina_account:
+                continue
             t.cash += e.amount if e.kind == DEPOSIT else -e.amount
             continue
         if e.kind == EXPENSE:
@@ -140,8 +146,8 @@ def summarize(
             paid[e.player_id].append(e.amount)
         else:
             t.other_income += e.amount
-        if e.from_balance:
-            continue  # the cash came in with the deposit
+        if e.from_balance or e.ziina_account:
+            continue  # came in with the deposit, or not in cash at all
         if e.is_paid:
             t.cash += e.amount
         else:
@@ -168,6 +174,7 @@ def snapshot(e: AccountingEntry) -> dict[str, Any]:
         "amount": e.amount,
         "is_paid": e.is_paid,
         "from_balance": e.from_balance,
+        "ziina_account": e.ziina_account,
         "occurred_on": e.occurred_on.isoformat(),
         "due_on": e.due_on.isoformat() if e.due_on else None,
         "has_receipt": e.has_receipt,
@@ -204,12 +211,12 @@ async def fees_left(db: AsyncSession, tournament: Tournament) -> dict[int, int]:
     """
     price = price_fils(tournament)
     paid: dict[int, list[int]] = defaultdict(list)
-    from_balance: set[int] = set()
+    booked: set[int] = set()
     for e in await load_entries(db, tournament.id):
         if e.kind == FEE and e.player_id is not None:
             paid[e.player_id].append(e.amount)
-            if e.from_balance:
-                from_balance.add(e.player_id)
+            if e.from_balance or e.ziina_account:
+                booked.add(e.player_id)
     left = {player_id: fee_due(price, amounts) for player_id, amounts in paid.items()}
     in_app = await db.scalars(
         select(Payment.user_id).where(
@@ -219,8 +226,8 @@ async def fees_left(db: AsyncSession, tournament: Tournament) -> dict[int, int]:
         )
     )
     for player_id in in_app:
-        # A card payment has no entry in the books and always covers the fee.
-        if player_id not in from_balance:
+        # Card payments made before they got into the books always cover the fee.
+        if player_id not in booked:
             left[player_id] = 0
     return left
 
@@ -230,13 +237,15 @@ async def has_entries(
 ) -> bool:
     """Money is recorded for the game, so it must not be deleted.
 
-    Fees taken from balances can be left out where deleting returns them.
+    Fees paid in the app can be left out where deleting returns them.
     """
     query = select(AccountingEntry.id).where(
         AccountingEntry.tournament_id == tournament_id, AccountingEntry.deleted_at.is_(None)
     )
     if besides_balance_fees:
-        query = query.where(AccountingEntry.from_balance.is_(False))
+        query = query.where(
+            AccountingEntry.from_balance.is_(False), AccountingEntry.ziina_account.is_(None)
+        )
     return await db.scalar(query.limit(1)) is not None
 
 

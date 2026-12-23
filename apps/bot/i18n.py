@@ -103,4 +103,10 @@ EN: dict[str, str] = {
     "Вход в бухгалтерию на сайте. Какое число сейчас у вас на экране?\n\nЕсли вы не открывали сайт, нажмите «Это не я».":
         "Signing in to the accounting site. Which number is on your screen?\n\nIf you didn't open the site, tap “Not me”.",
     "Это не я": "Not me",
+    # receipts
+    "Не удалось обработать чек. Попробуйте позже.": "Could not process the receipt. Please try again later.",
+    "Пришлите сюда фото, скриншот или PDF чека. На нём должны быть видны сумма, валюта и дата.":
+        "Send a photo, screenshot or PDF of the receipt here. The amount, currency and date must be visible.",
+    "Нужен чек: фото, скриншот или PDF.": "Please send a receipt: a photo, screenshot or PDF.",
+    "Файл больше 10 МБ. Пришлите скриншот чека.": "The file is over 10 MB. Send a screenshot of the receipt.",
 }

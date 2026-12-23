@@ -8,7 +8,9 @@ from app.domains.accounting.models import (
 from app.domains.assistant.models import AssistantClient, AssistantConnection, AssistantToken
 from app.domains.payments.models import (
     Payment,
+    PaymentReceipt,
     PaymentStatus,
+    ReceiptStatus,
     TransactionType,
     UserWallet,
     WalletTransaction,
@@ -36,7 +38,7 @@ __all__ = [
     "Outbox", "OutboxStatus",
     "Tournament", "TournamentParticipant",
     "TournamentMatch", "TournamentFormat", "TournamentStatus", "MatchStatus",
-    "Payment", "PaymentStatus",
+    "Payment", "PaymentStatus", "PaymentReceipt", "ReceiptStatus",
     "TransactionType", "UserWallet", "WalletTransaction",
     "RatingChange", "SiteText",
     "AccountingBook", "AccountingChange", "AccountingEntry", "LateLeave", "WebSession",

@@ -1,20 +1,6 @@
-import type { MouseEvent } from 'react'
-import { tg } from '@/lib/telegram'
+import { openLink } from '@/lib/telegram'
 
 const URL_RE = /(https?:\/\/[^\s<>"]+)/
-
-/** Telegram ignores plain links in some clients, so hand them to its own API. */
-function openLink(e: MouseEvent, url: string) {
-  const webapp = tg()
-  if (!webapp?.openLink) return // the browser follows the href
-  try {
-    if (/^https?:\/\/t\.me\//.test(url) && webapp.openTelegramLink) webapp.openTelegramLink(url)
-    else webapp.openLink(url)
-    e.preventDefault()
-  } catch {
-    // the browser follows the href
-  }
-}
 
 /** Plain text in which web addresses can be tapped. */
 export function LinkedText({ text }: { text: string }) {

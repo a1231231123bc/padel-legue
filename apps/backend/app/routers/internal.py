@@ -8,16 +8,20 @@ a tournament is cancelled in the same DB transaction.
 """
 
 import logging
-from typing import Literal
+from collections.abc import Callable
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
+from app.domains.payments.accounts import pay_link
+from app.domains.payments.services import receipts
 from app.domains.payments.services.balance import return_all_fees
 from app.domains.payments.services.leave_refund import leave_money_text, refund_on_leave
+from app.domains.payments.services.post_payment import edit_tournament_pay_dm_to_paid
 from app.domains.payments.services.wallet_reconcile import (
     find_mismatches,
 )
@@ -25,6 +29,7 @@ from app.domains.payments.services.wallet_reconcile import (
     summary as wallet_summary,
 )
 from app.i18n import Msg, lang_of, normalize_lang, tr, use_user_language
+from app.models.user import User
 from app.repositories.court import CourtRepository
 from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
@@ -263,6 +268,7 @@ async def join_from_callback(
                 price_aed=price,
                 venue_name=tournament.venue_name,
                 venue_maps_url=venue_maps_url,
+                by_link=pay_link(tournament) is not None,
                 lang=lang,
             )
             await notif_repo.create_many(
@@ -276,6 +282,7 @@ async def join_from_callback(
                 chat_id=user.telegram_id,
                 text=dm_text,
                 entry_code=tournament.entry_code,
+                pay_link=pay_link(tournament),
                 lang=lang,
             )
             if msg_id:
@@ -459,6 +466,131 @@ async def edit_tournament_pay_dm(
         lang=lang_of(user),
     )
     return {"ok": True, "edited": True, "sent_new": True}
+
+
+# ── Receipts of payments by the club's link ─────────────────────
+
+
+class ReceiptBody(BaseModel):
+    telegram_id: int
+    file_id: Annotated[str, Field(max_length=255)]
+    file_kind: Literal["photo", "document"]
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    text: Annotated[str, Field(max_length=20_000)]
+
+
+class ReceiptGameBody(BaseModel):
+    telegram_id: int
+    receipt_id: int
+    tournament_id: int
+
+
+class PaidClaimBody(BaseModel):
+    telegram_id: int
+    tournament_code: str
+
+
+class ReceiptDecisionBody(BaseModel):
+    telegram_id: int
+    receipt_id: int
+    action: Literal["accept", "reject", "undo"]
+
+
+async def _bot_user(db: AsyncSession, telegram_id: int) -> User:
+    user = await UserRepository(db).get_by_telegram_id(telegram_id)
+    use_user_language(user)
+    if user is None:
+        raise HTTPException(
+            status_code=404, detail=tr("Сначала откройте приложение и запишитесь на игру.")
+        )
+    return user
+
+
+async def _receipt_answer(db: AsyncSession, user: User, outcome: receipts.Outcome) -> dict:
+    lang = lang_of(user)
+    await db.commit()
+    if outcome.paid:  # Telegram may be slow: after the commit, holding no locks
+        user_id, tournament_id = outcome.paid
+        await edit_tournament_pay_dm_to_paid(
+            db, user_id=user_id, tournament_id=tournament_id, or_send=False
+        )
+    return {
+        "text": outcome.text,
+        "buttons": [{"text": label, "data": data} for label, data in outcome.choices],
+        "language": lang,
+    }
+
+
+@router.post("/receipts")
+async def receive_receipt(
+    body: ReceiptBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """A player sent the bot a picture or a PDF; ``text`` is what the bot read on it."""
+    user = await _bot_user(db, body.telegram_id)
+    file = receipts.SentFile(body.file_id, body.file_kind, body.sha256, body.text)
+    return await _receipt_answer(db, user, await receipts.submit(db, user, file))
+
+
+@router.post("/receipts/paid")
+async def claim_paid(
+    body: PaidClaimBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """«Я оплатил» under the message about the sign-up."""
+    return await _about_the_fee(db, body, receipts.claim)
+
+
+@router.post("/receipts/cash")
+async def choose_cash(
+    body: PaidClaimBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """«Наличными на месте» under the message about the sign-up."""
+    return await _about_the_fee(db, body, receipts.pay_in_cash)
+
+
+async def _about_the_fee(db: AsyncSession, body: PaidClaimBody, action: Callable) -> dict:
+    user = await _bot_user(db, body.telegram_id)
+    tournament = await TournamentRepository(db).get_by_code(body.tournament_code.upper())
+    if tournament is None:
+        raise HTTPException(status_code=404, detail=tr("Турнир не найден"))
+    try:
+        outcome = await action(db, user, tournament)
+    except receipts.ReceiptError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    return await _receipt_answer(db, user, outcome)
+
+
+@router.post("/receipts/game")
+async def choose_receipt_game(
+    body: ReceiptGameBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    user = await _bot_user(db, body.telegram_id)
+    try:
+        outcome = await receipts.choose_game(db, user, body.receipt_id, body.tournament_id)
+    except receipts.ReceiptError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    return await _receipt_answer(db, user, outcome)
+
+
+@router.post("/receipts/decide")
+async def decide_receipt(
+    body: ReceiptDecisionBody,
+    _: None = Depends(_verify_bot_secret),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    user = await _bot_user(db, body.telegram_id)
+    try:
+        outcome = await receipts.decide(db, user, body.receipt_id, body.action)
+    except receipts.ReceiptError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    return await _receipt_answer(db, user, outcome)
 
 
 # ── Wallet reconciliation (audit / pre-ledger preflight) ────────

@@ -34,6 +34,10 @@ export interface TournamentParticipant {
   group_no?: number | null
   status: 'confirmed' | 'waitlisted' | 'invited'
   paid?: boolean // true/false when tournament has price; undefined when free
+  /** Paid by the link, an admin has yet to confirm. */
+  payment_review?: boolean
+  /** Chose cash on site in a game with a payment link. */
+  pays_cash?: boolean
 }
 
 export interface LevelGroup {
@@ -98,6 +102,8 @@ export interface Tournament {
   min_level: Level
   max_level: Level
   format_settings: Record<string, number | string | boolean>
+  /** Pay by this link and send the bot a receipt. null: in the app or in cash. */
+  payment_link?: string | null
   refund_deadline_hours: number
   refund_until: string | null
   level_groups?: LevelGroup[]

@@ -15,6 +15,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -86,6 +87,8 @@ class Tournament(Base):
     attendance_reported_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Set once the players got the reminder (see app/services/game_reminder.py).
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Champion = winning team after a bracket completes. For team formats it's
     # ``[player_id, partner_id]``; for solo formats (king of court) it's
     # ``[player_id]``. Nullable until the tournament finishes.
@@ -124,6 +127,10 @@ class TournamentParticipant(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default=ParticipantStatus.confirmed.value)
     waitlisted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     pay_dm_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Chose cash on site in a game paid by a link. Only an intention: the fee stays due.
+    pays_cash: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     attendance_requested_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

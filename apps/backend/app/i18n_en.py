@@ -22,6 +22,15 @@ EN: dict[str, str] = {
     "участник": "a player",
     "{day} в {time}": "{day} at {time}",
     "⏰ Скоро игра: <b>{title}</b>": "⏰ Game coming up: <b>{title}</b>",
+    "💳 Взнос {amount} AED ещё не оплачен.": "💳 Your {amount} AED fee is not paid yet.",
+    "💳 Организатор проверяет вашу оплату.": "💳 The organizer is checking your payment.",
+    "Оплатите по кнопке и пришлите сюда скриншот чека. Можно и наличными на месте.":
+        "Pay with the button and send a screenshot of the receipt here. Cash on site works too.",
+    "💵 Взнос {amount} AED: вы выбрали наличные на месте.": "💵 {amount} AED fee: you chose cash on site.",
+    "Наличными на месте": "Cash on site",
+    "Хорошо, {amount} AED наличными на месте. Передумаете, оплатите по ссылке.":
+        "OK, {amount} AED in cash on site. If you change your mind, pay by the link.",
+    "Оплатить можно на месте.": "You can pay on site.",
     "Подтвердите, что придёте.": "Please confirm you're coming.",
     "Подтверждение уже закрыто": "Confirmation is closed",
     "Вы не записаны на этот турнир": "You're not signed up for this tournament",
@@ -110,6 +119,10 @@ EN: dict[str, str] = {
     "Взнос этого игрока уже отмечен": "This player's fee is already recorded as paid",
     "Игра отменена, платить за неё не нужно": "The game is cancelled, there is nothing to pay",
     "На балансе не хватает денег": "Not enough money on the balance",
+    "Оплата картой зачислена на ваш баланс": "Your card payment is on your balance",
+    "{amount} AED на балансе: их можно потратить на следующие игры.": "{amount} AED is on your balance: use it for your next games.",
+    "Оплата картой сейчас недоступна": "Card payments are not available right now",
+    "За эту игру платить не нужно": "This game is free of charge",
     "Сначала запишитесь на турнир": "Sign up for the tournament first",
     "С баланса списан взнос за турнир «{title}»: {amount} AED.": "The fee for “{title}” was taken from your balance: {amount} AED.",
     "На балансе: {balance} AED.": "Balance: {balance} AED.",
@@ -130,4 +143,91 @@ EN: dict[str, str] = {
     "В следующих раундах уже есть результаты, завершить после этого раунда нельзя": "Later rounds already have results, so the tournament cannot end after this round",
     "⏱ Последний раунд: {title}": "⏱ Last round: {title}",
     "Организатор завершает турнир после раунда {n}": "The organizer is ending the tournament after round {n}",
+    "Место за вами. Оплатите по кнопке и пришлите сюда скриншот чека или нажмите «Я оплатил(а)». Если заплатите наличными, нажмите «Наличными на месте».":
+        "Your spot is booked. Pay with the button, then send a screenshot of the receipt here or tap “I've paid”. If you will pay in cash, tap “Cash on site”.",
+    "У вас нет игр, за которые нужно прислать чек. Если вы уже заплатили, напишите организатору.":
+        "You have no games that need a receipt. If you have already paid, message the organizer.",
+    "За какую игру этот чек?":
+        "Which game is this receipt for?",
+    "Чек не найден":
+        "Receipt not found",
+    "Этот чек уже обработан":
+        "This receipt has already been handled",
+    "За эту игру платить уже не нужно":
+        "There is nothing left to pay for this game",
+    "валюта {got} вместо AED":
+        "the currency is {got}, not AED",
+    "на чеке {got} AED, а нужно {due} AED":
+        "the receipt says {got} AED, the fee is {due} AED",
+    "на чеке {got}, а нужно {due} AED":
+        "the receipt says {got}, the fee is {due} AED",
+    "сумма верная, валюта не читается":
+        "the amount is right, the currency can't be read",
+    "сумма не читается":
+        "the amount can't be read",
+    "дата на чеке {day}":
+        "the receipt is dated {day}",
+    "дата не читается":
+        "the date can't be read",
+    "на чеке есть слово «{word}»":
+        "the receipt says “{word}”",
+    "такой чек уже присылали: {name}":
+        "this receipt was already sent by {name}",
+    "Этот чек уже у организатора на проверке.":
+        "The organizer is already checking this receipt.",
+    "✅ Чек принят, взнос за «{title}» оплачен.":
+        "✅ Receipt accepted, the fee for “{title}” is paid.",
+    "Чек получен. Организатор проверит его, и я пришлю ответ.":
+        "Receipt received. The organizer will check it and I'll let you know.",
+    "Что не сошлось: {list}.":
+        "What doesn't match: {list}.",
+    "✅ Чек сошёлся, взнос отмечен":
+        "✅ Receipt matches, the fee is recorded",
+    "🧾 Проверьте чек":
+        "🧾 Please check the receipt",
+    "Получатель на чеке: {name}": "Paid to, on the receipt: {name}",
+    "Не сошлось:":
+        "Doesn't match:",
+    "Отменить":
+        "Undo",
+    "Принять":
+        "Accept",
+    "Отклонить":
+        "Reject",
+    "Решать по чекам могут только админы":
+        "Only admins can decide on receipts",
+    "бот":
+        "the bot",
+    "Чек уже принят: {name}":
+        "Already accepted by {name}",
+    "Чек уже отклонён: {name}":
+        "Already rejected by {name}",
+    "Взнос уже отмечен, учёт закрыт или игрок не в игре. Проверьте взносы в бухгалтерии.":
+        "The fee is already recorded, the books are closed or the player is not in the game. Check the fees in accounting.",
+    "✅ Принял(а) {name}":
+        "✅ Accepted by {name}",
+    "❌ Отклонил(а) {name}":
+        "❌ Rejected by {name}",
+    "❌ Организатор не подтвердил оплату за «{title}», взнос не засчитан. Проверьте оплату и пришлите чек ещё раз или напишите организатору.":
+        "❌ The organizer did not confirm the payment for “{title}”, the fee is not counted. Check the payment and send the receipt again, or message the organizer.",
+    "Учёт этой игры закрыт, сначала откройте его":
+        "The books of this game are closed, reopen them first",
+    "Этот взнос уже вернули на баланс игрока. Спишите его в разделе «Балансы».":
+        "This fee was already returned to the player's balance. Take it off under “Balances”.",
+    "Сначала откройте приложение и запишитесь на игру.":
+        "First open the app and sign up for a game.",
+    "✅ Оплата подтверждена, взнос за «{title}» засчитан.":
+        "✅ Payment confirmed, the fee for “{title}” is counted.",
+    "Я оплатил(а)":
+        "I've paid",
+    "не видно, кому заплатили":
+        "it's not clear who was paid",
+    "получатель «{name}»":
+        "it was paid to “{name}”",
+    "Организатор уже проверяет вашу оплату.":
+        "The organizer is already checking your payment.",
+    "Спасибо! Организатор проверит оплату, и я пришлю ответ. Быстрее будет, если прислать сюда скриншот чека.":
+        "Thank you! The organizer will check the payment and I'll let you know. It's faster if you send a screenshot of the receipt here.",
+    "💬 Игрок нажал «Я оплатил», чека нет. Проверьте в Ziina":
+        "💬 The player tapped “I've paid”, no receipt. Please check in Ziina",
 }

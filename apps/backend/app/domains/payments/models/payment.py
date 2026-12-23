@@ -37,6 +37,11 @@ class Payment(Base):
         String(128), unique=True, nullable=False, index=True
     )
 
+    # Which of the club's Ziina accounts got the money (settings.ziina_accounts).
+    ziina_account: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
+
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
     wallet_amount: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     wallet_debited_at: Mapped[datetime | None] = mapped_column(

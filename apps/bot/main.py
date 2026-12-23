@@ -18,6 +18,7 @@ from handlers.group_chat import router as group_chat_router
 from handlers.join_callback import router as join_callback_router
 from handlers.language import router as language_router
 from handlers.link import router as link_router
+from handlers.receipts import router as receipts_router
 from handlers.web_login import router as web_login_router
 
 
@@ -50,7 +51,8 @@ async def main() -> None:
     dp.include_router(link_router)
     dp.include_router(group_chat_router)
     dp.include_router(web_login_router)
-    dp.include_router(language_router)  # after web_login: it owns /start login_…
+    dp.include_router(receipts_router)
+    dp.include_router(language_router)  # after those with their own /start links
 
     await add_language_command(bot)
     logger.info("Starting PadelBook Bot...")

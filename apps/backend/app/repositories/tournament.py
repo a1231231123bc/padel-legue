@@ -181,6 +181,7 @@ class TournamentRepository:
         if (tournament.date, tournament.start_time) != (booking_date, start_time):
             # Answers were given for the old time: ask again.
             tournament.attendance_reported_at = None
+            tournament.reminded_at = None
             for p in tournament.participants:
                 p.attendance_requested_at = None
                 p.attendance_confirmed_at = None
@@ -545,6 +546,7 @@ class TournamentRepository:
         participant.group_no = None
         participant.seed = None
         # The new player has to answer for themselves.
+        participant.pays_cash = False
         participant.attendance_requested_at = None
         participant.attendance_confirmed_at = None
         await self._db.commit()
@@ -1355,7 +1357,9 @@ class TournamentRepository:
             settings['score_entry'] = raw['score_entry']
         if raw.get('refund_deadline_hours') is not None:
             settings['refund_deadline_hours'] = int(raw['refund_deadline_hours'])
-        for key in ('announcement_text', 'announcement_image'):
+        if raw.get('ziina_account'):
+            settings['ziina_account'] = int(raw['ziina_account'])
+        for key in ('announcement_text', 'announcement_image', 'payment_link'):
             if raw.get(key):
                 settings[key] = raw[key]
         return settings

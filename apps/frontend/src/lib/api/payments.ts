@@ -1,3 +1,4 @@
+import type { RecentLink } from '@/lib/paymentLink'
 import { paymentsApi } from '@/lib/apiClient'
 
 export interface PaymentCreateResponse {
@@ -54,7 +55,21 @@ export interface PaymentStatusResponse {
   created_at: string
 }
 
+/** A Ziina account of the club; the admin picks one for each game. */
+export interface ZiinaAccount {
+  no: number
+  title: string
+}
+
 export const paymentsApiClient = {
+  /** «Я оплатил(а)» after paying by the club's link: an admin is asked to confirm. */
+  paidByLink: (tournamentId: number) =>
+    paymentsApi.post<{ text: string }>('/payments/paid-by-link', { tournament_id: tournamentId }).then((r) => r.data),
+  /** «Наличными на месте» in a game with a payment link: the admins see it, the fee stays due. */
+  payInCash: (tournamentId: number) =>
+    paymentsApi.post<{ text: string }>('/payments/pay-in-cash', { tournament_id: tournamentId }).then((r) => r.data),
+  recentLinks: () => paymentsApi.get<RecentLink[]>('/payments/links').then((r) => r.data),
+  ziinaAccounts: () => paymentsApi.get<ZiinaAccount[]>('/payments/accounts').then((r) => r.data),
   createPayment: (bookingId: number) =>
     paymentsApi
       .post<PaymentCreateResponse>('/payments/create', { booking_id: bookingId })
@@ -62,7 +77,6 @@ export const paymentsApiClient = {
   tournamentCheckout: (params: {
     tournament_id: number
     amount: number
-    currency?: string
     tournament_code?: string
   }) =>
     paymentsApi
