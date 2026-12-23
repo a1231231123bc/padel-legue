@@ -377,6 +377,69 @@ class TournamentRepository:
         refreshed = await self.get(tournament.id)
         return refreshed or tournament, current_round
 
+    async def repeat_round(
+        self, tournament: Tournament, *, round_no: int, last_round: int, group_no: int | None = None
+    ) -> Tournament:
+        """Fixed pairs: play the matches of ``round_no`` once more as a new last round.
+
+        A finished game becomes active again. ``last_round`` is the last round
+        the organizer saw, so a double tap does not add two rounds.
+        Raises ``ValueError`` with a user-facing message when not allowed.
+        """
+        await self._lock_tournament(tournament.id)
+        await self._db.refresh(tournament, ['status', 'matches'])
+        if tournament.status not in {TournamentStatus.active, TournamentStatus.completed}:
+            raise ValueError('Добавить раунд можно только в начатую игру')
+        if groups_of(tournament):
+            group = group_by_no(tournament, group_no)
+            fmt = TournamentFormat(group['format']) if group else None
+        else:
+            group_no, fmt = None, tournament.format
+        if fmt != TournamentFormat.round_robin:
+            raise ValueError('Добавить раунд можно только в круговой игре')
+        if self._is_overdue(tournament):
+            raise ValueError('Игра закончилась слишком давно, раунд уже не добавить')
+
+        mine = [m for m in tournament.matches if m.group_no == group_no]
+        source = [m for m in mine if m.round == round_no]
+        if not source:
+            raise ValueError('Такого раунда нет')
+        if max(m.round for m in mine) != last_round:
+            raise ValueError('Раунды уже изменились, откройте игру заново')
+
+        for m in source:
+            self._db.add(TournamentMatch(
+                tournament_id=tournament.id,
+                court_id=m.court_id,
+                court_number=m.court_number,
+                group_no=group_no,
+                round=last_round + 1,
+                match_number=m.match_number,
+                scheduled_time=None,
+                team1_player1_id=m.team1_player1_id,
+                team1_player2_id=m.team1_player2_id,
+                team2_player1_id=m.team2_player1_id,
+                team2_player2_id=m.team2_player2_id,
+                status=MatchStatus.scheduled,
+            ))
+        tournament.status = TournamentStatus.active
+        tournament.completed_at = None
+        tournament_id = tournament.id
+        await self._db.commit()
+        self._db.expire_all()
+        return await self.get(tournament_id)  # type: ignore[return-value]
+
+    @staticmethod
+    def _is_overdue(tournament: Tournament) -> bool:
+        """2h past the planned start: the scheduler closes such a game by itself."""
+        try:
+            start = datetime.fromisoformat(f"{tournament.date}T{tournament.start_time}".replace('Z', '+00:00'))
+        except (ValueError, TypeError):
+            return False
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=UTC)
+        return datetime.now(UTC) >= start + timedelta(hours=2)
+
     async def maybe_auto_complete_if_overdue(self, tournament: Tournament) -> bool:
         """If tournament is active and 2h past planned start, set to completed. Return True if updated."""
         if tournament.status != TournamentStatus.active:

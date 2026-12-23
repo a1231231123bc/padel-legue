@@ -38,6 +38,7 @@ from app.schemas.tournament import (
     AnnouncementTextResponse,
     ManualParticipantAddRequest,
     MatchResponse,
+    RepeatRoundRequest,
     ReplaceParticipantRequest,
     ScoreEntryRequest,
     StartTournamentRequest,
@@ -1076,6 +1077,29 @@ async def finish_after_current_round(
         )
     leaderboard = repo.compute_leaderboard(tournament)
     return _to_response(tournament, leaderboard=leaderboard)
+
+
+@router.post('/{tournament_id}/repeat-round', response_model=TournamentDetailResponse)
+async def repeat_round(
+    tournament_id: int,
+    body: RepeatRoundRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    """Fixed pairs: add one more round with the matches of an earlier one."""
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    try:
+        tournament = await repo.repeat_round(
+            tournament, round_no=body.round, last_round=body.last_round, group_no=body.group_no
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=tr(str(exc)))
+    return _to_response(tournament, leaderboard=repo.compute_leaderboard(tournament))
 
 
 @router.post('/{tournament_id}/participants/{user_id}/kick', response_model=TournamentResponse)

@@ -260,6 +260,13 @@ class SubmitScoreRequest(BaseModel):
         return v
 
 
+class RepeatRoundRequest(BaseModel):
+    """Body for POST /tournaments/{id}/repeat-round."""
+    round: int = Field(ge=1)
+    last_round: int = Field(ge=1, description='The last round the organizer saw')
+    group_no: int | None = None
+
+
 class StartTournamentRequest(BaseModel):
     """Optional body for POST /tournaments/{id}/start."""
     court_numbers: list[int] | None = Field(

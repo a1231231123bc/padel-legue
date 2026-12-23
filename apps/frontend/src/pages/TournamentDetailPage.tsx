@@ -24,6 +24,7 @@ import { MatchesSection } from './tournament-detail/MatchesSection'
 import { LeaderboardSection } from './tournament-detail/LeaderboardSection'
 import { ChampionBanner } from './tournament-detail/ChampionBanner'
 import { DeleteTournamentDialog } from '@/components/tournaments/DeleteTournamentDialog'
+import { AddRound } from '@/components/bloom/AddRound'
 import { GroupTabs } from '@/components/bloom/LevelGroups'
 import { groupTournament } from '@/lib/levelGroups'
 import { BLOOM, isBloom } from '@/lib/theme'
@@ -1127,6 +1128,13 @@ export function TournamentDetailPage() {
               if (!window.confirm(tr('Объявить walkover? Команда-победитель получит проход дальше без счёта.'))) return
               walkoverMutation.mutate({ matchId, winnerTeam })
             }}
+          />
+        )}
+        {isBloom && tab === 'matches' && currentTournament && canCorrectScores && (
+          <AddRound
+            key={`add-${shownGroup?.no}`}
+            tournament={shownTournament ?? currentTournament}
+            groupNo={shownGroup?.no}
           />
         )}
 

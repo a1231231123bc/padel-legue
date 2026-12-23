@@ -153,6 +153,11 @@ EN: dict[str, str] = {
     "За вами остался неоплаченный взнос. Сначала передайте его организатору.":
         "You still have an unpaid entry fee. Pay the organizer first.",
     "Завершить можно только идущий турнир": "Only a running tournament can be finished",
+    "Добавить раунд можно только в начатую игру": "A round can be added only to a started game",
+    "Добавить раунд можно только в круговой игре": "A round can be added only to a round robin game",
+    "Игра закончилась слишком давно, раунд уже не добавить": "The game ended too long ago to add a round",
+    "Такого раунда нет": "There is no such round",
+    "Раунды уже изменились, откройте игру заново": "The rounds have changed, open the game again",
     "Турнир на выбывание нельзя завершить досрочно": "A knockout tournament cannot be finished early",
     "В турнире ещё нет матчей": "The tournament has no matches yet",
     "В следующих раундах уже есть результаты, завершить после этого раунда нельзя": "Later rounds already have results, so the tournament cannot end after this round",
