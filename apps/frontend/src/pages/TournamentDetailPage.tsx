@@ -25,7 +25,6 @@ import { LeaderboardSection } from './tournament-detail/LeaderboardSection'
 import { ChampionBanner } from './tournament-detail/ChampionBanner'
 import { DeleteTournamentDialog } from '@/components/tournaments/DeleteTournamentDialog'
 import { AddRound } from '@/components/bloom/AddRound'
-import { NoShow } from '@/components/bloom/NoShow'
 import { GroupTabs } from '@/components/bloom/LevelGroups'
 import { groupTournament } from '@/lib/levelGroups'
 import { BLOOM, isBloom } from '@/lib/theme'
@@ -1132,9 +1131,6 @@ export function TournamentDetailPage() {
             participantsEnterScores={isBloom ? bloomOptions.scoreEntry === 'participants' : undefined}
             onWalkover={declareWalkover}
           />
-        )}
-        {isBloom && tab === 'matches' && currentTournament && canModerateMatches && (
-          <NoShow tournament={shownTournament ?? currentTournament} onWalkover={declareWalkover} />
         )}
         {isBloom && tab === 'matches' && currentTournament && canCorrectScores && (
           <AddRound
