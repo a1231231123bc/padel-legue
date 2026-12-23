@@ -11,6 +11,7 @@ import datetime as dt
 from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
+from uuid import uuid4
 
 from fastapi import BackgroundTasks, HTTPException
 from mcp.server import MCPServer
@@ -27,6 +28,8 @@ from starlette.applications import Starlette
 from app import database
 from app.domains.accounting.auth import is_admin
 from app.domains.assistant.oauth import SCOPE, OAuthProvider, public_url, server_url
+from app.domains.journal.origin import Origin, acting_as, set_actor
+from app.domains.journal.record import record_request
 from app.domains.tournaments.timeutil import tournament_tz
 from app.models.tournament import (
     Tournament,
@@ -140,19 +143,29 @@ class SetScore(BaseModel):
 async def _session() -> AsyncIterator[tuple[AsyncSession, User]]:
     """A database session and the admin; errors become text for the assistant."""
     token = get_access_token()
-    async with database.AsyncSessionFactory() as db:
-        user = await db.get(User, int(token.subject)) if token and token.subject else None
-        if user is None or not is_admin(user):
-            raise ToolError("Доступ только для администраторов")
-        try:
-            yield db, user
-            await db.commit()
-        except HTTPException as exc:
-            await db.rollback()
-            raise ToolError(str(exc.detail)) from exc
-        except ValidationError as exc:
-            await db.rollback()
-            raise ToolError("; ".join(e["msg"] for e in exc.errors())) from exc
+    # An id of its own: one connection serves many calls.
+    origin = Origin("assistant", uuid4().hex[:16])
+    try:
+        with acting_as(origin):
+            async with database.AsyncSessionFactory() as db:
+                user = await db.get(User, int(token.subject)) if token and token.subject else None
+                if user is None or not is_admin(user):
+                    raise ToolError("Доступ только для администраторов")
+                await set_actor(db, user)
+                try:
+                    yield db, user
+                    await db.commit()
+                except HTTPException as exc:
+                    await db.rollback()
+                    raise ToolError(str(exc.detail)) from exc
+                except ValidationError as exc:
+                    await db.rollback()
+                    raise ToolError("; ".join(e["msg"] for e in exc.errors())) from exc
+    except ToolError as exc:
+        origin.refusal = str(exc)
+        with acting_as(origin):
+            await record_request(origin, 400, {"path": "assistant", "refusal": origin.refusal})
+        raise
 
 
 def _today() -> dt.date:

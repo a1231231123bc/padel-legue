@@ -20,6 +20,7 @@ from handlers.language import router as language_router
 from handlers.link import router as link_router
 from handlers.receipts import router as receipts_router
 from handlers.web_login import router as web_login_router
+from journal import IncomingJournal, OutgoingJournal, worker
 
 
 async def add_language_command(bot: Bot) -> None:
@@ -45,6 +46,10 @@ async def main() -> None:
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     dp = Dispatcher()
+    if bot_settings.bot_secret:
+        dp.update.outer_middleware(IncomingJournal())
+        bot.session.middleware(OutgoingJournal())
+        journal_task = asyncio.create_task(worker())  # noqa: F841 — keeps the task alive
     dp.include_router(join_callback_router)
     dp.include_router(decline_callback_router)
     dp.include_router(attendance_callback_router)

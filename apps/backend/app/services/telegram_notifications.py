@@ -7,6 +7,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 
 from app.config import settings
+from app.domains.journal.record import record_bot_message
 from app.i18n import resolve_lang, tr
 
 logger = logging.getLogger(__name__)
@@ -127,6 +128,13 @@ def _link_preview(image_url: str | None) -> dict[str, object]:
     return {"url": image_url, "prefer_large_media": True, "show_above_text": True}
 
 
+def _why(exc: Exception) -> str:
+    """For the journal. The exception's own text may hold the URL with the bot token."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code}: {exc.response.text[:300]}"
+    return type(exc).__name__
+
+
 async def send_telegram_message(
     *,
     chat_id: int,
@@ -170,9 +178,11 @@ async def send_telegram_message(
             response.raise_for_status()
             data = response.json()
             if data.get("ok") and "result" in data:
+                await record_bot_message("send", chat_id, text)
                 return int(data["result"].get("message_id"))
-    except Exception:
+    except Exception as exc:
         logger.exception("Failed to send Telegram message to chat_id=%s", chat_id)
+        await record_bot_message("send", chat_id, text, _why(exc))
     return None
 
 
@@ -200,8 +210,10 @@ async def edit_telegram_message(
         async with httpx.AsyncClient(timeout=8.0) as client:
             response = await client.post(api_url, json=payload)
             response.raise_for_status()
-    except Exception:
+        await record_bot_message("edit", chat_id, text)
+    except Exception as exc:
         logger.exception("Failed to edit Telegram message chat_id=%s msg_id=%s", chat_id, message_id)
+        await record_bot_message("edit", chat_id, text, _why(exc))
 
 
 def _announcement_facts(tournament, lang: str | None) -> tuple[str, str, str]:
@@ -317,7 +329,11 @@ async def delete_telegram_message(*, chat_id: int, message_id: int) -> None:
     except httpx.HTTPError as exc:
         # The exception text may hold the URL with the bot token.
         logger.warning("Failed to delete message %s in chat %s: %s", message_id, chat_id, type(exc).__name__)
+        await record_bot_message("delete", chat_id, error=_why(exc))
         return
+    await record_bot_message(
+        "delete", chat_id, error=f"HTTP {response.status_code}" if response.is_error else None
+    )
     if response.is_error:
         logger.warning("Failed to delete message %s in chat %s: HTTP %s", message_id, chat_id, response.status_code)
 
@@ -539,9 +555,11 @@ async def send_pay_or_decline_message(
             response.raise_for_status()
             data = response.json()
             if data.get("ok") and "result" in data:
+                await record_bot_message("send", chat_id, text)
                 return int(data["result"].get("message_id"))
-    except Exception:
+    except Exception as exc:
         logger.exception("Failed to send pay-or-decline message to chat_id=%s", chat_id)
+        await record_bot_message("send", chat_id, text, _why(exc))
     return None
 
 

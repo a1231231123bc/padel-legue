@@ -47,3 +47,10 @@ whole club: an admin adds the bot to the group (or sends `/link` there), and
 everybody's games are announced in it. The group linked last wins.
 Every admin also gets the DMs about sign-ups and drop-outs, not only the organizer
 (an admin with god mode off gets them only for their own games).
+
+## Journal
+
+Every change of data is written to the `journal` table by database triggers, together with
+refused requests and the talk with the bot. Admins read and download it on the site under
+`/accounting/journal`. It is append-only: no row can be changed or deleted. A new table needs
+a trigger or an entry in `NOT_TRACKED` (`app/domains/journal/models.py`); a test checks that.

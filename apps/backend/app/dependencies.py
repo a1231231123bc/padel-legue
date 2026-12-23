@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
+from app.domains.journal.origin import set_actor
 from app.i18n import normalize_lang
 from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
@@ -100,6 +101,7 @@ async def get_current_user(
             user, _ = await repo.upsert(
                 UserCreate(telegram_id=tg_id, first_name="Dev User")
             )
+        await set_actor(session, user)
         return user
 
     tg_user = _verify_telegram_init_data(x_init_data)
@@ -122,6 +124,7 @@ async def get_current_user(
         await session.flush()
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User is disabled")
+    await set_actor(session, user)
     return user
 
 
