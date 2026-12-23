@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
 
 import { BloomButton } from '@/components/bloom/BloomActionBar'
+import { BloomSheet } from '@/components/bloom/BloomSheet'
 import { tr } from '@/i18n'
 import { tournamentsApi, type Tournament, type TournamentMatch } from '@/lib/api'
 
@@ -80,52 +80,44 @@ export function AddRound({ tournament, groupNo }: { tournament: Tournament; grou
         <Plus className="h-4 w-4" strokeWidth={2} />
         {tr('Добавить раунд')}
       </BloomButton>
-      {open && createPortal(
-        <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-4">
-          <button aria-label={tr('Закрыть')} className="absolute inset-0 bg-black/60" onClick={close} />
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="relative w-full max-w-md max-h-[85vh] overflow-y-auto bg-tg-card border border-tg-border rounded-tg p-4"
-          >
-            <p className="text-tg-text text-base font-bold">{tr('Раунд {n}: кто с кем играет?', { n: lastRound + 1 })}</p>
-            {tournament.status === 'completed' && (
-              <p className="text-tg-muted text-[13px] mt-1">{tr('Игра снова станет идущей, таблица продолжится.')}</p>
-            )}
-            <div className="flex flex-col gap-2.5 mt-4">
-              {options.map(({ round }, i) => (
-                <button
-                  key={round[0].round}
-                  type="button"
-                  disabled={isPending}
-                  onClick={() => add(round[0].round)}
-                  className="w-full rounded-[14px] border border-tg-border px-3 py-3 text-left active:opacity-70 disabled:opacity-50"
-                >
-                  <span className="block text-[12px] text-tg-muted mb-1">
-                    {tr('Как в раунде {n}', { n: round[0].round })}
-                    {i === 0 && options.length > 1 ? ` · ${tr('следующий по кругу')}` : ''}
+      {open && (
+        <BloomSheet onClose={close}>
+          <p className="text-tg-text text-base font-bold">{tr('Раунд {n}: кто с кем играет?', { n: lastRound + 1 })}</p>
+          {tournament.status === 'completed' && (
+            <p className="text-tg-muted text-[13px] mt-1">{tr('Игра снова станет идущей, таблица продолжится.')}</p>
+          )}
+          <div className="flex flex-col gap-2.5 mt-4">
+            {options.map(({ round }, i) => (
+              <button
+                key={round[0].round}
+                type="button"
+                disabled={isPending}
+                onClick={() => add(round[0].round)}
+                className="w-full rounded-[14px] border border-tg-border px-3 py-3 text-left active:opacity-70 disabled:opacity-50"
+              >
+                <span className="block text-[12px] text-tg-muted mb-1">
+                  {tr('Как в раунде {n}', { n: round[0].round })}
+                  {i === 0 && options.length > 1 ? ` · ${tr('следующий по кругу')}` : ''}
+                </span>
+                {round.map((m) => (
+                  <span key={m.id} className="block text-[14px] text-tg-text leading-snug mt-1">
+                    {pair(m.team1_player1, m.team1_player2)}
+                    <span className="text-tg-muted"> — </span>
+                    {pair(m.team2_player1, m.team2_player2)}
                   </span>
-                  {round.map((m) => (
-                    <span key={m.id} className="block text-[14px] text-tg-text leading-snug mt-1">
-                      {pair(m.team1_player1, m.team1_player2)}
-                      <span className="text-tg-muted"> — </span>
-                      {pair(m.team2_player1, m.team2_player2)}
-                    </span>
-                  ))}
-                </button>
-              ))}
-            </div>
-            {error && (
-              <p role="alert" className="text-red-400 text-sm mt-3">
-                {typeof detail === 'string' ? detail : tr('Не получилось добавить раунд. Попробуйте ещё раз.')}
-              </p>
-            )}
-            <BloomButton tone="secondary" size="md" className="mt-4" onClick={close} disabled={isPending}>
-              {tr('Отмена')}
-            </BloomButton>
+                ))}
+              </button>
+            ))}
           </div>
-        </div>,
-        document.body,
+          {error && (
+            <p role="alert" className="text-red-400 text-sm mt-3">
+              {typeof detail === 'string' ? detail : tr('Не получилось добавить раунд. Попробуйте ещё раз.')}
+            </p>
+          )}
+          <BloomButton tone="secondary" size="md" className="mt-4" onClick={close} disabled={isPending}>
+            {tr('Отмена')}
+          </BloomButton>
+        </BloomSheet>
       )}
     </>
   )

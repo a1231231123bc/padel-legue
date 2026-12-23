@@ -25,6 +25,7 @@ import { LeaderboardSection } from './tournament-detail/LeaderboardSection'
 import { ChampionBanner } from './tournament-detail/ChampionBanner'
 import { DeleteTournamentDialog } from '@/components/tournaments/DeleteTournamentDialog'
 import { AddRound } from '@/components/bloom/AddRound'
+import { NoShow } from '@/components/bloom/NoShow'
 import { GroupTabs } from '@/components/bloom/LevelGroups'
 import { groupTournament } from '@/lib/levelGroups'
 import { BLOOM, isBloom } from '@/lib/theme'
@@ -313,6 +314,11 @@ export function TournamentDetailPage() {
       window.alert(`${tr('Не удалось объявить walkover')}: ${msg}`)
     },
   })
+
+  const declareWalkover = (matchId: number, winnerTeam: 1 | 2) => {
+    if (!window.confirm(tr('Объявить walkover? Команда-победитель получит проход дальше без счёта.'))) return
+    walkoverMutation.mutate({ matchId, winnerTeam })
+  }
 
   const currentTournament = tournament ?? null
   // A plain player can't run games, even their own (an admin with god mode off).
@@ -1124,11 +1130,11 @@ export function TournamentDetailPage() {
             canModerate={canModerateMatches}
             canCorrectScores={canCorrectScores}
             participantsEnterScores={isBloom ? bloomOptions.scoreEntry === 'participants' : undefined}
-            onWalkover={(matchId, winnerTeam) => {
-              if (!window.confirm(tr('Объявить walkover? Команда-победитель получит проход дальше без счёта.'))) return
-              walkoverMutation.mutate({ matchId, winnerTeam })
-            }}
+            onWalkover={declareWalkover}
           />
+        )}
+        {isBloom && tab === 'matches' && currentTournament && canModerateMatches && (
+          <NoShow tournament={shownTournament ?? currentTournament} onWalkover={declareWalkover} />
         )}
         {isBloom && tab === 'matches' && currentTournament && canCorrectScores && (
           <AddRound

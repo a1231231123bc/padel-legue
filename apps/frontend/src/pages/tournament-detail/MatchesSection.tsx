@@ -244,27 +244,6 @@ export function MatchesSection({
                   )}
                   {team(m.team2_player1, m.team2_player2, m.winner_team === 2)}
                 </div>
-                {canModerate
-                  && m.status === 'scheduled'
-                  && (m.team1_player1 || m.team1_player2)
-                  && (m.team2_player1 || m.team2_player2) && (
-                    <div className="mt-3 pt-2.5 border-t border-[#6E3A4C] flex gap-2 px-1">
-                      {([1, 2] as const).map((w) => (
-                        <button
-                          key={w}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            onWalkover?.(m.id, w)
-                          }}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-full border border-[#6E3A4C] text-[12px] text-tg-muted active:opacity-70"
-                        >
-                          <UserX className="h-3.5 w-3.5" strokeWidth={2} />
-                          {w === 1 ? tr('Команда 2 не пришла') : tr('Команда 1 не пришла')}
-                        </button>
-                      ))}
-                    </div>
-                  )}
               </div>
             )
           })}
