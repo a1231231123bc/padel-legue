@@ -1,0 +1,64 @@
+# Pavel's hard rule: in a paid game a player can always pay both in cash on
+# site and by the payment link. Runs on every pull request, whatever its base.
+name: Bloom payment rule
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Both payment buttons in the app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  bot:
+    name: Both payment buttons in the bot
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: padelbook_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:test@localhost:5432/padelbook_test
+      DATABASE_URL: postgresql+asyncpg://postgres:test@localhost:5432/padelbook_test
+      BOT_TOKEN: test-bot-token
+      SECRET_KEY: test-secret
+      ENVIRONMENT: test
+      FRONTEND_URL: http://localhost:5173
+      BOT_SECRET: test-bot-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -e "apps/backend[dev]" -e apps/bot
+      - run: python -m scripts.check_payment_rule
+        working-directory: apps/backend
+      - run: pytest tests/test_payment_rule.py tests/test_receipts.py tests/test_game_reminder.py
+        working-directory: apps/backend
+      - run: python -m pytest test_payment_rule.py
+        working-directory: apps/bot

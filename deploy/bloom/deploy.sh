@@ -4,6 +4,7 @@
 #
 # 1. Builds the frontend (locally if pnpm exists, else in a throwaway
 #    node container on the server) with this instance's bot username.
+#    Stops first if a paid game no longer offers both cash and the payment link.
 # 2. Uploads backend + bot sources and the built frontend.
 # 3. Rebuilds and restarts the bloom-padel compose stack (migrations run
 #    automatically through the `migrate` service).
@@ -30,7 +31,7 @@ FRONT_ENV=(VITE_THEME=bloom VITE_API_URL= VITE_APP_BASE_PATH=/ VITE_TELEGRAM_BOT
 
 if command -v pnpm >/dev/null; then
   echo "→ building frontend locally"
-  ( cd "$ROOT/apps/frontend" && pnpm install --frozen-lockfile && env "${FRONT_ENV[@]}" pnpm build )
+  ( cd "$ROOT/apps/frontend" && pnpm install --frozen-lockfile && env "${FRONT_ENV[@]}" pnpm test && env "${FRONT_ENV[@]}" pnpm build )
   rsync -az --delete "$ROOT/apps/frontend/dist/" "$TARGET:$REMOTE/frontend.new/"
 else
   # Peak ~650 MB for ~10 s (measured), capped at 900 MB.
@@ -41,7 +42,7 @@ else
   ENV_FLAGS=$(printf -- '-e %s ' "${FRONT_ENV[@]}")
   ssh "$TARGET" "docker run --rm -m 900m -e NODE_OPTIONS=--max-old-space-size=700 $ENV_FLAGS \
       -v $REMOTE/build/frontend:/w -w /w node:20-alpine \
-      sh -c 'corepack enable && corepack prepare pnpm@9 --activate && pnpm install --frozen-lockfile && pnpm build' \
+      sh -c 'corepack enable && corepack prepare pnpm@9 --activate && pnpm install --frozen-lockfile && pnpm test && pnpm build' \
     && rm -rf $REMOTE/frontend.new && mv $REMOTE/build/frontend/dist $REMOTE/frontend.new \
     && rm -rf $REMOTE/build/frontend/node_modules"
 fi
@@ -61,6 +62,8 @@ cd $REMOTE
 chmod +x backup.sh
 test -f .env || { echo "missing $REMOTE/.env"; exit 1; }
 docker compose build
+# Pavel's rule: the bot offers both the payment link and cash. Nothing goes live otherwise.
+docker compose run --rm --no-deps -T backend python -m scripts.check_payment_rule </dev/null
 docker compose up -d
 rm -rf frontend.old; [ -d frontend ] && mv frontend frontend.old; mv frontend.new frontend
 sleep 5
