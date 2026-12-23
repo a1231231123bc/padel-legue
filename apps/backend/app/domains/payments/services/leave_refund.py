@@ -23,6 +23,7 @@ from app.domains.payments.services.balance import (
     fee_left,
     refund_to_balance,
 )
+from app.domains.payments.services.free_games import return_free_games
 from app.domains.tournaments.timeutil import tournament_start_utc
 from app.i18n import Msg
 from app.models.tournament import ParticipantStatus, Tournament, TournamentParticipant
@@ -53,6 +54,7 @@ class LeaveMoney:
 
     credited: int = 0  # returned to the balance
     owed: int = 0  # still to be paid: the place was given up too late
+    free_game: bool = False  # the free game used for the fee was given back
 
 
 def leave_money_text(money: LeaveMoney) -> Msg | None:
@@ -63,6 +65,8 @@ def leave_money_text(money: LeaveMoney) -> Msg | None:
             "Срок бесплатной отмены прошёл, взнос {amount} AED остаётся к оплате.",
             amount=f"{money.owed / 100:.10g}",
         )
+    if money.free_game:
+        return Msg("Бесплатная игра вернулась к вам, её можно использовать снова.")
     return None
 
 
@@ -111,7 +115,7 @@ async def refund_on_leave(
         )
         .with_for_update()
     )).all()
-    credited = 0
+    credited = returned = 0
     text = f"Refund for leaving tournament #{tournament.id}"
     for payment in payments:
         await refund_to_balance(db, payment, text, removed_by)
@@ -125,6 +129,9 @@ async def refund_on_leave(
                 db, tournament_id=tournament.id, player=player, description=text,
                 actor_id=removed_by or user_id,
             )
+        returned = await return_free_games(
+            db, tournament.id, player_id=user_id, actor_id=removed_by or user_id
+        )
     if credited:
         logger.info("Tournament %s: user %s left, %s fils to wallet", tournament.id, user_id, credited)
-    return LeaveMoney(credited=credited)
+    return LeaveMoney(credited=credited, free_game=bool(returned))

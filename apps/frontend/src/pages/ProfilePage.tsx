@@ -11,6 +11,7 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { BRAND_NAME, isBloom } from '@/lib/theme'
 import { BloomCard, LeafSprig, LotusDivider } from '@/components/bloom/Ornaments'
 import { GenderPicker } from '@/components/bloom/MixedRegistration'
+import { FreeGamesCard } from '@/components/FreeGamesCard'
 import { WalletCard } from '@/components/WalletCard'
 import { tr } from '@/i18n'
 import { useRules } from '@/components/bloom/RulesConsent'
@@ -265,6 +266,8 @@ export function ProfilePage() {
           </div>
         </div>
       )}
+
+      <FreeGamesCard />
 
       <WalletCard />
 

@@ -130,6 +130,16 @@ EN: dict[str, str] = {
     "С вашего баланса списано {amount} AED.": "{amount} AED was taken off your balance.",
     "У вас есть деньги на балансе. Сначала заберите их у организатора.": "You still have money on your balance. Get it back from the organizer first.",
     "Взнос {amount} AED зачислен на ваш баланс.": "The {amount} AED fee was returned to your balance.",
+    "Бесплатная игра вернулась к вам, её можно использовать снова.": "Your free game was returned, you can use it again.",
+    "Учёт этого турнира закрыт, бесплатную игру использовать нельзя": "The books of this tournament are closed, a free game can't be used",
+    "Часть взноса уже оплачена, бесплатная игра закрывает только весь взнос": "Part of the fee is already paid, a free game covers only a whole fee",
+    "Нет бесплатных игр, которые действуют на дату этой игры": "There are no free games valid on the date of this game",
+    "🎁 Вам начислены бесплатные игры: {n}.": "🎁 You have been given free games: {n}.",
+    "Они действуют для игр до {day} включительно.": "They are valid for games up to and including {day}.",
+    "Чтобы не платить взнос, нажмите «Использовать бесплатную игру» на странице турнира.":
+        "To skip the fee, tap “Use a free game” on the tournament page.",
+    "🎁 У вас есть бесплатная игра. Откройте турнир и нажмите «Использовать бесплатную игру».":
+        "🎁 You have a free game. Open the tournament and tap “Use a free game”.",
     "Срок бесплатной отмены прошёл, взнос {amount} AED остаётся к оплате.":
         "The free cancellation period is over, the {amount} AED fee is still due.",
     "Вы создавали игры, вместе с аккаунтом они бы стёрлись. Сначала удалите их.":

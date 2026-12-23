@@ -20,6 +20,7 @@ from app.domains.accounting.models import AccountingEntry, EntryKind
 from app.domains.accounting.service import fee_due, fees_left, lock_book, remove_entry, today
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
+from app.domains.payments.services.free_games import return_free_games
 from app.domains.payments.services.wallet import (
     credit_wallet,
     debit_wallet,
@@ -219,7 +220,8 @@ async def cash_fee_to_balance(
 async def return_all_fees(
     db: AsyncSession, tournament_id: int, description: str, actor_id: int | None = None
 ) -> int:
-    """The game is off: everything paid for it goes to the players' balances.
+    """The game is off: everything paid for it goes to the players' balances, and
+    the free games used for it can be used again.
 
     Returns how many payments were returned; the caller commits.
     """
@@ -255,6 +257,7 @@ async def return_all_fees(
             db, tournament_id=tournament_id, player=player, description=description,
             actor_id=actor_id or player.id,
         )
+    await return_free_games(db, tournament_id, actor_id=actor_id)
     return len(payments) + len(players)
 
 

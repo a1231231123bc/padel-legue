@@ -19,7 +19,12 @@ from app.database import get_db
 from app.domains.accounting import service as svc
 from app.domains.accounting.auth import accounting_user
 from app.domains.accounting.merge import MergeError, merge_profiles
-from app.domains.accounting.models import AccountingBook, AccountingChange, AccountingEntry
+from app.domains.accounting.models import (
+    AccountingBook,
+    AccountingChange,
+    AccountingEntry,
+    FreeGameGrant,
+)
 from app.domains.payments.accounts import fee_accounts, pay_link
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import WalletTransaction
@@ -29,13 +34,20 @@ from app.domains.payments.services.balance import (
     pay_fee_from_balance,
     refund_to_balance,
 )
+from app.domains.payments.services.free_games import (
+    FreeGameError,
+    free_games_for,
+    grants_left,
+    use_free_game,
+    used_games,
+)
 from app.domains.payments.services.receipts import is_by_link, record_by_admin, undo_in_books
 from app.domains.payments.services.wallet import get_balance
 from app.i18n import lang_of, tr
 from app.models.tournament import Tournament, TournamentStatus
 from app.models.user import User
 from app.services.notifications import enqueue_telegram_message
-from app.services.telegram_notifications import tournament_deep_link
+from app.services.telegram_notifications import human_date, tournament_deep_link
 
 router = APIRouter()
 
@@ -55,6 +67,7 @@ def _entry(e: AccountingEntry) -> dict[str, Any]:
         "player_id": e.player_id,
         "is_paid": e.is_paid,
         "from_balance": e.from_balance,
+        "free_game": e.free_grant_id is not None,
         "ziina": settings.ziina_name(e.ziina_account) if e.ziina_account else None,
         "occurred_on": e.occurred_on,
         "due_on": e.due_on,
@@ -220,6 +233,7 @@ async def tournament_detail(
             fees[e.player_id].append(e)
     players = svc.confirmed(tournament)
     balances = await _balances(db)
+    free_games = await free_games_for(db, svc.tournament_day(tournament))
 
     def row(player_id: int | None, name: str, *, owes: bool = True) -> dict[str, Any]:
         paid = fees.get(player_id, [])
@@ -227,6 +241,7 @@ async def tournament_detail(
             "id": player_id,
             "name": name,
             "balance": balances.get(player_id or 0, 0),
+            "free_games": free_games.get(player_id or 0, 0),
             "fees": [_entry(e) for e in paid],
             "due": svc.fee_due(price, (e.amount for e in paid)) if owes else 0,
         }
@@ -396,6 +411,25 @@ async def take_fee_from_balance(
     return {"ok": True}
 
 
+@router.post("/tournaments/{tournament_id}/fees/{player_id}/free-game")
+async def cover_fee_with_free_game(
+    tournament_id: int,
+    player_id: int,
+    user: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    await _open_book(db, tournament_id)
+    tournament = await _get_tournament(db, tournament_id)
+    player = await _payer(db, tournament, player_id)
+    if player is None:
+        raise HTTPException(status_code=404, detail="Игрок не записан на турнир")
+    try:
+        entry = await use_free_game(db, tournament=tournament, player=player, actor_id=user.id)
+    except FreeGameError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return _entry(entry)
+
+
 # ── Players' balances ────────────────────────────────────────────────────────
 
 
@@ -432,16 +466,18 @@ TAKEN_OFF = "С вашего баланса списано {amount} AED."
 async def list_balances(
     _: User = Depends(accounting_user), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
-    """Every player, those with money first."""
+    """Every player, those with money or free games first."""
     balances = await _balances(db)
+    free_games = await free_games_for(db, svc.today())
     users = (await db.scalars(select(User))).all()
     rows = [
         {"id": u.id, "name": u.full_name, "username": u.username,
-         "balance": balances.get(u.id, 0), "manual": u.telegram_id <= 0}
+         "balance": balances.get(u.id, 0), "free_games": free_games.get(u.id, 0),
+         "manual": u.telegram_id <= 0}
         for u in users
         if u.is_active or balances.get(u.id)
     ]
-    rows.sort(key=lambda r: (-r["balance"], r["name"].lower()))
+    rows.sort(key=lambda r: (-r["balance"], -r["free_games"], r["name"].lower()))
     return {"total": sum(balances.values()), "players": rows}
 
 
@@ -503,6 +539,99 @@ async def change_balance(
     if new:
         await _tell_balance(db, player, TOPPED_UP if incoming else TAKEN_OFF, body.amount)
     return {"balance": balance}
+
+
+# ── Free games ───────────────────────────────────────────────────────────────
+
+
+@router.get("/free-games/{player_id}")
+async def free_game_grants(
+    player_id: int, _: User = Depends(accounting_user), db: AsyncSession = Depends(get_db)
+) -> list[dict[str, Any]]:
+    """What the player was given, newest first, and how much of it is used."""
+    grants = (await db.scalars(
+        select(FreeGameGrant)
+        .where(FreeGameGrant.user_id == player_id)
+        .order_by(FreeGameGrant.id.desc())
+        .limit(100)
+    )).all()
+    names = await svc.user_names(db, (g.granted_by_id for g in grants))
+    left = {g.id: n for g, n in await grants_left(db, [player_id])}
+    used = await used_games(db, [g.id for g in grants])
+    return [
+        {
+            "id": g.id,
+            "games": g.games,
+            "used": used.get(g.id, 0),
+            "left": left.get(g.id, 0),  # 0 when taken back
+            "valid_until": g.valid_until,
+            "expired": g.valid_until is not None and g.valid_until < svc.today(),
+            "revoked": g.revoked_at is not None,
+            "author": names.get(g.granted_by_id),
+            "created_at": g.created_at,
+        }
+        for g in grants
+    ]
+
+
+class GrantBody(BaseModel):
+    games: int = Field(gt=0, le=100)
+    # The last day of a game they cover; None = no term.
+    valid_until: date | None = None
+    request_id: UUID
+
+
+@router.post("/free-games/{player_id}")
+async def give_free_games(
+    player_id: int,
+    body: GrantBody,
+    user: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    player = await db.get(User, player_id, with_for_update=True)  # one tap at a time
+    if player is None:
+        raise HTTPException(status_code=404, detail="Игрок не найден")
+    if body.valid_until and body.valid_until < svc.today():
+        raise HTTPException(status_code=400, detail="Срок уже прошёл, выберите другую дату")
+    if await db.scalar(
+        select(FreeGameGrant.id).where(FreeGameGrant.request_id == str(body.request_id))
+    ):
+        return {"ok": True}
+    db.add(FreeGameGrant(
+        user_id=player_id,
+        games=body.games,
+        valid_until=body.valid_until,
+        granted_by_id=user.id,
+        request_id=str(body.request_id),
+    ))
+    # Players added by hand and test bots have no Telegram chat.
+    if player.telegram_id and player.telegram_id > 0:
+        lang = lang_of(player)
+        lines = [tr("🎁 Вам начислены бесплатные игры: {n}.", lang, n=body.games)]
+        if body.valid_until:
+            day = human_date(body.valid_until.isoformat(), lang, weekday=False)
+            lines.append(tr("Они действуют для игр до {day} включительно.", lang, day=day))
+        lines.append(tr(
+            "Чтобы не платить взнос, нажмите «Использовать бесплатную игру» на странице турнира.",
+            lang,
+        ))
+        await enqueue_telegram_message(db, chat_id=player.telegram_id, text="\n".join(lines))
+    return {"ok": True}
+
+
+@router.delete("/free-games/grants/{grant_id}")
+async def take_back_free_games(
+    grant_id: int,
+    user: User = Depends(accounting_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    """The unused games of a grant are gone; fees already covered stay covered."""
+    grant = await db.get(FreeGameGrant, grant_id, with_for_update=True)
+    if grant is None or grant.revoked_at:
+        raise HTTPException(status_code=404, detail="Эти бесплатные игры уже отозваны")
+    grant.revoked_at = datetime.now(UTC)
+    grant.revoked_by_id = user.id
+    return {"ok": True}
 
 
 class MergeBody(BaseModel):
@@ -852,6 +981,7 @@ async def export_csv(
             e.occurred_on.strftime("%d.%m.%Y"),
             _cell(titles.get(e.tournament_id or 0, "")),
             "Взнос с баланса" if e.from_balance
+            else "Взнос, бесплатная игра" if e.free_grant_id
             else f"{_KIND_RU[e.kind]}, {settings.ziina_name(e.ziina_account)}" if e.ziina_account
             else _KIND_RU[e.kind],
             _CATEGORY_RU.get(e.category, "") if e.kind == svc.EXPENSE else "",

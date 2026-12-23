@@ -2,6 +2,7 @@ from app.domains.accounting.models import (
     AccountingBook,
     AccountingChange,
     AccountingEntry,
+    FreeGameGrant,
     LateLeave,
     WebSession,
 )
@@ -41,6 +42,6 @@ __all__ = [
     "Payment", "PaymentStatus", "PaymentReceipt", "ReceiptStatus",
     "TransactionType", "UserWallet", "WalletTransaction",
     "RatingChange", "SiteText",
-    "AccountingBook", "AccountingChange", "AccountingEntry", "LateLeave", "WebSession",
+    "AccountingBook", "AccountingChange", "AccountingEntry", "FreeGameGrant", "LateLeave", "WebSession",
     "AssistantClient", "AssistantConnection", "AssistantToken",
 ]
