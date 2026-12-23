@@ -15,6 +15,7 @@ import {
   MixedPairsOption,
   ScoreEntryOption,
   readBloomOptions,
+  settingsForFormat,
   type ScoreEntry,
 } from '@/components/bloom/TournamentOptions'
 import { LevelGroupsEditor, PairsEditor } from '@/components/bloom/LevelGroups'
@@ -79,7 +80,7 @@ export function TournamentStartPage() {
         min_level: cur.min_level,
         max_level: cur.max_level,
         format_settings: {
-          ...cur.format_settings,
+          ...(patch.format ? settingsForFormat(patch.format, cur.format_settings) : cur.format_settings),
           mixed_pairs: patch.mixed ?? opts.mixedPairs,
           score_entry: patch.scoreEntry ?? opts.scoreEntry,
         },
