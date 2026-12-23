@@ -104,6 +104,8 @@ export interface Tournament {
   format_settings: Record<string, number | string | boolean>
   /** Pay by this link and send the bot a receipt. null: in the app or in cash. */
   payment_link?: string | null
+  /** What the viewer pays: less than the game's price with a discount. Only in the details of one game. */
+  my_price_aed?: number | null
   refund_deadline_hours: number
   refund_until: string | null
   level_groups?: LevelGroup[]

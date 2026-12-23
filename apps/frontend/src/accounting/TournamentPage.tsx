@@ -126,6 +126,7 @@ const feesText = (fees: Entry[]) =>
 function FeesTab({ t }: { t: TournamentDetail }) {
   const [filter, setFilter] = useState<'all' | 'paid' | 'wait'>('all')
   const [custom, setCustom] = useState<TournamentDetail['roster'][number] | null>(null)
+  const [discount, setDiscount] = useState<TournamentDetail['roster'][number] | null>(null)
   const [asking, setAsking] = useState(false)
   const [sent, setSent] = useState<string | null>(null)
   const record = useSave((fee: { player: number; ziina?: number }) => acc.recordFee(t.id, fee.player, { ziina: fee.ziina }))
@@ -196,8 +197,8 @@ function FeesTab({ t }: { t: TournamentDetail }) {
                 <b>{p.name}</b>
                 <small className={clsx(waiting.includes(p) && t.started && 'acc-warn')}>
                   {!waiting.includes(p)
-                    ? <><CheckIcon size={14} aria-hidden /> {feesText(p.fees)}{p.left && ', снялся с турнира'}</>
-                    : <><Clock size={14} aria-hidden /> {p.fees.length > 0 && `${feesText(p.fees)}; `}ждём{p.fees.length > 0 && ' ещё'}{p.due > 0 && ` ${aed(p.due)}`}{p.pays_cash && ', наличными на месте'}{p.balance > 0 && `, на балансе ${money(p.balance)}`}{p.left && ', снялся позже срока'}</>}
+                    ? <><CheckIcon size={14} aria-hidden /> {feesText(p.fees)}{discountText(t, p)}{p.left && ', снялся с турнира'}</>
+                    : <><Clock size={14} aria-hidden /> {p.fees.length > 0 && `${feesText(p.fees)}; `}ждём{p.fees.length > 0 && ' ещё'}{p.due > 0 && ` ${aed(p.due)}`}{discountText(t, p)}{p.pays_cash && ', наличными на месте'}{p.balance > 0 && `, на балансе ${money(p.balance)}`}{p.left && ', снялся позже срока'}</>}
                 </small>
               </span>
               {!locked && (!waiting.includes(p) ? (
@@ -206,6 +207,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
                 <span className="acc-pay">
                   {p.fees.length > 0 && <Button variant="quiet" disabled={undo.isPending} onClick={() => undoLast(p)}>Отменить</Button>}
                   {t.price > 0 && <Button variant="quiet" onClick={() => setCustom(p)}>Другая сумма</Button>}
+                  {t.price > 0 && <Button variant="quiet" onClick={() => setDiscount(p)}>Скидка</Button>}
                   {t.price > 0 && p.free_games > 0 && !p.fees.length && (
                     <Button disabled={paying} onClick={() => freeGame.mutate(p.id)}>Бесплатная игра</Button>
                   )}
@@ -233,6 +235,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
           {!rows.length && <li className="acc-muted">Здесь никого нет.</li>}
         </ul>
       </Card>
+      {discount && <DiscountDialog t={t} player={discount} onClose={() => setDiscount(null)} />}
       {custom && <CustomFee t={t} player={custom} onClose={() => setCustom(null)} />}
       {asking && (
         <Confirm
@@ -246,6 +249,38 @@ function FeesTab({ t }: { t: TournamentDetail }) {
         />
       )}
     </>
+  )
+}
+
+const discountText = (t: TournamentDetail, p: TournamentDetail['roster'][number]) =>
+  p.price < t.price ? `, скидка ${aed(t.price - p.price)}` : ''
+
+function DiscountDialog({ t, player, onClose }: {
+  t: TournamentDetail
+  player: TournamentDetail['roster'][number]
+  onClose: () => void
+}) {
+  const has = player.price < t.price
+  const [text, setText] = useState(has ? money(player.price) : '')
+  const amount = parseAmount(text)
+  const valid = amount !== null && amount > 0 && amount < t.price && amount % 100 === 0
+  const save = useSave((price: number | null) => acc.setPrice(t.id, player.id, price), onClose)
+  return (
+    <Dialog title={`Скидка: ${player.name}`} onClose={onClose}>
+      <form
+        className="acc-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (valid && !save.isPending) save.mutate(amount)
+        }}
+      >
+        <Field label="Сколько платит за эту игру, AED" className="acc-amount" inputMode="numeric" autoFocus value={text} onChange={(e) => setText(e.target.value)}
+          hint={valid ? `Скидка ${aed(t.price - amount)}` : text ? `Целое число меньше ${money(t.price)}` : `Обычная цена ${aed(t.price)}`} />
+        <ErrorNote error={save.error} />
+        <Button type="submit" variant="primary" disabled={!valid || save.isPending}>Сохранить</Button>
+        {has && <Button variant="quiet" disabled={save.isPending} onClick={() => save.mutate(null)}>Убрать скидку</Button>}
+      </form>
+    </Dialog>
   )
 }
 

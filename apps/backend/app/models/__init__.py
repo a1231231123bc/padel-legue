@@ -26,6 +26,7 @@ from app.models.rating import RatingChange
 from app.models.site_text import SiteText
 from app.models.tournament import (
     MatchStatus,
+    PlayerPrice,
     Tournament,
     TournamentFormat,
     TournamentMatch,
@@ -38,6 +39,7 @@ __all__ = [
     "User", "UserRole", "UserLevel", "Court", "Booking", "BookingPlayer", "BookingStatus",
     "Notification", "AnnouncementImage",
     "Outbox", "OutboxStatus",
+    "PlayerPrice",
     "Tournament", "TournamentParticipant",
     "TournamentMatch", "TournamentFormat", "TournamentStatus", "MatchStatus",
     "Payment", "PaymentStatus", "PaymentReceipt", "ReceiptStatus",

@@ -21,7 +21,7 @@ from sqlalchemy.orm import selectinload
 
 from app.config import settings
 from app.domains.accounting.models import AccountingBook, AccountingEntry, EntryKind, LateLeave
-from app.domains.accounting.service import lock_book, price_fils, today
+from app.domains.accounting.service import lock_book, today
 from app.domains.payments.accounts import game_account, link_account
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.receipt import PaymentReceipt, ReceiptStatus
@@ -101,7 +101,7 @@ async def _unpaid_games(db: AsyncSession, user_id: int) -> list[Tournament]:
     )).all()
     return [
         t for t in games
-        if link_account(t) and (price := price_fils(t)) and await fee_left(db, t, user_id, price)
+        if link_account(t) and await fee_left(db, t, user_id)
     ]
 
 
@@ -157,7 +157,7 @@ async def claim(db: AsyncSession, player: User, tournament: Tournament) -> Outco
     )
     db.add(receipt)
     await db.flush()
-    due = await fee_left(db, tournament, player.id, price_fils(tournament))
+    due = await fee_left(db, tournament, player.id)
     await _tell_admins(db, receipt, player, tournament, due, [])
     return Outcome(tr(
         "Спасибо! Организатор проверит оплату, и я пришлю ответ. "
@@ -182,7 +182,7 @@ async def pay_in_cash(db: AsyncSession, player: User, tournament: Tournament) ->
         )
         .values(pays_cash=True)
     )
-    due = await fee_left(db, tournament, player.id, price_fils(tournament))
+    due = await fee_left(db, tournament, player.id)
     return Outcome(tr(
         "Хорошо, {amount} AED наличными на месте. Передумаете, оплатите по ссылке.",
         lang, amount=_aed(due),
@@ -294,7 +294,7 @@ async def _check(
         await db.delete(receipt)
         await db.flush()
         return Outcome(tr("Этот чек уже у организатора на проверке.", lang))
-    due = await fee_left(db, tournament, player.id, price_fils(tournament))
+    due = await fee_left(db, tournament, player.id)
     account = link_account(tournament)
     assert account is not None
     problems = _mismatches(_load(receipt.found), due, today(), account.payee)
@@ -322,7 +322,7 @@ async def _record(
     """Mark the fee as paid to the game's Ziina. False: there is nothing to pay any more."""
     book = await lock_book(db, tournament.id)
     await db.refresh(tournament)
-    due = await fee_left(db, tournament, receipt.user_id, price_fils(tournament))
+    due = await fee_left(db, tournament, receipt.user_id)
     if book.closed_at or not due:
         return False
     payment = Payment(

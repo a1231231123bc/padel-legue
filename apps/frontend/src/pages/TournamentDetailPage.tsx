@@ -118,11 +118,14 @@ export function TournamentDetailPage() {
     },
   })
 
-  const tournamentPrice = tournament?.format_settings?.participation_price_aed
+  const usualPrice = tournament?.format_settings?.participation_price_aed
     ?? tournament?.format_settings?.participation_price
     ?? tournament?.format_settings?.entry_fee
     ?? tournament?.format_settings?.price_per_player
     ?? tournament?.format_settings?.price
+  // An admin may have given this player a discount.
+  const tournamentPrice = tournament?.my_price_aed ?? usualPrice
+  const hasDiscount = tournamentPrice !== usualPrice
   const hasTournamentPrice = typeof tournamentPrice === 'number' && tournamentPrice > 0
 
   useEffect(() => {
@@ -919,7 +922,7 @@ export function TournamentDetailPage() {
               format={formatLabel(currentTournament)}
               levels={`${currentTournament.min_level} / ${currentTournament.max_level}`}
               venue={currentTournament.venue_name || tr('Локация не указана')}
-              price={formatParticipationPrice(currentTournament.format_settings)}
+              price={hasDiscount ? `${tournamentPrice} AED` : formatParticipationPrice(currentTournament.format_settings)}
               onVenueClick={venueMapsUrl ? handleOpenVenueMap : undefined}
             />
           ) : (
@@ -1024,6 +1027,7 @@ export function TournamentDetailPage() {
             <LinkPayment
               tournamentId={currentTournament.id}
               price={Number(tournamentPrice)}
+              discounted={hasDiscount}
               link={currentTournament.payment_link}
               inReview={!!myParticipant.payment_review}
               paysCash={!!myParticipant.pays_cash}

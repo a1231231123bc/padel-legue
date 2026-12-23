@@ -11,7 +11,12 @@ from app.dependencies import (
     require_organizer_or_admin,
     require_tournament_creator,
 )
-from app.domains.accounting.service import fees_left, has_entries, lock_book
+from app.domains.accounting.service import (
+    fees_left,
+    has_entries,
+    lock_book,
+    player_price_fils,
+)
 from app.domains.payments.accounts import pay_link
 from app.domains.payments.services.leave_refund import (
     leave_money_text,
@@ -190,11 +195,7 @@ async def _notify_promoted_from_waitlist(
     # Cash-only instance: a priced tournament is confirmed like a free one
     # (the player pays on site), so use the confirm flow below.
     if _has_tournament_price(tournament) and card_payments_enabled():
-        price = int(
-            (tournament.format_settings or {}).get("participation_price_aed")
-            or (tournament.format_settings or {}).get("participation_price")
-            or 0
-        )
+        price = player_price_fils(tournament, promoted_user.id) // 100
         time_str = (tournament.start_time or "")[:5]
         venue_line = ""
         if (tournament.venue_name or "").strip():
@@ -485,9 +486,14 @@ async def get_tournament_by_code(
     participants_paid = await _participants_paid(db, tournament)
 
     reviewing = await under_review(db, tournament.id)
-    return _to_response(
-        tournament, leaderboard=leaderboard, participants_paid=participants_paid, reviewing=reviewing
-    )
+    return {
+        **_to_response(
+            tournament, leaderboard=leaderboard, participants_paid=participants_paid,
+            reviewing=reviewing,
+        ),
+        # Only their own: a discount is between the player and the admins.
+        'my_price_aed': player_price_fils(tournament, current_user.id) // 100 or None,
+    }
 
 
 async def _participants_paid(db: AsyncSession, tournament: Tournament) -> dict[int, bool] | None:
@@ -567,9 +573,14 @@ async def get_tournament(
     participants_paid = await _participants_paid(db, tournament)
 
     reviewing = await under_review(db, tournament.id)
-    return _to_response(
-        tournament, leaderboard=leaderboard, participants_paid=participants_paid, reviewing=reviewing
-    )
+    return {
+        **_to_response(
+            tournament, leaderboard=leaderboard, participants_paid=participants_paid,
+            reviewing=reviewing,
+        ),
+        # Only their own: a discount is between the player and the admins.
+        'my_price_aed': player_price_fils(tournament, current_user.id) // 100 or None,
+    }
 
 
 # ── Open registration ─────────────────────────────────────────────────────────
@@ -702,11 +713,7 @@ async def join_tournament(
     else:
         # Paid tournament: send pay-or-decline DM so we can edit it to "Оплачено" after payment
         if _has_tournament_price(tournament) and current_user.telegram_id and current_user.telegram_id > 0:
-            price = int(
-                (tournament.format_settings or {}).get("participation_price_aed")
-                or (tournament.format_settings or {}).get("participation_price")
-                or 0
-            )
+            price = player_price_fils(tournament, current_user.id) // 100
             court = await court_repo.get_by_name(tournament.venue_name or "")
             venue_maps_url = court.maps_url if court else None
             dm_text = format_pay_or_decline_dm(

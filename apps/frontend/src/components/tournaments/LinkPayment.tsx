@@ -8,9 +8,11 @@ import { tr } from '@/i18n'
 const BOT_RECEIPT_URL = `https://t.me/${TELEGRAM_BOT_USERNAME}?start=receipt`
 
 /** For a player who has not paid: pay by the club's link, then send the bot a receipt. */
-export function LinkPayment({ tournamentId, price, link, inReview, paysCash }: {
+export function LinkPayment({ tournamentId, price, discounted, link, inReview, paysCash }: {
   tournamentId: number
   price: number
+  /** The price is this player's own: the payment page still shows the usual one. */
+  discounted?: boolean
   link: string
   inReview: boolean
   paysCash: boolean
@@ -46,6 +48,11 @@ export function LinkPayment({ tournamentId, price, link, inReview, paysCash }: {
             ? tr('Вы выбрали наличные на месте. Передумаете, оплатите по ссылке.')
             : tr('Оплатите по ссылке и пришлите боту скриншот чека или заплатите наличными на месте.')}
       </p>
+      {discounted && !inReview && (
+        <p className="text-tg-text text-sm -mt-2 mb-4">
+          {tr('У вас скидка. Если на странице оплаты стоит другая сумма, заплатите {price} AED наличными на месте.', { price: String(price) })}
+        </p>
+      )}
       <div className="flex flex-col gap-2">
         {!inReview && (
           <a

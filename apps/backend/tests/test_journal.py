@@ -60,7 +60,8 @@ async def _read(api, admin, **params):  # noqa: F811
 
 def test_every_table_is_journalled_or_left_out_on_purpose():
     assert set(Base.metadata.tables) == set(TRACKED) | NOT_TRACKED
-    assert _journal_migration().TABLES == TRACKED
+    # player_prices came later, with its trigger in its own migration.
+    assert {**_journal_migration().TABLES, "player_prices": ()} == TRACKED
 
 
 async def test_only_admins_read_it(api, club, make_user):  # noqa: F811

@@ -35,7 +35,7 @@ AREAS: dict[str, tuple[str, ...]] = {
     "money": (
         "accounting_entries", "accounting_books", "accounting_changes", "payments",
         "payment_receipts", "wallet_transactions", "user_wallets", "free_game_grants",
-        "late_leaves", "unpaid",
+        "late_leaves", "player_prices", "unpaid",
     ),
     "signups": ("tournament_participants",),
     "games": ("tournaments", "tournament_matches", "rating_changes", "announcement_images"),
@@ -218,6 +218,15 @@ def _late(e: JournalEvent, before: Data, after: Data, _: Names) -> Line:
     return Line("Поздний отказ больше не числится", _pairs(before, after))
 
 
+def _player_price(e: JournalEvent, before: Data, after: Data, _: Names) -> Line:
+    if e.action == "delete":
+        return Line("Скидка на игру убрана", f"была цена {aed(before.get('amount'))}")
+    if "amount" in before:
+        return Line("Изменена скидка на игру",
+                    f"цена была {aed(before['amount'])}, стала {aed(after.get('amount'))}")
+    return Line("Скидка на игру", f"цена для игрока {aed(after.get('amount'))}")
+
+
 def _unpaid(e: JournalEvent, before: Data, after: Data, _: Names) -> Line:
     when = "к началу игры" if e.action == "start" else "к концу игры"
     debtors = after.get("debtors") or []
@@ -381,6 +390,7 @@ _REQUESTS: tuple[tuple[str, str], ...] = (
     (r"/payments/webhook.*", "Сообщение от Ziina"),
     (r"/payments/.+", "Оплата в приложении"),
     (r"/accounting/tournaments/.+/fees/.+", "Отметить взнос"),
+    (r"/accounting/tournaments/.+/price", "Скидка игроку"),
     (r"/accounting/balances/.+", "Изменить баланс"),
     (r"/accounting/free-games/.+", "Бесплатные игры"),
     (r"/accounting/entries.*", "Запись в бухгалтерии"),
@@ -430,6 +440,7 @@ _DESCRIBE: dict[str, Callable[[JournalEvent, Data, Data, Names], Line]] = {
     "user_wallets": _hidden("Кошелёк игрока"),
     "free_game_grants": _grants,
     "late_leaves": _late,
+    "player_prices": _player_price,
     "unpaid": _unpaid,
     "tournament_participants": _participants,
     "tournaments": _games,

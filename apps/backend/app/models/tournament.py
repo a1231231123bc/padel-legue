@@ -105,6 +105,10 @@ class Tournament(Base):
     matches: Mapped[list['TournamentMatch']] = relationship(
         'TournamentMatch', back_populates='tournament', cascade='all, delete-orphan'
     )
+    # Always loaded: whoever asks for a player's fee must see their discount.
+    player_prices: Mapped[list['PlayerPrice']] = relationship(
+        'PlayerPrice', lazy='selectin', cascade='all, delete-orphan', passive_deletes=True
+    )
 
 
 
@@ -146,6 +150,28 @@ class TournamentParticipant(Base):
 
     __table_args__ = (
         UniqueConstraint('tournament_id', 'user_id', name='uq_tournament_participant'),
+    )
+
+
+class PlayerPrice(Base):
+    """A discount: this player pays their own price for this game.
+
+    Not on the participant row: who leaves too late loses that row but still
+    owes the fee, and it is the discounted one.
+    """
+
+    __tablename__ = 'player_prices'
+
+    tournament_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey('tournaments.id', ondelete='CASCADE'), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey('users.id', ondelete='CASCADE'), primary_key=True
+    )
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)  # fils, like all fees
+    set_by_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
 

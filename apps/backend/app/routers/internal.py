@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
+from app.domains.accounting.service import player_price_fils
 from app.domains.payments.accounts import pay_link
 from app.domains.payments.services import receipts
 from app.domains.payments.services.balance import return_all_fees
@@ -260,7 +261,7 @@ async def join_from_callback(
                 button_url=deep_link,
             )
         elif has_price:
-            price = int(tournament_price)
+            price = player_price_fils(tournament, user.id) // 100
             dm_text = format_pay_or_decline_dm(
                 tournament_title=tournament.title,
                 date=tournament.date,
