@@ -48,6 +48,31 @@ export function readRounds(format: string, settings: Record<string, unknown> | u
   return Math.min(lim.max, Math.max(lim.min, Math.round(raw)))
 }
 
+/** Settings that mean something only for one format; the rest belong to the game. */
+const FORMAT_ONLY_SETTINGS = [
+  'rounds',
+  'points_per_match',
+  'round_duration_minutes',
+  'rest_between_rounds_minutes',
+  'points_to_win_round',
+  'sets_to_win',
+  'target_games',
+  'seeding',
+]
+
+/**
+ * Settings for a game that moves to another format: the price, payment link,
+ * announcement and so on stay, the old format's own values give way to the
+ * defaults of the new one (the server rejects some of them otherwise).
+ */
+export function settingsForFormat(format: string, settings: Record<string, unknown> | undefined | null): Record<string, unknown> {
+  const kept = Object.fromEntries(Object.entries(settings ?? {}).filter(([key]) => !FORMAT_ONLY_SETTINGS.includes(key)))
+  // A short match suits every format; 90 minutes (fixed pairs) is too long for Americano.
+  if (Number(kept.match_duration_minutes) > 60) delete kept.match_duration_minutes
+  const rounds = readRounds(format, settings)
+  return rounds === null ? kept : { ...kept, rounds }
+}
+
 export function RoundsOption({ format, value, onChange }: { format: string; value: number; onChange: (v: number) => void }) {
   const lim = roundLimits(format)
   if (!lim) return null

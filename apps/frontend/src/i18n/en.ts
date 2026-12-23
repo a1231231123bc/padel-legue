@@ -392,7 +392,7 @@ export const EN: Record<string, string> = {
   "Редактирование турнира": "Edit tournament",
   "Новый турнир": "New tournament",
   "Формат турнира *": "Tournament format *",
-  "Формат нельзя сменить после создания турнира": "The format can't be changed after the tournament is created",
+  "Игроки разбиты на группы. Формат каждой группы меняется на экране «Запуск турнира»": "Players are split into groups. Change each group's format on the “Start tournament” screen",
   "Название *": "Name *",
   "Летний кубок по падел": "Summer padel cup",
   "Описание": "Description",
