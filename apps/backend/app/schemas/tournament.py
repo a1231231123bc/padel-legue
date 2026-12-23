@@ -147,6 +147,8 @@ class TournamentResponse(BaseModel):
     level_groups: list['LevelGroupResponse'] = []
     max_participants: int
     entry_code: str
+    # The game has a post in the community chat.
+    announced: bool = False
     organizer: UserSnippet
     participant_count: int = 0
     waitlist_count: int = 0

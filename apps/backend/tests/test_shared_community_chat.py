@@ -16,6 +16,7 @@ from app.models.tournament import (
     TournamentStatus,
 )
 from app.repositories.tournament import TournamentRepository
+from app.routers import tournaments
 from app.services import telegram_notifications
 from app.services.telegram_notifications import format_community_announcement
 
@@ -33,6 +34,10 @@ async def calls(monkeypatch):
     async def _edit(**kwargs):
         calls.append(("edit", kwargs["chat_id"], kwargs["message_id"]))
 
+    async def _delete(**kwargs):
+        calls.append(("delete", kwargs["chat_id"], kwargs["message_id"]))
+
+    monkeypatch.setattr(tournaments, "delete_telegram_message", _delete)
     monkeypatch.setattr(telegram_notifications, "send_telegram_message", _send)
     monkeypatch.setattr(telegram_notifications, "edit_telegram_message", _edit)
     monkeypatch.setattr(settings, "community_chat_shared", True)
@@ -115,6 +120,41 @@ async def test_one_link_serves_every_admin(client, calls, make_user):
     await client.patch("/users/me", json={"community_chat_id": None})
     await _open_game(client, david)
     assert calls == []
+
+
+async def test_open_game_can_be_posted_later_and_again(client, calls, make_user, monkeypatch):
+    pavel, david, player = await make_user(role="admin"), await make_user(role="admin"), await make_user()
+    game = await _open_game(client, david)  # no group yet, so no post
+    url = f"/tournaments/{game}/announce"
+    assert (await client.post(url)).status_code == 409
+    assert (await client.get(f"/tournaments/{game}")).json()["announced"] is False
+
+    await _link(client, pavel, APP_CHAT, 7)
+    client.user = player
+    assert (await client.post(url)).status_code == 403
+    client.user = pavel  # any admin, not only the creator
+    r = await client.post(url)
+    assert r.status_code == 200 and r.json()["announced"] is True
+    assert calls == [("send", APP_CHAT, 7)]
+
+    # Again: the new post replaces the old one.
+    calls.clear()
+    assert (await client.post(url)).status_code == 200
+    assert calls == [("send", APP_CHAT, 7), ("delete", APP_CHAT, 77)]
+
+    # Telegram refused: the old post stays.
+    calls.clear()
+
+    async def _refused(**_kwargs):
+        return None
+
+    monkeypatch.setattr(telegram_notifications, "send_telegram_message", _refused)
+    assert (await client.post(url)).status_code == 502
+    assert calls == []
+    assert (await client.get(f"/tournaments/{game}")).json()["announced"] is True
+
+    await client.post(f"/tournaments/{game}/cancel")
+    assert (await client.post(url)).status_code == 400
 
 
 async def test_adding_the_bot_links_the_group(client, calls, make_user):

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Clock, EllipsisVertical, Flag, LogOut, Play, Share2, Trash2, Trophy, UserCheck, UserPlus } from 'lucide-react'
+import { Clock, EllipsisVertical, Flag, LogOut, Megaphone, Play, Share2, Trash2, Trophy, UserCheck, UserPlus } from 'lucide-react'
 import { CreditCard, Wallet } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentCheckoutResponse } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -30,7 +30,7 @@ import { BLOOM, isBloom } from '@/lib/theme'
 import { ScoreEntryOption, readBloomOptions, type ScoreEntry } from '@/components/bloom/TournamentOptions'
 import { GenderPicker, MixedRegistrationCard, mixedCounts, type Gender } from '@/components/bloom/MixedRegistration'
 import { RulesConsent, useRules } from '@/components/bloom/RulesConsent'
-import { BloomActionBar } from '@/components/bloom/BloomActionBar'
+import { BloomActionBar, bloomButtonClass } from '@/components/bloom/BloomActionBar'
 import { BloomTournamentInfoCard } from '@/components/bloom/TournamentInfoCard'
 import { LinkedText } from '@/components/ui/LinkedText'
 import { tr } from '@/i18n'
@@ -87,6 +87,20 @@ export function TournamentDetailPage() {
   const { mutate: openReg, isPending: isOpening } = useMutation({
     mutationFn: () => tournamentsApi.open(Number(id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
+
+  const { mutate: announce, isPending: isAnnouncing } = useMutation({
+    mutationFn: () => tournamentsApi.announce(Number(id)),
+    onSuccess: () => {
+      haptic('success')
+      window.alert(tr('Анонс опубликован в группе'))
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+    },
+    onError: (e: unknown) => {
+      haptic('error')
+      const detail = (e as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+      window.alert(typeof detail === 'string' ? detail : tr('Не удалось опубликовать анонс. Попробуйте ещё раз.'))
+    },
   })
 
   const { mutate: closeRegistration, isPending: isClosingRegistration } = useMutation({
@@ -637,6 +651,13 @@ export function TournamentDetailPage() {
     }
   }
 
+  function handleAnnounce() {
+    const question = currentTournament?.announced
+      ? tr('Отправить анонс в группу ещё раз? Прежний пост бот удалит.')
+      : tr('Отправить анонс этой игры в группу?')
+    if (window.confirm(question)) announce()
+  }
+
   function handleKickParticipant(userId: number, firstName: string) {
     const ok = window.confirm(tr('Удалить {name} из турнира?', { name: firstName }))
     if (!ok) return
@@ -895,6 +916,25 @@ export function TournamentDetailPage() {
               )}
             </div>
           </div>
+          )}
+
+          {canManage && currentTournament.status === 'registration' && (
+            <button
+              type="button"
+              disabled={isAnnouncing}
+              onClick={handleAnnounce}
+              className={cn(
+                'mt-4 inline-flex items-center justify-center gap-2 disabled:opacity-50',
+                isBloom
+                  ? bloomButtonClass('secondary', 'md')
+                  : 'w-full h-11 rounded-tg border border-tg-border text-tg-text text-[15px] font-semibold active:opacity-70',
+              )}
+            >
+              <Megaphone className="h-4 w-4 flex-shrink-0" strokeWidth={2} />
+              {isAnnouncing
+                ? tr('Публикуем…')
+                : currentTournament.announced ? tr('Опубликовать в группу ещё раз') : tr('Опубликовать в группу')}
+            </button>
           )}
 
           {isMixed && ['draft', 'registration'].includes(currentTournament.status) && (

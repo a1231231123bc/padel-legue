@@ -302,6 +302,20 @@ def format_community_announcement(
     return "\n".join(lines)
 
 
+async def delete_telegram_message(*, chat_id: int, message_id: int) -> None:
+    """Best effort: Telegram refuses old messages unless the bot may delete any."""
+    api_url = f"https://api.telegram.org/bot{settings.bot_token}/deleteMessage"
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            response = await client.post(api_url, json={"chat_id": chat_id, "message_id": message_id})
+    except httpx.HTTPError as exc:
+        # The exception text may hold the URL with the bot token.
+        logger.warning("Failed to delete message %s in chat %s: %s", message_id, chat_id, type(exc).__name__)
+        return
+    if response.is_error:
+        logger.warning("Failed to delete message %s in chat %s: HTTP %s", message_id, chat_id, response.status_code)
+
+
 async def send_community_announcement(
     *,
     chat_id: int,
