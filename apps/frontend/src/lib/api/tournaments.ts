@@ -103,6 +103,8 @@ export interface Tournament {
   level_groups?: LevelGroup[]
   max_participants: number
   entry_code: string
+  /** The game has a post in the community chat. */
+  announced: boolean
   organizer: UserSnippet
   participant_count: number
   waitlist_count: number
@@ -185,6 +187,9 @@ export const tournamentsApi = {
       .then((r) => r.data.token),
   open: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/open`).then((r) => r.data),
+  /** Post an open game to the group; replaces the previous post. */
+  announce: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/announce`).then((r) => r.data),
   join: (entryCode: string) =>
     api.post<Tournament>(`/tournaments/join/${entryCode}`).then((r) => r.data),
   leave: (id: number) =>

@@ -1,6 +1,9 @@
 """English for server-side texts. Key = the Russian text used in the code (see app/i18n.py)."""
 
 EN: dict[str, str] = {
+    "Анонс можно отправить, пока открыта запись": "You can post the announcement while sign-up is open",
+    "Группа не подключена. Добавьте в неё бота.": "No group is connected. Add the bot to it.",
+    "Telegram не принял анонс. Попробуйте ещё раз.": "Telegram didn't accept the announcement. Please try again.",
     "В турнире нет свободных мест": "The tournament is full",
     "Для старта нужно минимум 4 участника.": "At least 4 players are needed to start.",
     "Для фикс-пар нужно чётное число игроков, сейчас {n}": "Fixed pairs need an even number of players, now {n}",

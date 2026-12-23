@@ -52,6 +52,7 @@ from app.services.roster_notices import (
 from app.services.telegram_notifications import (
     card_payments_enabled,
     default_announcement_intro,
+    delete_telegram_message,
     format_pay_or_decline_dm,
     send_community_announcement,
     send_pay_or_decline_message,
@@ -109,6 +110,7 @@ def _to_response(t, leaderboard=None, participants_paid: dict[int, bool] | None 
         'level_groups': groups_of(t),
         'max_participants': t.max_participants,
         'entry_code': t.entry_code,
+        'announced': t.community_announcement_message_id is not None,
         'created_at': t.created_at,
         'completed_at': t.completed_at,
         'champion_user_ids': t.champion_user_ids,
@@ -587,33 +589,64 @@ async def open_registration(
         link_url=deep_link,
         button_text=Msg("Открыть турнир"),
     )
-    # Announce to the organizer's community chat, or to the club's shared one
+    if await UserRepository(db).community_chat(tournament.organizer) is None:
+        logger.warning("No community chat linked, tournament %s not announced", tournament.id)
+    else:
+        await _announce(db, tournament)
+    return _to_response(tournament)
+
+
+async def _announce(db: AsyncSession, tournament: Tournament) -> bool:
+    """Post the game to the organizer's community chat, or to the club's shared one."""
     org = tournament.organizer
     chat = await UserRepository(db).community_chat(org)
     if chat is None:
-        logger.warning("No community chat linked, tournament %s not announced", tournament.id)
-    else:
-        chat_id, thread_id = chat
-        participants_count = await repo.count_participants(tournament.id)
-        court_repo = CourtRepository(db)
-        court = await court_repo.get_by_name(tournament.venue_name or "")
-        venue_maps_url = court.maps_url if court else None
-        participant_names = await repo.get_confirmed_participant_names(tournament.id)
-        waitlist_names = await repo.get_waitlisted_participant_names(tournament.id)
-        msg_id = await send_community_announcement(
-            chat_id=chat_id,
-            tournament=tournament,
-            deep_link=deep_link,
-            message_thread_id=thread_id,
-            participants_count=participants_count,
-            venue_maps_url=venue_maps_url,
-            participant_names=participant_names,
-            waitlist_names=waitlist_names,
-            lang=lang_of(org),
-        )
-        if msg_id:
-            tournament.community_announcement_message_id = msg_id
-            await db.commit()
+        return False
+    repo = TournamentRepository(db)
+    court = await CourtRepository(db).get_by_name(tournament.venue_name or "")
+    msg_id = await send_community_announcement(
+        chat_id=chat[0],
+        tournament=tournament,
+        deep_link=tournament_deep_link(tournament.entry_code),
+        message_thread_id=chat[1],
+        participants_count=await repo.count_participants(tournament.id),
+        venue_maps_url=court.maps_url if court else None,
+        participant_names=await repo.get_confirmed_participant_names(tournament.id),
+        waitlist_names=await repo.get_waitlisted_participant_names(tournament.id),
+        lang=lang_of(org),
+    )
+    if not msg_id:
+        return False
+    tournament.community_announcement_message_id = msg_id
+    await db.commit()
+    return True
+
+
+@router.post('/{tournament_id}/announce', response_model=TournamentResponse)
+async def announce_tournament(
+    tournament_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    """Post an already open game to the group; a new post replaces the previous one.
+
+    Only the latest post follows the roster, so an old one would show a stale list.
+    """
+    tournament = await TournamentRepository(db).get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    if tournament.status != TournamentStatus.registration:
+        raise HTTPException(status_code=400, detail=tr('Анонс можно отправить, пока открыта запись'))
+    chat = await UserRepository(db).community_chat(tournament.organizer)
+    if chat is None:
+        raise HTTPException(status_code=409, detail=tr('Группа не подключена. Добавьте в неё бота.'))
+    previous = tournament.community_announcement_message_id
+    if not await _announce(db, tournament):
+        raise HTTPException(status_code=502, detail=tr('Telegram не принял анонс. Попробуйте ещё раз.'))
+    if previous:
+        await delete_telegram_message(chat_id=chat[0], message_id=previous)
     return _to_response(tournament)
 
 
