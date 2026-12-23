@@ -148,7 +148,9 @@ class Settings(BaseSettings):
         return bool(self.ziina_ready)
 
     def ziina_name(self, no: int) -> str:
-        return next((a.title for a in self.ziina_accounts if a.no == no), f"Ziina {no}")
+        # The default is "Ziina" for the first account and "Ziina 2" for the second.
+        titles = {1: self.ziina_title.strip() or "Ziina", 2: self.ziina_2_title.strip()}
+        return titles.get(no) or f"Ziina {no}"
 
     @property
     def mcp_ready(self) -> bool:

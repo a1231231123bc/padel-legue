@@ -30,7 +30,7 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user, require_admin, require_organizer_or_admin
 from app.domains.accounting.service import lock_book, price_fils
-from app.domains.payments.accounts import game_account
+from app.domains.payments.accounts import game_account, recent_links
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import TransactionType
 from app.domains.payments.schemas.payment import (
@@ -117,6 +117,14 @@ def _build_redirect_urls(payment_id: int) -> tuple[str, str, str]:
 async def ziina_accounts(_: User = Depends(require_organizer_or_admin)) -> list[dict]:
     """Ziina accounts to choose from for a game: numbers and names, no keys."""
     return [{"no": a.no, "title": a.title} for a in settings.pay_accounts]
+
+
+@router.get("/links")
+async def payment_links(
+    _: User = Depends(require_organizer_or_admin), db: AsyncSession = Depends(get_db)
+) -> list[dict]:
+    """Payment links used in earlier games, to pick one in the game form."""
+    return await recent_links(db)
 
 
 class PaidClaim(BaseModel):

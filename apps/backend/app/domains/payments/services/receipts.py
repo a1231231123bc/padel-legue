@@ -346,6 +346,8 @@ async def _tell_admins(
 ) -> None:
     accepted = receipt.status == ReceiptStatus.accepted.value
     account = settings.ziina_name(game_account(tournament))
+    link = link_account(tournament)
+    link_payee = link.payee if link else ""  # already compared with the receipt
     organizer = await db.get(User, tournament.organizer_id)
     for admin in await game_admins(db, organizer):
         if not admin.telegram_id or admin.telegram_id <= 0:
@@ -358,6 +360,8 @@ async def _tell_admins(
             f"<b>{escape(player.full_name)}</b>, {_aed(due)} AED, {escape(account)}",
             f"🎾 {escape(tournament.title[:100])}, {escape(_when(tournament, lang))}",
         ]
+        if (payee := receipt.found.get("payee")) and not link_payee:
+            lines.append(tr("Получатель на чеке: {name}", lang, name=escape(payee)))
         if problems:
             lines += ["", tr("Не сошлось:", lang), *(f"• {escape(p.render(lang)[:150])}" for p in problems)]
         actions = (("undo", "Отменить"),) if accepted else (("accept", "Принять"), ("reject", "Отклонить"))

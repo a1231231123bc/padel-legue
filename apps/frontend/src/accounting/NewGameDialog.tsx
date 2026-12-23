@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { isPaymentLink, linkFrom } from '@/lib/paymentLink'
 import { acc, day, plural } from './api'
 import type { GameFormat, GameSettings, Level } from './api'
 import { Button, Check, Chips, Dialog, ErrorNote, Field, Loading, useSave } from './ui'
@@ -82,6 +83,8 @@ function Form({ initial, today, onCreated }: {
   const [chosenZiina, setZiina] = useState(String(initial.ziina_account ?? 1))
   const several = (accounts.data?.length ?? 0) > 1
   const ziina = accounts.data?.find((a) => String(a.no) === chosenZiina) ?? accounts.data?.[0]
+  const [link, setLink] = useState('')
+  const links = useQuery({ queryKey: ['acc', 'payment-links'], queryFn: acc.paymentLinks })
   const [open, setOpen] = useState(false)
 
   const whole = (text: string, limit: number) =>
@@ -94,7 +97,8 @@ function Form({ initial, today, onCreated }: {
   const dates = games ? seriesDates(first, games, chosen) : []
   const levelsOk = LEVELS.indexOf(min) <= LEVELS.indexOf(max)
   const valid = Boolean(
-    title.trim() && dates.length && dates[0] >= today && time && venue.trim() && courtsCount && priceAed && levelsOk,
+    title.trim() && dates.length && dates[0] >= today && time && venue.trim() && courtsCount && priceAed && levelsOk
+    && (!link || isPaymentLink(link)),
   )
 
   const save = useSave(
@@ -113,6 +117,7 @@ function Form({ initial, today, onCreated }: {
         mixed_pairs: mixed,
         score_entry: score,
         ziina_account: several && ziina ? ziina.no : null,
+        payment_link: link,
         open_registration: open,
       }),
     onCreated,
@@ -186,6 +191,23 @@ function Form({ initial, today, onCreated }: {
           hint={price && !priceAed ? 'Целое число больше нуля' : undefined}
         />
       </div>
+      <Field
+        label="Ссылка на оплату, если есть"
+        inputMode="url"
+        autoComplete="off"
+        placeholder="https://pay.ziina.com/…"
+        value={link}
+        onChange={(e) => setLink(linkFrom(e.target.value))}
+        hint={!link ? undefined : isPaymentLink(link) ? 'Сумма в ссылке должна совпадать со взносом' : 'Нужна ссылка Ziina, например https://pay.ziina.com/…'}
+      />
+      {(links.data?.length ?? 0) > 0 && (
+        <Chips
+          label="Недавние ссылки"
+          value={link}
+          options={(links.data ?? []).map((l): [string, string] => [l.link, l.price_aed ? `${l.title}, ${l.price_aed} AED` : l.title])}
+          onChange={setLink}
+        />
+      )}
       {several && ziina && (
         <Chips
           label="Куда приходит оплата картой"

@@ -1,3 +1,4 @@
+import type { RecentLink } from '@/lib/paymentLink'
 import { isAxiosError } from 'axios'
 import { api } from '@/lib/apiClient'
 
@@ -173,6 +174,7 @@ export interface GameSettings {
 }
 
 export interface GamesInput extends GameSettings {
+  payment_link: string
   title: string
   description: string | null
   dates: string[]
@@ -289,6 +291,7 @@ export const acc = {
   answerConnect: (request: string, allow: boolean) =>
     api.post<{ redirect: string }>(`${A}/assistant/answer`, { request, allow }).then((r) => r.data),
   ziinaAccounts: () => get<{ no: number; title: string }[]>('/ziina'),
+  paymentLinks: () => get<RecentLink[]>('/games/payment-links'),
   lastGame: () => get<GameSettings | null>('/games/last'),
   createGames: (body: GamesInput) =>
     api.post<{ ids: number[] }>(`${A}/games`, body).then((r) => r.data.ids),

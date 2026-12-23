@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.domains.payments.accounts import is_payment_link
 from app.models.tournament import MatchStatus, TournamentFormat, TournamentStatus
 from app.models.user import UserLevel
 
@@ -94,6 +95,12 @@ class TournamentCreate(BaseModel):
             raise ValueError('announcement_image must be the token of an uploaded picture')
 
         _require_required_int('participation_price_aed', 1, 100_000)
+        link = settings.get('payment_link')
+        if link is not None:
+            link = link.strip() if isinstance(link, str) else link
+            if link and not is_payment_link(link):
+                raise ValueError('payment_link must be a https link to ziina.com')
+            settings['payment_link'] = link
         if settings.get('ziina_account') is not None:
             _require_required_int('ziina_account', 1, 2)
         if settings.get('refund_deadline_hours') is not None:

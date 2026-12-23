@@ -1357,7 +1357,7 @@ class TournamentRepository:
             settings['refund_deadline_hours'] = int(raw['refund_deadline_hours'])
         if raw.get('ziina_account'):
             settings['ziina_account'] = int(raw['ziina_account'])
-        for key in ('announcement_text', 'announcement_image'):
+        for key in ('announcement_text', 'announcement_image', 'payment_link'):
             if raw.get(key):
                 settings[key] = raw[key]
         return settings

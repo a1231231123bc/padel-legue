@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 
 from app.config import settings
 from app.domains.accounting.service import today
+from app.domains.payments.accounts import game_account
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.receipt import PaymentReceipt
 from app.domains.payments.receipt_text import read_receipt, same_name
@@ -376,3 +377,63 @@ async def test_bot_secret_is_required(api, world, db):  # noqa: F811
         r = await api.post(f"/internal/receipts{path}", json={})
         assert r.status_code in (401, 422)
         assert await db.scalar(select(func.count()).select_from(PaymentReceipt)) == 0
+
+
+OWN = "https://pay.ziina.com/Bloomcup/viZRY_vgP?source=app"
+
+
+async def test_game_has_its_own_link(api, world, db, monkeypatch):  # noqa: F811
+    """No account is set up on the server: the link in the game is enough."""
+    for name in ("ziina_link", "ziina_2_link", "ziina_payee"):
+        monkeypatch.setattr(settings, name, "")
+    monkeypatch.setattr(settings, "ziina_title", "")
+    p = world.players[0]
+    book = await _book(api, world)
+    assert book["pay_accounts"] == []
+    t = await db.get(Tournament, world.t.id)
+    t.format_settings = {**t.format_settings, "payment_link": OWN}
+    await db.commit()
+    _as(p)
+    assert (await api.get(f"/tournaments/{t.id}")).json()["payment_link"] == OWN
+    assert (await _book(api, world))["pay_accounts"] == [{"no": 1, "title": "Ziina"}]
+    assert "принят" in (await _send(api, p, _page(payee="Elena Ekzamplova")))["text"]
+    # Nothing to compare the name with, so the admins see it.
+    (photo,) = await _to(db, world.maria, "telegram.sendFile")
+    assert "Elena Ekzamplova" in photo["caption"]
+    r = await api.put(f"{world.url}/fees/{world.players[1].id}", json={"ziina_account": 1})
+    assert r.status_code == 200
+    cash = (await api.get(f"{A}/cash")).json()
+    assert (cash["total"], cash["ziina"]) == (0, [{"no": 1, "title": "Ziina", "total": 50_000}])
+    recent = [{"link": OWN, "title": "Кубок", "price_aed": 250}]
+    assert (await api.get(f"{A}/games/payment-links")).json() == recent
+
+
+async def test_own_link_goes_to_its_owners_account(api, world, db, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(settings, "ziina_2_link", "https://pay.ziina.com/bloomcup")
+    t = await db.get(Tournament, world.t.id)
+    t.format_settings = {**t.format_settings, "payment_link": OWN, "ziina_account": 1}
+    assert game_account(t) == 2
+    t.format_settings = {**t.format_settings, "payment_link": "https://pay.ziina.com/other/1"}
+    assert game_account(t) == 1
+
+
+@pytest.mark.parametrize(("link", "good"), [
+    (OWN, True), ("https://ziina.com/club", True), ("", True),
+    ("http://pay.ziina.com/x/1", False), ("https://pay.ziina.com.evil.io/x", False),
+    ("https://evil.io/pay.ziina.com/x", False), ("https://pay.ziina.com/x y", False),
+    ("javascript:alert(1)", False), (5, False),
+])
+async def test_link_is_saved_and_changed(api, world, db, link, good):  # noqa: F811
+    t = await db.get(Tournament, world.t.id)
+    t.status, t.date = TournamentStatus.registration, str(date.today() + timedelta(days=3))
+    await db.commit()
+    _as(world.maria)
+    body = {
+        "title": "Кубок", "format": t.format.value, "date": t.date, "start_time": "10:00",
+        "venue_name": "Клуб", "courts_count": 2,
+        "format_settings": {"participation_price_aed": 250, "payment_link": link},
+    }
+    r = await api.patch(f"/tournaments/{world.t.id}", json=body)
+    assert r.status_code == (200 if good else 422), r.text
+    if good:
+        assert r.json()["payment_link"] == (link or LINK)

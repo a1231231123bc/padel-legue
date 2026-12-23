@@ -20,7 +20,7 @@ from app.domains.accounting import service as svc
 from app.domains.accounting.auth import accounting_user
 from app.domains.accounting.merge import MergeError, merge_profiles
 from app.domains.accounting.models import AccountingBook, AccountingChange, AccountingEntry
-from app.domains.payments.accounts import game_account, pay_link
+from app.domains.payments.accounts import fee_accounts, pay_link
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.payments.models.wallet import WalletTransaction
 from app.domains.payments.services.balance import (
@@ -252,8 +252,7 @@ async def tournament_detail(
         "entries": [_entry(e) for e in entries],
         # Where a fee can come besides cash, the game's own account first.
         "pay_accounts": [
-            {"no": a.no, "title": a.title}
-            for a in sorted(settings.pay_accounts, key=lambda a: a.no != game_account(tournament))
+            {"no": a.no, "title": a.title} for a in fee_accounts(tournament)
         ],
         "settled": totals.settled,
     }
@@ -339,7 +338,7 @@ async def record_fee(
         raise HTTPException(status_code=409, detail="Взнос этого игрока уже отмечен")
     amount = due if body.amount is None else body.amount
     if body.ziina_account is not None and amount:
-        if body.ziina_account not in {a.no for a in settings.pay_accounts}:
+        if body.ziina_account not in {a.no for a in fee_accounts(tournament)}:
             raise HTTPException(status_code=400, detail="Такая Ziina не подключена")
         return _entry(await record_by_admin(
             db, tournament_id=tournament_id, player=player, amount=amount,

@@ -176,6 +176,7 @@ EN: dict[str, str] = {
         "✅ Receipt matches, the fee is recorded",
     "🧾 Проверьте чек":
         "🧾 Please check the receipt",
+    "Получатель на чеке: {name}": "Paid to, on the receipt: {name}",
     "Не сошлось:":
         "Doesn't match:",
     "Отменить":
