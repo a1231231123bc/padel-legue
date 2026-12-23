@@ -23,6 +23,8 @@ export interface UserSnippet {
   level: Level
   rating: number
   gender?: 'female' | 'male' | null
+  /** Labelled as an organizer in every game: runs the club together with others. */
+  club_organizer?: boolean
 }
 
 export interface TournamentParticipant {

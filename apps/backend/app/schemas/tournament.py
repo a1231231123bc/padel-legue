@@ -25,6 +25,7 @@ class UserSnippet(BaseModel):
     level: UserLevel
     rating: float
     gender: str | None = None
+    club_organizer: bool = False  # labelled as an organizer in every game
 
     model_config = {'from_attributes': True}
 

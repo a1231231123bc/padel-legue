@@ -133,6 +133,26 @@ async def test_organizer_hears_about_join_waitlist_leave_and_group_does_not(
 
 
 @pytest.mark.parametrize("shared", [True, False])
+async def test_admins_of_a_shared_club_are_labelled_as_organizers(
+    client, organizer, make_tournament, make_user, monkeypatch, shared
+):
+    monkeypatch.setattr(settings, "community_chat_shared", shared)
+    t = await make_tournament()
+    admin = await make_user(first_name="Admin", role="admin")
+    player = await make_user(first_name="Анна")
+    # Has the god mode switch: a player for the others, even with it on.
+    switch = await make_user(first_name="Switch", role="admin", god_mode=True)
+    monkeypatch.setattr(settings, "god_mode_telegram_ids", str(switch.telegram_id))
+    for client.user in (admin, player, switch):
+        assert (await client.post(f"/tournaments/join/{t.entry_code}")).status_code == 200
+
+    game = (await client.get(f"/tournaments/{t.id}")).json()
+    labels = {p["user"]["id"]: p["user"]["club_organizer"] for p in game["participants"]}
+    assert labels == {admin.id: shared, player.id: False, switch.id: False}
+    assert game["organizer"]["id"] == organizer.id
+
+
+@pytest.mark.parametrize("shared", [True, False])
 async def test_every_admin_of_a_shared_club_hears_about_sign_ups(
     client, organizer, session_factory, make_tournament, make_user, monkeypatch, shared
 ):
