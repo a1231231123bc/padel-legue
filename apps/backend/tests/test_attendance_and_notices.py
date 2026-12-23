@@ -21,6 +21,7 @@ from app.repositories.tournament import TournamentRepository
 from app.services import telegram_notifications
 from app.services.attendance import ask_at, confirm_attendance, process_attendance, report_at
 from app.services.outbox_handlers import _build_send_payload
+from app.services.roster_notices import joined_line, notify_organizer
 
 _REAL_EDIT = telegram_notifications.edit_telegram_message
 CHAT = -100500
@@ -112,7 +113,10 @@ async def test_organizer_hears_about_join_waitlist_leave_and_group_does_not(
     assert (await client.post(f"/tournaments/{t.id}/leave")).status_code == 200
 
     joined, waiting, left = await _sent(session_factory, organizer.telegram_id)
-    assert joined["text"] == "✅ Новая запись: <b>Анна &lt;3</b>\n🎾 Кубок &lt;A&gt; · 1/1"
+    assert joined["text"] == (
+        "✅ Новая запись: <b>Анна &lt;3</b>\n🎾 Кубок &lt;A&gt; · 1/1\n"
+        "🗓 Среда, 10 марта в 19:00\n📍 Bloom"
+    )
     assert "В листе ожидания: <b>Борис</b>" in waiting["text"]
     assert "Запись отменена: <b>Анна" in left["text"]
     assert "Место предложено из листа ожидания: <b>Борис</b>" in left["text"]
@@ -126,6 +130,55 @@ async def test_organizer_hears_about_join_waitlist_leave_and_group_does_not(
     assert any("Место освободилось" in p["text"]
                for p in await _sent(session_factory, boris.telegram_id))
     assert not await _sent(session_factory, CHAT)
+
+
+@pytest.mark.parametrize("shared", [True, False])
+async def test_every_admin_of_a_shared_club_hears_about_sign_ups(
+    client, organizer, session_factory, make_tournament, make_user, monkeypatch, shared
+):
+    monkeypatch.setattr(settings, "community_chat_shared", shared)
+    t = await make_tournament()
+    second = await make_user(first_name="Second", role="admin", language="en")
+    as_player = await make_user(first_name="Off", role="admin", god_mode=False)
+    monkeypatch.setattr(settings, "god_mode_telegram_ids", str(as_player.telegram_id))
+    gone = await make_user(first_name="Gone", role="admin", is_active=False)
+    anna = await make_user(first_name="Анна")
+    # The second admin's own sign-up is news to the organizer only.
+    for client.user in (anna, second):
+        assert (await client.post(f"/tournaments/join/{t.entry_code}")).status_code == 200
+    client.user = anna
+    assert (await client.post(f"/tournaments/{t.id}/leave")).status_code == 200
+
+    def notices(rows):
+        return [p["text"] for p in rows if "Анна" in p["text"] or "Second" in p["text"]]
+
+    assert len(notices(await _sent(session_factory, organizer.telegram_id))) == 3
+    texts = notices(await _sent(session_factory, second.telegram_id))
+    assert len(texts) == (2 if shared else 0)
+    if shared:
+        assert "New sign-up" in texts[0]
+    for user in (as_player, gone):
+        assert not await _sent(session_factory, user.telegram_id)
+    assert not await _sent(session_factory, CHAT)
+
+
+@pytest.mark.parametrize(("lang", "venue", "expected"), [
+    ("ru", "Корт <1>", "\n🗓 Четверг, 24 декабря в 19:30\n📍 Корт &lt;1&gt;"),
+    ("en", "", "\n🗓 Thursday, 24 December at 19:30"),
+])
+async def test_organizer_notice_tells_which_game(
+    organizer, session_factory, make_tournament, make_user, lang, venue, expected
+):
+    t = await make_tournament()
+    anna = await make_user(first_name="Анна")
+    async with session_factory() as s:
+        game = await TournamentRepository(s).get(t.id)
+        game.date, game.start_time, game.venue_name = "2026-12-24", "19:30", venue
+        game.organizer.language = lang
+        await notify_organizer(s, game, joined_line(anna))
+        await s.commit()
+    (notice,) = await _sent(session_factory, organizer.telegram_id)
+    assert notice["text"].endswith(f"· 0/{t.max_participants}{expected}")
 
 
 async def test_bot_decline_notifies_organizer_and_next_in_line(

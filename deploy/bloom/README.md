@@ -45,3 +45,5 @@ Check: `curl -i https://<address>/mcp` answers 401 with `WWW-Authenticate`.
 `COMMUNITY_CHAT_SHARED` in `docker-compose.yml` makes one Telegram group serve the
 whole club: an admin adds the bot to the group (or sends `/link` there), and
 everybody's games are announced in it. The group linked last wins.
+Every admin also gets the DMs about sign-ups and drop-outs, not only the organizer
+(an admin with god mode off gets them only for their own games).
