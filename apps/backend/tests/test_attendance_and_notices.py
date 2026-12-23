@@ -128,6 +128,35 @@ async def test_organizer_hears_about_join_waitlist_leave_and_group_does_not(
     assert not await _sent(session_factory, CHAT)
 
 
+@pytest.mark.parametrize("shared", [True, False])
+async def test_every_admin_of_a_shared_club_hears_about_sign_ups(
+    client, organizer, session_factory, make_tournament, make_user, monkeypatch, shared
+):
+    monkeypatch.setattr(settings, "community_chat_shared", shared)
+    t = await make_tournament()
+    second = await make_user(first_name="Second", role="admin", language="en")
+    as_player = await make_user(first_name="Off", role="admin", god_mode=False)
+    gone = await make_user(first_name="Gone", role="admin", is_active=False)
+    anna = await make_user(first_name="Анна")
+    # The second admin's own sign-up is news to the organizer only.
+    for client.user in (anna, second):
+        assert (await client.post(f"/tournaments/join/{t.entry_code}")).status_code == 200
+    client.user = anna
+    assert (await client.post(f"/tournaments/{t.id}/leave")).status_code == 200
+
+    def notices(rows):
+        return [p["text"] for p in rows if "Анна" in p["text"] or "Second" in p["text"]]
+
+    assert len(notices(await _sent(session_factory, organizer.telegram_id))) == 3
+    texts = notices(await _sent(session_factory, second.telegram_id))
+    assert len(texts) == (2 if shared else 0)
+    if shared:
+        assert "New sign-up" in texts[0]
+    for user in (as_player, gone):
+        assert not await _sent(session_factory, user.telegram_id)
+    assert not await _sent(session_factory, CHAT)
+
+
 async def test_bot_decline_notifies_organizer_and_next_in_line(
     client, organizer, session_factory, make_tournament, make_user
 ):

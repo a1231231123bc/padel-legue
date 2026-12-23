@@ -1,7 +1,8 @@
 """Messages to the organizer about roster changes: "X signed up", "X left".
 
-They go only to the organizer, as a DM and an in-app notification. The
-community chat gets nothing but the announcement of a new game.
+They go to the organizer, as a DM and an in-app notification. In a club where
+all admins share one group (``community_chat_shared``) every admin gets them.
+The community chat gets nothing but the announcement of a new game.
 """
 
 from __future__ import annotations
@@ -9,11 +10,13 @@ from __future__ import annotations
 import re
 from html import escape, unescape
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.i18n import Msg, Text, lang_of, render, tr
 from app.models.tournament import Tournament
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.services.notifications import enqueue_telegram_message
@@ -48,36 +51,51 @@ def _plain(line: str) -> str:
     return unescape(re.sub(r"<[^>]+>", "", line))
 
 
+async def _recipients(db: AsyncSession, organizer: User | None) -> list[User]:
+    people = [organizer] if organizer else []
+    if settings.community_chat_shared:
+        roles = (UserRole.admin.value, UserRole.superadmin.value)
+        admins = await db.scalars(
+            select(User).where(User.role.in_(roles), User.is_active).order_by(User.id)
+        )
+        # An admin with god mode off is a player: they hear only about their own games.
+        people += [u for u in admins if u.acting_role in roles and u not in people]
+    return people
+
+
 async def notify_organizer(
     db: AsyncSession, tournament: Tournament, *lines: Text, actor_id: int | None = None
 ) -> None:
-    """Send ``lines`` plus the current headcount to the organizer.
+    """Send ``lines`` plus the current headcount to the organizer (see the module doc).
 
-    ``actor_id`` is whoever made the change: organizers are not told about
-    their own actions.
+    ``actor_id`` is whoever made the change: nobody is told about their own
+    actions.
     """
-    organizer = tournament.organizer
-    if not lines or organizer is None or organizer.id == actor_id:
+    if not lines:
+        return
+    recipients = [u for u in await _recipients(db, tournament.organizer) if u.id != actor_id]
+    if not recipients:
         return
     # Fresh count: ``tournament.participants`` may still hold a removed row.
     count = await TournamentRepository(db).count_participants(tournament.id)
     footer = f"🎾 {escape(tournament.title)} · {count}/{tournament.max_participants}"
     link = tournament_deep_link(tournament.entry_code)
-    lang = lang_of(organizer)
-    rendered = [render(line, lang) or "" for line in lines]
-    await NotificationRepository(db).create_many(
-        user_ids=[organizer.id],
-        type="tournament_roster_changed",
-        title=_plain(rendered[0])[:200],
-        body="\n".join(_plain(line) for line in [*rendered[1:], footer]),
-        link_url=link,
-    )
-    if organizer.telegram_id and organizer.telegram_id > 0:
-        await enqueue_telegram_message(
-            db,
-            chat_id=organizer.telegram_id,
-            text="\n".join([*rendered, footer]),
-            parse_mode="HTML",
-            button_text=tr("Открыть турнир", lang),
-            button_url=link,
+    for user in recipients:
+        lang = lang_of(user)
+        rendered = [render(line, lang) or "" for line in lines]
+        await NotificationRepository(db).create_many(
+            user_ids=[user.id],
+            type="tournament_roster_changed",
+            title=_plain(rendered[0])[:200],
+            body="\n".join(_plain(line) for line in [*rendered[1:], footer]),
+            link_url=link,
         )
+        if user.telegram_id and user.telegram_id > 0:
+            await enqueue_telegram_message(
+                db,
+                chat_id=user.telegram_id,
+                text="\n".join([*rendered, footer]),
+                parse_mode="HTML",
+                button_text=tr("Открыть турнир", lang),
+                button_url=link,
+            )
