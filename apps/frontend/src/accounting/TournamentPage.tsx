@@ -119,9 +119,9 @@ const REMIND_PAUSE = 12 * 3600_000
 
 const feeText = (fee: Entry) => fee.amount
   ? `${aed(fee.amount)}, ${day(fee.occurred_on)}${fee.from_balance ? ', с баланса' : fee.ziina ? `, ${fee.ziina}` : ''}`
-  : 'остальное не берём'
+  : fee.free_game ? 'бесплатная игра' : 'остальное не берём'
 const feesText = (fees: Entry[]) =>
-  fees.length === 1 && !fees[0].amount ? 'взнос не берём' : fees.map(feeText).join('; ')
+  fees.length === 1 && !fees[0].amount && !fees[0].free_game ? 'взнос не берём' : fees.map(feeText).join('; ')
 
 function FeesTab({ t }: { t: TournamentDetail }) {
   const [filter, setFilter] = useState<'all' | 'paid' | 'wait'>('all')
@@ -130,6 +130,8 @@ function FeesTab({ t }: { t: TournamentDetail }) {
   const [sent, setSent] = useState<string | null>(null)
   const record = useSave((fee: { player: number; ziina?: number }) => acc.recordFee(t.id, fee.player, { ziina: fee.ziina }))
   const fromBalance = useSave((playerId: number) => acc.feeFromBalance(t.id, playerId))
+  const freeGame = useSave((playerId: number) => acc.feeFreeGame(t.id, playerId))
+  const paying = record.isPending || fromBalance.isPending || freeGame.isPending
   const undo = useSave((feeId: number) => acc.remove(feeId))
   const remind = useSave(
     () => acc.remind(t.id),
@@ -185,7 +187,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
         )}
       </div>
       {sent && <p className="acc-note" role="status">{sent}</p>}
-      <ErrorNote error={record.error ?? fromBalance.error ?? undo.error} />
+      <ErrorNote error={record.error ?? fromBalance.error ?? freeGame.error ?? undo.error} />
       <Card>
         <ul className="acc-list">
           {rows.map((p) => (
@@ -204,19 +206,22 @@ function FeesTab({ t }: { t: TournamentDetail }) {
                 <span className="acc-pay">
                   {p.fees.length > 0 && <Button variant="quiet" disabled={undo.isPending} onClick={() => undoLast(p)}>Отменить</Button>}
                   {t.price > 0 && <Button variant="quiet" onClick={() => setCustom(p)}>Другая сумма</Button>}
+                  {t.price > 0 && p.free_games > 0 && !p.fees.length && (
+                    <Button disabled={paying} onClick={() => freeGame.mutate(p.id)}>Бесплатная игра</Button>
+                  )}
                   {t.price > 0 && p.balance >= p.due && (
-                    <Button disabled={fromBalance.isPending || record.isPending} onClick={() => fromBalance.mutate(p.id)}>
+                    <Button disabled={paying} onClick={() => fromBalance.mutate(p.id)}>
                       С баланса
                     </Button>
                   )}
                   {t.price > 0 && ziina && (
-                    <Button disabled={record.isPending || fromBalance.isPending} onClick={() => record.mutate({ player: p.id, ziina: ziina.no })}>
+                    <Button disabled={paying} onClick={() => record.mutate({ player: p.id, ziina: ziina.no })}>
                       На {ziina.title}
                     </Button>
                   )}
                   <Button
                     variant="primary"
-                    disabled={record.isPending || fromBalance.isPending}
+                    disabled={paying}
                     onClick={() => (t.price > 0 ? record.mutate({ player: p.id }) : setCustom(p))}
                   >
                     {t.price > 0 && ziina ? 'Наличными' : p.fees.length ? 'Сдал остаток' : 'Сдал взнос'}

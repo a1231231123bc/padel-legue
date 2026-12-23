@@ -33,6 +33,7 @@ _REFERENCES = (
     ("wallet_transactions", "user_id"),
     ("accounting_entries", "player_id"),
     ("late_leaves", "user_id"),
+    ("free_game_grants", "user_id"),
 )
 
 

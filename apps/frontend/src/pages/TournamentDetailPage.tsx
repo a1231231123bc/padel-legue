@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Clock, EllipsisVertical, Flag, LogOut, Megaphone, Play, Share2, Trash2, Trophy, UserCheck, UserPlus } from 'lucide-react'
-import { Banknote, CreditCard, Wallet } from 'lucide-react'
+import { Banknote, CreditCard, Gift, Wallet } from 'lucide-react'
 import { courtsApi, tournamentsApi, usersApi, paymentsApiClient, type TournamentCheckoutResponse } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -33,6 +33,7 @@ import { RulesConsent, useRules } from '@/components/bloom/RulesConsent'
 import { BloomActionBar, bloomButtonClass } from '@/components/bloom/BloomActionBar'
 import { BloomTournamentInfoCard } from '@/components/bloom/TournamentInfoCard'
 import { LinkedText } from '@/components/ui/LinkedText'
+import { freeGamesOn, useFreeGames } from '@/lib/freeGames'
 import { LinkPayment } from '@/components/tournaments/LinkPayment'
 import { tr } from '@/i18n'
 
@@ -143,6 +144,10 @@ export function TournamentDetailPage() {
   const offersLink = hasTournamentPrice && !!tournament?.payment_link
   const canPayInApp = hasTournamentPrice
     && ((CARD_PAYMENTS_ENABLED && !tournament?.payment_link) || canPayFromWallet)
+  const freeGames = useFreeGames(hasTournamentPrice)
+  const freeGamesLeft = tournament ? freeGamesOn(freeGames, tournament.date) : 0
+  const canUseFreeGame = hasTournamentPrice && freeGamesLeft > 0
+  const paidWithFreeGame = !!tournament && !!freeGames?.used_for.includes(tournament.id)
   const rulesText = useRules()
   const walletApplyFils = wallet && wallet.balance > 0 ? Math.min(wallet.balance, amountFils) : 0
   const cardAmountFils = amountFils - walletApplyFils
@@ -165,21 +170,46 @@ export function TournamentDetailPage() {
     },
   })
 
+  /** Take the place first, so that nothing is charged when there is none left. */
+  const takePlace = async (code: string, tournamentId: number) => {
+    if (isParticipant) return true
+    await tournamentsApi.join(code)
+    const joined = await tournamentsApi.get(tournamentId)
+    return joined.participants?.find((p) => p.user.id === me?.id)?.status === 'confirmed'
+  }
+
+  const { mutate: spendFreeGame, isPending: isUsingFreeGame } = useMutation({
+    mutationFn: async () => {
+      if (tournament && await takePlace(tournament.entry_code, tournament.id)) {
+        await paymentsApiClient.spendFreeGame(tournament.id)
+      }
+    },
+    onSuccess: () => {
+      haptic('success')
+      setShowPaymentModal(false)
+    },
+    onError: (e: unknown) => {
+      haptic('error')
+      const detail = (e as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+      window.alert(typeof detail === 'string' ? detail : tr('Не удалось сохранить. Попробуйте ещё раз.'))
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+      queryClient.invalidateQueries({ queryKey: ['free-games'] })
+    },
+  })
+
   const handlePayNow = async () => {
     if (!tournament) return
     setIsRedirectingToPayment(true)
     try {
-      // Take the place first, so that nothing is charged when there is none left.
-      if (!isParticipant) {
-        await tournamentsApi.join(tournament.entry_code)
-        const joined = await tournamentsApi.get(tournament.id)
-        if (joined.participants?.find((p) => p.user.id === me?.id)?.status !== 'confirmed') {
-          queryClient.invalidateQueries({ queryKey: ['tournament', id] })
-          queryClient.invalidateQueries({ queryKey: ['tournaments'] })
-          setShowPaymentModal(false)
-          setIsRedirectingToPayment(false)
-          return
-        }
+      if (!await takePlace(tournament.entry_code, tournament.id)) {
+        queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+        queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+        setShowPaymentModal(false)
+        setIsRedirectingToPayment(false)
+        return
       }
       let result: TournamentCheckoutResponse
       try {
@@ -226,6 +256,7 @@ export function TournamentDetailPage() {
     mutationFn: () => tournamentsApi.leave(Number(id)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['wallet'] })
+      queryClient.invalidateQueries({ queryKey: ['free-games'] })
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['tournaments'] })
     },
@@ -367,6 +398,10 @@ export function TournamentDetailPage() {
     ? isRefundOver && hasTournamentPrice && myParticipant?.status === 'confirmed'
       ? tr('Выйти из турнира?\nСрок бесплатной отмены прошёл: взнос не возвращается, а если вы его ещё не сдали, он остаётся к оплате.')
       : tr('Точно выйти из турнира?')
+    : paidWithFreeGame
+      ? isRefundOver
+        ? tr('Выйти из турнира?\nСрок бесплатной отмены прошёл, бесплатная игра не вернётся.')
+        : tr('Выйти из турнира?\nБесплатная игра вернётся к вам.')
     : isRefundOver
       ? tr('Выйти из турнира?\nСрок отказа с возвратом прошёл, оплата не вернётся.')
       : tr('Выйти из турнира?\nОплата будет зачислена на ваш баланс в приложении.')
@@ -517,10 +552,12 @@ export function TournamentDetailPage() {
       // Joined through the bot and has not paid yet. With cash only and not
       // enough on the balance there is nothing to pay in the app, so leaving
       // stays the main action.
-      if (canPayInApp && myParticipant?.paid === false) {
+      if ((canPayInApp || canUseFreeGame) && myParticipant?.paid === false) {
         return {
-          label: CARD_PAYMENTS_ENABLED && !canPayFromWallet ? tr('Оплатить') : tr('Оплатить с баланса'),
-          icon: CreditCard,
+          label: canUseFreeGame
+            ? tr('Использовать бесплатную игру')
+            : CARD_PAYMENTS_ENABLED && !canPayFromWallet ? tr('Оплатить') : tr('Оплатить с баланса'),
+          icon: canUseFreeGame ? Gift : CreditCard,
           onClick: () => {
             try { tg()?.MainButton?.hide?.() } catch { /* ignore */ }
             requestAnimationFrame(() => setShowPaymentModal(true))
@@ -542,6 +579,8 @@ export function TournamentDetailPage() {
     isFull,
     hasTournamentPrice,
     canPayInApp,
+    canPayFromWallet,
+    canUseFreeGame,
     rulesText,
     myParticipant,
     leaveConfirmText,
@@ -1332,7 +1371,23 @@ export function TournamentDetailPage() {
               )}
             </div>}
 
-            {!hasTournamentPrice ? null : canPayFromWallet ? (
+            {canUseFreeGame && (
+              <>
+                <button
+                  onClick={() => spendFreeGame()}
+                  disabled={isUsingFreeGame || isRedirectingToPayment || isJoining}
+                  className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-2 flex items-center justify-center gap-2"
+                >
+                  <Gift className="h-5 w-5" strokeWidth={2} />
+                  {tr('Использовать бесплатную игру')}
+                </button>
+                <p className="text-tg-muted text-xs text-center mb-5">
+                  {tr('Взнос платить не нужно. Осталось бесплатных игр: {n}', { n: freeGamesLeft })}
+                </p>
+              </>
+            )}
+
+            {!hasTournamentPrice || canUseFreeGame ? null : canPayFromWallet ? (
               <p className="text-tg-accent text-sm font-semibold text-center mb-5">
                 {tr('Оплата будет списана с вашего баланса')}
               </p>
@@ -1350,7 +1405,7 @@ export function TournamentDetailPage() {
               </p>
             )}
 
-            {canPayInApp && currentTournament.refund_deadline_hours > 0 && (
+            {canPayInApp && !canUseFreeGame && currentTournament.refund_deadline_hours > 0 && (
               <p className="text-tg-muted text-xs text-center -mt-3 mb-5">
                 {tr('Если откажетесь позже чем за {n} ч до начала, оплата не вернётся', { n: currentTournament.refund_deadline_hours })}
               </p>
@@ -1359,8 +1414,11 @@ export function TournamentDetailPage() {
             {canPayInApp && (
               <button
                 onClick={handlePayNow}
-                disabled={isRedirectingToPayment}
-                className="w-full bg-tg-accent text-tg-btn-text font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2"
+                disabled={isRedirectingToPayment || isUsingFreeGame}
+                className={cn(
+                  'w-full font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2',
+                  canUseFreeGame ? 'bg-tg-card border border-tg-accent text-tg-accent' : 'bg-tg-accent text-tg-btn-text',
+                )}
               >
                 {isRedirectingToPayment ? (
                   <>
@@ -1394,16 +1452,18 @@ export function TournamentDetailPage() {
                   setShowPaymentModal(false)
                   join(canPayInApp && offersLink)
                 }}
-                disabled={isJoining}
+                disabled={isJoining || isUsingFreeGame}
                 className={cn(
                   'w-full font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2',
-                  canPayInApp ? 'bg-tg-card border border-tg-accent text-tg-accent' : 'bg-tg-accent text-tg-btn-text',
+                  canPayInApp || canUseFreeGame ? 'bg-tg-card border border-tg-accent text-tg-accent' : 'bg-tg-accent text-tg-btn-text',
                 )}
               >
                 <UserPlus className="h-5 w-5" />
                 {canPayInApp
                   ? tr('Записаться, оплачу на месте')
-                  : offersLink ? tr('Записаться, оплачу по ссылке') : tr('Записаться')}
+                  : offersLink
+                    ? tr('Записаться, оплачу по ссылке')
+                    : canUseFreeGame ? tr('Записаться, оплачу на месте') : tr('Записаться')}
               </button>
               {offersLink && !canPayInApp && (
                 <button
@@ -1411,7 +1471,7 @@ export function TournamentDetailPage() {
                     setShowPaymentModal(false)
                     join(true)
                   }}
-                  disabled={isJoining}
+                  disabled={isJoining || isUsingFreeGame}
                   className="w-full font-extrabold text-[15px] py-3.5 rounded-3xl active:opacity-70 disabled:opacity-50 mb-3 flex items-center justify-center gap-2 bg-tg-card border border-tg-accent text-tg-accent"
                 >
                   <Banknote className="h-5 w-5" />

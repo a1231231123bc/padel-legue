@@ -17,6 +17,8 @@ export interface Entry {
   is_paid: boolean
   /** A fee taken from the player's balance, not handed over in cash. */
   from_balance: boolean
+  /** Covered by a free game an admin gave to the player: the amount is 0. */
+  free_game: boolean
   /** Paid by card: the name of the Ziina account that got the money. */
   ziina: string | null
   occurred_on: string
@@ -76,7 +78,7 @@ export interface TournamentDetail extends TournamentRow {
   reminded_at: string | null
   /** Opens the game in the Mini App, for sharing with players. */
   link: string
-  roster: { id: number; name: string; balance: number; fees: Entry[]; due: number; left?: boolean; pays_cash?: boolean }[]
+  roster: { id: number; name: string; balance: number; free_games: number; fees: Entry[]; due: number; left?: boolean; pays_cash?: boolean }[]
   entries: Entry[]
   /** Ziina accounts a fee can come to, the game's own first. */
   pay_accounts: { no: number; title: string }[]
@@ -108,6 +110,8 @@ export interface PlayerBalance {
   name: string
   username: string | null
   balance: number
+  /** Unused free games that have not expired. */
+  free_games: number
   /** Added by hand and has never opened the app. */
   manual: boolean
 }
@@ -120,6 +124,19 @@ export interface Change {
   after: (Partial<Entry> & { title: string }) | null
   tournament_before: string | null
   tournament_after: string | null
+  author: string | null
+  created_at: string
+}
+
+export interface FreeGameGrant {
+  id: number
+  games: number
+  used: number
+  left: number
+  /** The last day of a game they cover. */
+  valid_until: string | null
+  expired: boolean
+  revoked: boolean
   author: string | null
   created_at: string
 }
@@ -269,6 +286,12 @@ export const acc = {
     }),
   feeFromBalance: (id: number, playerId: number) =>
     api.post(`${A}/tournaments/${id}/fees/${playerId}/from-balance`),
+  feeFreeGame: (id: number, playerId: number) =>
+    api.post(`${A}/tournaments/${id}/fees/${playerId}/free-game`),
+  freeGames: (playerId: number) => get<FreeGameGrant[]>(`/free-games/${playerId}`),
+  giveFreeGames: (playerId: number, body: { games: number; valid_until: string | null; request_id: string }) =>
+    api.post(`${A}/free-games/${playerId}`, body),
+  takeBackFreeGames: (grantId: number) => api.delete(`${A}/free-games/grants/${grantId}`),
   balances: () => get<{ total: number; players: PlayerBalance[] }>('/balances'),
   balance: (playerId: number) => get<{ balance: number; moves: BalanceMove[] }>(`/balances/${playerId}`),
   changeBalance: (playerId: number, body: { amount: number; direction: 'in' | 'out'; request_id: string }) =>
