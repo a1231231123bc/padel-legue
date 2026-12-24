@@ -316,3 +316,28 @@ async def test_koc_runs_to_completion(session_factory, make_user):
     t = await _tour(session_factory, tid)
     assert t.status == TournamentStatus.completed
     assert {m.round for m in t.matches} == {1, 2, 3}
+
+
+@pytest.mark.asyncio
+async def test_koc_spare_court_does_not_shrink_the_game(session_factory, make_user):
+    """12 players on 4 booked courts keep playing on 3 courts every round."""
+    organizer = await make_user(first_name="Org")
+    players = [await make_user(first_name=f"P{i}", rating=20.0 - i) for i in range(12)]
+    tid = await _make_koc(
+        session_factory, organizer.id,
+        max_participants=16, courts_count=4, rounds=5,
+    )
+    for p in players:
+        await _join(session_factory, tid, p.id)
+    await _start(session_factory, tid)
+
+    for round_no in range(1, 6):
+        ms = await _matches(session_factory, tid, round_no=round_no)
+        assert [m.court_number for m in ms] == [1, 2, 3], f"round {round_no}"
+        on_court = {
+            pid for m in ms
+            for pid in (m.team1_player1_id, m.team1_player2_id, m.team2_player1_id, m.team2_player2_id)
+        }
+        assert on_court == {p.id for p in players}
+        for m in ms:
+            await _submit(session_factory, m.id, organizer.id, g1=6, g2=4)

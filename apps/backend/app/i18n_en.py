@@ -117,7 +117,7 @@ EN: dict[str, str] = {
     "{name}: нужно минимум 4 игрока, сейчас {n}": "{name}: at least 4 players needed, now {n}",
     "{name}: для фикс-пар нужно чётное число игроков, сейчас {n}": "{name}: fixed pairs need an even number of players, now {n}",
     "{name}: количество раундов должно быть от {low} до {high}": "{name}: rounds must be between {low} and {high}",
-    "{name}: для «Короля корта» нужно ровно 4 игрока на корт (нужно {need}, сейчас {n})": "{name}: King of the court needs exactly 4 players per court (need {need}, now {n})",
+    "{name}: для «Короля корта» нужно ровно 4 игрока на корт (мест {places}, сейчас {n})": "{name}: King of the court needs exactly 4 players per court ({places} places, now {n})",
     "Картинка больше 2 МБ": "The picture is larger than 2 MB",
     "Нужна картинка в формате JPEG": "The picture must be a JPEG",
     "Учёт этого турнира закрыт, списать взнос нельзя": "The books of this tournament are closed, the fee can't be taken",

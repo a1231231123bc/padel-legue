@@ -605,7 +605,7 @@ export const EN: Record<string, string> = {
   "Мест на кортах меньше, чем игроков: в каждом раунде отдыхают {n}.": "There are fewer court spots than players: {n} sit out each round.",
   "Нужно минимум 4 игрока, сейчас {n}": "At least 4 players are needed, now {n}",
   "Для фикс-пар нужно чётное число игроков, сейчас {n}": "Fixed pairs need an even number of players, now {n}",
-  "Для «Короля корта» нужно ровно 4 игрока на корт: {need}, сейчас {n}": "King of the court needs exactly 4 players per court: {need}, now {n}",
+  "Для «Короля корта» нужно ровно 4 игрока на корт: мест {places}, сейчас {n}": "King of the court needs exactly 4 players per court: {places} places, now {n}",
   "Бухгалтерия": "Accounting",
   "Режим бога": "God mode",
   "Включён: у вас права админа": "On: you have admin rights",

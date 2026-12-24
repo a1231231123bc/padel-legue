@@ -140,6 +140,24 @@ async def test_groups_never_meet_until_the_end(session_factory, make_user, d_for
         assert sum(e.points for e in rows) > 0
 
 
+async def test_king_of_court_group_with_a_spare_court(session_factory, make_user):
+    """8 players on 3 courts: the group starts and all 8 play every round."""
+    d, c = await _d_and_c(make_user)
+    tid = await _tournament(session_factory, d + c, courts=4)
+    await _call(session_factory, tid, "set_setup", pairs=[], groups=[
+        _group(F.king_of_court, [2, 3, 4], d, rounds=4), _group(F.americano, [1], c, rounds=1),
+    ])
+    t = await _call(session_factory, tid, "start")
+    for round_no in range(1, 5):
+        ms = [m for m in t.matches if m.group_no == 1 and m.round == round_no]
+        assert {m.court_number for m in ms} == {2, 3}
+        assert set().union(*map(_players, ms)) == {u.id for u in d}
+        for m in ms:
+            await _play(session_factory, m.id)
+        t = await _get(session_factory, tid)
+    assert not [m for m in t.matches if m.group_no == 1 and m.status != MatchStatus.completed]
+
+
 async def test_one_group_finishing_does_not_end_the_tournament(session_factory, make_user):
     d, c = await _d_and_c(make_user, 4, 4)
     tid = await _tournament(session_factory, d + c, courts=2)

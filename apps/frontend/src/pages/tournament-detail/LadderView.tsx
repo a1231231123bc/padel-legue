@@ -54,9 +54,11 @@ export function LadderView({
   const navigate = useNavigate()
   const matches = tournament.matches ?? []
   // A level group plays on its own courts, e.g. 3 and 4; otherwise the ladder is 1..N.
-  const courts = tournament.level_groups?.length && tournament.court_numbers
+  const booked = tournament.level_groups?.length && tournament.court_numbers
     ? tournament.court_numbers
     : Array.from({ length: Math.max(1, tournament.courts_count) }, (_, i) => i + 1)
+  // Fewer players than places: the spare courts at the bottom stay empty.
+  const courts = booked.filter((c) => matches.some((m) => (m.court_number ?? m.match_number) === c))
 
   const byRound = useMemo(() => {
     const m = new Map<number, TournamentMatch[]>()

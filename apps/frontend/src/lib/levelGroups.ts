@@ -102,8 +102,9 @@ export function splitByLevel(t: Tournament): TournamentSetup {
 export function groupProblem(format: TournamentFormat, courts: number, players: number): string | null {
   if (players < 4) return tr('Нужно минимум 4 игрока, сейчас {n}', { n: players })
   if (format === 'round_robin' && players % 2) return tr('Для фикс-пар нужно чётное число игроков, сейчас {n}', { n: players })
-  if (format === 'king_of_court' && players !== courts * 4) {
-    return tr('Для «Короля корта» нужно ровно 4 игрока на корт: {need}, сейчас {n}', { need: courts * 4, n: players })
+  // A spare court is fine, it just stays empty.
+  if (format === 'king_of_court' && (players % 4 || players > courts * 4)) {
+    return tr('Для «Короля корта» нужно ровно 4 игрока на корт: мест {places}, сейчас {n}', { places: courts * 4, n: players })
   }
   return null
 }
