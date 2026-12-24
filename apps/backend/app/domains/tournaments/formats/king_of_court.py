@@ -193,9 +193,11 @@ class KingOfCourtFormat(RoundLadderFormatMixin):
     async def build_next_round(self, db, *, tournament, completed_round) -> None:
         s = self.normalize_settings(tournament.format_settings or {})
         next_round = completed_round + 1
-        num_courts = max(1, tournament.courts_count)
-
         prev_matches = [m for m in tournament.matches if m.round == completed_round]
+        # The ladder is the courts in play, not the courts booked: 20 players on
+        # 6 courts use 5. With an empty court at the bottom, two losers would
+        # drop onto it each round and nobody there could play again.
+        num_courts = max((m.court_number or 1 for m in prev_matches), default=1)
         genders = genders_of(tournament.participants) if is_mixed(tournament) else None
         new_courts = _redistribute(previous_round_matches=prev_matches, num_courts=num_courts)
 
