@@ -5,7 +5,7 @@ import type { Entry } from './api'
 import { EntryDialog } from './EntryDialog'
 import { Button, ErrorNote, useSave } from './ui'
 
-type Row = Entry & { tournament?: string | null; author?: string | null; balance?: number }
+type Row = Entry & { tournament?: string | null; author?: string | null; holder?: string | null; balance?: number }
 
 /** Expenses and income; a tap opens the entry, unpaid ones get a button. */
 export function EntryList({ rows, today, locked, showTournament }: {
@@ -29,6 +29,7 @@ export function EntryList({ rows, today, locked, showTournament }: {
             day(e.occurred_on),
             e.kind === 'fee' ? 'взнос' : e.kind === 'deposit' ? 'пополнение баланса' : e.kind === 'payout' ? 'возврат с баланса' : isExpense ? CATEGORIES[e.category].toLowerCase() : 'доход',
             showTournament && !onBalance && (e.tournament ?? (e.tournament_id ? 'турнир удалён' : 'без турнира')),
+            e.holder && `наличные у ${e.holder}`,
             e.author,
             isExpense && e.is_paid && !e.has_receipt && 'нет чека',
           ].filter(Boolean).join(', ')
