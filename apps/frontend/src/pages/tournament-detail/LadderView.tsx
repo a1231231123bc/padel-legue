@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
+import { matchScore } from './utils'
 import { isBloom } from '@/lib/theme'
 import { tr } from '@/i18n'
 
@@ -215,7 +216,7 @@ export function LadderView({
                     && m.score_team1 != null
                     && m.score_team2 != null && (
                       <span className="font-mono text-tg-accent text-xs mt-1 whitespace-nowrap">
-                        {m.score_team1} : {m.score_team2}
+                        {matchScore(m)}
                       </span>
                     )}
                 </div>
@@ -311,7 +312,7 @@ export function LadderView({
                           <span className="text-tg-text">{courtRank(m.court_number ?? 0, courts)}:</span>{' '}
                           {playerLabel(m.team1_player1)} + {playerLabel(m.team1_player2)}{' '}
                           <span className="font-mono">
-                            {m.score_team1 ?? '?'}:{m.score_team2 ?? '?'}
+                            {matchScore(m)}
                           </span>{' '}
                           {playerLabel(m.team2_player1)} + {playerLabel(m.team2_player2)}
                           {m.is_walkover && <span className="text-amber-400 ml-1">W/O</span>}

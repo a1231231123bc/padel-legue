@@ -38,7 +38,7 @@ from app.models.tournament import (
     TournamentStatus,
 )
 from app.models.user import User
-from app.schemas.tournament import LeaderboardEntry, LevelGroupInput, UserSnippet
+from app.schemas.tournament import LeaderboardEntry, LevelGroupInput, LineupMatchInput, UserSnippet
 from app.services.attendance import confirmation_is_due
 from app.services.rating import level_for_rating
 
@@ -56,6 +56,13 @@ _LADDER_FORMATS = {
     TournamentFormat.mexicano,
     TournamentFormat.king_of_court,
     TournamentFormat.escalera,
+}
+
+# Pairs stay the same all evening: only whole pairs can change places.
+_FIXED_PAIR_FORMATS = {
+    TournamentFormat.round_robin,
+    TournamentFormat.escalera,
+    TournamentFormat.doubles_matches,
 }
 
 # Results a moderator can correct in any round. A bracket is not here: its next
@@ -518,6 +525,98 @@ class TournamentRepository:
             ))
         tournament.status = TournamentStatus.active
         tournament.completed_at = None
+        tournament_id = tournament.id
+        await self._db.commit()
+        self._db.expire_all()
+        return await self.get(tournament_id)  # type: ignore[return-value]
+
+    async def set_lineup(
+        self,
+        tournament: Tournament,
+        *,
+        round_no: int,
+        group_no: int | None,
+        matches: list[LineupMatchInput],
+        drop_score_ids: set[int],
+    ) -> Tournament:
+        """The organizer decides who plays whom, and on which court, in a round
+        that is still being played.
+
+        A result stays with its match while the same pairs play it, whatever the
+        court. When the players change, the result is erased, but only if the
+        organizer agreed to that (``drop_score_ids``).
+        Raises ``ValueError`` with a user-facing message when not allowed.
+        """
+        await self._lock_tournament(tournament.id)
+        await self._db.refresh(tournament, ['status', 'format_settings'])
+        if tournament.status != TournamentStatus.active:
+            raise ValueError('Менять пары можно только в идущей игре')
+        if groups_of(tournament):
+            group = group_by_no(tournament, group_no)
+            fmt = TournamentFormat(group['format']) if group else None
+        else:
+            group_no, fmt = None, tournament.format
+        if fmt not in _CORRECTABLE_FORMATS:
+            raise ValueError('В этом формате пары менять нельзя')
+
+        result = await self._db.execute(
+            select(TournamentMatch)
+            .where(TournamentMatch.tournament_id == tournament.id)
+            .order_by(TournamentMatch.match_number)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        mine = [m for m in result.scalars() if m.group_no == group_no]
+        current = {m.id: m for m in mine if m.round == round_no}
+        wanted = {w.id: w for w in matches}
+        if not current or len(wanted) != len(matches) or wanted.keys() != current.keys():
+            raise ValueError('Раунды уже изменились, откройте игру заново')
+        if all(m.status == MatchStatus.completed for m in current.values()):
+            raise ValueError('Раунд уже сыгран, пары в нём не поменять')
+
+        def _teams(m: TournamentMatch) -> list[tuple[int | None, int | None]]:
+            return [(m.team1_player1_id, m.team1_player2_id), (m.team2_player1_id, m.team2_player2_id)]
+
+        playing = [uid for w in matches for uid in (*w.team1, *w.team2)]
+        if len(set(playing)) != len(playing):
+            raise ValueError('Игрок не может играть в двух местах сразу')
+        rows = await self._db.execute(
+            select(TournamentParticipant.user_id, TournamentParticipant.group_no).where(
+                TournamentParticipant.tournament_id == tournament.id,
+                TournamentParticipant.status == ParticipantStatus.confirmed.value,
+            )
+        )
+        allowed = {uid for uid, no in rows if group_no is None or no == group_no}
+        allowed |= {uid for m in current.values() for team in _teams(m) for uid in team if uid}
+        if not set(playing) <= allowed:
+            raise ValueError('В раунде могут играть только участники этой игры и группы')
+        if fmt in _FIXED_PAIR_FORMATS:
+            pairs = {frozenset(team) for m in mine for team in _teams(m)}
+            if any(frozenset(team) not in pairs for w in matches for team in (w.team1, w.team2)):
+                raise ValueError('В этом формате пары постоянные, менять можно только соперников и корты')
+        courts = [m.court_number for m in current.values()]
+        if Counter(w.court_number for w in matches) != Counter(courts):
+            raise ValueError('Каждый корт должен быть занят одним матчем')
+
+        # The list of matches is shown by number: it follows the courts.
+        number_on = {m.court_number: m.match_number for m in current.values()}
+        for mid, m in current.items():
+            w = wanted[mid]
+            if None not in courts and len(number_on) == len(current):
+                m.match_number = number_on[w.court_number]
+            if {frozenset(t) for t in _teams(m)} != {frozenset(w.team1), frozenset(w.team2)}:
+                if m.status != MatchStatus.scheduled:
+                    if mid not in drop_score_ids:
+                        raise ValueError('В одном из матчей уже появился счёт, откройте игру заново')
+                    await self._revert_match_stats([m])
+                    m.status = MatchStatus.scheduled
+                    m.score_team1 = m.score_team2 = None
+                    m.winner_team = m.submitted_by_id = None
+                    m.is_walkover = False
+                m.team1_player1_id, m.team1_player2_id = w.team1
+                m.team2_player1_id, m.team2_player2_id = w.team2
+            m.court_number = w.court_number
+
         tournament_id = tournament.id
         await self._db.commit()
         self._db.expire_all()

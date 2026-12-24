@@ -42,6 +42,7 @@ from app.schemas.tournament import (
     RepeatRoundRequest,
     ReplaceParticipantRequest,
     ScoreEntryRequest,
+    SetLineupRequest,
     StartTournamentRequest,
     SubmitScoreRequest,
     TournamentCreate,
@@ -1139,6 +1140,34 @@ async def repeat_round(
     try:
         tournament = await repo.repeat_round(
             tournament, round_no=body.round, last_round=body.last_round, group_no=body.group_no
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=tr(str(exc)))
+    return _to_response(tournament, leaderboard=repo.compute_leaderboard(tournament))
+
+
+@router.put('/{tournament_id}/rounds/{round_no}/lineup', response_model=TournamentDetailResponse)
+async def set_lineup(
+    tournament_id: int,
+    round_no: int,
+    body: SetLineupRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    """Organizer changes by hand who plays whom in the round being played."""
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    try:
+        tournament = await repo.set_lineup(
+            tournament,
+            round_no=round_no,
+            group_no=body.group_no,
+            matches=body.matches,
+            drop_score_ids=set(body.drop_score_ids),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=tr(str(exc)))
