@@ -11,7 +11,7 @@ import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
 import { BracketView } from './BracketView'
 import { LadderView } from './LadderView'
-import { CORRECTABLE_FORMATS } from './utils'
+import { CORRECTABLE_FORMATS, matchScore } from './utils'
 import { isBloom } from '@/lib/theme'
 import { BloomButton } from '@/components/bloom/BloomActionBar'
 import { tr } from '@/i18n'
@@ -234,7 +234,7 @@ export function MatchesSection({
                   {hasScore ? (
                     <div className="flex items-center px-1.5">
                       <span className="px-2 py-0.5 rounded-full bg-[#8F2752] border border-[#C4587F] text-[#FFF3EE] text-[13px] font-bold whitespace-nowrap tabular-nums">
-                        {m.score_team1} : {m.score_team2}
+                        {matchScore(m)}
                       </span>
                     </div>
                   ) : m.is_walkover ? (

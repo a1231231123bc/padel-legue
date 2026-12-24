@@ -268,6 +268,24 @@ class RepeatRoundRequest(BaseModel):
     group_no: int | None = None
 
 
+class LineupMatchInput(BaseModel):
+    id: int
+    court_number: int | None = None
+    team1: tuple[int, int]
+    team2: tuple[int, int]
+
+
+class SetLineupRequest(BaseModel):
+    """Body for PUT /tournaments/{id}/rounds/{round}/lineup: the whole round (of one level group)."""
+    group_no: int | None = None
+    matches: list[LineupMatchInput] = Field(min_length=1, max_length=100)
+    drop_score_ids: list[int] = Field(
+        default_factory=list,
+        max_length=100,
+        description='Matches whose result the organizer agreed to erase',
+    )
+
+
 class StartTournamentRequest(BaseModel):
     """Optional body for POST /tournaments/{id}/start."""
     court_numbers: list[int] | None = Field(

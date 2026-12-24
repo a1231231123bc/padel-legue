@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
+import { matchScore } from './utils'
 import { isBloom } from '@/lib/theme'
 import { tr } from '@/i18n'
 
@@ -53,9 +54,11 @@ export function LadderView({
   const navigate = useNavigate()
   const matches = tournament.matches ?? []
   // A level group plays on its own courts, e.g. 3 and 4; otherwise the ladder is 1..N.
-  const courts = tournament.level_groups?.length && tournament.court_numbers
+  const booked = tournament.level_groups?.length && tournament.court_numbers
     ? tournament.court_numbers
     : Array.from({ length: Math.max(1, tournament.courts_count) }, (_, i) => i + 1)
+  // Fewer players than places: the spare courts at the bottom stay empty.
+  const courts = booked.filter((c) => matches.some((m) => (m.court_number ?? m.match_number) === c))
 
   const byRound = useMemo(() => {
     const m = new Map<number, TournamentMatch[]>()
@@ -215,7 +218,7 @@ export function LadderView({
                     && m.score_team1 != null
                     && m.score_team2 != null && (
                       <span className="font-mono text-tg-accent text-xs mt-1 whitespace-nowrap">
-                        {m.score_team1} : {m.score_team2}
+                        {matchScore(m)}
                       </span>
                     )}
                 </div>
@@ -311,7 +314,7 @@ export function LadderView({
                           <span className="text-tg-text">{courtRank(m.court_number ?? 0, courts)}:</span>{' '}
                           {playerLabel(m.team1_player1)} + {playerLabel(m.team1_player2)}{' '}
                           <span className="font-mono">
-                            {m.score_team1 ?? '?'}:{m.score_team2 ?? '?'}
+                            {matchScore(m)}
                           </span>{' '}
                           {playerLabel(m.team2_player1)} + {playerLabel(m.team2_player2)}
                           {m.is_walkover && <span className="text-amber-400 ml-1">W/O</span>}
