@@ -84,7 +84,7 @@ async def _names(db: AsyncSession, events: Sequence[JournalEvent]) -> Names:
     for e in events:
         user_ids |= _ids((e.user_id, e.actor_id))
         for data in (e.before or {}, e.after or {}):
-            user_ids |= _ids(v for k, v in data.items() if k.endswith(("user_id", "partner_id", "by_id")))
+            user_ids |= _ids(v for k, v in data.items() if k.endswith(("user_id", "partner_id", "by_id", "holder_id")))
             if e.subject == "tournament_matches":
                 user_ids |= _ids(v for k, v in data.items() if "_player" in k)
     game_ids = _ids(e.tournament_id for e in events)

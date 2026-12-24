@@ -23,6 +23,8 @@ export interface Entry {
   ziina: string | null
   /** Paid at the reception, not to the organizers. */
   at_reception: boolean
+  /** The admin who took the cash. */
+  cash_holder_id: number | null
   occurred_on: string
   due_on: string | null
   has_receipt: boolean
@@ -86,6 +88,10 @@ export interface TournamentDetail extends TournamentRow {
   entries: Entry[]
   /** Ziina accounts a fee can come to, the game's own first. */
   pay_accounts: { no: number; title: string }[]
+  /** Who may take a fee in cash. Empty: a club where it is not written down. */
+  cash_holders: { id: number; name: string }[]
+  /** Names of those who took cash for this game. */
+  holder_names: Record<number, string>
   settled: boolean
 }
 
@@ -106,6 +112,8 @@ export interface Overview {
 export interface Move extends Entry {
   tournament: string | null
   author?: string | null
+  /** Who took the cash from the player. */
+  holder?: string | null
   balance: number
 }
 
@@ -184,6 +192,8 @@ export interface Cash {
   ziina: ZiinaTotal[]
   /** Paid at the reception, apart from the cash box too. */
   reception: number
+  /** What each admin took from the players in cash; id null: not written down who. */
+  taken_by: { id: number | null; name: string | null; total: number }[]
   /** Part of the box that still belongs to the players. */
   on_balances: number
   to_receive: number
@@ -309,10 +319,10 @@ export const acc = {
   tournament: (id: number) => get<TournamentDetail>(`/tournaments/${id}`),
   cash: () => get<Cash>('/cash'),
   savePlan: (id: number, plan: Plan) => api.put(`${A}/tournaments/${id}/plan`, plan),
-  /** ziina: the account the money came to; neither ziina nor reception: cash. */
-  recordFee: (id: number, playerId: number, fee: { amount?: number; ziina?: number; reception?: boolean; requestId?: string } = {}) =>
+  /** ziina: the account the money came to; neither ziina nor reception: cash. holder: the admin who took it. */
+  recordFee: (id: number, playerId: number, fee: { amount?: number; ziina?: number; reception?: boolean; holder?: number; requestId?: string } = {}) =>
     api.put(`${A}/tournaments/${id}/fees/${playerId}`, {
-      amount: fee.amount, ziina_account: fee.ziina, at_reception: fee.reception, request_id: fee.requestId,
+      amount: fee.amount, ziina_account: fee.ziina, at_reception: fee.reception, cash_holder_id: fee.holder, request_id: fee.requestId,
     }),
   /** null: the usual price again. */
   setPrice: (id: number, playerId: number, amount: number | null) =>

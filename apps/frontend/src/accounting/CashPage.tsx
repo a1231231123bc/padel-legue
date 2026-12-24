@@ -41,6 +41,18 @@ export function CashPage({ today }: { today: string }) {
             <Kpi label="Ещё придёт" value={aed(data.to_receive)} note="Долги по взносам и обещанные деньги" />
             <Kpi label="Нужно заплатить" value={aed(data.to_pay)} note="Записанные, но не оплаченные расходы" />
           </div>
+          {data.taken_by.some((h) => h.id !== null) && (
+            <Card title="Кто принял наличные">
+              <ul className="acc-list">
+                {data.taken_by.map((h) => (
+                  <li key={h.id ?? 0}>
+                    <span className="acc-list-text"><b>{h.name ?? 'Не отмечено, у кого'}</b><small>{h.id === null ? 'Записано без имени: до появления выбора или пополнение баланса' : 'Получено от игроков, расходы не вычтены'}</small></span>
+                    <span className="acc-list-sum"><b>{aed(h.total)}</b></span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {data.ziina.length > 0 && (
             <Card title="Оплата через Ziina">
               <ul className="acc-list">

@@ -145,11 +145,13 @@ def _entry_name(row: Data) -> str:
     return f"{name}: {aed(amount)}"
 
 
-def _entries(e: JournalEvent, before: Data, after: Data, _: Names) -> Line:
+def _entries(e: JournalEvent, before: Data, after: Data, names: Names) -> Line:
     row = after or before
     facts = [row.get("title") or ""]
     if row.get("kind") == "expense":
         facts.append(_CATEGORY.get(row.get("category") or "", ""))
+    if row.get("cash_holder_id"):
+        facts.append(f"наличные у {names.user(row['cash_holder_id'])}")
     if e.action == "insert":
         if not row.get("is_paid"):
             facts.append("ещё не оплачено")

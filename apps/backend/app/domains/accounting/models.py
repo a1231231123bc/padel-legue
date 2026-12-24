@@ -48,6 +48,8 @@ class AccountingEntry(Base):
     at_reception: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # The admin who took the cash; NULL = not written down. No foreign key, see above.
+    cash_holder_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # A fee of 0 covered by one of the free games of this grant.
     free_grant_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     # Makes a repeated tap on "save" or "top up" harmless.

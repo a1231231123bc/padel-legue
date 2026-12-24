@@ -117,11 +117,11 @@ function GameStatus({ t }: { t: TournamentDetail }) {
 
 const REMIND_PAUSE = 12 * 3600_000
 
-const feeText = (fee: Entry) => fee.amount
-  ? `${aed(fee.amount)}, ${day(fee.occurred_on)}${fee.from_balance ? ', с баланса' : fee.ziina ? `, ${fee.ziina}` : fee.at_reception ? ', на ресепшене' : ''}`
+const feeText = (names: TournamentDetail['holder_names']) => (fee: Entry) => fee.amount
+  ? `${aed(fee.amount)}, ${day(fee.occurred_on)}${fee.from_balance ? ', с баланса' : fee.ziina ? `, ${fee.ziina}` : fee.at_reception ? ', на ресепшене' : fee.cash_holder_id ? `, наличные у ${names[fee.cash_holder_id] ?? 'удалённого профиля'}` : ''}`
   : fee.free_game ? 'бесплатная игра' : 'остальное не берём'
-const feesText = (fees: Entry[]) =>
-  fees.length === 1 && !fees[0].amount && !fees[0].free_game ? 'взнос не берём' : fees.map(feeText).join('; ')
+const feesText = ({ holder_names }: TournamentDetail, fees: Entry[]) =>
+  fees.length === 1 && !fees[0].amount && !fees[0].free_game ? 'взнос не берём' : fees.map(feeText(holder_names)).join('; ')
 
 function FeesTab({ t }: { t: TournamentDetail }) {
   const [filter, setFilter] = useState<'all' | 'paid' | 'wait'>('all')
@@ -129,7 +129,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
   const [discount, setDiscount] = useState<TournamentDetail['roster'][number] | null>(null)
   const [asking, setAsking] = useState(false)
   const [sent, setSent] = useState<string | null>(null)
-  const record = useSave(({ player, ...to }: { player: number; ziina?: number; reception?: boolean }) => acc.recordFee(t.id, player, to))
+  const record = useSave(({ player, ...to }: { player: number; ziina?: number; reception?: boolean; holder?: number }) => acc.recordFee(t.id, player, to))
   const fromBalance = useSave((playerId: number) => acc.feeFromBalance(t.id, playerId))
   const freeGame = useSave((playerId: number) => acc.feeFreeGame(t.id, playerId))
   const paying = record.isPending || fromBalance.isPending || freeGame.isPending
@@ -197,8 +197,8 @@ function FeesTab({ t }: { t: TournamentDetail }) {
                 <b>{p.name}</b>
                 <small className={clsx(waiting.includes(p) && t.started && 'acc-warn')}>
                   {!waiting.includes(p)
-                    ? <><CheckIcon size={14} aria-hidden /> {feesText(p.fees)}{discountText(t, p)}{p.left && ', снялся с турнира'}</>
-                    : <><Clock size={14} aria-hidden /> {p.fees.length > 0 && `${feesText(p.fees)}; `}ждём{p.fees.length > 0 && ' ещё'}{p.due > 0 && ` ${aed(p.due)}`}{discountText(t, p)}{p.pays_cash && ', наличными на месте'}{p.balance > 0 && `, на балансе ${money(p.balance)}`}{p.left && ', снялся позже срока'}</>}
+                    ? <><CheckIcon size={14} aria-hidden /> {feesText(t, p.fees)}{discountText(t, p)}{p.left && ', снялся с турнира'}</>
+                    : <><Clock size={14} aria-hidden /> {p.fees.length > 0 && `${feesText(t, p.fees)}; `}ждём{p.fees.length > 0 && ' ещё'}{p.due > 0 && ` ${aed(p.due)}`}{discountText(t, p)}{p.pays_cash && ', наличными на месте'}{p.balance > 0 && `, на балансе ${money(p.balance)}`}{p.left && ', снялся позже срока'}</>}
                 </small>
               </span>
               {!locked && (!waiting.includes(p) ? (
@@ -226,13 +226,18 @@ function FeesTab({ t }: { t: TournamentDetail }) {
                       На ресепшене
                     </Button>
                   )}
-                  <Button
+                  {t.price > 0 && t.cash_holders.map((h) => (
+                    <Button key={h.id} variant="primary" disabled={paying} onClick={() => record.mutate({ player: p.id, holder: h.id })}>
+                      Наличные: {h.name}
+                    </Button>
+                  ))}
+                  {!(t.price > 0 && t.cash_holders.length) && <Button
                     variant="primary"
                     disabled={paying}
                     onClick={() => (t.price > 0 ? record.mutate({ player: p.id }) : setCustom(p))}
                   >
                     {t.price > 0 ? 'Наличными' : 'Сдал взнос'}
-                  </Button>
+                  </Button>}
                 </span>
               ))}
             </li>
@@ -296,7 +301,9 @@ function CustomFee({ t, player, onClose }: {
 }) {
   const [text, setText] = useState(player.due ? money(player.due) : '')
   const [free, setFree] = useState(false)
-  const [to, setTo] = useState('cash')
+  // Where the money is: 'cash', 'reception', 'h' + the admin who took it, or a Ziina number.
+  // With several people taking cash nothing is chosen in advance.
+  const [to, setTo] = useState(t.cash_holders.length ? '' : 'cash')
   const amount = free ? 0 : parseAmount(text)
   // Sent again after a lost answer, the same sum is recorded once.
   const sent = useRef({ amount: -1, to: '', id: '' })
@@ -304,9 +311,12 @@ function CustomFee({ t, player, onClose }: {
     const value = amount ?? 0
     if (sent.current.amount !== value || sent.current.to !== to) sent.current = { amount: value, to, id: crypto.randomUUID() }
     return acc.recordFee(t.id, player.id, {
-      amount: value, ziina: to === 'cash' || to === 'reception' ? undefined : Number(to), reception: to === 'reception', requestId: sent.current.id,
+      amount: value, 
+      ziina: Number(to) || undefined, reception: to === 'reception', holder: to.startsWith('h') ? Number(to.slice(1)) : undefined,
+      requestId: sent.current.id,
     })
   }, onClose)
+  const ready = amount !== null && Boolean(to || !amount)
   const rest = amount !== null && !free ? player.due - amount : 0
   return (
     <Dialog title={player.name} onClose={onClose}>
@@ -314,7 +324,7 @@ function CustomFee({ t, player, onClose }: {
         className="acc-form"
         onSubmit={(e) => {
           e.preventDefault()
-          if (amount !== null && !save.isPending) save.mutate(undefined)
+          if (ready && !save.isPending) save.mutate(undefined)
         }}
       >
         {!free && (
@@ -325,13 +335,16 @@ function CustomFee({ t, player, onClose }: {
           <Chips
             label="Куда пришли деньги"
             value={to}
-            options={[['cash', 'Наличные'], ...t.pay_accounts.map((a): [string, string] => [String(a.no), a.title]), ['reception', 'Ресепшен']]}
+            options={[
+              ...(t.cash_holders.length ? t.cash_holders.map((h): [string, string] => [`h${h.id}`, `Наличные: ${h.name}`]) : [['cash', 'Наличные'] as [string, string]]),
+              ...t.pay_accounts.map((a): [string, string] => [String(a.no), a.title]), ['reception', 'Ресепшен'],
+            ]}
             onChange={setTo}
           />
         )}
         <Check label={player.fees.length ? 'Остаток с этого игрока не берём' : 'Взнос с этого игрока не берём'} checked={free} onChange={setFree} />
         <ErrorNote error={save.error} />
-        <Button type="submit" variant="primary" disabled={amount === null || save.isPending}>Сохранить</Button>
+        <Button type="submit" variant="primary" disabled={!ready || save.isPending}>Сохранить</Button>
       </form>
     </Dialog>
   )

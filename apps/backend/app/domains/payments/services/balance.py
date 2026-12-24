@@ -211,6 +211,7 @@ async def cash_fee_to_balance(
             player_id=player.id,
             is_paid=True,
             at_reception=fee.at_reception,
+            cash_holder_id=fee.cash_holder_id,
             occurred_on=fee.occurred_on,  # the day the cash came in
             created_by_id=actor_id,
         ))

@@ -36,10 +36,11 @@ from app.domains.accounting.models import (
 from app.domains.payments.models.payment import Payment, PaymentStatus
 from app.domains.tournaments.timeutil import tournament_tz
 from app.models.tournament import ParticipantStatus, Tournament, TournamentStatus
-from app.models.user import User
+from app.models.user import User, UserRole
 
 CATEGORIES = ("courts", "balls", "prizes", "photo", "food", "other")
 FEE, INCOME, EXPENSE = EntryKind.fee.value, EntryKind.income.value, EntryKind.expense.value
+ADMIN_ROLES = (UserRole.admin.value, UserRole.superadmin.value)
 DEPOSIT, PAYOUT = EntryKind.deposit.value, EntryKind.payout.value
 
 
@@ -112,6 +113,8 @@ class Totals:
     cash: int = 0  # received minus paid
     ziina: dict[int, int] = field(default_factory=lambda: defaultdict(int))  # by account
     reception: int = 0  # paid at the reception
+    # Cash handed over by players, by the admin who took it (None = not written down).
+    taken_by: dict[int | None, int] = field(default_factory=lambda: defaultdict(int))
 
     @property
     def income(self) -> int:
@@ -133,6 +136,14 @@ def owing(tournament: Tournament, late: Iterable[User] = ()) -> list[User]:
     return players + [u for u in late if u.id not in present]
 
 
+def is_players_cash(e: AccountingEntry) -> bool:
+    """Cash an organizer got from a player: a fee, or money for the balance."""
+    return (
+        e.kind in (FEE, DEPOSIT) and e.amount > 0
+        and not (e.from_balance or e.ziina_account or e.at_reception)
+    )
+
+
 def summarize(
     entries: Iterable[AccountingEntry],
     tournament: Tournament | None = None,
@@ -145,6 +156,8 @@ def summarize(
             t.ziina[e.ziina_account] += e.amount
         if e.at_reception:
             t.reception += e.amount
+        if is_players_cash(e):
+            t.taken_by[e.cash_holder_id] += e.amount
         if e.kind in (DEPOSIT, PAYOUT):
             if e.ziina_account or e.at_reception:
                 continue
@@ -192,6 +205,7 @@ def snapshot(e: AccountingEntry) -> dict[str, Any]:
         "from_balance": e.from_balance,
         "ziina_account": e.ziina_account,
         "at_reception": e.at_reception,
+        "cash_holder_id": e.cash_holder_id,
         "free_game": e.free_grant_id is not None,
         "occurred_on": e.occurred_on.isoformat(),
         "due_on": e.due_on.isoformat() if e.due_on else None,
@@ -355,6 +369,14 @@ async def lock_book(db: AsyncSession, tournament_id: int) -> AccountingBook:
     )
     assert book is not None
     return book
+
+
+async def cash_holders(db: AsyncSession) -> list[User]:
+    """The admins who run the club's games and so may take cash from players."""
+    admins = await db.scalars(
+        select(User).where(User.role.in_(ADMIN_ROLES), User.is_active.is_(True)).order_by(User.id)
+    )
+    return [u for u in admins if u.club_organizer]
 
 
 async def user_names(db: AsyncSession, ids: Iterable[int]) -> dict[int, str]:

@@ -72,6 +72,7 @@ def _entry(e: AccountingEntry) -> dict[str, Any]:
         "free_game": e.free_grant_id is not None,
         "ziina": settings.ziina_name(e.ziina_account) if e.ziina_account else None,
         "at_reception": e.at_reception,
+        "cash_holder_id": e.cash_holder_id,
         "occurred_on": e.occurred_on,
         "due_on": e.due_on,
         "has_receipt": e.has_receipt,
@@ -278,6 +279,11 @@ async def tournament_detail(
         "pay_accounts": [
             {"no": a.no, "title": a.title} for a in fee_accounts(tournament)
         ],
+        # Who may take the fee in cash, and the names of those who already have.
+        "cash_holders": [{"id": u.id, "name": u.full_name} for u in await svc.cash_holders(db)],
+        "holder_names": await svc.user_names(
+            db, {e.cash_holder_id for e in entries if e.cash_holder_id}
+        ),
         "settled": totals.settled,
     }
 
@@ -331,12 +337,15 @@ class FeeBody(BaseModel):
     ziina_account: int | None = None
     # Paid at the reception, not to the organizers.
     at_reception: bool = False
+    # The admin who took the cash.
+    cash_holder_id: int | None = None
     request_id: UUID | None = None
 
     @model_validator(mode="after")
     def _one_place(self) -> "FeeBody":
-        if self.at_reception and self.ziina_account is not None:
-            raise ValueError("either ziina_account or at_reception")
+        places = (self.at_reception, self.ziina_account is not None, self.cash_holder_id is not None)
+        if sum(places) > 1:
+            raise ValueError("only one of ziina_account, at_reception, cash_holder_id")
         return self
 
 
@@ -377,6 +386,9 @@ async def record_fee(
             account=body.ziina_account, admin_id=user.id,
             request_id=str(body.request_id) if body.request_id else None,
         ))
+    if body.cash_holder_id is not None and amount:
+        if body.cash_holder_id not in {u.id for u in await svc.cash_holders(db)}:
+            raise HTTPException(status_code=400, detail="Этот человек не принимает наличные")
     entry = AccountingEntry(
         kind=svc.FEE,
         tournament_id=tournament_id,
@@ -386,6 +398,7 @@ async def record_fee(
         player_id=player_id,
         is_paid=True,
         at_reception=body.at_reception and amount > 0,
+        cash_holder_id=body.cash_holder_id if amount else None,
         occurred_on=svc.today(),
         has_receipt=False,
         created_by_id=user.id,
@@ -945,7 +958,11 @@ async def cash(
 ) -> dict[str, Any]:
     """The common cash box and its journal, newest first."""
     entries = await svc.load_entries(db)
-    names = await svc.user_names(db, (e.created_by_id for e in entries))
+    holders = {u.id: 0 for u in await svc.cash_holders(db)}
+    names = await svc.user_names(db, {
+        *(e.created_by_id for e in entries), *holders,
+        *(e.cash_holder_id for e in entries if e.cash_holder_id),
+    })
     tournaments = await svc.load_tournaments(db)
     titles = {t.id: t.title for t in tournaments}
     by_tournament: dict[int | None, list[AccountingEntry]] = defaultdict(list)
@@ -962,6 +979,7 @@ async def cash(
             **_entry(e),
             "tournament": titles.get(e.tournament_id or 0),
             "author": names.get(e.created_by_id),
+            "holder": names.get(e.cash_holder_id or 0),
             "balance": balance,  # in the box after this entry
         })
         balance += e.amount if e.kind in (svc.EXPENSE, svc.PAYOUT) else -e.amount
@@ -969,6 +987,12 @@ async def cash(
         "total": totals.cash,
         "ziina": _ziina(totals),
         "reception": totals.reception,
+        # What each admin took from the players; expenses are not subtracted here.
+        "taken_by": [
+            {"id": who, "name": names.get(who, "удалённый профиль") if who else None, "total": total}
+            for who, total in {**holders, **totals.taken_by}.items()
+            if who or total
+        ],
         # Part of the box that still belongs to the players.
         "on_balances": sum((await _balances(db)).values()),
         "to_receive": totals.income_pending
@@ -1030,14 +1054,17 @@ async def export_csv(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     entries = await svc.load_entries(db, tournament_id)
-    names = await svc.user_names(db, (e.created_by_id for e in entries))
+    names = await svc.user_names(db, {
+        *(e.created_by_id for e in entries),
+        *(e.cash_holder_id for e in entries if e.cash_holder_id),
+    })
     titles = {t.id: t.title for t in await svc.load_tournaments(db)}
 
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";")
     writer.writerow([
         "Дата", "Турнир", "Тип", "Категория", "Описание", "Сумма, AED",
-        "Оплачено", "Чек", "Кто записал",
+        "Оплачено", "Чек", "Кто записал", "Кто принял наличные",
     ])
     for e in reversed(entries):
         writer.writerow([
@@ -1054,6 +1081,7 @@ async def export_csv(
             "да" if e.is_paid else "нет",
             "да" if e.has_receipt else "",
             _cell(names.get(e.created_by_id, "удалён")),
+            _cell(names.get(e.cash_holder_id, "удалён")) if e.cash_holder_id else "",
         ])
     return Response(
         "\ufeff" + buffer.getvalue(),  # BOM: Excel then reads Cyrillic correctly
