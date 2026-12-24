@@ -7,6 +7,7 @@ import { BloomSheet } from '@/components/bloom/BloomSheet'
 import { tr } from '@/i18n'
 import { tournamentsApi, type Tournament, type TournamentMatch } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { matchScore } from '@/pages/tournament-detail/utils'
 
 /** Pairs stay the same all evening: only whole pairs change places. */
 const FIXED_PAIRS = ['round_robin', 'escalera', 'doubles_matches']
@@ -199,7 +200,7 @@ export function LineupEditor({ tournament, groupNo }: { tournament: Tournament; 
                     </button>
                     {keepsScore && result.score_team1 != null && (
                       <span className="text-[12px] text-tg-muted tabular-nums">
-                        {result.score_team1} : {result.score_team2}
+                        {matchScore(result)}
                       </span>
                     )}
                   </div>
@@ -231,7 +232,7 @@ export function LineupEditor({ tournament, groupNo }: { tournament: Tournament; 
             <p key={m.id} role="status" className="text-[#EBC2A6] text-[13px] mt-3">
               {m.score_team1 != null && m.score_team2 != null
                 ? tr('Счёт {score} будет удалён: в этом матче теперь другие игроки. После игры внесите новый.', {
-                    score: `${m.score_team1} : ${m.score_team2}`,
+                    score: matchScore(m),
                   })
                 : tr('Результат матча будет удалён: в нём теперь другие игроки.')}
             </p>
