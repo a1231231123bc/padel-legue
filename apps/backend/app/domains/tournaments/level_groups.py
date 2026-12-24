@@ -204,6 +204,43 @@ async def on_group_match_completed(
     _save(db, group, collector.matches)
 
 
+async def add_round(
+    db: AsyncSession,
+    *,
+    tournament: Tournament,
+    group: dict | None,
+    after: int,
+    round_no: int,
+    court_numbers: list[int],
+) -> bool:
+    """Draw round ``round_no`` of a game (or of one group) by its format's rules.
+
+    Formats that look at the previous round take ``after`` for it.
+    Returns False when no match could be drawn.
+    """
+    view = GroupView(tournament, group) if group else tournament
+    strategy = get_format(view.format)
+    collector = _Collector()
+    if view.format == TournamentFormat.americano:
+        strategy.add_round(  # type: ignore[attr-defined]
+            collector,
+            tournament=view,
+            court_numbers=view.court_numbers if group else court_numbers,
+        )
+    else:
+        await strategy.build_next_round(  # type: ignore[attr-defined]
+            collector, tournament=view, completed_round=after
+        )
+    for m in collector.matches:
+        m.round = round_no
+    if group:
+        _save(db, group, collector.matches)
+    else:
+        for m in collector.matches:
+            db.add(m)
+    return bool(collector.matches)
+
+
 def match_context(tournament: Tournament, match: TournamentMatch):
     """Format and settings the match is played by: the group's or the tournament's."""
     group = group_by_no(tournament, match.group_no)

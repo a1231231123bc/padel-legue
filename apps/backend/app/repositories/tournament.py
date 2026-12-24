@@ -377,6 +377,163 @@ class TournamentRepository:
         refreshed = await self.get(tournament.id)
         return refreshed or tournament, current_round
 
+    async def finish_without_unplayed(self, tournament: Tournament) -> Tournament:
+        """End an active game now: matches without a score are dropped.
+
+        For a last round that was started but not played to the end. The table
+        and ratings keep every match that has a result.
+        Raises ``ValueError`` with a user-facing message when not allowed.
+        """
+        await self._lock_tournament(tournament.id)
+        await self._db.refresh(tournament, ['status', 'format_settings', 'matches'])
+        if tournament.status != TournamentStatus.active:
+            raise ValueError('Завершить можно только идущий турнир')
+        if tournament.format == TournamentFormat.single_elimination:
+            raise ValueError('Турнир на выбывание нельзя завершить досрочно')
+        played = [m for m in tournament.matches if m.status == MatchStatus.completed]
+        if not played:
+            raise ValueError('В игре ещё нет ни одного счёта, завершать нечего')
+        if any(m.status == MatchStatus.pending_confirmation for m in tournament.matches):
+            raise ValueError('Есть неподтверждённый счёт, сначала внесите его')
+
+        for m in [m for m in tournament.matches if m.status != MatchStatus.completed]:
+            tournament.matches.remove(m)  # delete-orphan cascade removes the row
+        tournament.status = TournamentStatus.completed
+        tournament.completed_at = datetime.now(UTC)
+        tournament_id = tournament.id
+        await self._db.commit()
+        self._db.expire_all()
+        return await self.get(tournament_id)  # type: ignore[return-value]
+
+    async def add_round(
+        self, tournament: Tournament, *, total: int, group_no: int | None = None
+    ) -> Tournament:
+        """Mexicano, King of Court, Escalera, Americano: play one round more.
+
+        The format draws the round. When the last round still has matches to
+        play, the round-by-round formats only get a longer plan and draw the
+        new round after the last score. A finished game becomes active again.
+        ``total`` is how many rounds the organizer expects to get, so a double
+        tap does not add two rounds.
+        Raises ``ValueError`` with a user-facing message when not allowed.
+        """
+        await self._lock_tournament(tournament.id)
+        await self._db.refresh(tournament, ['status', 'format_settings', 'matches'])
+        if tournament.status not in {TournamentStatus.active, TournamentStatus.completed}:
+            raise ValueError('Добавить раунд можно только в начатую игру')
+        groups = groups_of(tournament)
+        group = group_by_no(tournament, group_no) if groups else None
+        if groups and group is None:
+            raise ValueError('Такой группы нет')
+        view = GroupView(tournament, group) if group else tournament
+        if view.format not in _LADDER_FORMATS | {TournamentFormat.americano}:
+            raise ValueError('В этом формате добавить раунд нельзя')
+        if self._is_overdue(tournament):
+            raise ValueError('Игра закончилась слишком давно, раунд уже не добавить')
+        if not view.matches:
+            raise ValueError('В турнире ещё нет матчей')
+
+        last = max(m.round for m in view.matches)
+        draw_now = view.format == TournamentFormat.americano or all(
+            m.status == MatchStatus.completed for m in view.matches if m.round == last
+        )
+        planned = 0 if draw_now else get_format(view.format).max_rounds(view)  # type: ignore[attr-defined]
+        if total != max(last, planned) + 1:
+            raise ValueError('Раунды уже изменились, откройте игру заново')
+
+        settings = dict(tournament.format_settings or {})
+        if group:
+            group = {**group, 'rounds': total}
+            settings[level_groups.SETTINGS_KEY] = [group if g['no'] == group['no'] else g for g in groups]
+        else:
+            settings['rounds'] = total
+        tournament.format_settings = settings
+
+        if draw_now:
+            after = last
+            if view.format in {TournamentFormat.king_of_court, TournamentFormat.escalera}:
+                # Players move between courts, so the draw needs a round where
+                # everyone played. «Завершить игру» may have left a partial one.
+                per_round = Counter(m.round for m in view.matches)
+                after = max(r for r, n in per_round.items() if n == max(per_round.values()))
+            drawn = await level_groups.add_round(
+                self._db, tournament=tournament, group=group, after=after, round_no=total,
+                court_numbers=_court_numbers_for_start(tournament),
+            )
+            if not drawn:
+                await self._db.rollback()
+                raise ValueError('Не получилось составить пары для нового раунда')
+            tournament.status = TournamentStatus.active
+            tournament.completed_at = None
+
+        tournament_id = tournament.id
+        await self._db.commit()
+        self._db.expire_all()
+        return await self.get(tournament_id)  # type: ignore[return-value]
+
+    async def repeat_round(
+        self, tournament: Tournament, *, round_no: int, last_round: int, group_no: int | None = None
+    ) -> Tournament:
+        """Fixed pairs: play the matches of ``round_no`` once more as a new last round.
+
+        A finished game becomes active again. ``last_round`` is the last round
+        the organizer saw, so a double tap does not add two rounds.
+        Raises ``ValueError`` with a user-facing message when not allowed.
+        """
+        await self._lock_tournament(tournament.id)
+        await self._db.refresh(tournament, ['status', 'matches'])
+        if tournament.status not in {TournamentStatus.active, TournamentStatus.completed}:
+            raise ValueError('Добавить раунд можно только в начатую игру')
+        if groups_of(tournament):
+            group = group_by_no(tournament, group_no)
+            fmt = TournamentFormat(group['format']) if group else None
+        else:
+            group_no, fmt = None, tournament.format
+        if fmt != TournamentFormat.round_robin:
+            raise ValueError('Добавить раунд можно только в круговой игре')
+        if self._is_overdue(tournament):
+            raise ValueError('Игра закончилась слишком давно, раунд уже не добавить')
+
+        mine = [m for m in tournament.matches if m.group_no == group_no]
+        source = [m for m in mine if m.round == round_no]
+        if not source:
+            raise ValueError('Такого раунда нет')
+        if max(m.round for m in mine) != last_round:
+            raise ValueError('Раунды уже изменились, откройте игру заново')
+
+        for m in source:
+            self._db.add(TournamentMatch(
+                tournament_id=tournament.id,
+                court_id=m.court_id,
+                court_number=m.court_number,
+                group_no=group_no,
+                round=last_round + 1,
+                match_number=m.match_number,
+                scheduled_time=None,
+                team1_player1_id=m.team1_player1_id,
+                team1_player2_id=m.team1_player2_id,
+                team2_player1_id=m.team2_player1_id,
+                team2_player2_id=m.team2_player2_id,
+                status=MatchStatus.scheduled,
+            ))
+        tournament.status = TournamentStatus.active
+        tournament.completed_at = None
+        tournament_id = tournament.id
+        await self._db.commit()
+        self._db.expire_all()
+        return await self.get(tournament_id)  # type: ignore[return-value]
+
+    @staticmethod
+    def _is_overdue(tournament: Tournament) -> bool:
+        """2h past the planned start: the scheduler closes such a game by itself."""
+        try:
+            start = datetime.fromisoformat(f"{tournament.date}T{tournament.start_time}".replace('Z', '+00:00'))
+        except (ValueError, TypeError):
+            return False
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=UTC)
+        return datetime.now(UTC) >= start + timedelta(hours=2)
+
     async def maybe_auto_complete_if_overdue(self, tournament: Tournament) -> bool:
         """If tournament is active and 2h past planned start, set to completed. Return True if updated."""
         if tournament.status != TournamentStatus.active:

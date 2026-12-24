@@ -24,6 +24,7 @@ import { MatchesSection } from './tournament-detail/MatchesSection'
 import { LeaderboardSection } from './tournament-detail/LeaderboardSection'
 import { ChampionBanner } from './tournament-detail/ChampionBanner'
 import { DeleteTournamentDialog } from '@/components/tournaments/DeleteTournamentDialog'
+import { AddRound } from '@/components/bloom/AddRound'
 import { GroupTabs } from '@/components/bloom/LevelGroups'
 import { groupTournament } from '@/lib/levelGroups'
 import { BLOOM, isBloom } from '@/lib/theme'
@@ -280,6 +281,17 @@ export function TournamentDetailPage() {
       window.alert(typeof detail === 'string' ? detail : tr('Не получилось завершить турнир'))
     },
   })
+  const { mutate: finishNow, isPending: isFinishingNow } = useMutation({
+    mutationFn: () => tournamentsApi.finishNow(Number(id)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['tournaments'] })
+    },
+    onError: (err: unknown) => {
+      const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+      window.alert(typeof detail === 'string' ? detail : tr('Не получилось завершить турнир'))
+    },
+  })
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const { mutate: kickParticipant, isPending: isKickingParticipant } = useMutation({
     mutationFn: (userId: number) => tournamentsApi.kickParticipant(Number(id), userId),
@@ -312,6 +324,11 @@ export function TournamentDetailPage() {
       window.alert(`${tr('Не удалось объявить walkover')}: ${msg}`)
     },
   })
+
+  const declareWalkover = (matchId: number, winnerTeam: 1 | 2) => {
+    if (!window.confirm(tr('Объявить walkover? Команда-победитель получит проход дальше без счёта.'))) return
+    walkoverMutation.mutate({ matchId, winnerTeam })
+  }
 
   const currentTournament = tournament ?? null
   // A plain player can't run games, even their own (an admin with god mode off).
@@ -433,7 +450,21 @@ export function TournamentDetailPage() {
       const current = unfinished.length > 0 ? Math.min(...unfinished) : last
       return { current, more: last > current || p.planned > current }
     })
-    if (!states.some((s) => s.more)) return null
+    if (!states.some((s) => s.more)) {
+      // The last round is on. If it isn't played to the end, the game would
+      // stay open: finish it with the scores that are in.
+      const missing = matches.filter((m) => playable(m) && m.status !== 'completed')
+      if (missing.length === 0 || !matches.some((m) => m.status === 'completed')) return null
+      return {
+        label: tr('Завершить игру'),
+        onClick: () => {
+          const question = tr('Матчей без счёта: {n}. Они удалятся, и игра завершится с тем счётом, что уже внесён. Продолжить?', { n: missing.length })
+          if (!window.confirm(question)) return
+          finishNow()
+        },
+        disabled: isFinishingNow,
+      }
+    }
     const currentRound = Math.max(...states.map((s) => s.current))
     const sameRound = states.every((s) => s.current === currentRound)
     return {
@@ -447,7 +478,7 @@ export function TournamentDetailPage() {
       },
       disabled: isFinishing,
     }
-  }, [isOrganizer, isAdmin, currentTournament, finishAfterRound, isFinishing])
+  }, [isOrganizer, isAdmin, currentTournament, finishAfterRound, isFinishing, finishNow, isFinishingNow])
 
   const primaryAction = useMemo(() => {
     if (!currentTournament) return null
@@ -1123,10 +1154,14 @@ export function TournamentDetailPage() {
             canModerate={canModerateMatches}
             canCorrectScores={canCorrectScores}
             participantsEnterScores={isBloom ? bloomOptions.scoreEntry === 'participants' : undefined}
-            onWalkover={(matchId, winnerTeam) => {
-              if (!window.confirm(tr('Объявить walkover? Команда-победитель получит проход дальше без счёта.'))) return
-              walkoverMutation.mutate({ matchId, winnerTeam })
-            }}
+            onWalkover={declareWalkover}
+          />
+        )}
+        {isBloom && tab === 'matches' && currentTournament && canCorrectScores && (
+          <AddRound
+            key={`add-${shownGroup?.no}`}
+            tournament={shownTournament ?? currentTournament}
+            groupNo={shownGroup?.no}
           />
         )}
 

@@ -224,6 +224,13 @@ export const tournamentsApi = {
     api.post<Tournament>(`/tournaments/${id}/complete`).then((r) => r.data),
   finishAfterRound: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/finish-after-round`).then((r) => r.data),
+  finishNow: (id: number) =>
+    api.post<Tournament>(`/tournaments/${id}/finish-now`).then((r) => r.data),
+  /** `total`: how many rounds there will be with the new one. */
+  addRound: (id: number, payload: { total: number; group_no?: number }) =>
+    api.post<Tournament>(`/tournaments/${id}/add-round`, payload).then((r) => r.data),
+  repeatRound: (id: number, payload: { round: number; last_round: number; group_no?: number }) =>
+    api.post<Tournament>(`/tournaments/${id}/repeat-round`, payload).then((r) => r.data),
   closeRegistration: (id: number) =>
     api.post<Tournament>(`/tournaments/${id}/close-registration`).then((r) => r.data),
   confirmWaitlist: (id: number) =>

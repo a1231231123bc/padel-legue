@@ -407,3 +407,103 @@ def test_score_as_people_type_it(one, two, winner, stored):
 def test_score_that_makes_no_sense_is_refused(one, two, winner):
     with pytest.raises(ValueError):
         normalize_score(one, two, winner)
+
+
+def _teams(m):
+    return {
+        frozenset((m.team1_player1_id, m.team1_player2_id)),
+        frozenset((m.team2_player1_id, m.team2_player2_id)),
+    }
+
+
+async def test_a_finished_game_goes_on_with_one_more_round(session_factory, make_user):
+    users = [await make_user() for _ in range(8)]
+    tid = await _game(session_factory, users, courts=2, start=datetime.now())
+    t = await _call(session_factory, tid, "start")
+    for m in t.matches:
+        await _score(session_factory, m.id, 6, 1)
+    t = await _get(session_factory, tid)
+    assert (t.status, max(m.round for m in t.matches)) == (TournamentStatus.completed, 3)
+
+    t = await _call(session_factory, tid, "repeat_round", round_no=2, last_round=3)
+    assert (t.status, t.completed_at) == (TournamentStatus.active, None)
+    second, fourth = ([m for m in t.matches if m.round == r] for r in (2, 4))
+    assert len(t.matches) == 8
+    assert sorted((m.court_number, sorted(map(sorted, _teams(m)))) for m in fourth) == sorted(
+        (m.court_number, sorted(map(sorted, _teams(m)))) for m in second
+    )
+
+    # A double tap comes with the old last round and must not add a fifth one.
+    with pytest.raises(ValueError):
+        await _call(session_factory, tid, "repeat_round", round_no=2, last_round=3)
+
+    for m in fourth:
+        await _score(session_factory, m.id, 6, 1)
+    t = await _get(session_factory, tid)
+    assert (t.status, len(t.matches)) == (TournamentStatus.completed, 8)
+    board = TournamentRepository(None).compute_leaderboard(t)
+    assert sum(e.wins + e.losses for e in board) == 8 * 4
+
+
+async def test_a_round_is_added_to_one_level_group(session_factory, make_user):
+    users = [await make_user() for _ in range(16)]
+    tid = await _game(session_factory, users, courts=4, start=datetime.now())
+    groups = [
+        LevelGroupInput(name=n, format=F.round_robin, court_numbers=c, user_ids=[u.id for u in part])
+        for n, c, part in (("A", [1, 2], users[:8]), ("B", [3, 4], users[8:]))
+    ]
+    await _call(session_factory, tid, "set_setup", groups=groups, pairs=[])
+    await _call(session_factory, tid, "start")
+    t = await _call(session_factory, tid, "repeat_round", round_no=1, last_round=3, group_no=2)
+    assert Counter((m.group_no, m.round) for m in t.matches if m.round == 4) == {(2, 4): 2}
+
+
+@pytest.mark.parametrize(("fmt", "ago", "round_no"), [
+    (F.mexicano, timedelta(0), 1),
+    (F.round_robin, timedelta(days=2), 1),
+    (F.round_robin, timedelta(0), 9),
+])
+async def test_a_round_is_not_added(session_factory, make_user, fmt, ago, round_no):
+    users = [await make_user() for _ in range(8)]
+    tid = await _game(session_factory, users, fmt=fmt, courts=2, start=datetime.now() - ago)
+    t = await _call(session_factory, tid, "start")
+    last = max(m.round for m in t.matches)
+    with pytest.raises(ValueError):
+        await _call(session_factory, tid, "repeat_round", round_no=round_no, last_round=last)
+    assert len((await _get(session_factory, tid)).matches) == len(t.matches)
+
+
+@pytest.mark.parametrize("scored", [0, 1])
+async def test_a_game_ends_when_its_last_round_was_not_played(session_factory, make_user, scored):
+    users = [await make_user() for _ in range(8)]
+    tid = await _game(session_factory, users, courts=2, start=datetime.now())
+    t = await _call(session_factory, tid, "start")
+    for m in t.matches:
+        await _score(session_factory, m.id, 6, 1)
+    t = await _call(session_factory, tid, "repeat_round", round_no=2, last_round=3)
+    added = sorted((m for m in t.matches if m.round == 4), key=lambda m: m.match_number)
+    for m in added[:scored]:
+        await _score(session_factory, m.id, 6, 1)
+    players = await _players(session_factory)
+
+    async with session_factory() as s:
+        me = await s.get(User, users[0].id)
+        me.role = "admin"
+        before = len(list(await s.scalars(select(Outbox))))
+        await routes.finish_now(tid, db=s, current_user=me)
+        await s.commit()
+    t = await _get(session_factory, tid)
+    assert (t.status, len(t.matches)) == (TournamentStatus.completed, 6 + scored)
+    assert t.completed_at is not None
+    assert all(m.status == MatchStatus.completed for m in t.matches)
+    assert await _players(session_factory) == players  # ratings stay as they were
+    assert len(await _bot_messages(session_factory)) == before + 8
+
+
+async def test_a_game_without_scores_is_not_finished(session_factory, make_user):
+    users = [await make_user() for _ in range(8)]
+    tid = await _game(session_factory, users, courts=2, start=datetime.now())
+    await _call(session_factory, tid, "start")
+    with pytest.raises(ValueError):
+        await _call(session_factory, tid, "finish_without_unplayed")
+    assert len((await _get(session_factory, tid)).matches) == 6

@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Tournament, TournamentMatch } from '@/lib/api'
 import { cn, formatTime } from '@/lib/utils'
+import { isBloom } from '@/lib/theme'
 import { tr } from '@/i18n'
 
 interface Props {
@@ -239,7 +240,8 @@ export function LadderView({
                 </div>
               </div>
 
-              {canModerate
+              {!isBloom
+                && canModerate
                 && m.status === 'scheduled'
                 && (m.team1_player1 || m.team1_player2)
                 && (m.team2_player1 || m.team2_player2) && (
