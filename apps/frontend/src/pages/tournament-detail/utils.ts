@@ -4,7 +4,8 @@
  */
 import { tr } from '@/i18n'
 
-import type { Tournament } from '@/lib/api'
+import type { Tournament, TournamentMatch } from '@/lib/api'
+import { isBloom } from '@/lib/theme'
 
 export const FORMAT_LABELS: Record<string, string> = {
   round_robin: 'Круговой',
@@ -115,3 +116,16 @@ export function formatParticipationPrice(
 export const LADDER_FORMATS = ['mexicano', 'king_of_court', 'escalera']
 /** A result can be corrected in any round of these (same rule on the server). */
 export const CORRECTABLE_FORMATS = ['round_robin', 'americano', ...LADDER_FORMATS]
+
+/**
+ * A match result on one line. Each team's score is stored from its own side
+ * ("21-3" and "3-21"); showing both reads like two sets, so Bloom shows it
+ * once: "21 : 3", by sets "6:4, 7:5".
+ */
+export function matchScore(m: Pick<TournamentMatch, 'score_team1' | 'score_team2'>): string {
+  const both = `${m.score_team1 ?? '?'} : ${m.score_team2 ?? '?'}`
+  const sets = (m.score_team1 ?? '').split(',').map((s) => /^\s*(\d+)-(\d+)\s*$/.exec(s))
+  if (!isBloom || sets.some((s) => !s)) return both
+  const separator = sets.length === 1 ? ' : ' : ':'
+  return sets.map((s) => `${s![1]}${separator}${s![2]}`).join(', ')
+}
