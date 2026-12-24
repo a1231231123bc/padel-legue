@@ -102,11 +102,12 @@ def check_group_size(group: dict, players: int) -> None:
         raise ValueError(tr("{name}: для фикс-пар нужно чётное число игроков, сейчас {n}", name=name, n=players))
     if fmt == TournamentFormat.king_of_court:
         # The ladder has no substitutes: a fifth player would never get on court.
-        need = len(group["court_numbers"]) * 4
-        if players != need:
+        # A spare court is fine, it just stays empty.
+        places = len(group["court_numbers"]) * 4
+        if players % 4 or players > places:
             raise ValueError(tr(
-                "{name}: для «Короля корта» нужно ровно 4 игрока на корт (нужно {need}, сейчас {n})",
-                name=name, need=need, n=players,
+                "{name}: для «Короля корта» нужно ровно 4 игрока на корт (мест {places}, сейчас {n})",
+                name=name, places=places, n=players,
             ))
 
 
