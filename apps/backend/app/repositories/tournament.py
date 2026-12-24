@@ -405,58 +405,6 @@ class TournamentRepository:
         self._db.expire_all()
         return await self.get(tournament_id)  # type: ignore[return-value]
 
-    async def repeat_round(
-        self, tournament: Tournament, *, round_no: int, last_round: int, group_no: int | None = None
-    ) -> Tournament:
-        """Fixed pairs: play the matches of ``round_no`` once more as a new last round.
-
-        A finished game becomes active again. ``last_round`` is the last round
-        the organizer saw, so a double tap does not add two rounds.
-        Raises ``ValueError`` with a user-facing message when not allowed.
-        """
-        await self._lock_tournament(tournament.id)
-        await self._db.refresh(tournament, ['status', 'matches'])
-        if tournament.status not in {TournamentStatus.active, TournamentStatus.completed}:
-            raise ValueError('Добавить раунд можно только в начатую игру')
-        if groups_of(tournament):
-            group = group_by_no(tournament, group_no)
-            fmt = TournamentFormat(group['format']) if group else None
-        else:
-            group_no, fmt = None, tournament.format
-        if fmt != TournamentFormat.round_robin:
-            raise ValueError('Добавить раунд можно только в круговой игре')
-        if self._is_overdue(tournament):
-            raise ValueError('Игра закончилась слишком давно, раунд уже не добавить')
-
-        mine = [m for m in tournament.matches if m.group_no == group_no]
-        source = [m for m in mine if m.round == round_no]
-        if not source:
-            raise ValueError('Такого раунда нет')
-        if max(m.round for m in mine) != last_round:
-            raise ValueError('Раунды уже изменились, откройте игру заново')
-
-        for m in source:
-            self._db.add(TournamentMatch(
-                tournament_id=tournament.id,
-                court_id=m.court_id,
-                court_number=m.court_number,
-                group_no=group_no,
-                round=last_round + 1,
-                match_number=m.match_number,
-                scheduled_time=None,
-                team1_player1_id=m.team1_player1_id,
-                team1_player2_id=m.team1_player2_id,
-                team2_player1_id=m.team2_player1_id,
-                team2_player2_id=m.team2_player2_id,
-                status=MatchStatus.scheduled,
-            ))
-        tournament.status = TournamentStatus.active
-        tournament.completed_at = None
-        tournament_id = tournament.id
-        await self._db.commit()
-        self._db.expire_all()
-        return await self.get(tournament_id)  # type: ignore[return-value]
-
     async def add_round(
         self, tournament: Tournament, *, total: int, group_no: int | None = None
     ) -> Tournament:
@@ -518,6 +466,58 @@ class TournamentRepository:
             tournament.status = TournamentStatus.active
             tournament.completed_at = None
 
+        tournament_id = tournament.id
+        await self._db.commit()
+        self._db.expire_all()
+        return await self.get(tournament_id)  # type: ignore[return-value]
+
+    async def repeat_round(
+        self, tournament: Tournament, *, round_no: int, last_round: int, group_no: int | None = None
+    ) -> Tournament:
+        """Fixed pairs: play the matches of ``round_no`` once more as a new last round.
+
+        A finished game becomes active again. ``last_round`` is the last round
+        the organizer saw, so a double tap does not add two rounds.
+        Raises ``ValueError`` with a user-facing message when not allowed.
+        """
+        await self._lock_tournament(tournament.id)
+        await self._db.refresh(tournament, ['status', 'matches'])
+        if tournament.status not in {TournamentStatus.active, TournamentStatus.completed}:
+            raise ValueError('Добавить раунд можно только в начатую игру')
+        if groups_of(tournament):
+            group = group_by_no(tournament, group_no)
+            fmt = TournamentFormat(group['format']) if group else None
+        else:
+            group_no, fmt = None, tournament.format
+        if fmt != TournamentFormat.round_robin:
+            raise ValueError('Добавить раунд можно только в круговой игре')
+        if self._is_overdue(tournament):
+            raise ValueError('Игра закончилась слишком давно, раунд уже не добавить')
+
+        mine = [m for m in tournament.matches if m.group_no == group_no]
+        source = [m for m in mine if m.round == round_no]
+        if not source:
+            raise ValueError('Такого раунда нет')
+        if max(m.round for m in mine) != last_round:
+            raise ValueError('Раунды уже изменились, откройте игру заново')
+
+        for m in source:
+            self._db.add(TournamentMatch(
+                tournament_id=tournament.id,
+                court_id=m.court_id,
+                court_number=m.court_number,
+                group_no=group_no,
+                round=last_round + 1,
+                match_number=m.match_number,
+                scheduled_time=None,
+                team1_player1_id=m.team1_player1_id,
+                team1_player2_id=m.team1_player2_id,
+                team2_player1_id=m.team2_player1_id,
+                team2_player2_id=m.team2_player2_id,
+                status=MatchStatus.scheduled,
+            ))
+        tournament.status = TournamentStatus.active
+        tournament.completed_at = None
         tournament_id = tournament.id
         await self._db.commit()
         self._db.expire_all()

@@ -260,16 +260,16 @@ class SubmitScoreRequest(BaseModel):
         return v
 
 
+class AddRoundRequest(BaseModel):
+    """Body for POST /tournaments/{id}/add-round."""
+    total: int = Field(ge=2, description='How many rounds there will be with the new one')
+    group_no: int | None = None
+
+
 class RepeatRoundRequest(BaseModel):
     """Body for POST /tournaments/{id}/repeat-round."""
     round: int = Field(ge=1)
     last_round: int = Field(ge=1, description='The last round the organizer saw')
-    group_no: int | None = None
-
-
-class AddRoundRequest(BaseModel):
-    """Body for POST /tournaments/{id}/add-round."""
-    total: int = Field(ge=2, description='How many rounds there will be with the new one')
     group_no: int | None = None
 
 
