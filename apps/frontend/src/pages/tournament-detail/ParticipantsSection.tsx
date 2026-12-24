@@ -39,6 +39,9 @@ export function ParticipantsSection({
 }: Props) {
   const allParticipants = tournament.participants ?? []
   const confirmed = allParticipants.filter((p) => p.status !== 'waitlisted')
+  // Only the label: rights and buttons still follow the game's own organizer.
+  const showsOrganizer = (p: TournamentParticipant) =>
+    p.user.id === tournament.organizer.id || Boolean(p.user.club_organizer)
   const waitlisted = allParticipants.filter((p) => p.status === 'waitlisted')
 
   return (
@@ -83,7 +86,7 @@ export function ParticipantsSection({
                       </span>
                     )}
                   </p>
-                  {p.user.id === tournament.organizer.id && (
+                  {showsOrganizer(p) && (
                     <p
                       className={isBloom ? 'text-[#F5689B] text-[13px] mt-0.5 inline-flex items-center gap-1' : 'text-tg-muted text-[11px] mt-px inline-flex items-center gap-0.5'}
                       title={tr('Организатор')}
@@ -147,7 +150,7 @@ export function ParticipantsSection({
                     {p.user.first_name} {p.user.last_name ?? ''}
                     <span className="text-tg-muted font-extrabold opacity-90"> · {p.user.level}</span>
                   </p>
-                  {p.user.id === tournament.organizer.id && (
+                  {showsOrganizer(p) && (
                     <p
                       className="text-tg-muted text-[10px] mt-px inline-flex items-center gap-0.5 opacity-80"
                       title={tr('Организатор')}

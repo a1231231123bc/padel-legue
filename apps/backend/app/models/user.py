@@ -117,6 +117,17 @@ class User(Base):
         return self.role
 
     @property
+    def club_organizer(self) -> bool:
+        """Shown as «организатор» in every game: a club with one group is run by its
+        admins together. Whoever has the god mode switch counts as a player."""
+        return (
+            settings.community_chat_shared
+            and self.is_active
+            and self.role in (UserRole.admin.value, UserRole.superadmin.value)
+            and not self.can_god_mode
+        )
+
+    @property
     def can_link_community_chat(self) -> bool:
         # By role, not acting_role: the club's group must stay linked when the
         # admin who linked it switches god mode off.
