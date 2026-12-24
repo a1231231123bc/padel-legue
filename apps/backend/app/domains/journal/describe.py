@@ -132,9 +132,12 @@ def _entry_name(row: Data) -> str:
         how = (
             "с баланса" if row.get("from_balance")
             else f"на {settings.ziina_name(row['ziina_account'])}" if row.get("ziina_account")
+            else "на ресепшене" if row.get("at_reception")
             else "наличными"
         )
         return f"Взнос {how}: {aed(amount)}"
+    if kind == "deposit" and row.get("at_reception"):
+        return f"Оплата на ресепшене на баланс игрока: {aed(amount)}"
     name = {
         "income": "Доход", "expense": "Расход",
         "deposit": "Наличные на баланс игрока", "payout": "Возврат с баланса наличными",

@@ -71,6 +71,7 @@ def _entry(e: AccountingEntry) -> dict[str, Any]:
         "from_balance": e.from_balance,
         "free_game": e.free_grant_id is not None,
         "ziina": settings.ziina_name(e.ziina_account) if e.ziina_account else None,
+        "at_reception": e.at_reception,
         "occurred_on": e.occurred_on,
         "due_on": e.due_on,
         "has_receipt": e.has_receipt,
@@ -328,7 +329,15 @@ class FeeBody(BaseModel):
     amount: int | None = Field(None, ge=0, le=MAX_AMOUNT)
     # The Ziina account the money came to; omitted = cash.
     ziina_account: int | None = None
+    # Paid at the reception, not to the organizers.
+    at_reception: bool = False
     request_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _one_place(self) -> "FeeBody":
+        if self.at_reception and self.ziina_account is not None:
+            raise ValueError("either ziina_account or at_reception")
+        return self
 
 
 @router.put("/tournaments/{tournament_id}/fees/{player_id}")
@@ -376,6 +385,7 @@ async def record_fee(
         amount=amount,
         player_id=player_id,
         is_paid=True,
+        at_reception=body.at_reception and amount > 0,
         occurred_on=svc.today(),
         has_receipt=False,
         created_by_id=user.id,
@@ -946,7 +956,7 @@ async def cash(
     balance = totals.cash
     moves = []
     for e in entries:
-        if not e.is_paid or not e.amount or e.from_balance or e.ziina_account:
+        if not e.is_paid or not e.amount or e.from_balance or e.ziina_account or e.at_reception:
             continue
         moves.append({
             **_entry(e),
@@ -958,6 +968,7 @@ async def cash(
     return {
         "total": totals.cash,
         "ziina": _ziina(totals),
+        "reception": totals.reception,
         # Part of the box that still belongs to the players.
         "on_balances": sum((await _balances(db)).values()),
         "to_receive": totals.income_pending
@@ -1035,6 +1046,7 @@ async def export_csv(
             "Взнос с баланса" if e.from_balance
             else "Взнос, бесплатная игра" if e.free_grant_id
             else f"{_KIND_RU[e.kind]}, {settings.ziina_name(e.ziina_account)}" if e.ziina_account
+            else f"{_KIND_RU[e.kind]}, на ресепшене" if e.at_reception
             else _KIND_RU[e.kind],
             _CATEGORY_RU.get(e.category, "") if e.kind == svc.EXPENSE else "",
             _cell(e.title),

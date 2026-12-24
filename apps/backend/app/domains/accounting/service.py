@@ -8,6 +8,7 @@ Rules:
 - a future tournament has no debts yet, only the money already received;
 - there is one common cash box: everything received minus everything paid;
 - card payments lie on the club's Ziina accounts, counted apart from the box;
+- so is the money players paid at the reception;
 - cash put on a player's balance is in the box but is not income until a fee is
   taken from the balance.
 """
@@ -110,6 +111,7 @@ class Totals:
     by_category: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     cash: int = 0  # received minus paid
     ziina: dict[int, int] = field(default_factory=lambda: defaultdict(int))  # by account
+    reception: int = 0  # paid at the reception
 
     @property
     def income(self) -> int:
@@ -141,8 +143,10 @@ def summarize(
     for e in entries:
         if e.ziina_account:
             t.ziina[e.ziina_account] += e.amount
+        if e.at_reception:
+            t.reception += e.amount
         if e.kind in (DEPOSIT, PAYOUT):
-            if e.ziina_account:
+            if e.ziina_account or e.at_reception:
                 continue
             t.cash += e.amount if e.kind == DEPOSIT else -e.amount
             continue
@@ -159,7 +163,7 @@ def summarize(
             paid[e.player_id].append(e.amount)
         else:
             t.other_income += e.amount
-        if e.from_balance or e.ziina_account:
+        if e.from_balance or e.ziina_account or e.at_reception:
             continue  # came in with the deposit, or not in cash at all
         if e.is_paid:
             t.cash += e.amount
@@ -187,6 +191,7 @@ def snapshot(e: AccountingEntry) -> dict[str, Any]:
         "is_paid": e.is_paid,
         "from_balance": e.from_balance,
         "ziina_account": e.ziina_account,
+        "at_reception": e.at_reception,
         "free_game": e.free_grant_id is not None,
         "occurred_on": e.occurred_on.isoformat(),
         "due_on": e.due_on.isoformat() if e.due_on else None,

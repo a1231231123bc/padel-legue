@@ -53,6 +53,16 @@ export function CashPage({ today }: { today: string }) {
               </ul>
             </Card>
           )}
+          {data.reception > 0 && (
+            <Card title="Оплата на ресепшене">
+              <ul className="acc-list">
+                <li>
+                  <span className="acc-list-text"><b>Ресепшен</b><small>Игроки заплатили на ресепшене. В кассу не входит</small></span>
+                  <span className="acc-list-sum"><b>{aed(data.reception)}</b></span>
+                </li>
+              </ul>
+            </Card>
+          )}
           {data.pending.length > 0 && (
             <Card title="Ждут оплаты">
               <EntryList rows={data.pending} today={today} showTournament />

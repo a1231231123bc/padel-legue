@@ -195,8 +195,8 @@ def card_deposit(payment: Payment, name: str, amount: int, player_id: int) -> Ac
 async def cash_fee_to_balance(
     db: AsyncSession, *, tournament_id: int, player: User, description: str, actor_id: int
 ) -> int:
-    """Return a fee handed over in cash: the money stays in the box, now as the
-    player's own. Returns the amount. The caller holds the tournament's book.
+    """Return a fee handed over in cash: the money stays where it is, in the box or
+    at the reception, now as the player's own. Returns the amount. The caller holds the tournament's book.
     """
     total = 0
     for fee in await _fee_entries(db, tournament_id, player.id):
@@ -210,6 +210,7 @@ async def cash_fee_to_balance(
             amount=fee.amount,
             player_id=player.id,
             is_paid=True,
+            at_reception=fee.at_reception,
             occurred_on=fee.occurred_on,  # the day the cash came in
             created_by_id=actor_id,
         ))

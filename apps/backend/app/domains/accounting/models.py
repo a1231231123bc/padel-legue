@@ -44,6 +44,10 @@ class AccountingEntry(Base):
     )
     # The money came to this Ziina account, not to the cash box.
     ziina_account: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The money was taken at the reception, not by the organizers: not in the cash box either.
+    at_reception: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     # A fee of 0 covered by one of the free games of this grant.
     free_grant_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     # Makes a repeated tap on "save" or "top up" harmless.

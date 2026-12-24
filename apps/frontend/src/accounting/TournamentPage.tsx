@@ -118,7 +118,7 @@ function GameStatus({ t }: { t: TournamentDetail }) {
 const REMIND_PAUSE = 12 * 3600_000
 
 const feeText = (fee: Entry) => fee.amount
-  ? `${aed(fee.amount)}, ${day(fee.occurred_on)}${fee.from_balance ? ', с баланса' : fee.ziina ? `, ${fee.ziina}` : ''}`
+  ? `${aed(fee.amount)}, ${day(fee.occurred_on)}${fee.from_balance ? ', с баланса' : fee.ziina ? `, ${fee.ziina}` : fee.at_reception ? ', на ресепшене' : ''}`
   : fee.free_game ? 'бесплатная игра' : 'остальное не берём'
 const feesText = (fees: Entry[]) =>
   fees.length === 1 && !fees[0].amount && !fees[0].free_game ? 'взнос не берём' : fees.map(feeText).join('; ')
@@ -129,7 +129,7 @@ function FeesTab({ t }: { t: TournamentDetail }) {
   const [discount, setDiscount] = useState<TournamentDetail['roster'][number] | null>(null)
   const [asking, setAsking] = useState(false)
   const [sent, setSent] = useState<string | null>(null)
-  const record = useSave((fee: { player: number; ziina?: number }) => acc.recordFee(t.id, fee.player, { ziina: fee.ziina }))
+  const record = useSave(({ player, ...to }: { player: number; ziina?: number; reception?: boolean }) => acc.recordFee(t.id, player, to))
   const fromBalance = useSave((playerId: number) => acc.feeFromBalance(t.id, playerId))
   const freeGame = useSave((playerId: number) => acc.feeFreeGame(t.id, playerId))
   const paying = record.isPending || fromBalance.isPending || freeGame.isPending
@@ -221,12 +221,17 @@ function FeesTab({ t }: { t: TournamentDetail }) {
                       На {ziina.title}
                     </Button>
                   )}
+                  {t.price > 0 && (
+                    <Button disabled={paying} onClick={() => record.mutate({ player: p.id, reception: true })}>
+                      На ресепшене
+                    </Button>
+                  )}
                   <Button
                     variant="primary"
                     disabled={paying}
                     onClick={() => (t.price > 0 ? record.mutate({ player: p.id }) : setCustom(p))}
                   >
-                    {t.price > 0 && ziina ? 'Наличными' : p.fees.length ? 'Сдал остаток' : 'Сдал взнос'}
+                    {t.price > 0 ? 'Наличными' : 'Сдал взнос'}
                   </Button>
                 </span>
               ))}
@@ -299,7 +304,7 @@ function CustomFee({ t, player, onClose }: {
     const value = amount ?? 0
     if (sent.current.amount !== value || sent.current.to !== to) sent.current = { amount: value, to, id: crypto.randomUUID() }
     return acc.recordFee(t.id, player.id, {
-      amount: value, ziina: to === 'cash' ? undefined : Number(to), requestId: sent.current.id,
+      amount: value, ziina: to === 'cash' || to === 'reception' ? undefined : Number(to), reception: to === 'reception', requestId: sent.current.id,
     })
   }, onClose)
   const rest = amount !== null && !free ? player.due - amount : 0
@@ -316,11 +321,11 @@ function CustomFee({ t, player, onClose }: {
           <Field label="Сколько сдал, AED" className="acc-amount" inputMode="decimal" autoFocus value={text} onChange={(e) => setText(e.target.value)}
             hint={rest > 0 ? `Останется сдать ${aed(rest)}` : undefined} />
         )}
-        {!free && t.pay_accounts.length > 0 && (
+        {!free && (
           <Chips
             label="Куда пришли деньги"
             value={to}
-            options={[['cash', 'Наличные'], ...t.pay_accounts.map((a): [string, string] => [String(a.no), a.title])]}
+            options={[['cash', 'Наличные'], ...t.pay_accounts.map((a): [string, string] => [String(a.no), a.title]), ['reception', 'Ресепшен']]}
             onChange={setTo}
           />
         )}

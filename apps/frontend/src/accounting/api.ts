@@ -21,6 +21,8 @@ export interface Entry {
   free_game: boolean
   /** Paid by card: the name of the Ziina account that got the money. */
   ziina: string | null
+  /** Paid at the reception, not to the organizers. */
+  at_reception: boolean
   occurred_on: string
   due_on: string | null
   has_receipt: boolean
@@ -180,6 +182,8 @@ export interface Cash {
   total: number
   /** Card payments, apart from the cash box. Empty while no account is set up. */
   ziina: ZiinaTotal[]
+  /** Paid at the reception, apart from the cash box too. */
+  reception: number
   /** Part of the box that still belongs to the players. */
   on_balances: number
   to_receive: number
@@ -305,10 +309,10 @@ export const acc = {
   tournament: (id: number) => get<TournamentDetail>(`/tournaments/${id}`),
   cash: () => get<Cash>('/cash'),
   savePlan: (id: number, plan: Plan) => api.put(`${A}/tournaments/${id}/plan`, plan),
-  /** ziina: the account the money came to, omitted for cash. */
-  recordFee: (id: number, playerId: number, fee: { amount?: number; ziina?: number; requestId?: string } = {}) =>
+  /** ziina: the account the money came to; neither ziina nor reception: cash. */
+  recordFee: (id: number, playerId: number, fee: { amount?: number; ziina?: number; reception?: boolean; requestId?: string } = {}) =>
     api.put(`${A}/tournaments/${id}/fees/${playerId}`, {
-      amount: fee.amount, ziina_account: fee.ziina, request_id: fee.requestId,
+      amount: fee.amount, ziina_account: fee.ziina, at_reception: fee.reception, request_id: fee.requestId,
     }),
   /** null: the usual price again. */
   setPrice: (id: number, playerId: number, amount: number | null) =>
