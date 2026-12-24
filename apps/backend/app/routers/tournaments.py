@@ -35,6 +35,7 @@ from app.repositories.notification import NotificationRepository
 from app.repositories.tournament import TournamentRepository
 from app.repositories.user import UserRepository
 from app.schemas.tournament import (
+    AddRoundRequest,
     AnnouncementTextResponse,
     ManualParticipantAddRequest,
     MatchResponse,
@@ -1118,6 +1119,27 @@ async def repeat_round(
         tournament = await repo.repeat_round(
             tournament, round_no=body.round, last_round=body.last_round, group_no=body.group_no
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=tr(str(exc)))
+    return _to_response(tournament, leaderboard=repo.compute_leaderboard(tournament))
+
+
+@router.post('/{tournament_id}/add-round', response_model=TournamentDetailResponse)
+async def add_round(
+    tournament_id: int,
+    body: AddRoundRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_organizer_or_admin),
+):
+    """Mexicano, King of Court, Escalera, Americano: one more round, drawn by the format."""
+    repo = TournamentRepository(db)
+    tournament = await repo.get(tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=404, detail='Tournament not found')
+    if not _can_moderate_tournament(current_user, tournament):
+        raise HTTPException(status_code=403, detail='Not the organizer')
+    try:
+        tournament = await repo.add_round(tournament, total=body.total, group_no=body.group_no)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=tr(str(exc)))
     return _to_response(tournament, leaderboard=repo.compute_leaderboard(tournament))

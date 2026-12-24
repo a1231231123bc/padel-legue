@@ -48,12 +48,13 @@ def mixed_americano_rotation(
     *,
     rounds: int,
     courts: int,
+    history: list[list[tuple[int, int, int, int]]] | None = None,
 ) -> list[list[tuple[int, int, int, int]]]:
     """Americano rotation where every team is woman + man.
 
     Each match is ``(w1, m1, w2, m2)`` → team1 = w1+m1, team2 = w2+m2.
     Greedy: avoid repeated partners first, then repeated opponents; byes
-    rotate fairly inside each gender.
+    rotate fairly inside each gender. ``history`` holds rounds already drawn.
     """
     per_round = min(courts, len(women) // 2, len(men) // 2)
     if per_round <= 0 or rounds <= 0:
@@ -66,10 +67,22 @@ def mixed_americano_rotation(
     def key(a: int, b: int) -> tuple[int, int]:
         return (min(a, b), max(a, b))
 
+    for past_round in history or []:
+        on_court = {p for match in past_round for p in match}
+        for pid in byes:
+            byes[pid] += pid not in on_court
+        for a, b, c, d in past_round:
+            for pair in ((a, b), (c, d)):
+                partner[key(*pair)] = partner.get(key(*pair), 0) + 1
+            for pair in ((a, c), (a, d), (b, c), (b, d)):
+                opp[key(*pair)] = opp.get(key(*pair), 0) + 1
+
     schedule: list[list[tuple[int, int, int, int]]] = []
     for _ in range(rounds):
         w_left = sorted(women, key=lambda p: (-byes[p], random.random()))
         m_left = sorted(men, key=lambda p: (-byes[p], random.random()))
+        if history:  # an extra round: whoever sat out most plays
+            w_left, m_left = w_left[: per_round * 2], m_left[: per_round * 2]
         played: set[int] = set()
         round_matches: list[tuple[int, int, int, int]] = []
         for _court in range(per_round):

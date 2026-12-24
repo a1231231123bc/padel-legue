@@ -267,6 +267,12 @@ class RepeatRoundRequest(BaseModel):
     group_no: int | None = None
 
 
+class AddRoundRequest(BaseModel):
+    """Body for POST /tournaments/{id}/add-round."""
+    total: int = Field(ge=2, description='How many rounds there will be with the new one')
+    group_no: int | None = None
+
+
 class StartTournamentRequest(BaseModel):
     """Optional body for POST /tournaments/{id}/start."""
     court_numbers: list[int] | None = Field(

@@ -459,7 +459,7 @@ async def test_a_round_is_added_to_one_level_group(session_factory, make_user):
 
 
 @pytest.mark.parametrize(("fmt", "ago", "round_no"), [
-    (F.americano, timedelta(0), 1),
+    (F.mexicano, timedelta(0), 1),
     (F.round_robin, timedelta(days=2), 1),
     (F.round_robin, timedelta(0), 9),
 ])

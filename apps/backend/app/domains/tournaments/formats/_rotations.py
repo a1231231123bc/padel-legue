@@ -24,8 +24,12 @@ def americano_rotation(
     *,
     rounds: int,
     courts: int,
+    history: list[list[tuple[int, int, int, int]]] | None = None,
 ) -> list[list[tuple[int, int, int, int]]]:
     """Greedy partner-rotation schedule.
+
+    ``history`` holds rounds already drawn: the new ones avoid the same
+    partners and opponents and let those who sat out play first.
 
     Returns a list of rounds; each round is a list of matches; each
     match is ``(team1_p1, team1_p2, team2_p1, team2_p2)``.
@@ -61,6 +65,17 @@ def americano_rotation(
         k = (min(a, b), max(a, b))
         opponent_count[k] = opponent_count.get(k, 0) + 1
 
+    for past_round in history or []:
+        on_court = {p for match in past_round for p in match}
+        for pid in bye_count:
+            bye_count[pid] += pid not in on_court
+        for a, b, c, d in past_round:
+            bump_partner(a, b)
+            bump_partner(c, d)
+            for x in (a, b):
+                for y in (c, d):
+                    bump_opponent(x, y)
+
     schedule: list[list[tuple[int, int, int, int]]] = []
 
     for _ in range(rounds):
@@ -73,6 +88,10 @@ def americano_rotation(
         bye_count_this_round = dict.fromkeys(player_ids, 1)  # 1 = bye unless picked
 
         available = list(priority)
+        if history:
+            # A single extra round has no later one to even things out:
+            # whoever sat out most plays, whatever the repeats.
+            available = available[: matches_per_round * 4]
         round_matches: list[tuple[int, int, int, int]] = []
 
         for _court in range(matches_per_round):

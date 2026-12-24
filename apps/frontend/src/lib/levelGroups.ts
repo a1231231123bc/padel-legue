@@ -32,6 +32,13 @@ export function groupRounds(group: GroupDraft, players: number) {
   return { ...limits, value: group.rounds ?? def }
 }
 
+/** How many rounds a started game (or one of its groups) is set to have. */
+export function plannedRounds(t: Tournament, groupNo?: number): number {
+  const group = (t.level_groups ?? []).find((g) => g.no === groupNo)
+  const set = Number(group ? group.rounds : t.format_settings?.rounds)
+  return set || (ROUNDS[t.format]?.def ?? 4)
+}
+
 /** Players who hold a place (confirmed or invited), strongest first. */
 export function placedPlayers(t: Tournament): TournamentParticipant[] {
   return (t.participants ?? [])
