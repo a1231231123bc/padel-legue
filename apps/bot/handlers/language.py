@@ -15,6 +15,7 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
+    WebAppInfo,
 )
 
 from config import bot_settings
@@ -27,16 +28,31 @@ router = Router(name="language")
 _PREFIX = "setlang:"
 
 
-def _keyboard(current: str | None) -> InlineKeyboardMarkup:
+def _can_open(message: Message) -> bool:
+    """Telegram allows a button that opens the app only in a private chat."""
+    url = bot_settings.webapp_url
+    return message.chat.type == "private" and url.startswith("https://") and "your-app" not in url
+
+
+def _open_hint(lang: str) -> str:
+    return "\n\n" + tr("👇 Чтобы записаться на игру, нажмите «Открыть».", lang)
+
+
+def _keyboard(current: str | None, open_lang: str | None = None) -> InlineKeyboardMarkup:
+    """RU/EN buttons; with open_lang, a button that opens the app goes above them."""
+
     def label(code: str, text: str) -> str:
         return f"✓ {text}" if code == current else text
 
-    return InlineKeyboardMarkup(
-        inline_keyboard=[[
-            InlineKeyboardButton(text=label("ru", "🇷🇺 Русский"), callback_data=f"{_PREFIX}ru"),
-            InlineKeyboardButton(text=label("en", "🇬🇧 English"), callback_data=f"{_PREFIX}en"),
-        ]]
-    )
+    rows = [[
+        InlineKeyboardButton(text=label("ru", "🇷🇺 Русский"), callback_data=f"{_PREFIX}ru"),
+        InlineKeyboardButton(text=label("en", "🇬🇧 English"), callback_data=f"{_PREFIX}en"),
+    ]]
+    if open_lang:
+        rows.insert(0, [InlineKeyboardButton(
+            text=tr("Открыть", open_lang), web_app=WebAppInfo(url=bot_settings.webapp_url)
+        )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 @router.message(Command("language", "lang"))
@@ -48,11 +64,13 @@ async def cmd_language(message: Message) -> None:
 async def cmd_start(message: Message) -> None:
     """Plain /start (deep links for login are handled earlier)."""
     lang = lang_of(message.from_user)
+    can_open = _can_open(message)
     await message.answer(
         tr("Здесь будут приходить записи на игры и напоминания.", lang)
+        + (_open_hint(lang) if can_open else "")
         + "\n\n"
         + "Выберите язык / Choose your language",
-        reply_markup=_keyboard(None),
+        reply_markup=_keyboard(None, lang if can_open else None),
     )
 
 
@@ -90,12 +108,16 @@ async def on_pick(callback: CallbackQuery) -> None:
 
     await callback.answer(tr("Готово", lang))
     if isinstance(callback.message, Message):
+        can_open = _can_open(callback.message)
+        text = (
+            tr("✅ Язык: русский. Бот, уведомления и приложение теперь на русском.", lang)
+            if lang == "ru"
+            else tr("✅ Язык: английский. Бот, уведомления и приложение теперь на английском.", lang)
+        )
         try:
             await callback.message.edit_text(
-                tr("✅ Язык: русский. Бот, уведомления и приложение теперь на русском.", lang)
-                if lang == "ru"
-                else tr("✅ Язык: английский. Бот, уведомления и приложение теперь на английском.", lang),
-                reply_markup=_keyboard(lang),
+                text + (_open_hint(lang) if can_open else ""),
+                reply_markup=_keyboard(lang, lang if can_open else None),
             )
         except TelegramBadRequest as exc:  # message unchanged or too old
             logger.debug("language message not edited: %s", exc)
