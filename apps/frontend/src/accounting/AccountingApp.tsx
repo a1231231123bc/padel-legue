@@ -81,7 +81,7 @@ function Shell({ me }: { me: Me }) {
   const { pathname } = useLocation()
   const logout = useLogout()
   const inTelegram = Boolean(getInitData())
-  const all = useQuery({ queryKey: ['acc', 'overview', null], queryFn: () => acc.overview(null) })
+  const all = useQuery({ queryKey: ['acc', 'overview', null, null], queryFn: () => acc.overview(null, null) })
   // 404 where the assistant server is switched off: no menu item then.
   const assistant = useQuery({ queryKey: ['acc', 'assistant'], queryFn: acc.assistant, retry: false })
   // The list goes newest first: show the nearest games, then the latest past ones.

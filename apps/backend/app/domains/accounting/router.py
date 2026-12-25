@@ -151,9 +151,13 @@ async def me(user: User = Depends(accounting_user)) -> dict[str, Any]:
 @router.get("/overview")
 async def overview(
     date_from: date | None = Query(None, alias="from"),
+    date_to: date | None = Query(None, alias="to"),
     _: User = Depends(accounting_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
+    def in_period(day: date) -> bool:
+        return (not date_from or day >= date_from) and (not date_to or day <= date_to)
+
     entries = await svc.load_entries(db)
     tournaments = await svc.load_tournaments(db)
     late = await svc.late_leavers(db)
@@ -174,13 +178,13 @@ async def overview(
         if t.status == TournamentStatus.cancelled and not own:
             continue
         day = svc.tournament_day(t)
-        if date_from and day and day < date_from:
+        if day and not in_period(day):
             continue
         totals = svc.summarize(own, t, late.get(t.id, ()))
         parts.append(totals)
         rows.append(_tournament(t, totals, books.get(t.id)))
     parts.append(
-        svc.summarize(e for e in general if not date_from or e.occurred_on >= date_from)
+        svc.summarize(e for e in general if in_period(e.occurred_on))
     )
     by_category: dict[str, int] = defaultdict(int)
     for p in parts:

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { acc, day, plural } from './api'
+import { acc, addDays, day, plural } from './api'
 import type { Stats, StatsDay, StatsGame } from './api'
 import { Button, Card, Chips, Kpi, Loading, Progress } from './ui'
 
@@ -12,12 +12,6 @@ const PERIOD_NOTE: Record<Period, string> = {
   week: 'за 7 дней',
   month: 'за 30 дней',
   all: 'за всё время',
-}
-
-function addDays(iso: string, n: number): string {
-  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
 }
 
 export function StatsPage({ today }: { today: string }) {
