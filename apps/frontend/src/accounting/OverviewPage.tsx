@@ -1,18 +1,18 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, Clock } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 import clsx from 'clsx'
-import { acc, aed, day, money, plural, statusNote } from './api'
+import { acc, addDays, aed, day, money, monday, plural, statusNote } from './api'
 import type { Overview, TournamentRow } from './api'
 import { EntryDialog } from './EntryDialog'
 import { NewGameDialog } from './NewGameDialog'
 import { ExportButton } from './ExportButton'
 import { Button, Card, CategoryBars, Chips, Kpi, Loading, Progress } from './ui'
 
-type Period = 'quarter' | 'year' | 'all'
+type Period = 'week' | 'quarter' | 'year' | 'all'
 
-function periodStart(period: Period, today: string): string | null {
+function periodStart(period: Exclude<Period, 'week'>, today: string): string | null {
   if (period === 'all') return null
   if (period === 'year') return `${today.slice(0, 4)}-01-01`
   // Three calendar months including the current one.
@@ -22,12 +22,15 @@ function periodStart(period: Period, today: string): string | null {
 
 export function OverviewPage({ today }: { today: string }) {
   const [period, setPeriod] = useState<Period>('quarter')
+  const [weeksBack, setWeeksBack] = useState(0)
   const [adding, setAdding] = useState<'income' | 'expense' | null>(null)
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState(0)
   const navigate = useNavigate()
-  const from = periodStart(period, today)
-  const query = useQuery({ queryKey: ['acc', 'overview', from], queryFn: () => acc.overview(from) })
+  const week = period === 'week'
+  const from = week ? addDays(monday(today), -7 * weeksBack) : periodStart(period, today)
+  const to = week && from ? addDays(from, 6) : null
+  const query = useQuery({ queryKey: ['acc', 'overview', from, to], queryFn: () => acc.overview(from, to) })
   const data = query.data
 
   return (
@@ -44,15 +47,32 @@ export function OverviewPage({ today }: { today: string }) {
       <Chips
         label="Период"
         value={period}
-        options={[['quarter', '3 месяца'], ['year', 'Этот год'], ['all', 'Всё время']]}
-        onChange={setPeriod}
+        options={[['week', 'Неделя'], ['quarter', '3 месяца'], ['year', 'Этот год'], ['all', 'Всё время']]}
+        onChange={(next) => {
+          setPeriod(next)
+          setWeeksBack(0)
+        }}
       />
+      {from && to && (
+        <div className="acc-week" role="group" aria-label="Выбор недели">
+          <button type="button" aria-label="Предыдущая неделя" onClick={() => setWeeksBack(weeksBack + 1)}>
+            <ChevronLeft size={20} aria-hidden />
+          </button>
+          <span aria-live="polite">
+            <b>{day(from)}–{day(to, true)}</b>
+            <small>{weeksBack === 0 ? 'эта неделя' : weeksBack === 1 ? 'прошлая неделя' : `${plural(weeksBack, 'неделю', 'недели', 'недель')} назад`}</small>
+          </span>
+          <button type="button" aria-label="Следующая неделя" disabled={weeksBack === 0} onClick={() => setWeeksBack(weeksBack - 1)}>
+            <ChevronRight size={20} aria-hidden />
+          </button>
+        </div>
+      )}
       {created > 0 && (
         <p className="acc-note" role="status">
-          Создали {plural(created, 'игру', 'игры', 'игр')}. Они в списке «Все турниры» и в приложении.
+          Создали {plural(created, 'игру', 'игры', 'игр')}. {week ? 'Они в приложении, а здесь появятся в неделе, на которую назначены.' : 'Они в списке «Все турниры» и в приложении.'}
         </p>
       )}
-      {data ? <Content data={data} /> : <Loading error={query.error} retry={() => void query.refetch()} />}
+      {data ? <Content data={data} week={week} /> : <Loading error={query.error} retry={() => void query.refetch()} />}
       {adding && <EntryDialog kind={adding} today={today} onClose={() => setAdding(null)} />}
       {creating && (
         <NewGameDialog
@@ -69,7 +89,7 @@ export function OverviewPage({ today }: { today: string }) {
   )
 }
 
-function Content({ data }: { data: Overview }) {
+function Content({ data, week }: { data: Overview; week: boolean }) {
   const held = data.tournaments.filter((t) => t.started || t.income || t.expenses)
   // Newest first, so the nearest one is the last of those that have not begun.
   const next = data.tournaments.filter((t) => t.status === 'registration' && !t.started).pop()
@@ -92,7 +112,7 @@ function Content({ data }: { data: Overview }) {
           value={aed(data.expenses)}
           note={data.general_expenses ? `Из них ${money(data.general_expenses)} без турнира` : undefined}
         />
-        <Kpi label="Сейчас в общей кассе" value={aed(data.cash)} note={data.debt ? `Ещё ждём взносов на ${money(data.debt)}` : 'Все взносы собраны'} />
+        <Kpi label="Сейчас в общей кассе" value={aed(data.cash)} note={data.debt ? `Ещё ждём взносов на ${money(data.debt)}` : week ? 'За эту неделю все взносы собраны' : 'Все взносы собраны'} />
       </div>
       <div className="acc-cols">
         <Card
@@ -109,7 +129,7 @@ function Content({ data }: { data: Overview }) {
           )}
         </Card>
         <Card title="Нужно сделать">
-          <Todo data={data} />
+          <Todo data={data} week={week} />
           {next && (
             <div className="acc-next">
               <h2>Следующий турнир</h2>
@@ -131,7 +151,7 @@ function Content({ data }: { data: Overview }) {
   )
 }
 
-function Todo({ data }: { data: Overview }) {
+function Todo({ data, week }: { data: Overview; week: boolean }) {
   const items: { key: string; to: string; title: string; note: string }[] = []
   for (const t of data.tournaments) {
     if (t.debt) {
@@ -149,7 +169,7 @@ function Todo({ data }: { data: Overview }) {
       title: `Заплатить ${aed(e.amount)}`, note: e.due_on ? `${e.title}, до ${day(e.due_on)}` : e.title,
     })
   }
-  if (!items.length) return <p className="acc-muted">Всё сделано: долгов и неоплаченных счетов нет.</p>
+  if (!items.length) return <p className="acc-muted">Всё сделано: {week && 'за эту неделю '}долгов и неоплаченных счетов нет.</p>
   return (
     <ul className="acc-todo">
       {items.slice(0, 5).map((i) => (

@@ -61,6 +61,12 @@
 .acc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .acc-chips button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--bloom-border); color: var(--bloom-text); font-size: 14px; font-weight: 600; }
 .acc-chips button[aria-pressed='true'] { background: var(--bloom-fill); border-color: var(--bloom-fill-border); color: var(--bloom-on-accent); }
+.acc-week { display: flex; align-items: center; gap: 8px; }
+.acc-week button { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--bloom-border); color: var(--bloom-text); }
+.acc-week button:disabled { opacity: .35; }
+.acc-week span { min-width: 150px; text-align: center; }
+.acc-week b, .acc-week small { display: block; }
+.acc-week small { color: var(--bloom-muted); font-size: 13px; }
 .acc-form { display: flex; flex-direction: column; gap: 16px; }
 .acc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
 .acc-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

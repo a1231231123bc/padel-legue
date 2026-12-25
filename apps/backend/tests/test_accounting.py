@@ -296,3 +296,30 @@ async def test_create_games_validation(api, world):
     ]:
         assert (await api.post(f"{A}/games", json=bad)).status_code == code, bad
     assert len((await api.get(f"{A}/tournaments")).json()) == 1
+
+
+async def test_overview_counts_only_the_chosen_week(api, world):
+    """Games by their day, money without a game by its own; both ends are included."""
+    game_day = date.fromisoformat(world.t.date)
+    await _expense(api, world, 40_000)
+    for shift, amount in ((-1, 100), (0, 1_000), (6, 2_000), (7, 10_000)):
+        r = await api.post(f"{A}/entries", json={
+            "kind": "expense", "tournament_id": None, "category": "other", "title": "Разное",
+            "amount": amount, "occurred_on": str(game_day + timedelta(days=shift)),
+        })
+        assert r.status_code < 300, r.text
+
+    async def week(start):
+        return (await api.get(f"{A}/overview", params={
+            "from": str(start), "to": str(start + timedelta(days=6))})).json()
+
+    o = await week(game_day)
+    assert (o["income"], o["expenses"], o["general_expenses"]) == (100_000, 43_000, 3_000)
+    assert [t["id"] for t in o["tournaments"]] == [world.t.id]
+    o = await week(game_day - timedelta(days=6))  # the game is on the last day
+    assert (o["income"], o["expenses"]) == (100_000, 41_100)
+    o = await week(game_day - timedelta(days=7))
+    assert (o["income"], o["expenses"], o["tournaments"]) == (0, 100, [])
+    o = await week(game_day + timedelta(days=1))
+    assert (o["income"], o["expenses"], o["tournaments"]) == (0, 12_000, [])
+    assert o["cash"] == -53_100  # the cash box is always as of now

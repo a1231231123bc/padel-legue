@@ -313,7 +313,9 @@ export const acc = {
   loginStatus: () => get<{ status: 'pending' | 'approved' | 'denied' | 'expired' }>('/auth/status'),
   logout: () => api.post(`${A}/auth/logout`),
   me: () => get<Me>('/me'),
-  overview: (from: string | null) => get<Overview>('/overview', from ? { from } : undefined),
+  /** Both days are included; null: no limit. */
+  overview: (from: string | null, to: string | null) =>
+    get<Overview>('/overview', { from: from ?? undefined, to: to ?? undefined }),
   stats: (from: string | null) => get<Stats>('/stats', from ? { from } : undefined),
   tournaments: () => get<Pick<TournamentRow, 'id' | 'title' | 'date' | 'status'>[]>('/tournaments'),
   tournament: (id: number) => get<TournamentDetail>(`/tournaments/${id}`),
@@ -416,6 +418,18 @@ export const players = (n: number) => plural(n, 'игрок', 'игрока', '�
 export function day(iso: string, year = false): string {
   const [y, m, d] = iso.slice(0, 10).split('-')
   return d ? `${d}.${m}${year ? `.${y}` : ''}` : iso
+}
+
+/** "2026-12-20" and 7 → "2026-12-27". */
+export function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+/** The Monday of the week this day is in. */
+export function monday(iso: string): string {
+  return addDays(iso, -((new Date(`${iso.slice(0, 10)}T00:00:00Z`).getUTCDay() + 6) % 7))
 }
 
 export const CATEGORIES: Record<Category, string> = {
