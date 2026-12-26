@@ -249,15 +249,15 @@ class ScoreEntryRequest(BaseModel):
 class SubmitScoreRequest(BaseModel):
     score_team1: str = Field(..., max_length=100)
     score_team2: str = Field(..., max_length=100)
-    winner_team: int    # 1 or 2
+    winner_team: int | None    # 1 or 2; null = a draw (Americano and Mexicano)
     #: With a corrected result: draw the newest round again (nothing played in it yet).
     redraw_next: bool = False
 
     @field_validator('winner_team')
     @classmethod
-    def check_winner(cls, v: int) -> int:
-        if v not in (1, 2):
-            raise ValueError('winner_team must be 1 or 2')
+    def check_winner(cls, v: int | None) -> int | None:
+        if v not in (1, 2, None):
+            raise ValueError('winner_team must be 1, 2 or null')
         return v
 
 

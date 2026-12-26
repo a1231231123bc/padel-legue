@@ -114,6 +114,8 @@ export function formatParticipationPrice(
 
 /** Formats that draw each round from the results so far. */
 export const LADDER_FORMATS = ['mexicano', 'king_of_court', 'escalera']
+/** A match can end in a draw (same rule on the server). */
+export const DRAW_FORMATS = ['americano', 'mexicano']
 /** A result can be corrected in any round of these (same rule on the server). */
 export const CORRECTABLE_FORMATS = ['round_robin', 'americano', ...LADDER_FORMATS]
 
