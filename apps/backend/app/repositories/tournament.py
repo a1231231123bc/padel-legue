@@ -67,9 +67,9 @@ _FIXED_PAIR_FORMATS = {
 
 # Results a moderator can correct in any round. A bracket is not here: its next
 # match already has the players the old result put there.
-# Nobody has to win a match here: players collect their games, and the draw of
-# the next rounds doesn't depend on winners.
-_DRAW_FORMATS = {TournamentFormat.americano}
+# Nobody has to win a match here: players collect their games, and the pairs of
+# the next rounds never depend on who won (Mexicano sorts players by games).
+_DRAW_FORMATS = {TournamentFormat.americano, TournamentFormat.mexicano}
 _CORRECTABLE_FORMATS = _LADDER_FORMATS | {
     TournamentFormat.round_robin,
     TournamentFormat.americano,

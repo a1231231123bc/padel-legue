@@ -1,4 +1,4 @@
-"""A match that ends in a draw: possible in Americano, refused elsewhere."""
+"""A match that ends in a draw: possible in Americano and Mexicano, refused elsewhere."""
 
 import pytest
 from sqlalchemy import select
@@ -48,8 +48,9 @@ async def _state(session_factory, tid):
     return table, users, changes
 
 
-async def test_draw_in_americano(client, db, session_factory, make_user):  # noqa: F811
-    organizer, tid, match = await _started(db, session_factory, make_user, TournamentFormat.americano)
+@pytest.mark.parametrize("fmt", [TournamentFormat.americano, TournamentFormat.mexicano])
+async def test_draw(client, db, session_factory, make_user, fmt):  # noqa: F811
+    organizer, tid, match = await _started(db, session_factory, make_user, fmt)
     client.user = organizer
     url = f"/tournaments/{tid}/matches/{match.id}/score"
 
@@ -82,13 +83,48 @@ async def test_draw_needs_an_equal_score(client, db, session_factory, make_user)
     assert r.status_code == 400
 
 
-@pytest.mark.parametrize("fmt", [TournamentFormat.king_of_court, TournamentFormat.mexicano])
+@pytest.mark.parametrize("fmt", [TournamentFormat.king_of_court, TournamentFormat.round_robin])
 async def test_other_formats_still_need_a_winner(client, db, session_factory, make_user, fmt):  # noqa: F811
     organizer, tid, match = await _started(db, session_factory, make_user, fmt)
     client.user = organizer
     url = f"/tournaments/{tid}/matches/{match.id}/score"
     assert (await client.post(url, json=DRAW)).status_code == 400
     assert (await client.post(url, json={**DRAW, "winner_team": 2})).status_code == 200
+
+
+async def test_mexicano_goes_on_after_a_draw(client, db, session_factory, make_user):  # noqa: F811
+    organizer, tid, first = await _started(db, session_factory, make_user, TournamentFormat.mexicano)
+    client.user = organizer
+
+    async def matches():
+        async with session_factory() as s:
+            return sorted((await TournamentRepository(s).get(tid)).matches, key=lambda m: m.round)
+
+    async def score(match, body):
+        r = await client.post(f"/tournaments/{tid}/matches/{match.id}/score", json=body)
+        assert r.status_code == 200, r.text
+
+    await score(first, DRAW)
+    drawn = await matches()
+    assert [m.round for m in drawn] == [1, 2]
+    second = drawn[1]
+    players = {second.team1_player1_id, second.team1_player2_id, second.team2_player1_id, second.team2_player2_id}
+    assert len(players) == 4
+
+    # A win corrected to a draw can redraw the round that was made from it.
+    await score(first, WIN)
+    await score(first, {**DRAW, "redraw_next": True})
+    drawn = await matches()
+    assert [m.round for m in drawn] == [1, 2]
+    assert drawn[1].id != second.id
+
+    await score(drawn[1], DRAW)
+    await score((await matches())[2], DRAW)
+    async with session_factory() as s:
+        repo = TournamentRepository(s)
+        t = await repo.get(tid)
+        assert t.status == TournamentStatus.completed
+        assert [(e.points, e.wins, e.losses) for e in repo.compute_leaderboard(t)] == [(36, 0, 0)] * 4
 
 
 def test_draw_moves_ratings_towards_each_other():
