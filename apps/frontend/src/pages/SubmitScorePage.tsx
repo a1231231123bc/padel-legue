@@ -10,7 +10,7 @@ import { isBloom } from '@/lib/theme'
 import { BloomCard } from '@/components/bloom/Ornaments'
 import { BloomButton } from '@/components/bloom/BloomActionBar'
 import { tr } from '@/i18n'
-import { LADDER_FORMATS } from './tournament-detail/utils'
+import { DRAW_FORMATS, LADDER_FORMATS } from './tournament-detail/utils'
 
 export function SubmitScorePage() {
   const { tournamentId, matchId } = useParams<{ tournamentId: string; matchId: string }>()
@@ -19,7 +19,7 @@ export function SubmitScorePage() {
 
   const [scoreTeam1, setScoreTeam1] = useState('')
   const [scoreTeam2, setScoreTeam2] = useState('')
-  const [winnerTeam, setWinnerTeam] = useState<1 | 2 | null>(null)
+  const [winnerTeam, setWinnerTeam] = useState<1 | 2 | 'draw' | null>(null)
   const [redrawNext, setRedrawNext] = useState(false)
 
   const { data: tournament } = useQuery({
@@ -35,6 +35,7 @@ export function SubmitScorePage() {
   // Mexicano and the court ladders draw a round from the results before it. A
   // corrected result can redraw the newest round until a score is entered there.
   const format = tournament?.level_groups?.find((g) => g.no === match?.group_no)?.format ?? tournament?.format
+  const canDraw = !!format && DRAW_FORMATS.includes(format)
   const laterRounds = isCorrection && format && LADDER_FORMATS.includes(format)
     ? (tournament?.matches ?? []).filter((m) => m.group_no === match.group_no && m.round > match.round)
     : []
@@ -68,7 +69,7 @@ export function SubmitScorePage() {
     if (!isCorrection || !match) return
     setScoreTeam1(match.score_team1 ?? '')
     setScoreTeam2(match.score_team2 ?? '')
-    setWinnerTeam((match.winner_team as 1 | 2 | null) ?? null)
+    setWinnerTeam((match.winner_team as 1 | 2 | null) ?? (canDraw && match.score_team1 ? 'draw' : null))
     // Once per match: a background refresh must not overwrite what is being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchKey, isCorrection])
@@ -78,7 +79,7 @@ export function SubmitScorePage() {
       tournamentsApi.submitScore(Number(tournamentId), Number(matchId), {
         score_team1: scoreTeam1,
         score_team2: scoreTeam2,
-        winner_team: winnerTeam!,
+        winner_team: winnerTeam === 'draw' ? null : winnerTeam,
         ...(canRedraw && redrawNext ? { redraw_next: true } : {}),
       }),
     onSuccess: () => {
@@ -147,6 +148,24 @@ export function SubmitScorePage() {
                 )
               })}
             </div>
+            {canDraw && (
+              <button
+                type="button"
+                onClick={() => setWinnerTeam('draw')}
+                aria-pressed={winnerTeam === 'draw'}
+                className={cn(
+                  'relative mt-3 w-full h-[48px] rounded-[14px] border text-[14px] font-semibold text-tg-text active:opacity-80',
+                  winnerTeam === 'draw' ? 'bg-[#5E2A3C] border-[#C4587F]' : 'bg-[#4C2131] border-[#6E3A4C]',
+                )}
+              >
+                {winnerTeam === 'draw' && (
+                  <span className="absolute top-1/2 -translate-y-1/2 right-3 w-5 h-5 rounded-full bg-[#8F2752] border border-[#C4587F] flex items-center justify-center">
+                    <Check className="h-3 w-3 text-[#FFF3EE]" strokeWidth={3} />
+                  </span>
+                )}
+                {tr('Ничья')}
+              </button>
+            )}
           </div>
 
           <div>
@@ -220,6 +239,19 @@ export function SubmitScorePage() {
               </button>
             ))}
           </div>
+          {canDraw && (
+            <button
+              onClick={() => setWinnerTeam('draw')}
+              className={cn(
+                'mt-3 w-full py-3 rounded-tg-sm border font-bold text-sm transition-colors',
+                winnerTeam === 'draw'
+                  ? 'border-tg-accent bg-tg-accent/10 text-tg-accent'
+                  : 'border-tg-border bg-tg-card text-tg-muted',
+              )}
+            >
+              {tr('Ничья')}
+            </button>
+          )}
         </div>
 
         {/* Score */}

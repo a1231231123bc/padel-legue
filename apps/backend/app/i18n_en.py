@@ -12,6 +12,8 @@ EN: dict[str, str] = {
     "В раунде {n} уже внесён счёт, составить его заново нельзя": "Round {n} already has a score, so it can't be drawn again",
     "Счёт команд не сходится. Введите, например, 6-4 и 4-6 или просто 6 и 4": "The two scores don't match. Enter, for example, 6-4 and 4-6, or just 6 and 4",
     "Не получилось прочитать счёт. Введите, например, 6 и 4 или 6-4 и 4-6": "Couldn't read the score. Enter, for example, 6 and 4, or 6-4 and 4-6",
+    "Ничья возможна только при равном счёте": "A draw needs an equal score",
+    "В этом формате ничьей не бывает, выберите победителя": "This format has no draws, choose the winner",
     "Победитель не совпадает со счётом": "The winner doesn't match the score",
     "⏰ Через 15 минут — ваш матч в турнире «{title}»\nРаунд {round}, матч {match} · {time}": "⏰ Your match in “{title}” starts in 15 minutes\nRound {round}, match {match} · {time}",
     "Открыть турнир": "Open tournament",

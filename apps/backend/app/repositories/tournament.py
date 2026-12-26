@@ -67,6 +67,9 @@ _FIXED_PAIR_FORMATS = {
 
 # Results a moderator can correct in any round. A bracket is not here: its next
 # match already has the players the old result put there.
+# Nobody has to win a match here: players collect their games, and the draw of
+# the next rounds doesn't depend on winners.
+_DRAW_FORMATS = {TournamentFormat.americano}
 _CORRECTABLE_FORMATS = _LADDER_FORMATS | {
     TournamentFormat.round_robin,
     TournamentFormat.americano,
@@ -1143,13 +1146,13 @@ class TournamentRepository:
         submitter_id: int,
         score_team1: str,
         score_team2: str,
-        winner_team: int,
+        winner_team: int | None,
         force_complete: bool = False,
         allow_correction: bool = False,
         redraw_next: bool = False,
     ) -> TournamentMatch:
         """Record a result. ``allow_correction`` lets a moderator overwrite a
-        wrong one, whatever round it is from.
+        wrong one, whatever round it is from. ``winner_team=None`` is a draw.
 
         Rounds that are already drawn keep their pairs, even in formats that
         draw them from results. ``redraw_next`` draws the newest round again;
@@ -1163,6 +1166,10 @@ class TournamentRepository:
         }
         if not force_complete and submitter_id not in player_ids:
             raise ValueError('You are not a participant of this match')
+        if winner_team is None:
+            tournament = await self.get(match.tournament_id)
+            if tournament is None or match_context(tournament, match).format not in _DRAW_FORMATS:
+                raise ValueError(tr('В этом формате ничьей не бывает, выберите победителя'))
         correction = match.status == MatchStatus.completed
         drawn_from = match
         still_active = True
@@ -1293,18 +1300,12 @@ class TournamentRepository:
         # Rating first: its K-factor depends on games played *before* this match.
         await apply_match_rating(self._db, match)
 
-        winner_ids: list[int] = []
-        loser_ids: list[int] = []
+        t1 = [i for i in (match.team1_player1_id, match.team1_player2_id) if i]
+        t2 = [i for i in (match.team2_player1_id, match.team2_player2_id) if i]
+        # A draw is a game played that nobody won.
+        winner_ids = {1: t1, 2: t2}.get(match.winner_team, [])
 
-        t1 = [match.team1_player1_id, match.team1_player2_id]
-        t2 = [match.team2_player1_id, match.team2_player2_id]
-
-        if match.winner_team == 1:
-            winner_ids, loser_ids = [i for i in t1 if i], [i for i in t2 if i]
-        else:
-            winner_ids, loser_ids = [i for i in t2 if i], [i for i in t1 if i]
-
-        for uid in winner_ids + loser_ids:
+        for uid in t1 + t2:
             result = await self._db.execute(select(User).where(User.id == uid))
             user = result.scalar_one_or_none()
             if user:
@@ -1329,7 +1330,7 @@ class TournamentRepository:
             t1 = [i for i in (m.team1_player1_id, m.team1_player2_id) if i]
             t2 = [i for i in (m.team2_player1_id, m.team2_player2_id) if i]
             games.update(t1 + t2)
-            wins.update(t1 if m.winner_team == 1 else t2)
+            wins.update({1: t1, 2: t2}.get(m.winner_team, []))
         if not games:
             return
         for user in await self._db.scalars(select(User).where(User.id.in_(games))):
@@ -1471,7 +1472,7 @@ class TournamentRepository:
                 if p and p.id in stats:
                     if winner_team == 1:
                         stats[p.id]['wins'] += 1
-                    else:
+                    elif winner_team == 2:
                         stats[p.id]['losses'] += 1
                     stats[p.id]['points'] += p1_points
                     stats[p.id]['sets_won'] += t1_units
@@ -1480,15 +1481,16 @@ class TournamentRepository:
                 if p and p.id in stats:
                     if winner_team == 2:
                         stats[p.id]['wins'] += 1
-                    else:
+                    elif winner_team == 1:
                         stats[p.id]['losses'] += 1
                     stats[p.id]['points'] += p2_points
                     stats[p.id]['sets_won'] += t2_units
                     stats[p.id]['sets_lost'] += t1_units
 
             # Track head-to-head wins (winners side vs losers side)
-            for winner in (t1 if winner_team == 1 else t2):
-                for loser in (t2 if winner_team == 1 else t1):
+            winners, losers = {1: (t1, t2), 2: (t2, t1)}.get(winner_team, ([], []))
+            for winner in winners:
+                for loser in losers:
                     if winner and loser:
                         h2h.setdefault(winner.id, {}).setdefault(loser.id, 0)
                         h2h[winner.id][loser.id] += 1

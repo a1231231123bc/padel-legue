@@ -288,8 +288,9 @@ async def test_a_game_from_draft_to_score(call, make_user, db):
     assert not error, game
     match = game["matches"][0]
     score = {"game_id": game_id, "match_id": match["match_id"]}
-    error, _ = await call("submit_score", **score, sets=[{"team1": 12, "team2": 12}])
-    assert error
+    error, game = await call("submit_score", **score, sets=[{"team1": 12, "team2": 12}])
+    assert not error, game  # a draw is fine in Americano
+    assert (game["matches"][0]["score"], game["matches"][0]["winner_team"]) == ("12-12", None)
     error, _ = await call(
         "submit_score", **score, sets=[{"team1": 14, "team2": 10}], winner_team=2
     )

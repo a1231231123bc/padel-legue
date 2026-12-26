@@ -508,6 +508,7 @@ export const EN: Record<string, string> = {
   "Матч": "Match",
   "Результат матча": "Match result",
   "Победитель": "Winner",
+  "Ничья": "Draw",
   "Счёт по сетам": "Score by set",
   "Результат сразу попадёт в таблицу турнира.": "The result goes straight into the tournament table.",
   "Не удалось сохранить. Проверьте, что вы участник матча и формат счёта вроде 6-4.": "Could not save. Check that you played in this match and the score looks like 6-4.",

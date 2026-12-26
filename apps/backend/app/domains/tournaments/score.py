@@ -28,8 +28,8 @@ def _own_games(score: str) -> list[int] | None:
     return [int(p) for p in parts]
 
 
-def normalize_score(score_team1: str, score_team2: str, winner_team: int) -> tuple[str, str]:
-    """Stored scores of both teams. Raises ``ValueError`` with a text for the
+def normalize_score(score_team1: str, score_team2: str, winner_team: int | None) -> tuple[str, str]:
+    """Stored scores of both teams; ``winner_team=None`` is a draw. Raises ``ValueError`` with a text for the
     user when they can't be read, disagree, or name another winner."""
     sets = _sets(score_team1)
     if sets is not None:
@@ -43,6 +43,8 @@ def normalize_score(score_team1: str, score_team2: str, winner_team: int) -> tup
         sets = list(zip(first, second))
 
     lead = sum((a > b) - (a < b) for a, b in sets) or sum(a - b for a, b in sets)
+    if lead and winner_team is None:
+        raise ValueError(tr("Ничья возможна только при равном счёте"))
     if lead and (1 if lead > 0 else 2) != winner_team:
         raise ValueError(tr("Победитель не совпадает со счётом"))
     return ", ".join(f"{a}-{b}" for a, b in sets), ", ".join(f"{b}-{a}" for a, b in sets)

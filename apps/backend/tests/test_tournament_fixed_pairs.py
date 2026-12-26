@@ -396,6 +396,7 @@ async def test_adding_a_known_player_keeps_their_rating(session_factory, make_us
     ("4:6, 7:5, 3:6", "6:4, 5:7, 6:3", 2, ("4-6, 7-5, 3-6", "6-4, 5-7, 6-3")),
     ("6, 7", "4, 5", 1, ("6-4, 7-5", "4-6, 5-7")),
     ("5", "5", 2, ("5-5", "5-5")),  # time ran out, the organizer decides
+    ("12", "12", None, ("12-12", "12-12")),  # a draw
 ])
 def test_score_as_people_type_it(one, two, winner, stored):
     assert normalize_score(one, two, winner) == stored
@@ -403,6 +404,7 @@ def test_score_as_people_type_it(one, two, winner, stored):
 
 @pytest.mark.parametrize(("one", "two", "winner"), [
     ("6-4", "4-6", 2), ("6", "4", 2), ("6-4", "6-4", 1), ("6-4", "4", 1), ("шесть", "4", 1), ("6, 7", "4", 1),
+    ("6", "4", None),
 ])
 def test_score_that_makes_no_sense_is_refused(one, two, winner):
     with pytest.raises(ValueError):

@@ -252,7 +252,7 @@ export const tournamentsApi = {
   submitScore: (
     tournamentId: number,
     matchId: number,
-    data: { score_team1: string; score_team2: string; winner_team: number; redraw_next?: boolean },
+    data: { score_team1: string; score_team2: string; winner_team: number | null; redraw_next?: boolean },
   ) =>
     api.post<TournamentMatch>(`/tournaments/${tournamentId}/matches/${matchId}/score`, data).then((r) => r.data),
   walkover: (tournamentId: number, matchId: number, winnerTeam: 1 | 2) =>

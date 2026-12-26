@@ -162,12 +162,13 @@ def match_rating_update(
     games: dict[int, int],
     team1: list[int],
     team2: list[int],
-    winner_team: int,
+    winner_team: int | None,
     score_team1: str | None,
     score_team2: str | None,
 ) -> dict[int, float]:
     """Pure Elo step for one doubles match → new rating per player id.
 
+    ``winner_team=None`` is a draw: half a win for both teams.
     ``games`` is each player's match count *before* this match (K-factor).
     """
     r1 = sum(ratings[i] for i in team1) / 2
@@ -176,7 +177,7 @@ def match_rating_update(
     margin = margin_multiplier(score_team1, score_team2)
     out: dict[int, float] = {}
     for ids, expected, team_no in ((team1, e1, 1), (team2, 1.0 - e1, 2)):
-        result = 1.0 if winner_team == team_no else 0.0
+        result = 0.5 if winner_team is None else 1.0 if winner_team == team_no else 0.0
         for uid in ids:
             delta = k_factor(games.get(uid, 0)) * margin * (result - expected)
             out[uid] = round(clamp(ratings[uid] + delta), 4)
@@ -190,7 +191,7 @@ async def apply_match_rating(db: AsyncSession, match: TournamentMatch) -> list[R
     Must be called *before* games_count is incremented for this match (the
     K-factor uses the number of games played before it). Does not commit.
     """
-    if getattr(match, "is_walkover", False) or match.winner_team not in (1, 2):
+    if getattr(match, "is_walkover", False) or match.winner_team not in (1, 2, None):
         return []
     t1_ids = [match.team1_player1_id, match.team1_player2_id]
     t2_ids = [match.team2_player1_id, match.team2_player2_id]
@@ -233,7 +234,7 @@ async def apply_match_rating(db: AsyncSession, match: TournamentMatch) -> list[R
             rating_before=before,
             rating_after=after,
             delta=round(after - before, 4),
-            won=(uid in t1_ids) == (match.winner_team == 1),
+            won=match.winner_team == (1 if uid in t1_ids else 2),
         )
         db.add(change)
         changes.append(change)

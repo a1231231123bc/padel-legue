@@ -46,7 +46,7 @@ def rebuild_all_ratings(
         JOIN tournaments t ON t.id = m.tournament_id
         WHERE m.status = 'completed'
           AND NOT COALESCE(m.is_walkover, false)
-          AND m.winner_team IN (1, 2)
+          AND (m.winner_team IN (1, 2) OR (m.winner_team IS NULL AND m.score_team1 IS NOT NULL))
           AND m.team1_player1_id IS NOT NULL AND m.team1_player2_id IS NOT NULL
           AND m.team2_player1_id IS NOT NULL AND m.team2_player2_id IS NOT NULL
         ORDER BY t.date, t.start_time, t.id, m.round, m.match_number, m.id
@@ -75,7 +75,7 @@ def rebuild_all_ratings(
             conn.execute(insert, {
                 "uid": uid, "mid": m.id, "before": before, "after": after,
                 "delta": round(after - before, 4),
-                "won": (uid in t1) == (m.winner_team == 1),
+                "won": m.winner_team == (1 if uid in t1 else 2),
                 "at": m.played_at,
             })
             ratings[uid] = after

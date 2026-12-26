@@ -534,7 +534,7 @@ async def submit_score(
         Field(min_length=1, max_length=5, description="Счёт по сетам; в americano один общий счёт"),
     ],
     winner_team: Annotated[
-        Literal[1, 2] | None, Field(description="Нужен только при ничьей по счёту")
+        Literal[1, 2] | None, Field(description="Нужен только при равном счёте; в americano без него это ничья")
     ] = None,
 ) -> dict[str, Any]:
     """Внести счёт матча или исправить уже внесённый, в любом раунде. Сначала повтори счёт человеку."""
@@ -542,9 +542,7 @@ async def submit_score(
     by_score = 1 if lead > 0 else 2 if lead < 0 else None
     if by_score and winner_team and by_score != winner_team:
         raise ToolError("Победитель не совпадает со счётом")
-    winner = by_score or winner_team
-    if winner is None:
-        raise ToolError("По счёту ничья: укажи winner_team")
+    winner = by_score or winner_team  # None: a draw, the API takes it in Americano only
     async with _session() as (db, user):
         await api.submit_score(
             game_id,
